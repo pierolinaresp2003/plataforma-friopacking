@@ -11782,7 +11782,7 @@ function caminoLibre(){
   return appMemo('caminoLibre', function(){
     const m = new Map();
     (PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){
-      if(!r.codOrden || r.codRequerimiento || !pdOcPendiente(r)) return;
+      if(!r.codOrden || r.codRequerimiento || !pdOcPendiente(r) || !ocDelAnio(r)) return;   // solo OC de este año (v621)
       const q = Math.round(((r.cantidadOrden || 0) - Math.max(0, r.cantRecepcion || 0)) * 100) / 100;
       if(!(q > 0)) return;
       const k = r.codOrden + '|' + r.idProducto;
@@ -12407,6 +12407,9 @@ function pdFalta(r){
   const f = Math.round((r.cantOrden - Math.max(0, r.cantRecep || 0)) * 100) / 100;
   return f;
 }
+// OC que cuentan para cubrir requerimientos: solo las emitidas este año (v621, Piero: "esa OC no debería salir porque es del año pasado…
+// que eso aplique para todo, es la lógica para los requerimientos"). Vale para lo que viene en camino sin REQ, lo que falta de una salida parcial y el "en tránsito".
+function ocDelAnio(x){ return !(x && x.fOrden && new Date(+x.fOrden).getUTCFullYear() < appIndCorte().getUTCFullYear()); }
 function pdOcAbierta(r){
   if(!r.codOrden) return false;
   const e = sinAcentos(String(r.estadoOrden||'')).toLowerCase();
@@ -16691,9 +16694,8 @@ const RQ_SVG_CAJA = '<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21
 const RQ_SVG_CAMION = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2zM13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>';
 const RQ_SVG_CARRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.6l2.4 11.2h11.3l2-8H6.3"/></svg>';
 // OC abiertas de un código con lo que aún falta que llegue (v607): para avisar en el req de dónde sale lo que falta despachar.
-function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const m = new Map(), a0 = appIndCorte().getUTCFullYear();
-    // Solo OC de este año (v620, Piero: "esa OC no debería salir porque es del año pasado")
-    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '') || (x.fOrden && new Date(+x.fOrden).getUTCFullYear() < a0)) return;
+function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const m = new Map();
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '') || !ocDelAnio(x)) return;   // solo OC de este año (v620-621)
       const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
       const k = String(x.idProducto).trim(), l = m.get(k) || m.set(k, []).get(k), o = l.find(function(y){ return y.oc === x.codOrden; });
       if(o) o.q += f; else l.push({ oc:x.codOrden, q:f, f:x.fCompromiso || null, p:x.proveedor || '', u:x.usuarioCompras || '' }); }); return m; });
@@ -20080,7 +20082,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   // En tránsito = OC abiertas SIN requerimiento (stock), no finalizadas y con algo por llegar (v610, 30.11.2026, Piero: "traía OC finalizadas…
   // los que ya tienen un requerimiento no se consideran en tránsito").
   const ocT = appMemo('ctbOcTr2' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length + '|' + Object.keys(OC_FIN || {}).length, function(){ const M = new Map();
-    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || x.codRequerimiento || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || x.codRequerimiento || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '') || !ocDelAnio(x)) return;   // solo OC de este año (v621)
       const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
       const k = String(x.idProducto).trim(), l = M.get(k) || [], o = l.find(function(y){ return y.oc === x.codOrden; });
       if(o) o.q += f; else l.push({ oc:x.codOrden, f:x.fOrden, q:f }); M.set(k, l); });
