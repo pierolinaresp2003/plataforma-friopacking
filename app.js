@@ -11452,7 +11452,7 @@ function rqPasosHtml(r){
 // Grupos de los pendientes de un req (v614, ver rqCubDe): aquí arriba para que existan antes de pintar.
 const RQ_CUB = [['rev', 'En revisión', 'en revisión', 'Logística define: reservar stock o pasar a Compras'], ['comp', 'Por comprar', 'por comprar', 'Sin stock ni OC que lo cubra'],
   ['desp', 'Para despachar', 'para despachar', 'Hay stock en almacén para enviar a obra'], ['cam', 'En camino', 'en camino', 'Llega con una OC o ya salió hacia la obra'], ['ok', 'En obra', 'en obra', '']];
-const RQ_CUB_ORD = { rev:0, comp:1, desp:2, cam:3, ok:4 }, RQ_CUB_K = { rev:'rev', comp:'mal', desp:'alm', cam:'cam' };
+const RQ_CUB_ORD = { rev:0, comp:1, desp:2, cam:3, ok:4 }, RQ_CUB_K = { rev:'rev', comp:'mal', desp:'oc', cam:'cam' };
 function rqVistaTarjetas(cont, filas){
   const todo = filas.slice().sort(function(a,b){ return (b.fReq||0) - (a.fReq||0); });
   // Primero lo que falta; lo que ya llegó a obra queda plegado abajo (29.09.2026, Piero). Desde el
@@ -16710,7 +16710,11 @@ function rqCubDe(r){ const k = supPaso(r), q = +r.cantidad || 0, sal = Math.min(
   else if(k === 'alm') o.desp = f;
   else { o.oc = rqOcPend(r.idProducto); const oq = o.oc.reduce(function(s, x){ return s + x.q; }, 0); o.cam = r2(Math.min(f, oq)); o.comp = r2(f - o.cam); }   // salió una parte
   o.g = o.comp > 0.001 ? 'comp' : o.desp > 0.001 ? 'desp' : o.cam > 0.001 ? 'cam' : 'ok'; return o; }
-function rqCubGh(g, n){ const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[4]; return `<div class="rqx-gh g-${g}"><b>${c[1]}</b><span>${appN(n)} ítem${n === 1 ? '' : 's'}</span>${c[3] ? `<small>${c[3]}</small>` : ''}</div>`; }
+function rqCubGh(g, n){ const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[4]; return `<div class="rqx-gh g-${g}"><b>${c[1]}</b><span>${appN(n)} ítem${n === 1 ? '' : 's'}</span>${c[3] ? `<small>${c[3]}</small>` : ''}${RQ_CUB_LEY}</div>`; }
+// Mini leyenda de los colores de la barra, a la derecha del título del grupo (v615, Piero: "como icono para abrir y ver qué significan los colores")
+const RQ_CUB_LEY = '<details class="rqx-ley"><summary title="¿Qué significan los colores?" aria-label="Qué significan los colores"><i class="ok"></i><i class="desp"></i><i class="cam"></i><i class="comp"></i></summary>'
+  + '<div><span><i class="ok"></i>Salió / en obra</span><span><i class="desp"></i>Para despachar</span><span><i class="cam"></i>En camino</span><span><i class="comp"></i>Por comprar</span><span><i class="pre"></i>Rayado: en revisión, aún no se define</span></div></details>';
+document.addEventListener('click', function(ev){ const d = ev.target.closest ? ev.target.closest('.rqx-ley') : null; document.querySelectorAll('.rqx-ley[open]').forEach(function(x){ if(x !== d) x.open = false; }); });
 // Celda "Pendiente": la acción con su cantidad, un dato corto y una barra con el reparto (en obra · despachar · en camino · comprar).
 function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, s = [];
   const oc = function(c){ return 'OC ' + String(c || '').replace(/^000\d-0*/, ''); }; let pl;

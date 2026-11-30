@@ -5314,13 +5314,20 @@ html[data-theme="dark"] .ctb td.cz,html[data-theme="dark"] .ctb tr.skt-f:nth-chi
 .rqx-pend{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:6px;min-width:0;}
 .rqx-pl{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap;}
 .rqx-pend > small{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;} .rqx-pend .pm-al-ic{grid-column:3;grid-row:1;}
-.rqx-bar{grid-column:1 / -1;display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(100,116,139,.16);} .rqx-bar i{display:block;height:100%;}
-.rqx-bar .ok{background:#22a35a;} .rqx-bar .desp{background:#0d9488;} .rqx-bar .cam{background:#2f6fe0;} .rqx-bar .comp{background:#dc3b30;} .rqx-bar.pre i{opacity:.45;}
-.g-rev .rqx-pl{background:rgba(91,63,176,.12);color:#5b3fb0;} .g-comp .rqx-pl{background:rgba(220,59,48,.12);color:#b42318;} .g-desp .rqx-pl{background:rgba(13,148,136,.13);color:#0b6f63;} .g-cam .rqx-pl{background:rgba(47,111,224,.12);color:#1f56b8;} .g-ok .rqx-pl{background:rgba(34,163,90,.13);color:#1e7a3c;}
+.rqx-bar{grid-column:1 / -1;display:flex;height:8px;border-radius:4px;gap:2px;overflow:hidden;background:rgba(100,116,139,.16);} .rqx-bar i{display:block;height:100%;}
+/* 4 colores bien distintos (v615, Piero: "los colores de la línea no se distinguen mucho"): verde · ámbar · azul · rojo; en revisión va rayado */
+.rqx-bar .ok, .rqx-ley .ok{background:#22a35a;} .rqx-bar .desp, .rqx-ley .desp{background:#f2a516;} .rqx-bar .cam, .rqx-ley .cam{background:#2f6fe0;} .rqx-bar .comp, .rqx-ley .comp{background:#e03131;}
+.rqx-bar.pre i, .rqx-ley .pre{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 3px,transparent 3px 6px);} .rqx-ley .pre{background-color:#8b93a7;}
+.rqx-ley{margin-left:auto;position:relative;align-self:center;} .rqx-ley > summary{list-style:none;display:flex;gap:2px;align-items:center;padding:5px 8px;border-radius:8px;cursor:pointer;border:1px solid var(--line,rgba(100,116,139,.25));background:var(--card,#fff);}
+.rqx-ley > summary::-webkit-details-marker{display:none;} .rqx-ley > summary i{display:block;width:9px;height:9px;border-radius:2px;} .rqx-ley[open] > summary{border-color:#0a1e64;}
+.rqx-ley > div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;gap:14px;white-space:nowrap;padding:9px 12px;border-radius:10px;background:var(--card,#fff);border:1px solid var(--line,rgba(100,116,139,.25));box-shadow:0 12px 28px -14px rgba(16,24,40,.45);font-size:12px;font-weight:700;color:var(--ink);}
+.rqx-ley > div span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ink);} .rqx-ley > div i{display:block;width:16px;height:8px;border-radius:3px;}
+@media (max-width:900px){ .rqx-ley > div{flex-direction:column;gap:6px;} }
+.g-rev .rqx-pl{background:rgba(91,63,176,.12);color:#5b3fb0;} .g-comp .rqx-pl{background:rgba(220,59,48,.12);color:#b42318;} .g-desp .rqx-pl{background:rgba(242,165,22,.16);color:#9a5b00;} .g-cam .rqx-pl{background:rgba(47,111,224,.12);color:#1f56b8;} .g-ok .rqx-pl{background:rgba(34,163,90,.13);color:#1e7a3c;}
 .rqx-gh{display:flex;align-items:baseline;gap:8px;margin:16px 4px 6px;font-size:13.5px;} .rqx-gh b{font-weight:800;} .rqx-gh span{font-size:12px;font-weight:700;color:var(--ink-soft);} .rqx-gh small{font-size:12px;color:var(--ink-soft);}
-.rqx-gh.g-rev b{color:#5b3fb0;} .rqx-gh.g-comp b{color:#b42318;} .rqx-gh.g-desp b{color:#0b6f63;} .rqx-gh.g-cam b{color:#1f56b8;} .rqx-gh.g-ok b{color:#1e7a3c;}
+.rqx-gh.g-rev b{color:#5b3fb0;} .rqx-gh.g-comp b{color:#b42318;} .rqx-gh.g-desp b{color:#9a5b00;} .rqx-gh.g-cam b{color:#1f56b8;} .rqx-gh.g-ok b{color:#1e7a3c;}
 html[data-theme="dark"] .g-rev .rqx-pl, html[data-theme="dark"] .rqx-gh.g-rev b{color:#a596ec;} html[data-theme="dark"] .g-comp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-comp b{color:#f08a82;}
-html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp b{color:#4fd5c0;} html[data-theme="dark"] .g-cam .rqx-pl, html[data-theme="dark"] .rqx-gh.g-cam b{color:#8aa9ea;} html[data-theme="dark"] .g-ok .rqx-pl, html[data-theme="dark"] .rqx-gh.g-ok b{color:#61cd8c;}
+html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp b{color:#e0b25a;} html[data-theme="dark"] .g-cam .rqx-pl, html[data-theme="dark"] .rqx-gh.g-cam b{color:#8aa9ea;} html[data-theme="dark"] .g-ok .rqx-pl, html[data-theme="dark"] .rqx-gh.g-ok b{color:#61cd8c;}
 @media (min-width:901px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 112px 70px 340px 116px 84px 16px !important;} }
 @media (max-width:900px){ .rqm.cub .rqx-pend{grid-column:1 / -1;grid-row:2;} .rqx-gh small{display:none;} }
 @media (min-width:901px) and (max-width:1300px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 64px 300px 104px 64px 16px !important;gap:12px;} .rqm.cub .rqx-ar, .rqm.cub .rqx-cab > span:nth-child(2){display:none;} }
@@ -5803,7 +5810,7 @@ html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp 
 </div><!-- /app-shell -->
 
 
-<script src="app.js?v=614" charset="utf-8"></script>
+<script src="app.js?v=615" charset="utf-8"></script>
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
