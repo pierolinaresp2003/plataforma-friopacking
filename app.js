@@ -16680,7 +16680,7 @@ const RQ_SVG_CAMION = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const RQ_SVG_CARRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.6l2.4 11.2h11.3l2-8H6.3"/></svg>';
 // OC abiertas de un código con lo que aún falta que llegue (v607): para avisar en el req de dónde sale lo que falta despachar.
 function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const m = new Map();
-    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
       const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
       const k = String(x.idProducto).trim(), l = m.get(k) || m.set(k, []).get(k), o = l.find(function(y){ return y.oc === x.codOrden; });
       if(o) o.q += f; else l.push({ oc:x.codOrden, q:f, f:x.fCompromiso || null }); }); return m; });
@@ -20008,9 +20008,13 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   const L = l.slice().sort(function(a, b){ return ((b.fPedido || 0) - (a.fPedido || 0)) || String(b.codPedido || '').localeCompare(String(a.codPedido || '')); });
   const todos = L.length && L.every(function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; });
   // OC abiertas de cada código (v566, Piero: "en tránsito… al hacer click salga el detalle de la OC"): la más reciente primero.
-  const ocT = appMemo('ctbOcTr' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const M = new Map();
-    polarLineasOC().forEach(function(x){ if(!x.idProducto || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return; const k = String(x.idProducto).trim(), l = M.get(k) || [];
-      if(!l.some(function(y){ return y.oc === x.codOrden; })) l.push({ oc:x.codOrden, f:x.fOrden }); M.set(k, l); });
+  // En tránsito = OC abiertas SIN requerimiento (stock), no finalizadas y con algo por llegar (v610, 30.11.2026, Piero: "traía OC finalizadas…
+  // los que ya tienen un requerimiento no se consideran en tránsito").
+  const ocT = appMemo('ctbOcTr2' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length + '|' + Object.keys(OC_FIN || {}).length, function(){ const M = new Map();
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || x.codRequerimiento || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
+      const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
+      const k = String(x.idProducto).trim(), l = M.get(k) || [], o = l.find(function(y){ return y.oc === x.codOrden; });
+      if(o) o.q += f; else l.push({ oc:x.codOrden, f:x.fOrden, q:f }); M.set(k, l); });
     M.forEach(function(l){ l.sort(function(a, b){ return (b.f || 0) - (a.f || 0); }); }); return M; });
   // Orden de columnas de Piero (v587-588, 27.11.2026): Pedido, Fecha pedido, ID proyecto, Cliente, Responsable, Código, Descripción, Cantidad, Unidad,
   // Requerimiento, Fecha requerimiento, En tránsito. Con una persona elegida no van "Resp. pedido" ni "Estado" (Piero: "cuando se filtra por persona eso no va").
@@ -20031,8 +20035,8 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
       <td class="nw">${r.req ? e(r.req) : 'Directo'}</td><td class="nw">${fch(r.fReq)}</td>
       <td class="c">${(function(){ const os = ocT.get(String(r.idProducto || '').trim()) || [], c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
-        if(os.length) return `<button type="button" class="ctb-si" data-oc="${e(os[0].oc)}" title="${e('En tránsito: OC ' + os.map(function(o){ return c0(o.oc); }).join(', ') + (tr > 0 ? ' · ' + appN(tr, 2) + ' ' + (r.unidad || '') + ' en tránsito' : '') + ' · toca para ver la OC')}">Sí${os.length > 1 ? ' · ' + os.length : ''}</button>`;
-        return tr > 0 ? `<i class="ctb-si" title="${appN(tr, 2)} ${e(r.unidad || '')} en tránsito">Sí</i>` : '—'; })()}</td>
+        if(os.length) return `<button type="button" class="ctb-si" data-oc="${e(os[0].oc)}" title="${e('En tránsito (sin requerimiento): ' + os.map(function(o){ return 'OC ' + c0(o.oc) + ' · ' + appN(o.q, 2) + ' ' + (r.unidad || ''); }).join(', ') + ' · toca para ver la OC')}">Sí${os.length > 1 ? ' · ' + os.length : ''}</button>`;
+        return '—'; })()}</td>
       ${todosP ? `<td><i class="ctb-est">${e(est)}</i></td>` : ''}
       <td class="cz">${cotIcono(r)}${cots.length ? `<small>${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</td></tr>`; };
   return `<div class="skt cot ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
@@ -20493,7 +20497,7 @@ function ncLado(I, D, lista){ const e = escapeHtml, d = APP_NC.d, est = APP_NC.e
     : `<button type="button" class="ncm-ab${est === 'ab' ? ' on' : ''}" data-ncest="ab" title="Ver todas las OC abiertas">${pmDona(pct, 58, 11)}<div><b>${appN(nV + nL + nA)}</b><small>OC abiertas${APP_NC.per ? ' de ' + e(String(PD_PERSONAS[APP_NC.per] || APP_NC.per).split(' ')[0]) : ''}</small><em>${pct}% en plazo</em></div></button>`;
   const pl = dis.length ? `<span class="imx-plw">${k('', dis.length, 'Distritos', 'data-ncpl="1" title="Ver la lista de distritos"', '#0b6e63', ncSvg(NC_ICO.pin), false)}
       <div class="imx-pl">${dis.map(function(g){ return `<button type="button" class="imx-or${g.k === d ? ' on' : ''}" data-ncd="${e(g.k)}"><i class="ncm-or" style="background:${NC_EST[ncPeor(g.c)][1]}"></i><span>${e(g.u.n)}<small>${e(g.u.sub)}</small></span>${ncBarra(g.c)}<b>${appN(g.l.length)}</b></button>`; }).join('')}</div></span>` : '';
-  const chips = `<aside class="ncm-est">${sum}${ch('venc', nV, 'Vencidas')}${ch('luego', nL, 'Más adelante')}${nA || est === 'ag' ? ch('ag', nA, 'Por agencia') : ''}${ch('ent', nE, 'Entregadas')}`
+  const chips = '', chips0 = `<aside class="ncm-est">${sum}${ch('venc', nV, 'Vencidas')}${ch('luego', nL, 'Más adelante')}${nA || est === 'ag' ? ch('ag', nA, 'Por agencia') : ''}${ch('ent', nE, 'Entregadas')}`
     + `${pl || sd ? '<i class="ncm-sep"></i>' : ''}${pl}${sd ? k('', sd.l.length, 'Sin distrito', `data-ncd="sd" title="Proveedores sin distrito en DB Proveedores"`, '#98a2b3', '<b class="ncm-qm">?</b>', d === 'sd') : ''}`
     + `${!PROVEEDOR_UBI ? '<p class="ncm-aviso">Sube DB Proveedores en Cargar archivos para ubicar a cada proveedor en su distrito.</p>' : ''}</aside>`;
   if(APP_NC.foco){ const fx = I.find(function(y){ return y.oc === APP_NC.foco; }); if(fx) return chips + ncFicha(fx, D); APP_NC.foco = ''; }
@@ -21196,11 +21200,12 @@ function copMailAbrir(info, x){ x = x || {}; const e = escapeHtml, tipo = x.tipo
   APP_COP.m = { info:info, tipo:tipo, mod:mod, agencia:'', dest:[{ n:sup.n, dni:sup.dni }, {}, {}], opdId:x.opdId || '', enviado:false };
   const to = x.to || (pv && pv.to) || '', sups = copSupLista();
   const f = rsvModal(`<header><div><small>${tipo === 'opd' ? 'Orden de Pago (OPD)' : x.urgente ? 'OC urgente' : 'Orden de Compra'} · correo al proveedor</small><h3>${e(info.oc)} · ${e(appImpNombre(info.prov) || '—')}</h3>
-      <p>${tipo === 'oc' ? 'Elige la modalidad y revisa el correo (puedes editarlo aquí mismo). «Abrir correo» baja el correo listo (.eml) con tu firma y, en Lurín, la CARTILLA SSOMA adjunta: ábrelo, adjunta el PDF de la OC y envíalo.' : 'Elige la modalidad, revisa el correo (puedes editarlo aquí mismo) y ábrelo en Outlook: se copia con formato, pega con Ctrl+V y adjunta ' + copAdjTxt(tipo, mod) + '.'}</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+      <p>${tipo === 'oc' ? 'Elige la modalidad y revisa el correo (puedes editarlo aquí mismo). «Abrir correo» baja el correo listo (.eml) con tu firma, el PDF de la OC (si está subido) y, en Lurín, la CARTILLA SSOMA: ábrelo y envíalo.' : 'Elige la modalidad, revisa el correo (puedes editarlo aquí mismo) y ábrelo en Outlook: se copia con formato, pega con Ctrl+V y adjunta ' + copAdjTxt(tipo, mod) + '.'}</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
     <div class="cop-mods">${Object.keys(COP_MOD).map(function(k){ return `<button type="button" data-copmod="${k}" class="${k === mod ? 'on' : ''}">${COP_MOD[k][0]} ${COP_MOD[k][1]}</button>`; }).join('')}</div>
     <div class="cop-ag" id="copAg"${mod === 'agencia' ? '' : ' hidden'}><label class="rsv-lbl">Agencia<input id="copAgN" list="copAgL" placeholder="Shalom, Olva, CIVA… o escribe otra" autocomplete="off"></label><datalist id="copAgL">${COP_AGENCIAS.map(function(a){ return `<option value="${e(a)}">`; }).join('')}</datalist>
       <div class="cop-dest">${[0, 1, 2].map(function(i){ const d = APP_COP.m.dest[i]; return `<label class="rsv-lbl">Destinatario ${i + 1}<input data-copdn="${i}" list="copSupL" value="${e(d.n || '')}" placeholder="Nombre" autocomplete="off"></label><label class="rsv-lbl">DNI<input data-copdd="${i}" value="${e(d.dni || '')}" inputmode="numeric" placeholder="DNI"></label>`; }).join('')}</div>
       <datalist id="copSupL">${sups.map(function(n){ return `<option value="${e(n)}">`; }).join('')}</datalist></div>
+    ${tipo === 'oc' ? `<div class="cop-ssoma cop-ocpdf" id="copOcBox"><span id="copOcT">📄 PDF de la OC: revisando…</span><span class="cop-ssb"><label class="rsv-b"><span id="copOcB">Subir PDF</span><input type="file" accept="application/pdf" id="copOcF" multiple hidden></label></span></div>` : ''}
     <div class="cop-ssoma" id="copSsoma"${mod === 'lurin' && tipo === 'oc' ? '' : ' hidden'}><span id="copSsomaT">📎 Cartilla SSOMA: revisando…</span><span class="cop-ssb"><button type="button" class="rsv-b" data-copssoma="1" id="copSsomaD" hidden>Bajar</button><label class="rsv-b"><span id="copSsomaB">Subir cartilla</span><input type="file" accept="application/pdf" id="copSsomaF" hidden></label></span></div>
     ${tipo === 'oc' ? `<div class="cop-ssoma"><span id="copFirmaT">✍ Tu firma: revisando…</span><span class="cop-ssb"><select id="copFirmaP" class="ini-select" title="De quién es la firma">${(function(){ const yo = copUsr(), L = COP_FIRMA_P.indexOf(yo) === -1 && yo ? [yo].concat(COP_FIRMA_P) : COP_FIRMA_P; return L.map(function(k){ return `<option value="${e(k)}"${k === yo ? ' selected' : ''}>${e(String(PD_PERSONAS[k] || k).split(' ').slice(0, 2).join(' '))}${k === yo ? ' (tú)' : ''}</option>`; }).join(''); })()}</select><label class="rsv-b"><span id="copFirmaB">Subir firma</span><input type="file" accept="image/png,image/jpeg" id="copFirmaF" hidden></label></span></div>` : ''}
     <div class="cop-rec" id="copRec"${mod === 'recojo' ? '' : ' hidden'}>${/^000\d-/.test(info.oc) ? `<button type="button" class="rsv-b" data-ocrec="${e(info.oc)}">🚚 Llenar ficha de recojo para Almacén</button>` : ''}</div>
@@ -21210,7 +21215,9 @@ function copMailAbrir(info, x){ x = x || {}; const e = escapeHtml, tipo = x.tipo
     <div class="cop-prev" id="copPrev" contenteditable="true">${copCuerpo(info, APP_COP.m)}</div>
     <p class="rsv-nota" id="copAdj">Adjunta en Outlook ${copAdjTxt(tipo, mod)}.</p>
     <footer id="copPie">${tipo === 'oc' && /^000\d-\d{7}$/.test(info.oc) ? `<button type="button" class="rsv-b" data-copmarca="${e(info.oc)}">${APP_CORREO.m[info.oc] ? 'Quitar ✓ enviado' : '✓ Ya se envió'}</button>` : ''}<button type="button" class="rsv-b" data-copcopiar="1">📋 Copiar</button>${tipo === 'oc' ? '<button type="button" class="rsv-b ok" data-copeml="1" title="Baja el correo listo (.eml) con tu firma y, en Lurín, la cartilla SSOMA adjunta: ábrelo y sale en Outlook">✉ Abrir correo</button>' : '<button type="button" class="rsv-b ok" data-copenviar="1">✉ Abrir correo</button>'}</footer>`);
-  if(f) f.classList.add('cop-modal'); if(tipo === 'oc'){ copSsomaPintar(); copFirmaPintar(); } }
+  if(f) f.classList.add('cop-modal'); if(tipo === 'oc'){ copSsomaPintar(); copFirmaPintar(); copOcPintar();
+    const bx = document.getElementById('copOcBox'); if(bx){ bx.addEventListener('dragover', function(ev){ ev.preventDefault(); bx.classList.add('drag'); }); bx.addEventListener('dragleave', function(){ bx.classList.remove('drag'); });
+      bx.addEventListener('drop', function(ev){ ev.preventDefault(); bx.classList.remove('drag'); copOcSubir(ev.dataTransfer && ev.dataTransfer.files); }); } } }
 function copMailRehacer(){ const m = APP_COP.m; if(!m) return; const p = document.getElementById('copPrev'); if(p) p.innerHTML = copCuerpo(m.info, m);
   const cc = document.getElementById('copCcI'); if(cc) cc.value = copCc(m.info, m.mod, m.tipo); const a = document.getElementById('copAdj'); if(a) a.textContent = 'Adjunta en Outlook ' + copAdjTxt(m.tipo, m.mod) + '.';
   document.querySelectorAll('[data-copmod]').forEach(function(b){ b.classList.toggle('on', b.dataset.copmod === m.mod); });
@@ -21256,6 +21263,23 @@ function copEmlBajar(to, cc, asunto, html, adj, firma, nombre){ const bm = '----
   adj.forEach(function(a){ s += '--' + bm + '\r\nContent-Type: application/pdf; name="' + a.n + '"\r\nContent-Disposition: attachment; filename="' + a.n + '"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + copB64L(copB64(a.b)); });
   s += '--' + bm + '--\r\n';
   const url = URL.createObjectURL(new Blob([s], { type:'message/rfc822' })), a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); }
+// PDF de la OC (v610, 30.11.2026, Piero: "guardar las OC en PDF en una carpeta compartida y que se adjunte en automático en el .eml"): se guardan en
+// Supabase (compras/oc/0001-00XXXXX.pdf), una vez, y todos los correos de esa OC lo llevan adjunto. Se pueden subir varios a la vez: el N° sale del nombre
+// del archivo de Nisira ("OCO 0001 0012629.PDF"). Una carpeta de OneDrive no la puede leer la app sin que TI la registre en Microsoft.
+function copOcDeNombre(n){ const m = String(n || '').match(/(000\d)\D{0,3}0*(\d{3,7})(?!\d)/); return m ? m[1] + '-' + m[2].padStart(7, '0') : ''; }
+async function copOcPdf(oc){ APP_COP.ocpdf = APP_COP.ocpdf || {}; if(oc in APP_COP.ocpdf) return APP_COP.ocpdf[oc];
+  try{ const r = await sbFetch('/storage/v1/object/compras/oc/' + encodeURIComponent(oc) + '.pdf'); APP_COP.ocpdf[oc] = r.ok ? await r.arrayBuffer() : null; }catch(err){ APP_COP.ocpdf[oc] = null; } return APP_COP.ocpdf[oc]; }
+async function copOcPintar(){ const m = APP_COP.m, t = document.getElementById('copOcT'), b = document.getElementById('copOcB'); if(!t || !m) return; const x = await copOcPdf(m.info.oc);
+  t.textContent = x ? '📄 El PDF de la OC va adjunto en el correo.' : '📄 Sube el PDF de la OC (o arrástralo aquí): queda guardado y va adjunto solo.'; if(b) b.textContent = x ? 'Cambiar' : 'Subir PDF'; }
+async function copOcSubir(files){ const m = APP_COP.m, L = [...(files || [])].filter(function(f){ return /pdf$/i.test(f.type || f.name); }); if(!L.length) return appToast('Tiene que ser el PDF de la OC.');
+  let ok = 0, sin = 0; APP_COP.ocpdf = APP_COP.ocpdf || {};
+  for(const f of L){ const oc = copOcDeNombre(f.name) || (L.length === 1 && m ? m.info.oc : ''); if(!oc){ sin++; continue; }
+    try{ const r = await sbFetch('/storage/v1/object/compras/oc/' + encodeURIComponent(oc) + '.pdf', { method:'POST', headers:{ 'Content-Type':'application/pdf', 'x-upsert':'true' }, body:f });
+      if(!r.ok){ const j = await r.json().catch(function(){ return {}; }); throw new Error(j.message || j.error || ('error ' + r.status)); } APP_COP.ocpdf[oc] = await f.arrayBuffer(); ok++; }
+    catch(err){ appToast('No se pudo subir ' + f.name + ': ' + (err.message || err)); } }
+  if(ok) appToast('✅ ' + (ok === 1 ? 'PDF de la OC guardado' : ok + ' PDF de OC guardados') + (sin ? ' · ' + sin + ' sin N° de OC en el nombre' : '') + '.'); else if(sin) appToast('No encontré el N° de OC en el nombre del archivo.');
+  copOcPintar(); }
+document.addEventListener('change', function(ev){ const i = ev.target; if(!i || i.id !== 'copOcF' || !i.files || !i.files.length) return; copOcSubir(i.files).then(function(){ i.value = ''; }); });
 function copPdfBajar(buf, nombre){ const url = URL.createObjectURL(new Blob([buf], { type:'application/pdf' })), a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); }
 document.addEventListener('change', async function(ev){ const i = ev.target; if(!i || i.id !== 'copSsomaF' || !i.files || !i.files[0]) return; const f = i.files[0];
   if(!/pdf$/i.test(f.type || f.name)) return appToast('La cartilla tiene que ser un PDF.');
@@ -21280,9 +21304,10 @@ async function copMailEnviar(eml){ const m = APP_COP.m; if(!m) return; const to 
   // Se abre directo en Outlook aunque el proveedor no tenga correo (v599, Piero: "que me deje enviar aun así no haya correo… debería abrir el correo directamente").
   const falta = copMailFalta(m); if(falta) return appToast(falta);
   let ss = false;
-  if(eml){ const sb = m.tipo === 'oc' && m.mod === 'lurin' ? APP_COP.ssoma || await copSsoma() : null, fi = await copFirma();
-    copEmlBajar(to, cc, as, html, sb ? [{ n:'CARTILLA_SSOMA_FRIOPACKING.pdf', b:sb }] : [], fi, ('OC ' + String(m.info.oc).replace(/^000\d-0*/, '') + ' ' + (appImpNombre(m.info.prov) || '')).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + '.eml');
-    const pie = document.getElementById('copPie'); if(pie) pie.innerHTML = `<span class="cop-ok">📨 Se bajó el correo (.eml)${sb ? ' con la CARTILLA SSOMA' : ''}${fi ? ' y tu firma' : ''}. Si Chrome lo bloquea, en Descargas elige «Conservar». Ábrelo, adjunta el PDF de la OC y envíalo. <b>¿Ya lo enviaste?</b></span><button type="button" class="rsv-b" data-rsvx="1">Todavía no</button><button type="button" class="rsv-b ok" data-copconf="1">✓ Sí, ya lo envié</button>`; return; }
+  if(eml){ const sb = m.tipo === 'oc' && m.mod === 'lurin' ? APP_COP.ssoma || await copSsoma() : null, fi = await copFirma(), op = m.tipo === 'oc' ? await copOcPdf(m.info.oc) : null;
+    const adj = (op ? [{ n:'OC ' + String(m.info.oc).replace('-', ' ') + '.pdf', b:op }] : []).concat(sb ? [{ n:'CARTILLA_SSOMA_FRIOPACKING.pdf', b:sb }] : []);
+    copEmlBajar(to, cc, as, html, adj, fi, ('OC ' + String(m.info.oc).replace(/^000\d-0*/, '') + ' ' + (appImpNombre(m.info.prov) || '')).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + '.eml');
+    const pie = document.getElementById('copPie'); if(pie) pie.innerHTML = `<span class="cop-ok">📨 Se bajó el correo (.eml)${op || sb ? ' con ' + [op ? 'el PDF de la OC' : '', sb ? 'la CARTILLA SSOMA' : ''].filter(Boolean).join(' y ') : ''}${fi ? ', y tu firma' : ''}. Si Chrome lo bloquea, en Descargas elige «Conservar». Ábrelo${op ? '' : ', adjunta el PDF de la OC'} y envíalo. <b>¿Ya lo enviaste?</b></span><button type="button" class="rsv-b" data-rsvx="1">Todavía no</button><button type="button" class="rsv-b ok" data-copconf="1">✓ Sí, ya lo envié</button>`; return; }
   if(m.tipo === 'oc' && m.mod === 'lurin'){ const sb = APP_COP.ssoma || await copSsoma(); if(sb){ copPdfBajar(sb, 'CARTILLA_SSOMA_FRIOPACKING.pdf'); ss = true; } }
   await copAbrirCorreo(to, cc, as, html);
   const pie = document.getElementById('copPie'); if(pie) pie.innerHTML = `<span class="cop-ok">✉ Correo abierto en Outlook: pega con Ctrl+V${ss ? ', arrastra la CARTILLA SSOMA que se bajó' : ''} y envíalo. <b>¿Ya lo enviaste?</b></span><button type="button" class="rsv-b" data-rsvx="1">Todavía no</button><button type="button" class="rsv-b ok" data-copconf="1">✓ Sí, ya lo envié</button>`; }
@@ -21532,7 +21557,7 @@ document.addEventListener('click', function(ev){ if(!(ev.target.closest && ev.ta
 // (Envío por agencia → «Por agencia»; Recojo por Friopacking → ficha de recojo y «Por recoger»), y se ven o editan tocando el estado.
 function copAcc(oc, s){ const e = escapeHtml, fin = ['ent', 'cer', 'anu'].indexOf(s) !== -1, sinMail = fin, c = APP_CORREO.m[oc];   // en camino también lleva ✉ y 💰 (v596, Piero: "las en camino deben tener la opción de enviar por correo… y la solicitud de pago")
   const ic = function(p){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; };
-  return (sinMail ? '' : `<button type="button" class="oc2-ag${c ? ' cop-env' : ''}" data-copmail="${e(oc)}" title="${c ? 'Correo enviado' + (c.f ? ' el ' + e(c.f) : '') + (c.u ? ' · ' + e(c.u) : '') + ' · toca para volver a abrirlo' : 'Correo de la OC al proveedor'}" aria-label="Correo al proveedor">${ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</button>`
+  return (sinMail ? '' : `<button type="button" class="oc2-ag${c ? ' cop-env' : ''}" data-copmail="${e(oc)}" title="${c ? 'Correo enviado' + (c.f ? ' el ' + e(c.f) : '') + (c.u ? ' · ' + e(String(c.u).replace(/^Outlook · /, '')) : '') + ' · toca para volver a abrirlo' : 'Correo de la OC al proveedor'}" aria-label="Correo al proveedor">${ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</button>`
     + `<button type="button" class="oc2-ag" data-coppago="${e(oc)}" title="Solicitud de pago a Tesorería" aria-label="Solicitud de pago">${ic('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>')}</button>`)
 ; }
 function copEnFiltro(x, k){ const s = copEstDe(x)[0]; return k === 'ab' ? x.st === 'venc' || x.st === 'luego' || x.st === 'ag' : k === 'sa' ? s === 'sa' : k === 'venc' ? x.st === 'venc' && s !== 'sa' : k === 'cam' ? x.st === 'luego' && s !== 'sa' : k === 'ag' ? x.st === 'ag' || x.st === 'agr' : k === 'ent' ? x.st === 'ent' : true; }
