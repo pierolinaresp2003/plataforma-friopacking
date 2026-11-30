@@ -3620,11 +3620,13 @@ html[data-theme="dark"] .con-fondo::before{opacity:.85;filter:saturate(1.1) brig
 .ocx-obs{margin:0 16px 12px;background:var(--surface-2);border-radius:10px;padding:7px 11px;font-size:12.5px;color:var(--ink);} .ocx-obs small{display:block;font-size:10.5px;font-weight:700;color:var(--ink-soft);}
 .rqx-hs{display:flex;flex-wrap:wrap;gap:8px;} .rqx-hs > .rqx-h{flex:1 1 170px;}
 /* Fichas del detalle alineadas con las columnas de la fila (v611): historia bajo Producto, salida bajo Área→Responsable, lo que viene bajo Stock; sin huecos. */
-.rqx-det > .rqx-hs.al{grid-column:1 / -1;} .rqx-hs.al > div{display:flex;flex-wrap:wrap;gap:8px;min-width:0;} .rqx-hs.al .rqx-h{flex:1 1 170px;}
-@media (min-width:901px){ .rqx-hs.al{display:grid;grid-template-columns:minmax(0,1fr) 128px 76px 176px 116px 272px 16px;gap:8px 14px;align-items:stretch;}
-  .rqx-hs.al > .rqx-g1{grid-column:1;} .rqx-hs.al > .rqx-g2{grid-column:2 / 6;} .rqx-hs.al > .rqx-g3{grid-column:6 / -1;}
-  .rqx-hs.al.a-h > .rqx-g1{grid-column:1 / -1;} .rqx-hs.al.a-s > .rqx-g2{grid-column:2 / -1;} .rqx-hs.al.a-c > .rqx-g1{grid-column:1 / 6;}
-  .rqx-hs.al > div > .rqx-h{align-self:stretch;} .ocx-lst .rqx-hs.al{display:flex;flex-wrap:wrap;} }   /* a todo el ancho (16.11.2026, Piero) */
+.rqx-hs.al > div{display:flex;flex-wrap:wrap;gap:8px;min-width:0;} .rqx-hs.al .rqx-h{flex:1 1 170px;}
+/* Con más fichas al lado (cobertura, partes, reservas) queda como antes: la historia a la izquierda y lo demás en horizontal (v612). */
+.rqx-hs.al:not(:only-child){flex-direction:column;flex-wrap:nowrap;}
+@media (min-width:901px){ .rqx-hs.al:only-child{display:grid;grid-template-columns:minmax(0,1fr) 128px 76px 176px 116px 272px 16px;gap:8px 14px;align-items:stretch;}
+  .rqx-hs.al:only-child > .rqx-g1{grid-column:1;} .rqx-hs.al:only-child > .rqx-g2{grid-column:2 / 6;} .rqx-hs.al:only-child > .rqx-g3{grid-column:6 / -1;}
+  .rqx-hs.al.a-h:only-child > .rqx-g1{grid-column:1 / -1;} .rqx-hs.al.a-s:only-child > .rqx-g2{grid-column:2 / -1;} .rqx-hs.al.a-c:only-child > .rqx-g1{grid-column:1 / 6;}
+  .ocx-lst .rqx-hs.al{display:flex;flex-wrap:wrap;} }   /* a todo el ancho (16.11.2026, Piero) */
 .rqx-h{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;background:var(--surface-2);border-radius:12px;padding:9px 12px;min-width:0;} .rqx-h i{font-style:normal;font-size:17px;} .rqx-h span{min-width:0;flex:1;}
 .rqx-h small{display:block;font-size:11px;font-weight:700;color:var(--ink-soft);} .rqx-h b{display:block;font-size:13.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .rqx-h em{display:block;font-style:normal;font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .rqx-h em b{display:inline;font-size:11.5px;font-weight:800;white-space:normal;} .rqx-h em:has(br){white-space:normal;overflow:visible;line-height:1.45;}
 .rqx-h.clic{cursor:pointer;background:#e9f0ff;transition:transform .15s,box-shadow .2s;} .rqx-h.clic:hover{box-shadow:0 8px 20px -14px rgba(31,79,209,.6);transform:translateY(-1px);} .rqx-h.clic small{color:#1f4fd1;} .rqx-h svg{width:15px;height:15px;color:#1f4fd1;flex:none;}
@@ -5782,7 +5784,7 @@ html[data-theme="dark"] .ctb td.cz,html[data-theme="dark"] .ctb tr.skt-f:nth-chi
 </div><!-- /app-shell -->
 
 
-<script src="app.js?v=612" charset="utf-8"></script>
+<script src="app.js?v=613" charset="utf-8"></script>
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
