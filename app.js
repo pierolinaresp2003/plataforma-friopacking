@@ -11450,9 +11450,11 @@ function rqPasosHtml(r){
 }
 
 // Grupos de los pendientes de un req (v614, ver rqCubDe): aquí arriba para que existan antes de pintar.
-const RQ_CUB = [['rev', 'En revisión', 'en revisión', 'Logística define: reservar stock o pasar a Compras'], ['comp', 'Por comprar', 'por comprar', 'Sin stock ni OC que lo cubra'],
-  ['desp', 'Para despachar', 'para despachar', 'Hay stock en almacén para enviar a obra'], ['cam', 'En camino', 'en camino', 'Llega con una OC o ya salió hacia la obra'], ['ok', 'En obra', 'en obra', '']];
-const RQ_CUB_ORD = { rev:0, comp:1, desp:2, cam:3, ok:4 }, RQ_CUB_K = { rev:'rev', comp:'mal', desp:'oc', cam:'cam' };
+// v616 (Piero: "¿por qué sale 3 a comprar y está como en revisión?"): lo que está en revisión va al grupo de lo que hay que hacer con él
+// (pasar a Compras, despachar del stock o esperar lo que viene); "En revisión" queda solo para lo que no tiene dato de stock.
+const RQ_CUB = [['comp', 'Por comprar', 'por comprar', 'Pasar a Compras o ya en Compras sin OC: no hay stock ni OC que lo cubra'], ['desp', 'Para despachar', 'para despachar', 'Hay stock en almacén para enviar a obra'],
+  ['cam', 'En camino', 'en camino', 'Llega con una OC o ya salió hacia la obra'], ['rev', 'En revisión', 'en revisión', 'Sin dato de stock: revisar'], ['ok', 'En obra', 'en obra', '']];
+const RQ_CUB_ORD = { comp:0, desp:1, cam:2, rev:3, ok:4 }, RQ_CUB_K = { rev:'rev', comp:'mal', desp:'oc', cam:'cam' };
 function rqVistaTarjetas(cont, filas){
   const todo = filas.slice().sort(function(a,b){ return (b.fReq||0) - (a.fReq||0); });
   // Primero lo que falta; lo que ya llegó a obra queda plegado abajo (29.09.2026, Piero). Desde el
@@ -11497,7 +11499,7 @@ function rqVistaTarjetas(cont, filas){
       <div class="rqx-der"><div class="rqx-exp">${(function(){ const nP = rqAnalista() ? activos.filter(rsvPendiente).length : 0, nR = nP ? activos.filter(rsvEnHoja).length : 0; return nP ? `<button type="button" class="rqm-ico pmx-ico rsv" data-rsvreq="${escapeHtml(r0.codRequerimiento)}" title="Reservar stock: ${nR} ítem${nR === 1 ? '' : 's'} con stock en Lurín, Trujillo o Ica (también se puede reservar lo que falta regularizar)" aria-label="Reservar stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>${nR ? `<b>${nR}</b>` : ''}</button>` : ''; })()}${(function(){ const nC = activos.filter(rqPasaCompras).length; return nC ? `<button type="button" class="rqm-ico pmx-ico comp" data-rqcomp="1" title="Ver solo lo que debe pasar a Compras (sin stock libre en Lurín)" aria-label="Para Compras">${RQ_SVG_CARRO}<b>${nC}</b></button>` : ''; })()}${pasoN.arch ? `<button type="button" class="rqm-ico arch" data-rqarch="1" title="Ver los ${pasoN.arch} ítems archivados (no cuentan en el total)" aria-label="Archivados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg><b>${pasoN.arch}</b></button>` : ''}
         <button type="button" class="rqm-ico pdf" data-reqpdf="${escapeHtml(r0.codRequerimiento)}" title="Exportar a PDF" aria-label="Exportar a PDF"><svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff"/><path d="M14 2v5h5" fill="#dbe4f3"/><rect x="3" y="12" width="14" height="7" rx="1.5" fill="#e04b4b"/><text x="10" y="17.6" font-size="5.6" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">PDF</text></svg></button>
         <button type="button" class="rqm-ico xls" data-reqxls="${escapeHtml(r0.codRequerimiento)}" title="Exportar a Excel" aria-label="Exportar a Excel"><svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff"/><path d="M14 2v5h5" fill="#dbe4f3"/><rect x="3" y="12" width="14" height="7" rx="1.5" fill="#1f8a4c"/><text x="10" y="17.6" font-size="5.6" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">XLS</text></svg></button></div>
-      <div class="pmx-ks rqx-k4">${RQ_CUB.slice(0, 4).map(function(c){ const n = cubN[c[0]]; return `<button type="button" class="pmx-k ${n ? RQ_CUB_K[c[0]] : ''}" data-rqcub="${c[0]}" title="Ver solo lo ${c[2]}"><b>${appN(n)}</b><small>${c[2]}</small></button>`; }).join('')}</div></div>
+      <div class="pmx-ks rqx-k4">${[['', 'Pendientes', 'pendientes']].concat(RQ_CUB.slice(0, 3)).map(function(c){ const n = c[0] ? cubN[c[0]] : ver.length; return `<button type="button" class="pmx-k ${n ? RQ_CUB_K[c[0]] || '' : ''}" data-rqcub="${c[0]}" title="${c[0] ? 'Ver solo lo ' + c[2] : 'Ver todo lo pendiente'}"><b>${appN(n)}</b><small>${c[2]}</small></button>`; }).join('')}</div></div>
     </div>` : (soloFalta && pryUnico ? `<div class="rqm-cab">
       <div class="rqm-cab-top"><span class="rqm-num">${escapeHtml(r0.idProyecto || '')}</span><span class="rqm-fecha">${reqs.length} req.</span></div>
       <div class="rqm-pry">${pryCelda(r0.proyecto, r0.idProyecto)}</div>${faltaTxt}
@@ -16694,18 +16696,17 @@ function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + 
   return M.get(String(id || '').trim()) || []; }
 // ---- Pendientes en 4 estados (v614, 30.11.2026, Piero: "que a simple vista se sepa lo que está pendiente, lo que debería pasar a Compras,
 // lo que se tiene en stock para despachar y lo que está en camino… se ve confuso porque hay varias variantes").
-// Lo que falta de cada ítem se reparte en: para despachar (stock) · en camino (OC) · por comprar (ni stock ni OC). El grupo es quién actúa ahora:
-// en revisión (logística define) · por comprar · para despachar · en camino. Si hay dos cosas a la vez manda la que pide acción: comprar > despachar > en camino.
+// Lo que falta de cada ítem se reparte en: para despachar (stock) · en camino (OC) · por comprar (ni stock ni OC). El grupo es lo que hay que hacer:
+// por comprar · para despachar · en camino (lo que sigue en revisión va al grupo de su resultado, con la barra rayada). Si hay dos cosas a la vez manda la que pide acción: comprar > despachar > en camino.
 function rqCubDe(r){ const k = supPaso(r), q = +r.cantidad || 0, sal = Math.min(q, Math.max(0, +r.cantSalida || 0)), r2 = function(v){ return Math.round(v * 100) / 100; };
   const o = { k:k, q:q, ok:sal, desp:0, cam:0, comp:0, g:'ok', sd:null, oc:[], nd:0, aObra:false }, f = r2(q - sal);
   if(k === 'obra' || k === 'arch'){ o.ok = q; return o; }
   if(f <= 0.001){ o.g = 'cam'; o.aObra = true; return o; }   // salió todo y aún no llega a obra
-  if(k === 'rev'){ const D = rqSkDe(r, 'rev'), x = D.fx; o.g = 'rev';
+  if(k === 'rev'){ const D = rqSkDe(r, 'rev'), x = D.fx; o.rv = true;   // aún en revisión: logística reserva el stock o lo pasa a Compras
     if(x && x.falta > 0){ o.desp = r2(Math.min(f, x.asig || 0)); o.cam = r2(Math.min(f - o.desp, x.camQ || 0)); o.comp = r2(Math.max(0, f - o.desp - o.cam));
       if(!o.desp && D.sd && o.comp > 0){ o.sd = D.sd; o.desp = r2(Math.min(o.comp, D.sd.q)); o.comp = r2(o.comp - o.desp); } }
-    else o.nd = f;
-    return o; }
-  if(k === 'com') o.comp = f;
+    else { o.nd = f; o.g = 'rev'; return o; } }
+  else if(k === 'com') o.comp = f;
   else if(k === 'oc'){ const rc = Math.min(q, Math.max(0, +r.cantRecep || 0)); o.desp = r2(Math.max(0, rc - sal)); o.cam = r2(f - o.desp); }
   else if(k === 'alm') o.desp = f;
   else { o.oc = rqOcPend(r.idProducto); const oq = o.oc.reduce(function(s, x){ return s + x.q; }, 0); o.cam = r2(Math.min(f, oq)); o.comp = r2(f - o.cam); }   // salió una parte
@@ -16713,22 +16714,25 @@ function rqCubDe(r){ const k = supPaso(r), q = +r.cantidad || 0, sal = Math.min(
 function rqCubGh(g, n){ const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[4]; return `<div class="rqx-gh g-${g}"><b>${c[1]}</b><span>${appN(n)} ítem${n === 1 ? '' : 's'}</span>${c[3] ? `<small>${c[3]}</small>` : ''}${RQ_CUB_LEY}</div>`; }
 // Mini leyenda de los colores de la barra, a la derecha del título del grupo (v615, Piero: "como icono para abrir y ver qué significan los colores")
 const RQ_CUB_LEY = '<details class="rqx-ley"><summary title="¿Qué significan los colores?" aria-label="Qué significan los colores"><i class="ok"></i><i class="desp"></i><i class="cam"></i><i class="comp"></i></summary>'
-  + '<div><span><i class="ok"></i>Salió / en obra</span><span><i class="desp"></i>Para despachar</span><span><i class="cam"></i>En camino</span><span><i class="comp"></i>Por comprar</span><span><i class="pre"></i>Rayado: en revisión, aún no se define</span></div></details>';
+  + '<div><span><i class="ok"></i>Salió / en obra</span><span><i class="desp"></i>Para despachar</span><span><i class="cam"></i>En camino</span><span><i class="comp"></i>Por comprar</span><span><i class="pre"></i>Rayado: aún en revisión (falta reservar o pasar a Compras)</span></div></details>';
 document.addEventListener('click', function(ev){ const d = ev.target.closest ? ev.target.closest('.rqx-ley') : null; document.querySelectorAll('.rqx-ley[open]').forEach(function(x){ if(x !== d) x.open = false; }); });
 // Celda "Pendiente": la acción con su cantidad, un dato corto y una barra con el reparto (en obra · despachar · en camino · comprar).
 function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, s = [];
   const oc = function(c){ return 'OC ' + String(c || '').replace(/^000\d-0*/, ''); }; let pl;
-  if(o.g === 'rev'){ pl = 'En revisión';
-    if(o.nd) s.push('sin dato de stock'); else { if(o.desp) s.push((o.sd ? 'stock en ' + o.sd.s : 'stock') + ' para ' + nn(o.desp)); if(o.cam) s.push(nn(o.cam) + ' en camino'); if(o.comp) s.push(nn(o.comp) + ' a comprar'); }
-    if(ST[2]) s.push(ST[2]); }
-  else if(o.g === 'comp'){ pl = 'Comprar ' + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.cam) s.push(nn(o.cam) + ' en camino'); } }
+  const rv = o.rv ? (r.resto ? ST[2] : 'en revisión ' + (ST[2] || '')) : '';   // en revisión: lo que falta hacer y desde cuándo
+  if(o.g === 'rev'){ pl = 'En revisión'; s.push('sin dato de stock'); if(ST[2]) s.push(ST[2]); }
+  else if(o.rv){ pl = o.g === 'comp' ? 'Pasar a Compras ' + nn(o.comp) : o.g === 'desp' ? 'Despachar ' + nn(o.desp) : 'En camino ' + nn(o.cam);
+    if(o.g !== 'desp' && o.desp) s.push((o.sd ? 'stock en ' + o.sd.s : 'stock') + ' para ' + nn(o.desp)); if(o.g === 'desp') s.push(o.sd ? 'stock en ' + o.sd.s : 'hay stock');
+    if(o.g !== 'cam' && o.cam) s.push(nn(o.cam) + ' en camino'); if(o.g === 'cam') s.push('OC sin req.');
+    if(o.g !== 'comp' && o.comp) s.push(nn(o.comp) + ' a comprar'); s.push(rv); }
+  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.cam) s.push(nn(o.cam) + ' en camino'); } }
   else if(o.g === 'desp'){ pl = 'Despachar ' + nn(o.desp); s.push(k === 'oc' ? 'llegó una parte · ' + nn(o.cam) + ' en camino' : 'en almacén'); if(o.ok) s.push('salieron ' + nn(o.ok)); }
   else if(o.g === 'cam'){ if(o.aObra){ pl = 'En camino a obra'; if(ST[2]) s.push(ST[2]); }
     else { pl = 'En camino ' + nn(o.cam); if(k === 'oc'){ if(r.codOrden) s.push(oc(r.codOrden)); if(ST[2]) s.push(ST[2]); } else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.oc.length) s.push(o.oc.map(function(x){ return oc(x.oc); }).join(', ')); } } }
   else { pl = ST[1] || 'En obra'; if(ST[2]) s.push(ST[2]); }
   const w = function(v){ return o.q > 0 ? Math.max(0, Math.min(100, v / o.q * 100)) : 0; }, seg = function(c, v){ return v > 0.001 ? `<i class="${c}" style="width:${w(v).toFixed(1)}%"></i>` : ''; };
   const tit = [o.ok ? nn(o.ok) + (k === 'obra' || k === 'arch' ? ' en obra' : ' salieron') : '', o.desp ? nn(o.desp) + ' para despachar' : '', o.cam ? nn(o.cam) + ' en camino' : '', o.comp ? nn(o.comp) + ' por comprar' : ''].filter(Boolean).join(' · ');
-  return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.g === 'rev' ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span></span>`; }
+  return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.rv ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span></span>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-rqcub]'); if(!b) return; const rqm = b.closest('.rqm'); if(!rqm) return;
   const v = rqm.dataset.cub === b.dataset.rqcub ? '' : b.dataset.rqcub; if(v) rqm.dataset.cub = v; else delete rqm.dataset.cub;
   rqm.querySelectorAll('[data-rqcub]').forEach(function(x){ x.classList.toggle('sel', x.dataset.rqcub === v); }); });
