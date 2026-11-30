@@ -5357,6 +5357,63 @@ html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp 
 .rqr-menu{position:fixed;z-index:9999;width:280px;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,rgba(100,116,139,.25));box-shadow:0 18px 40px -18px rgba(16,24,40,.5);}
 .rqr-menu button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:9px 11px;border-radius:10px;} .rqr-menu button:hover{background:rgba(10,30,100,.07);}
 .rqr-menu b{font-size:13px;font-weight:800;color:var(--ink);} .rqr-menu small{font-size:11.5px;color:var(--ink-soft);}
+/* Portada nueva (30.11.2026, Piero: "por favor cambia esta pestaña de inicio se ve mal"): saludo y números de hoy en un panel azul a la
+   izquierda; los módulos como tarjetas a la derecha. Sin las ruedas grandes de fondo. */
+.pzv{min-height:100vh;display:grid;grid-template-columns:minmax(380px,46%) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"top top" "hero mods";column-gap:clamp(28px,4.5vw,72px);padding:0 clamp(16px,2.6vw,36px) clamp(16px,2.6vw,36px);box-sizing:border-box;background:#f4f7fb;}
+.pzv-top{grid-area:top;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 4px 14px;}
+.pzv-top .pz-usr{font-size:13px;color:var(--pz-soft);}
+.pzv-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#dff4ef;color:#0e8a7c;font-weight:800;font-size:14px;flex:none;}
+.pzv-hero{grid-area:hero;position:relative;overflow:hidden;isolation:isolate;border-radius:28px;padding:clamp(28px,3.6vw,52px);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;min-height:min(620px,calc(100vh - 110px));box-sizing:border-box;
+  background:radial-gradient(110% 75% at 100% 0%,rgba(63,200,174,.34),transparent 58%),radial-gradient(90% 70% at 0% 100%,rgba(47,111,214,.5),transparent 62%),linear-gradient(160deg,#0a1e64 0%,#112f80 55%,#1747b0 100%);
+  box-shadow:0 30px 60px -32px rgba(10,30,100,.6);}
+.pzv-iso{width:min(44vw,560px);right:-16%;top:-20%;opacity:.13;background:#fff !important;z-index:-1;--t:200s;}
+.pzv .pz-fecha{color:#86e8d4;}
+.pzv .pz-hola{color:#fff;font-size:clamp(38px,4.4vw,62px);margin:12px 0 10px;} .pzv .pz-hola b{color:#a3f1e0;}
+.pzv .pz-sub{color:rgba(255,255,255,.8);margin:0 0 20px;max-width:none;} .pzv .pz-sub b{color:#fff;}
+.pzv .pz-reint{color:#fff;}
+.pzv-ks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;} .pzv-ks:empty{display:none;}
+.pzv-k{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;padding:18px 16px 15px;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:rgba(255,255,255,.09);color:#fff;font:inherit;text-align:left;box-sizing:border-box;}
+.pzv-k > *{pointer-events:none;}
+button.pzv-k{cursor:pointer;transition:background .2s,border-color .2s,transform .25s var(--pz-ease);-webkit-tap-highlight-color:transparent;}
+button.pzv-k:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.32);transform:translateY(-2px);}
+.pzv-k b{font-size:clamp(30px,3vw,42px);font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+.pzv-k span{font-size:13px;font-weight:600;color:rgba(255,255,255,.78);}
+.pzv-k::before{content:'';position:absolute;top:16px;right:16px;width:8px;height:8px;border-radius:50%;background:#86e8d4;}
+.pzv-k.mal::before{background:#ff8f8f;box-shadow:0 0 0 4px rgba(255,143,143,.18);} .pzv-k.ojo::before{background:#ffc66e;box-shadow:0 0 0 4px rgba(255,198,110,.16);}
+.pzv-der{grid-area:mods;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:640px;padding:18px 0;box-sizing:border-box;}
+.pzv-kick{margin:0 0 14px;font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--pz-mut);}
+.pzv-sec{margin:14px 0 2px;font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1a9c86;}
+.pzv-mods{display:flex;flex-direction:column;gap:12px;}
+.pzv-mod{display:grid;grid-template-columns:52px minmax(0,1fr) 22px;align-items:center;gap:16px;width:100%;margin:0;padding:18px 20px;border:1px solid #e1e8f1;border-radius:20px;background:#fff;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;box-sizing:border-box;
+  box-shadow:0 1px 2px rgba(15,27,45,.04);transition:transform .25s var(--pz-ease),box-shadow .25s var(--pz-ease),border-color .2s;-webkit-tap-highlight-color:transparent;}
+.pzv-mod > *{pointer-events:none;}
+.pzv-mod:hover{transform:translateY(-2px);border-color:#c9d6e8;box-shadow:0 18px 36px -24px rgba(10,30,100,.45);}
+.pzv-mod:hover .pz-go{transform:translateX(4px);color:var(--pz-c,#0a1e64);}
+.pzv-mod.pulsado{transform:scale(.985);}
+.pzv-mod:focus-visible, .pzv-k:focus-visible{outline:2px solid #1a9c86;outline-offset:2px;}
+.pzv-mod .pz-ic{width:52px;height:52px;border-radius:16px;}
+.pzv-mod.pz-gerencial{background:linear-gradient(135deg,#eef2ff 0%,#fff 70%);border-color:#d9e1f5;}
+.lz.abierto:not(.pz-ya) .pzv-hero{animation:pzvEntra .7s var(--pz-ease) both;}
+.lz.abierto:not(.pz-ya) .pzv-mod, .lz.abierto:not(.pz-ya) .pzv-sec, .lz.abierto:not(.pz-ya) .pzv-kick{animation:pzSube .55s var(--pz-ease) both;animation-delay:calc(.18s + var(--i,0) * .06s);}
+.lz.abierto:not(.pz-ya) .pzv-k{animation:pzSube .55s var(--pz-ease) both;animation-delay:calc(.3s + var(--i,0) * .07s);}
+.lz.pz-ya .pzv-k b{animation:pzNum .4s var(--pz-ease);}
+@keyframes pzvEntra{from{opacity:0;transform:translateY(14px) scale(.985);}to{opacity:1;transform:none;}}
+html[data-theme="dark"] .pzv{background:#13132c;}
+html[data-theme="dark"] .pzv-mod{background:#1b1b3a;border-color:#2a2a50;} html[data-theme="dark"] .pzv-mod:hover{border-color:#3a3a6a;}
+html[data-theme="dark"] .pzv-mod.pz-gerencial{background:linear-gradient(135deg,#232352 0%,#1b1b3a 70%);}
+html[data-theme="dark"] .pzv-av{background:rgba(45,212,191,.12);color:#63d9c3;} html[data-theme="dark"] .pzv-hero{box-shadow:none;}
+html[data-theme="dark"] .pzv .pz-hola{color:#fff;} html[data-theme="dark"] .pzv .pz-hola b{color:#a3f1e0;}
+@media (max-width:860px){
+  .pzv{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "hero" "mods";padding:0 14px 24px;}
+  .pzv-top .pz-usr, .pzv-av{display:none;} .pzv-top .pz-logo{height:34px;} .pzv-top .pz-logo.emp{height:24px;} .pzv-top .pz-salir{white-space:nowrap;padding:7px 12px;font-size:12.5px;}
+  .pzv-hero{min-height:0;border-radius:24px;padding:26px 20px 20px;justify-content:flex-start;}
+  .pzv .pz-hola{font-size:clamp(30px,8.5vw,40px);margin:8px 0 8px;} .pzv .pz-sub{font-size:15px;margin-bottom:16px;}
+  .pzv-ks{gap:8px;} .pzv-k{padding:13px 12px 11px;border-radius:14px;gap:6px;} .pzv-k b{font-size:26px;} .pzv-k span{font-size:11.5px;line-height:1.25;} .pzv-k::before{top:12px;right:12px;width:7px;height:7px;}
+  .pzv-iso{width:320px;right:-120px;top:-110px;}
+  .pzv-der{max-width:none;padding:20px 0 0;justify-content:flex-start;}
+  .pzv-mod{grid-template-columns:44px minmax(0,1fr) 18px;gap:12px;padding:14px 14px;border-radius:18px;} .pzv-mod .pz-ic{width:44px;height:44px;border-radius:13px;}
+  .pzv-mod .pz-tx b{font-size:17px;} .pzv-mod .pz-tx span{font-size:12.5px;}
+}
 </style>
 </head>
 <body>
@@ -5832,7 +5889,7 @@ html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp 
 </div><!-- /app-shell -->
 
 
-<script src="app.js?v=627" charset="utf-8"></script>
+<script src="app.js?v=628" charset="utf-8"></script>
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
