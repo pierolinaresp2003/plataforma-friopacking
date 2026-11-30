@@ -11516,8 +11516,8 @@ function rqVistaTarjetas(cont, filas){
           return ob.length ? `<div class="rqx-obs"><small>Observación</small>${ob.map(escapeHtml).join('<br>')}</div>` : ''; })()}
         ${cruce.length ? `<div class="rqx-obs cam"><b>${cruce.length}</b> ítem${cruce.length === 1 ? '' : 's'} con stock en camino sin REQ (ver en la tarjeta)</div>` : ''}<div class="rqm-filtro" id="rqmFiltro"></div></div>
       <div class="rqx-der"><div class="rqx-exp">${(function(){ const nP = rqAnalista() ? activos.filter(rsvPendiente).length : 0, nR = nP ? activos.filter(rsvEnHoja).length : 0; return nP ? `<button type="button" class="rqm-ico pmx-ico rsv" data-rsvreq="${escapeHtml(r0.codRequerimiento)}" title="Reservar stock: ${nR} ítem${nR === 1 ? '' : 's'} con stock en Lurín, Trujillo o Ica (también se puede reservar lo que falta regularizar)" aria-label="Reservar stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>${nR ? `<b>${nR}</b>` : ''}</button>` : ''; })()}${(function(){ const nC = activos.filter(rqPasaCompras).length; return nC ? `<button type="button" class="rqm-ico pmx-ico comp" data-rqcomp="1" title="Ver solo lo que debe pasar a Compras (sin stock libre en Lurín)" aria-label="Para Compras">${RQ_SVG_CARRO}<b>${nC}</b></button>` : ''; })()}${pasoN.arch ? `<button type="button" class="rqm-ico arch" data-rqarch="1" title="Ver los ${pasoN.arch} ítems archivados (no cuentan en el total)" aria-label="Archivados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg><b>${pasoN.arch}</b></button>` : ''}
-        <button type="button" class="rqm-ico pdf" data-reqpdf="${escapeHtml(r0.codRequerimiento)}" title="Exportar a PDF" aria-label="Exportar a PDF"><svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff"/><path d="M14 2v5h5" fill="#dbe4f3"/><rect x="3" y="12" width="14" height="7" rx="1.5" fill="#e04b4b"/><text x="10" y="17.6" font-size="5.6" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">PDF</text></svg></button>
-        <button type="button" class="rqm-ico xls" data-reqxls="${escapeHtml(r0.codRequerimiento)}" title="Exportar a Excel" aria-label="Exportar a Excel"><svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff"/><path d="M14 2v5h5" fill="#dbe4f3"/><rect x="3" y="12" width="14" height="7" rx="1.5" fill="#1f8a4c"/><text x="10" y="17.6" font-size="5.6" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">XLS</text></svg></button></div>
+        <button type="button" class="rqm-ico pdf" data-reqpdf="${escapeHtml(r0.codRequerimiento)}" title="Resumen en PDF: cómo va, qué falta, quién lo ve, OC pendientes y lo enviado" aria-label="Resumen en PDF"><svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff"/><path d="M14 2v5h5" fill="#dbe4f3"/><rect x="3" y="12" width="14" height="7" rx="1.5" fill="#e04b4b"/><text x="10" y="17.6" font-size="5.6" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">PDF</text></svg></button>
+        <button type="button" class="rqm-ico xls" data-reqxls="${escapeHtml(r0.codRequerimiento)}" title="Resumen en Excel: ítems, OC pendientes y lo enviado" aria-label="Resumen en Excel"><svg viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z" fill="#fff"/><path d="M14 2v5h5" fill="#dbe4f3"/><rect x="3" y="12" width="14" height="7" rx="1.5" fill="#1f8a4c"/><text x="10" y="17.6" font-size="5.6" font-weight="900" text-anchor="middle" fill="#fff" font-family="Arial">XLS</text></svg></button></div>
       <div class="pmx-ks rqx-k4">${[['', 'Pendientes', 'pendientes']].concat(RQ_CUB.slice(0, 3)).map(function(c){ const n = c[0] ? cubN[c[0]] : ver.length; return `<button type="button" class="pmx-k ${n ? RQ_CUB_K[c[0]] || '' : ''}" data-rqcub="${c[0]}" title="${c[0] ? 'Ver solo lo ' + c[2] : 'Ver todo lo pendiente'}"><b>${appN(n)}</b><small>${c[2]}</small></button>`; }).join('')}</div></div>
     </div>` : (soloFalta && pryUnico ? `<div class="rqm-cab">
       <div class="rqm-cab-top"><span class="rqm-num">${escapeHtml(r0.idProyecto || '')}</span><span class="rqm-fecha">${reqs.length} req.</span></div>
@@ -12124,7 +12124,7 @@ document.addEventListener('click', function(e){
   const b = e.target.closest ? e.target.closest('[data-rqstock]') : null;
   if(b){ rqAbrirStock(b); return; }
   const rp = e.target.closest ? e.target.closest('[data-reqpdf]') : null;
-  if(rp){ if(appVeAlmRq()) rqHojaPdf(rp.dataset.reqpdf); else rqPdfNativo(rp.dataset.reqpdf); return; }
+  if(rp){ if(appVeAlmRq()) rqPdfMenu(rp, rp.dataset.reqpdf); else rqResumenPdf(rp.dataset.reqpdf); return; }   // v617: resumen del req (almacén elige también su hoja)
   // Volver a la pantalla de la que se vino (14.10.2026, Piero: "falta una opción para retroceder").
   if(e.target.closest && e.target.closest('[data-rqvolver]')){ if(!appNavVolver()) appInicio(APP.vista === 'super' ? 'supreq' : undefined); return; }
   const rpd = e.target.closest && e.target.closest('[data-rqped]'); if(rpd){ rqPedAbrir(rpd.dataset.rqped); return; }
@@ -12145,7 +12145,7 @@ document.addEventListener('click', function(e){
   const rps = e.target.closest ? e.target.closest('[data-rqpaso]') : null;
   if(rps){ rqFiltrarPaso(rps); return; }
   const rx = e.target.closest ? e.target.closest('[data-reqxls]') : null;
-  if(rx){ const f = RQ.filas.filter(function(r){ return r.codRequerimiento === rx.dataset.reqxls; }); if(f.length) XLSX.writeFile(rqHojaComoVa(f, rqLibroExcel(f)), 'Requerimiento ' + rx.dataset.reqxls + ' - Grupo Friopacking.xlsx'); return; }
+  if(rx){ rqResumenExcel(rx.dataset.reqxls); return; }   // v617: resumen del req en Excel
   const t = e.target.closest ? e.target.closest('[data-transito]') : null;
   if(t){ trAbrirTransito(t); return; }
   if(!(e.target.closest && e.target.closest('#rqPop'))) rqCerrarPop();
@@ -16711,7 +16711,7 @@ function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + 
     polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
       const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
       const k = String(x.idProducto).trim(), l = m.get(k) || m.set(k, []).get(k), o = l.find(function(y){ return y.oc === x.codOrden; });
-      if(o) o.q += f; else l.push({ oc:x.codOrden, q:f, f:x.fCompromiso || null }); }); return m; });
+      if(o) o.q += f; else l.push({ oc:x.codOrden, q:f, f:x.fCompromiso || null, p:x.proveedor || '', u:x.usuarioCompras || '' }); }); return m; });
   return M.get(String(id || '').trim()) || []; }
 // ---- Pendientes en 4 estados (v614, 30.11.2026, Piero: "que a simple vista se sepa lo que está pendiente, lo que debería pasar a Compras,
 // lo que se tiene en stock para despachar y lo que está en camino… se ve confuso porque hay varias variantes").
@@ -16736,7 +16736,7 @@ const RQ_CUB_LEY = '<details class="rqx-ley"><summary title="¿Qué significan l
   + '<div><span><i class="ok"></i>Salió / en obra</span><span><i class="desp"></i>Para despachar</span><span><i class="cam"></i>En camino</span><span><i class="comp"></i>Por comprar</span><span><i class="pre"></i>Rayado: aún en revisión (falta reservar o pasar a Compras)</span></div></details>';
 document.addEventListener('click', function(ev){ const d = ev.target.closest ? ev.target.closest('.rqx-ley') : null; document.querySelectorAll('.rqx-ley[open]').forEach(function(x){ if(x !== d) x.open = false; }); });
 // Celda "Pendiente": la acción con su cantidad, un dato corto y una barra con el reparto (en obra · despachar · en camino · comprar).
-function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, s = [];
+function rqCubTxt(r, ST, o){ const nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, s = [];
   const oc = function(c){ return 'OC ' + String(c || '').replace(/^000\d-0*/, ''); }; let pl;
   const rv = o.rv ? (r.resto ? ST[2] : 'en revisión ' + (ST[2] || '')) : '';   // en revisión: lo que falta hacer y desde cuándo
   if(o.g === 'rev'){ pl = 'En revisión'; s.push('sin dato de stock'); if(ST[2]) s.push(ST[2]); }
@@ -16749,6 +16749,8 @@ function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Nu
   else if(o.g === 'cam'){ if(o.aObra){ pl = 'En camino a obra'; if(ST[2]) s.push(ST[2]); }
     else { pl = 'En camino ' + nn(o.cam); if(k === 'oc'){ if(r.codOrden) s.push(oc(r.codOrden)); if(ST[2]) s.push(ST[2]); } else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.oc.length) s.push(o.oc.map(function(x){ return oc(x.oc); }).join(', ')); } } }
   else { pl = ST[1] || 'En obra'; if(ST[2]) s.push(ST[2]); }
+  return { pl:pl, sub:s.join(' · ') }; }
+function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, t = rqCubTxt(r, ST, o), pl = t.pl, s = t.sub ? [t.sub] : [];
   const w = function(v){ return o.q > 0 ? Math.max(0, Math.min(100, v / o.q * 100)) : 0; }, seg = function(c, v){ return v > 0.001 ? `<i class="${c}" style="width:${w(v).toFixed(1)}%"></i>` : ''; };
   const tit = [o.ok ? nn(o.ok) + (k === 'obra' || k === 'arch' ? ' en obra' : ' salieron') : '', o.desp ? nn(o.desp) + ' para despachar' : '', o.cam ? nn(o.cam) + ' en camino' : '', o.comp ? nn(o.comp) + ' por comprar' : ''].filter(Boolean).join(' · ');
   return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.rv ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span></span>`; }
@@ -22322,6 +22324,307 @@ async function appPanelPdf(){
 // Hoja del requerimiento para Almacén (13.11.2026, Piero: "el formato de PDF es este, el de la hoja de Nisira, pero con el estado según el app"):
 // mismo esquema que el Requerimiento Interno impreso (logo, RUC, datos generales y la tabla de ítems), sin el estado grande de arriba, y por
 // ítem el almacén que lo atiende y la atención según las reservas: L Lurín · T Trujillo · I Ica · OK todo del stock · PED pasa a pedido de compra · (N) lo que sale del stock · OC ya comprado.
+// ---- Resumen del requerimiento en PDF y Excel (v617, 30.11.2026, Piero: "un resumen para explicar todo esto… además del listado de ítems que se
+// enviaron… un resumen completo de cómo va el requerimiento, incluyendo al responsable si hay OC de compra pendiente… un PDF y un Excel llamativo,
+// dinámico y fácil de entender"). Usa los mismos estados de la pantalla (rqCubDe / rqCubTxt): por comprar · para despachar · en camino · en obra.
+const RQR_G = { comp:['Por comprar', [224, 49, 49], 'E03131', 'FDE8E8', 'No hay stock ni OC que lo cubra'], desp:['Para despachar', [214, 140, 10], 'D68C0A', 'FEF3DC', 'Hay stock en almacén para enviar a obra'],
+  cam:['En camino', [47, 111, 224], '2F6FE0', 'E6EEFC', 'Llega con una OC o ya salió hacia la obra'], rev:['En revisión', [91, 63, 176], '5B3FB0', 'EFEAFD', 'Sin dato de stock: hay que revisarlo'],
+  ok:['En obra', [34, 163, 90], '22A35A', 'E3F4E8', 'Ya llegó a obra o salió completo'] };
+const RQR_ORD = ['comp', 'desp', 'cam', 'rev', 'ok'], RQR_LOG = 'Javier Centeno · Marycarmen Condori';
+function rqrNom(c){ c = String(c || '').trim(); if(!c || !/[A-Za-z]/.test(c)) return ''; const p = pdPersona(c); return PD_PERSONAS[p] || titleCase(c); }
+function rqrDatos(cod){
+  rqPreparar();
+  const todos = RQ.filas.filter(function(r){ return r.codRequerimiento === cod; }); if(!todos.length) return null;
+  const items = todos.filter(function(r){ return r.estadoCalc !== 'Archivado'; }), corte = appIndCorte();
+  const ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); }, atr = function(f){ const d = f ? busdayCount(f, corte) || 0 : 0; return d > 0 ? d : 0; };
+  // OC pendientes del req: la OC del ítem o, si salió una parte, la OC abierta del código con lo que falta
+  const OC = new Map(), ponOc = function(c, p, u, f, it, q){ if(!c) return; let x = OC.get(c);
+    if(!x){ x = { oc:c, prov:appImpNombre(p || '') || p || '—', resp:rqrNom(u), f:f || null, at:atr(f), its:[] }; OC.set(c, x); }
+    if(!x.resp && u) x.resp = rqrNom(u); x.its.push({ it:it, q:q }); if(!it.ocx) it.ocx = x; };
+  const L = items.map(function(r, i){ if(r._pm == null) r._pm = rqPasoEn(r);
+    const o = rqCubDe(r), t = rqCubTxt(r, rqEstadoCorto(r), o), g = o.g;
+    // Quién tiene el siguiente paso: Logística (pasar a Compras o reservar), el comprador (emitir o seguir la OC) o Almacén (despachar)
+    let resp = '';
+    if(g !== 'ok'){ if(o.rv || (g === 'comp' && o.k !== 'com')) resp = RQR_LOG;
+      else if(o.k === 'com' || o.k === 'oc'){ const c = rqCompradorDe(r); resp = c ? String(c[1]).replace(/\s*\(.*\)$/, '') : rqrNom(pmRespCod(r)); }
+      else if(g === 'cam' && o.oc.length) resp = rqrNom(o.oc[0].u) || rqrNom(pmRespCod(r));
+      else resp = rqrNom(pmRespCod(r)) || 'Katherine Albujar'; }
+    const it = { r:r, n:i + 1, o:o, g:g, pl:t.pl, sub:t.sub, resp:resp, ocx:null };
+    if(o.k === 'oc' && r.codOrden && o.cam > 0) ponOc(r.codOrden, r.proveedor, r.usuarioCompras, r.fCompromiso, it, o.cam);
+    else if(!o.rv && o.cam > 0) o.oc.forEach(function(x){ ponOc(x.oc, x.p, x.u, x.f, it, Math.min(x.q, o.cam)); });
+    return it; });
+  const n = {}; RQR_ORD.forEach(function(k){ n[k] = L.filter(function(x){ return x.g === k; }).length; });
+  const env = L.filter(function(x){ return (+x.r.cantSalida || 0) > 0; });
+  const ocs = [...OC.values()].sort(function(a, b){ return b.at - a.at || (a.f || 0) - (b.f || 0); }), tarde = ocs.filter(function(o){ return o.at > 0; }).length;
+  const pct = L.length ? Math.round(n.ok / L.length * 100) : 0;
+  // En pocas palabras: una línea por estado, con quién lo ve
+  const its = function(k){ return k + (k === 1 ? ' ítem' : ' ítems'); }, quien = function(l){ return [...new Set(l.map(function(x){ return x.resp; }).filter(Boolean))].join(' y ').replace(/ · /g, ' y '); };
+  const F = [['ok', 'Avance', pct + '% del requerimiento ya está en obra: ' + n.ok + ' de ' + its(L.length) + '.']];
+  const cP = L.filter(function(x){ return x.g === 'comp' && x.o.k !== 'com'; }), cC = L.filter(function(x){ return x.g === 'comp' && x.o.k === 'com'; });
+  if(cP.length) F.push(['comp', 'Pasar a Compras', its(cP.length) + ' sin stock ni OC que ' + (cP.length === 1 ? 'lo' : 'los') + ' cubra. Lo ve Logística: ' + RQR_LOG.replace(' · ', ' y ') + '.']);
+  if(cC.length) F.push(['comp', 'En Compras sin OC', its(cC.length) + ' con pedido y todavía sin orden de compra. Comprador: ' + quien(cC) + '.']);
+  const d = L.filter(function(x){ return x.g === 'desp'; }), dR = d.filter(function(x){ return x.o.rv; });
+  if(d.length) F.push(['desp', 'Para despachar', its(d.length) + ' con stock en almacén' + (dR.length ? ' (' + dR.length + ' aún por reservar)' : '') + '. Lo ve: ' + quien(d) + '.']);
+  const c = L.filter(function(x){ return x.g === 'cam'; });
+  if(c.length) F.push(['cam', 'En camino', its(c.length) + (ocs.length ? ' con ' + ocs.length + ' OC pendiente' + (ocs.length === 1 ? '' : 's') + (tarde ? ' (' + tarde + ' con atraso)' : ', todas a tiempo') : '') + '.' + (ocs.length ? ' Compradores: ' + [...new Set(ocs.map(function(o){ return o.resp; }).filter(Boolean))].join(' y ') + '.' : '')]);
+  if(n.rev) F.push(['rev', 'En revisión', its(n.rev) + ' sin dato de stock: hay que revisarlos.']);
+  if(env.length){ const comp = env.filter(function(x){ return (x.r.cantSalida || 0) >= (x.r.cantidad || 0) - 0.001; }).length; F.push(['ok', 'Enviado a obra', its(env.length) + ' ya salieron del almacén: ' + comp + ' completo' + (comp === 1 ? '' : 's') + ' y ' + (env.length - comp) + ' en parte.']); }
+  return { cod:cod, r0:items[0] || todos[0], L:L, n:n, env:env, ocs:ocs, tarde:tarde, arch:todos.length - items.length, pct:pct, frases:F, corte:corte, ocC:ocC };
+}
+function rqrCliente(r0){ const c = appImpNombre(r0.proyecto || '') || r0.proyecto || '—'; return SUP_CLI_UNIR[c] || c; }
+async function rqResumenPdf(cod){
+  const D = rqrDatos(cod); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
+  appToast('Preparando el resumen en PDF…');
+  let JsPDF; try{ JsPDF = await appCargarJsPdf(); }catch(err){ appToast('No se pudo preparar el PDF: revisa tu conexión.'); return; }
+  try{
+  const pdf = new JsPDF({ unit:'mm', format:'a4', orientation:'portrait' });
+  const W = 210, M = 12, CW = W - 2 * M, BOT = 282, NAVY = [10, 30, 100], INK = [28, 39, 51], SOFT = [100, 114, 130], LINEA = [221, 229, 240], BLANCO = [255, 255, 255];
+  const T = function(v){ return String(v == null ? '' : v).replace(/[—–]/g, '-').replace(/[“”]/g, '"').replace(/…/g, '...').replace(/[^\x20-\x7E\xA0-\xFF]/g, '').replace(/\s+/g, ' ').trim(); };
+  const col = function(c, f){ pdf[f || 'setTextColor'](c[0], c[1], c[2]); }, fu = function(t, sz, c){ pdf.setFont('helvetica', t); pdf.setFontSize(sz); col(c || INK); };
+  const claro = function(c, a){ return c.map(function(v){ return Math.round(v + (255 - v) * a); }); };
+  const nn = polarNum, r0 = D.r0, hoy = rqFecha(new Date()), corte = rqFecha(D.corte), logo = appLogo();
+  const cab = function(grande){ const h = grande ? 30 : 14;
+    col(NAVY, 'setFillColor'); pdf.rect(0, 0, W, h, 'F');
+    [RQR_G.ok[1], RQR_G.desp[1], RQR_G.cam[1], RQR_G.comp[1]].forEach(function(c, k){ col(c, 'setFillColor'); pdf.rect(W / 4 * k, h, W / 4, 1.3, 'F'); });
+    if(logo){ try{ pdf.addImage(logo, 'PNG', M, grande ? 8.5 : 3, grande ? 40 : 25, grande ? 12.8 : 8); }catch(err){} }
+    if(grande){ fu('bold', 8, [159, 227, 216]); pdf.text('RESUMEN DEL REQUERIMIENTO', W - M, 10.5, { align:'right' });
+      fu('bold', 19, BLANCO); pdf.text(T(cod), W - M, 19, { align:'right' });
+      fu('normal', 8, [185, 205, 242]); pdf.text('Datos al ' + corte + '  ·  generado el ' + hoy, W - M, 25.5, { align:'right' }); }
+    else { fu('bold', 10, BLANCO); pdf.text('Resumen del requerimiento ' + T(cod), W - M, 9, { align:'right' }); }
+    return h + 8; };
+  let y = cab(true);
+  const salto = function(h){ if(y + h > BOT){ pdf.addPage(); y = cab(false); return true; } return false; };
+  // Cliente y proyecto
+  fu('bold', 16, NAVY); const tl = pdf.splitTextToSize(T(rqrCliente(r0)), CW).slice(0, 2); pdf.text(tl, M, y + 3); y += tl.length * 6.5;
+  const sp = T([r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join('  ·  ')); if(sp){ fu('normal', 9.5, SOFT); pdf.text(pdf.splitTextToSize(sp, CW)[0], M, y + 1.5); y += 6; }
+  y += 2;
+  const caja = function(x, w, h, et, val){ col([238, 243, 251], 'setFillColor'); pdf.roundedRect(x, y, w, h, 2.5, 2.5, 'F'); fu('bold', 6.8, SOFT); pdf.text(et, x + 4, y + 5.2); fu('bold', 10, NAVY); pdf.text(pdf.splitTextToSize(T(val) || '—', w - 8).slice(0, 2), x + 4, y + 10.6); };
+  const g3 = 3, wA = CW * .36, wB = CW * .18, wC = CW * .16, wD = CW - wA - wB - wC - 3 * g3, ar = appAreaDe(r0.responsable);
+  caja(M, wA, 16, 'PIDIÓ' + (ar ? ' · ' + T(ar).toUpperCase() : ''), titleCase(r0.responsable || '—'));
+  caja(M + wA + g3, wB, 16, 'FECHA DEL REQ.', rqFecha(r0.fReq));
+  caja(M + wA + wB + 2 * g3, wC, 16, 'ÍTEMS', D.L.length + (D.arch ? ' (+' + D.arch + ' arch.)' : ''));
+  caja(M + wA + wB + wC + 3 * g3, wD, 16, 'OC PENDIENTES', D.ocs.length ? D.ocs.length + (D.tarde ? ' · ' + D.tarde + ' con atraso' : ' · a tiempo') : 'Ninguna');
+  y += 19;
+  const ob = T([...new Set(D.L.map(function(x){ return String(x.r.obs || '').trim(); }).filter(Boolean))].join(' / '));
+  if(ob){ fu('italic', 8.5, INK); const l = pdf.splitTextToSize(ob, CW - 8).slice(0, 4), h = 8.5 + l.length * 3.9; col([238, 243, 251], 'setFillColor'); pdf.roundedRect(M, y, CW, h, 2.5, 2.5, 'F');
+    fu('bold', 6.8, SOFT); pdf.text('OBSERVACIÓN', M + 4, y + 5); fu('italic', 8.5, INK); pdf.text(l, M + 4, y + 9.3); y += h + 3; }
+  // Avance: % en obra y los ítems por estado en una barra
+  col(LINEA, 'setDrawColor'); pdf.setLineWidth(.3); pdf.roundedRect(M, y, CW, 30, 3, 3, 'S');
+  fu('bold', 7, SOFT); pdf.text('AVANCE', M + 5, y + 6.5); fu('bold', 24, RQR_G.ok[1]); pdf.text(D.pct + '%', M + 5, y + 17.5); fu('normal', 8, SOFT); pdf.text('en obra · ' + D.n.ok + ' de ' + D.L.length + ' ítems', M + 5, y + 23);
+  const bx = M + 48, bw = CW - 53, ord = ['ok', 'cam', 'desp', 'comp', 'rev']; let xx = bx;
+  fu('bold', 7, SOFT); pdf.text('ÍTEMS POR ESTADO', bx, y + 6.5);
+  col([232, 238, 247], 'setFillColor'); pdf.rect(bx, y + 9, bw, 6.5, 'F');
+  ord.forEach(function(k){ const v = D.n[k]; if(!v || !D.L.length) return; const w = bw * v / D.L.length; col(RQR_G[k][1], 'setFillColor'); pdf.rect(xx, y + 9, w, 6.5, 'F'); if(w > 6){ fu('bold', 7.5, BLANCO); pdf.text(String(v), xx + w / 2, y + 13.5, { align:'center' }); } xx += w; });
+  let lx = bx; ord.forEach(function(k){ if(k === 'rev' && !D.n.rev) return; col(RQR_G[k][1], 'setFillColor'); pdf.roundedRect(lx, y + 20, 3, 3, .6, .6, 'F'); fu('normal', 7.5, INK); const tx = RQR_G[k][0] + ' ' + D.n[k]; pdf.text(tx, lx + 4.2, y + 22.6); lx += pdf.getTextWidth(tx) + 9; });
+  y += 34;
+  // Tarjetas por estado
+  const nPC = D.L.filter(function(x){ return x.g === 'comp' && x.o.k !== 'com'; }).length, nDR = D.L.filter(function(x){ return x.g === 'desp' && x.o.rv; }).length;
+  const K = [['comp', [nPC ? nPC + ' por pasar a Compras' : '', D.n.comp - nPC ? (D.n.comp - nPC) + ' sin OC' : ''].filter(Boolean).join(' · ') || 'Nada por comprar'],
+    ['desp', D.n.desp ? (nDR ? nDR + ' aún por reservar' : 'Listo en almacén') : 'Nada por despachar'],
+    ['cam', D.ocs.length ? D.ocs.length + ' OC' + (D.tarde ? ' · ' + D.tarde + ' con atraso' : ' a tiempo') : D.n.cam ? 'Ya salió hacia la obra' : 'Nada en camino'],
+    ['ok', D.env.length + (D.env.length === 1 ? ' ítem con envío a obra' : ' ítems con envío a obra')]];
+  const kw = (CW - 9) / 4;
+  K.forEach(function(k, i){ const x = M + i * (kw + 3), G = RQR_G[k[0]]; col(claro(G[1], .88), 'setFillColor'); pdf.roundedRect(x, y, kw, 22, 2.5, 2.5, 'F'); col(G[1], 'setFillColor'); pdf.rect(x, y + 3, 1.3, 16, 'F');
+    fu('bold', 20, G[1]); pdf.text(String(D.n[k[0]]), x + 5, y + 10.5); fu('bold', 8.5, INK); pdf.text(G[0], x + 5, y + 15.5); fu('normal', 6.8, SOFT); pdf.text(pdf.splitTextToSize(T(k[1]), kw - 7)[0], x + 5, y + 19.5); });
+  y += 27;
+  // En pocas palabras
+  const seccion = function(t, sub){ salto(18); fu('bold', 12, NAVY); pdf.text(t, M, y + 4); const tw = pdf.getTextWidth(t); if(sub){ fu('normal', 8, SOFT); pdf.text(T(sub), M + tw + 3, y + 4); }
+    col(NAVY, 'setDrawColor'); pdf.setLineWidth(.5); pdf.line(M, y + 6.2, M + CW, y + 6.2); y += 10; };
+  seccion('En pocas palabras', '');
+  D.frases.forEach(function(f){ fu('normal', 8.8, INK); const l = pdf.splitTextToSize(T(f[2]), CW - 42); salto(l.length * 4.2 + 3); const G = RQR_G[f[0]];
+    col(G[1], 'setFillColor'); pdf.circle(M + 2, y + 1.3, 1.4, 'F'); fu('bold', 8.8, G[1]); pdf.text(T(f[1]), M + 6, y + 2.4); fu('normal', 8.8, INK); pdf.text(l, M + 42, y + 2.4); y += l.length * 4.2 + 2.6; });
+  y += 4;
+  // Lo que falta, agrupado por lo que hay que hacer
+  const XP = M + 8, WP = 74, XA = M + 86, WA = 66, XR = M + 156, WR = CW - 156;
+  const fila = function(x, j){ const r = x.r;
+    fu('bold', 8.3, INK); const pn = pdf.splitTextToSize(T(r.producto || '—'), WP).slice(0, 2);
+    fu('normal', 7.3, SOFT); const sb = pdf.splitTextToSize(T(x.sub), WA).slice(0, 2);
+    fu('bold', 7.8, INK); const rs = pdf.splitTextToSize(T(x.resp || '—'), WR).slice(0, 3);
+    const h = Math.max(pn.length * 3.6 + 5, 6.5 + sb.length * 3.3 + 4.5, rs.length * 3.5 + 5.5) + 2.5;
+    salto(h);
+    if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - .5, CW, h, 'F'); }
+    fu('bold', 8, SOFT); pdf.text(String(x.n), M + 2, y + 3.6);
+    fu('bold', 8.3, INK); pdf.text(pn, XP, y + 3.6);
+    fu('normal', 7, SOFT); pdf.text(T(r.idProducto) + '  ·  pidió ' + nn(r.cantidad) + ' ' + T(r.unidad), XP, y + 3.6 + pn.length * 3.6);
+    const G = RQR_G[x.g]; fu('bold', 7.6, G[1]); const pt = T(x.pl), pw = pdf.getTextWidth(pt) + 5; col(claro(G[1], .85), 'setFillColor'); pdf.roundedRect(XA, y, pw, 5, 2.5, 2.5, 'F'); pdf.text(pt, XA + 2.5, y + 3.5);
+    fu('normal', 7.3, SOFT); pdf.text(sb, XA, y + 8.6);
+    const by = y + 6.5 + sb.length * 3.3 + .8, q = x.o.q || 1; let b = XA; col([232, 238, 247], 'setFillColor'); pdf.rect(XA, by, WA, 2.2, 'F');
+    [['ok', x.o.ok], ['desp', x.o.desp], ['cam', x.o.cam], ['comp', x.o.comp]].forEach(function(s){ if(!(s[1] > 0.001)) return; const w = Math.max(0, Math.min(WA - (b - XA), WA * s[1] / q)); if(!w) return; col(x.o.rv ? claro(RQR_G[s[0]][1], .5) : RQR_G[s[0]][1], 'setFillColor'); pdf.rect(b, by, w, 2.2, 'F'); b += w + .4; });
+    fu('normal', 6.3, SOFT); pdf.text('RESPONSABLE', XR, y + 2.6); fu('bold', 7.8, INK); pdf.text(rs, XR, y + 6.2);
+    y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); };
+  const pend = D.L.filter(function(x){ return x.g !== 'ok'; });
+  if(pend.length){ seccion('Lo que falta', pend.length + (pend.length === 1 ? ' ítem' : ' ítems') + ', agrupados por lo que hay que hacer');
+    ['comp', 'desp', 'cam', 'rev'].forEach(function(k){ const l = pend.filter(function(x){ return x.g === k; }); if(!l.length) return; const G = RQR_G[k];
+      salto(22); col(claro(G[1], .86), 'setFillColor'); pdf.rect(M, y, CW, 7, 'F'); col(G[1], 'setFillColor'); pdf.rect(M, y, 1.4, 7, 'F');
+      fu('bold', 9.5, G[1]); pdf.text(G[0] + ' · ' + l.length + (l.length === 1 ? ' ítem' : ' ítems'), M + 4, y + 4.8); fu('normal', 7.5, SOFT); pdf.text(G[4], M + CW - 3, y + 4.8, { align:'right' }); y += 9.5;
+      l.forEach(fila); y += 3; }); }
+  // OC pendientes con su responsable
+  if(D.ocs.length){ seccion('Órdenes de compra pendientes', D.ocs.length + ' OC · quién la ve y cuándo llega');
+    const C = [['OC', 18], ['PROVEEDOR', 52], ['RESPONSABLE (COMPRADOR)', 40], ['LLEGA', 22], ['ESTADO', 28], ['ÍTEMS', CW - 160]], X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
+    const tcab = function(){ col([233, 239, 250], 'setFillColor'); pdf.rect(M, y, CW, 6.5, 'F'); fu('bold', 6.8, NAVY); C.forEach(function(c, i){ pdf.text(c[0], X[i] + 2, y + 4.3); }); y += 8.5; };
+    tcab();
+    D.ocs.forEach(function(o, j){ fu('normal', 7.8, INK); const pv = pdf.splitTextToSize(T(o.prov), C[1][1] - 3).slice(0, 2), rs = pdf.splitTextToSize(T(o.resp || '—'), C[2][1] - 3).slice(0, 2);
+      fu('normal', 6.8, SOFT); const il = [].concat.apply([], o.its.map(function(z){ return pdf.splitTextToSize('· ' + T(polarCorta(z.it.r.producto || '', 70)) + ' (' + nn(z.q) + ' ' + T(z.it.r.unidad) + ')', CW - 22); })).slice(0, 6);
+      const h = Math.max(pv.length, rs.length, 1) * 3.6 + 2 + il.length * 3.1 + 2;
+      if(salto(h)) tcab();
+      if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - 1, CW, h, 'F'); }
+      fu('bold', 8, NAVY); pdf.text(T(D.ocC(o.oc)), X[0] + 2, y + 3);
+      fu('normal', 7.8, INK); pdf.text(pv, X[1] + 2, y + 3); fu('bold', 7.8, INK); pdf.text(rs, X[2] + 2, y + 3);
+      fu('normal', 7.8, INK); pdf.text(o.f ? rqFecha(o.f) : 'sin fecha', X[3] + 2, y + 3);
+      const est = o.at > 0 ? o.at + ' d.h. de atraso' : o.f ? 'A tiempo' : 'Sin fecha pactada', ec = o.at > 0 ? RQR_G.comp[1] : o.f ? RQR_G.ok[1] : SOFT;
+      fu('bold', 7.2, ec); const ew = pdf.getTextWidth(est) + 4; col(claro(ec, .85), 'setFillColor'); pdf.roundedRect(X[4] + 1, y, ew, 4.6, 2.3, 2.3, 'F'); pdf.text(est, X[4] + 3, y + 3.2);
+      fu('normal', 7.8, INK); pdf.text(String(o.its.length), X[5] + 2, y + 3);
+      fu('normal', 6.8, SOFT); pdf.text(il, X[1] + 2, y + 3 + Math.max(pv.length, rs.length, 1) * 3.6 + 1.2);
+      y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); });
+    y += 4; }
+  // Lo que ya se envió a obra
+  if(D.env.length){ seccion('Lo que ya se envió a obra', D.env.length + (D.env.length === 1 ? ' ítem' : ' ítems') + ' con salida del almacén');
+    const C = [['PRODUCTO', 62], ['ENVIADO', 22], ['SALIÓ', 19], ['DESDE', 15], ['GUÍA DE SALIDA', 30], ['EN OBRA', CW - 148]], X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
+    const tcab = function(){ col([233, 239, 250], 'setFillColor'); pdf.rect(M, y, CW, 6.5, 'F'); fu('bold', 6.8, NAVY); C.forEach(function(c, i){ pdf.text(c[0], X[i] + 2, y + 4.3); }); y += 8.5; };
+    tcab();
+    D.env.forEach(function(x, j){ const r = x.r, comp = (r.cantSalida || 0) >= (r.cantidad || 0) - 0.001;
+      fu('bold', 7.8, INK); const pn = pdf.splitTextToSize(T(r.producto || '—'), C[0][1] - 3).slice(0, 2);
+      fu('normal', 7.2, INK); const eo = pdf.splitTextToSize(r.fObra || r.cantObra > 0 ? 'Recibido' + (r.cantObra > 0 ? ' ' + nn(r.cantObra) : '') + (r.fObra ? ' el ' + rqFecha(r.fObra) : '') + (r.docObra ? ' · guía ' + T(r.docObra) : '') : 'En camino a obra', C[5][1] - 3).slice(0, 2);
+      const h = Math.max(pn.length * 3.5 + 3.4, eo.length * 3.4, 6) + 2;
+      if(salto(h)) tcab();
+      if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - 1, CW, h, 'F'); }
+      fu('bold', 7.8, INK); pdf.text(pn, X[0] + 2, y + 3); fu('normal', 6.6, SOFT); pdf.text(T(r.idProducto), X[0] + 2, y + 3 + pn.length * 3.5);
+      const ec = comp ? RQR_G.ok[1] : RQR_G.desp[1]; fu('bold', 8, ec); pdf.text(nn(r.cantSalida) + ' de ' + nn(r.cantidad), X[1] + 2, y + 3); fu('normal', 6.6, ec); pdf.text(comp ? 'completo' : 'parcial · faltan ' + nn((r.cantidad || 0) - (r.cantSalida || 0)), X[1] + 2, y + 6.4);
+      fu('normal', 7.5, INK); pdf.text(r.fSalida ? rqFecha(r.fSalida) : '—', X[2] + 2, y + 3); pdf.text(T(r.sedeSalida || '—'), X[3] + 2, y + 3); fu('normal', 7, INK); pdf.text(pdf.splitTextToSize(T(r.docSalida || '—'), C[4][1] - 3).slice(0, 2), X[4] + 2, y + 3);
+      fu('normal', 7.2, r.fObra || r.cantObra > 0 ? RQR_G.ok[1] : RQR_G.cam[1]); pdf.text(eo, X[5] + 2, y + 3);
+      y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); });
+    y += 4; }
+  // Cómo leer este resumen
+  salto(46); seccion('Cómo leer este resumen', '');
+  [['ok', 'En obra', 'Ya llegó a obra o ya salió completo del almacén.'], ['desp', 'Para despachar', 'Hay stock en el almacén: falta reservarlo o enviarlo a obra.'],
+   ['cam', 'En camino', 'Viene con una orden de compra o ya salió una parte hacia la obra.'], ['comp', 'Por comprar', 'No hay stock ni OC que lo cubra: hay que pasarlo a Compras, o Compras debe emitir la OC.'],
+   ['rev', 'Barra clara', 'Ítem aún en revisión: Logística todavía no reserva el stock ni lo pasa a pedido; la barra muestra lo que pasaría.'],
+   ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras), el comprador (emitir o seguir la OC) o Almacén (despachar).']].forEach(function(l){
+    fu('normal', 8, INK); const t = pdf.splitTextToSize(l[2], CW - 36); salto(t.length * 3.8 + 2.5);
+    if(l[0] === 'rev'){ col(claro(RQR_G.cam[1], .5), 'setFillColor'); pdf.rect(M, y - .4, 7, 2.4, 'F'); } else if(l[0]){ col(RQR_G[l[0]][1], 'setFillColor'); pdf.rect(M, y - .4, 7, 2.4, 'F'); }
+    fu('bold', 8, l[0] && l[0] !== 'rev' ? RQR_G[l[0]][1] : INK); pdf.text(l[1], M + 10, y + 1.8); fu('normal', 8, INK); pdf.text(t, M + 36, y + 1.8); y += t.length * 3.8 + 2.2; });
+  const np = pdf.internal.getNumberOfPages(); for(let k = 1; k <= np; k++){ pdf.setPage(k); fu('normal', 7, SOFT); pdf.text('Grupo Friopacking · Resumen del requerimiento ' + T(cod) + ' · datos al ' + corte, M, 291); pdf.text('Página ' + k + ' de ' + np, W - M, 291, { align:'right' }); }
+  pdf.save('Resumen Req ' + T(cod).replace(/^000\d-0*/, '') + ' - Grupo Friopacking.pdf'); appToast('PDF listo ✔');
+  }catch(err){ console.error(err); appToast('No se pudo armar el PDF.'); }
+}
+// Excel del resumen: hoja Resumen con fórmulas que cuentan desde la hoja Ítems (si se filtra o corrige un estado, se recalcula),
+// barras de datos en los % y colores por estado; hojas de OC pendientes y de lo enviado a obra.
+async function rqResumenExcel(cod){
+  const D = rqrDatos(cod); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
+  appToast('Preparando el resumen en Excel…');
+  let X; try{ X = await appCargarExcelJs(); }catch(err){ appToast('No se pudo preparar el Excel: revisa tu conexión.'); return; }
+  try{
+  const wb = new X.Workbook(); try{ wb.calcProperties.fullCalcOnLoad = true; }catch(err){}   // Excel recalcula al abrir
+  const NAVY = 'FF0A1E64', TEAL = 'FF0F7896', SOFT = 'FF5A6878', A = function(h){ return 'FF' + h; }, fill = function(c){ return { type:'pattern', pattern:'solid', fgColor:{ argb:c } }; };
+  const borde = { bottom:{ style:'thin', color:{ argb:'FFE3E9F1' } } }, r0 = D.r0, corte = D.corte, nRq = String(cod).replace(/^000\d-0*/, ''), QF = '[=0]"-";General', PF = '0%';
+  const fecha = function(d){ return d ? new Date(+d) : null; }, cli = rqrCliente(r0);
+  const sub = cli + (r0.idProyecto ? '  ·  ' + r0.idProyecto : '') + (pryNombre(r0.idProyecto) ? '  ·  ' + pryNombre(r0.idProyecto) : '') + '  ·  datos al ' + rqFecha(corte) + '  ·  generado el ' + rqFecha(new Date());
+  const titulo = function(ws, nc, t){ ws.mergeCells(1, 1, 1, nc); const a = ws.getCell(1, 1); a.value = t; a.font = { bold:true, size:16, color:{ argb:'FFFFFFFF' } }; a.fill = fill(NAVY); a.alignment = { vertical:'middle', indent:1 }; ws.getRow(1).height = 32;
+    ws.mergeCells(2, 1, 2, nc); const b = ws.getCell(2, 1); b.value = sub; b.font = { size:10, color:{ argb:'FFFFFFFF' } }; b.fill = fill(TEAL); b.alignment = { vertical:'middle', indent:1 }; ws.getRow(2).height = 20; };
+  const cabeza = function(ws, fila, cols){ const h = ws.getRow(fila); h.values = cols.map(function(c){ return c[0]; }); h.height = 32;
+    h.eachCell(function(c){ c.font = { bold:true, size:10, color:{ argb:NAVY } }; c.fill = fill('FFE9F0FF'); c.alignment = { vertical:'middle', wrapText:true }; c.border = { bottom:{ style:'medium', color:{ argb:NAVY } } }; });
+    cols.forEach(function(c, i){ ws.getColumn(i + 1).width = c[1]; }); };
+  const filas = function(ws, f0, cols, datos, pinta){ datos.forEach(function(v, i){ const rw = ws.getRow(f0 + i); rw.values = v; rw.height = 30;
+      rw.eachCell({ includeEmpty:true }, function(c, j){ const t = (cols[j - 1] || [])[2]; c.border = borde; c.alignment = { vertical:'middle', wrapText:t === 'w' }; if(i % 2) c.fill = fill('FFF7F9FC');
+        if(t === 'f') c.numFmt = 'dd/mm/yyyy'; if(t === 'n') c.numFmt = QF; if(t === 'p') c.numFmt = PF; });
+      if(pinta) pinta(rw, i); }); };
+  const barra = function(ws, ref, c){ ws.addConditionalFormatting({ ref:ref, rules:[{ type:'dataBar', gradient:false, minLength:0, maxLength:100, cfvo:[{ type:'num', value:0 }, { type:'num', value:1 }], color:{ argb:c } }] }); };
+  const wsR = wb.addWorksheet('Resumen', { views:[{ showGridLines:false }] });
+  const wsI = wb.addWorksheet('Ítems', { views:[{ showGridLines:false, state:'frozen', ySplit:3, xSplit:3 }] });
+  const wsO = wb.addWorksheet('OC pendientes', { views:[{ showGridLines:false, state:'frozen', ySplit:3 }] });
+  const wsE = wb.addWorksheet('Enviado a obra', { views:[{ showGridLines:false, state:'frozen', ySplit:3 }] });
+  // --- Ítems: uno por fila, con su estado, qué hacer, el reparto de la cantidad y su responsable ---
+  const CI = [['N°', 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Estado', 15], ['Qué hacer', 20, 'w'], ['Detalle', 40, 'w'], ['Ya salió', 9, 'n'], ['Para despachar', 10, 'n'], ['En camino', 10, 'n'], ['Por comprar', 10, 'n'],
+    ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Pedido', 13], ['OC', 10], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n']];
+  titulo(wsI, CI.length, 'Ítems del requerimiento ' + cod); cabeza(wsI, 3, CI);
+  const nI = D.L.length, fI = 4, lI = Math.max(fI, fI + nI - 1);
+  filas(wsI, fI, CI, D.L.map(function(x, i){ const r = x.r, o = x.o, q = +r.cantidad || 0, ox = x.ocx, f = i + fI, at = ox ? ox.at : 0;
+      return [x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[x.g][0], x.pl, x.sub, o.ok, o.desp, o.cam, o.comp,
+        { formula:'IF(E' + f + '>0,I' + f + '/E' + f + ',0)', result:q > 0 ? o.ok / q : 0 }, x.resp || '', String(r.codPedido || '').replace(/^000\d-0*/, ''), ox ? D.ocC(ox.oc) : String(r.codOrden || '').replace(/^000\d-0*/, ''),
+        ox ? ox.prov : (r.proveedor ? appImpNombre(r.proveedor) || r.proveedor : ''), ox ? fecha(ox.f) : fecha(r.fCompromiso), at || 0]; }),
+    function(rw, i){ const x = D.L[i], G = RQR_G[x.g], e = rw.getCell(6); e.fill = fill(A(G[3])); e.font = { bold:true, color:{ argb:A(G[2]) } };
+      rw.getCell(7).font = { bold:true, color:{ argb:A(G[2]) } }; rw.getCell(3).font = { bold:true };
+      [[9, 'ok'], [10, 'desp'], [11, 'cam'], [12, 'comp']].forEach(function(p){ if(+rw.getCell(p[0]).value > 0) rw.getCell(p[0]).font = { bold:true, color:{ argb:A(RQR_G[p[1]][2]) } }; });
+      if(+rw.getCell(19).value > 0) rw.getCell(19).font = { bold:true, color:{ argb:A(RQR_G.comp[2]) } }; });
+  if(nI){ barra(wsI, 'M' + fI + ':M' + lI, A(RQR_G.ok[2])); wsI.autoFilter = { from:{ row:3, column:1 }, to:{ row:lI, column:CI.length } }; }
+  // --- OC pendientes con su responsable ---
+  const CO = [['OC', 11], ['Proveedor', 36, 'w'], ['Responsable (comprador)', 26, 'w'], ['Fecha pactada', 13, 'f'], ['Días de atraso', 10, 'n'], ['Estado', 14], ['Ítems', 7, 'n'], ['Qué trae', 70, 'w']];
+  titulo(wsO, CO.length, 'OC pendientes del requerimiento ' + cod); cabeza(wsO, 3, CO);
+  const nO = D.ocs.length, lO = Math.max(4, 3 + nO);
+  if(nO) filas(wsO, 4, CO, D.ocs.map(function(o, i){ const f = i + 4; return [D.ocC(o.oc), o.prov, o.resp || '', fecha(o.f), o.at, { formula:'IF(E' + f + '>0,"Atrasada",IF(D' + f + '="","Sin fecha","A tiempo"))', result:o.at > 0 ? 'Atrasada' : o.f ? 'A tiempo' : 'Sin fecha' }, o.its.length,
+      o.its.map(function(z){ return polarCorta(z.it.r.producto || '', 70) + ' (' + polarNum(z.q) + ' ' + (z.it.r.unidad || '') + ')'; }).join('\n')]; }),
+    function(rw, i){ rw.getCell(1).font = { bold:true, color:{ argb:NAVY } }; rw.getCell(3).font = { bold:true }; rw.height = Math.max(30, 15 * D.ocs[i].its.length); });
+  else { wsO.getCell(4, 1).value = 'No hay OC pendientes para este requerimiento.'; wsO.getCell(4, 1).font = { italic:true, color:{ argb:SOFT } }; }
+  if(nO){ wsO.addConditionalFormatting({ ref:'F4:F' + lO, rules:[{ type:'expression', formulae:['$E4>0'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.comp[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.comp[3]) } } } },
+    { type:'expression', formulae:['$E4=0'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.ok[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.ok[3]) } } } }] });
+    wsO.autoFilter = { from:{ row:3, column:1 }, to:{ row:lO, column:CO.length } }; }
+  // --- Lo enviado a obra ---
+  const CE = [['N°', 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Enviado', 9, 'n'], ['% enviado', 13, 'p'], ['Salió', 12, 'f'], ['Desde', 12], ['Guía de salida', 16], ['Recibido en obra', 11, 'n'], ['Fecha en obra', 12, 'f'], ['Guía de ingreso', 16], ['Estado', 12]];
+  titulo(wsE, CE.length, 'Lo enviado a obra · requerimiento ' + cod); cabeza(wsE, 3, CE);
+  const nE = D.env.length, lE = Math.max(4, 3 + nE);
+  if(nE) filas(wsE, 4, CE, D.env.map(function(x, i){ const r = x.r, f = i + 4, q = +r.cantidad || 0, s = +r.cantSalida || 0;
+      return [x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, s, { formula:'IF(E' + f + '>0,F' + f + '/E' + f + ',0)', result:q > 0 ? s / q : 0 }, fecha(r.fSalida), r.sedeSalida || '', r.docSalida || '', +r.cantObra || 0, fecha(r.fObra), r.docObra || '',
+        { formula:'IF(F' + f + '>=E' + f + ',"Completo","Parcial")', result:s >= q - 0.001 ? 'Completo' : 'Parcial' }]; }),
+    function(rw){ rw.getCell(3).font = { bold:true }; });
+  else { wsE.getCell(4, 1).value = 'Todavía no sale nada de este requerimiento hacia la obra.'; wsE.getCell(4, 1).font = { italic:true, color:{ argb:SOFT } }; }
+  if(nE){ barra(wsE, 'G4:G' + lE, A(RQR_G.ok[2]));
+    wsE.addConditionalFormatting({ ref:'N4:N' + lE, rules:[{ type:'expression', formulae:['$F4>=$E4'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.ok[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.ok[3]) } } } },
+      { type:'expression', formulae:['$F4<$E4'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.desp[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.desp[3]) } } } }] });
+    wsE.autoFilter = { from:{ row:3, column:1 }, to:{ row:lE, column:CE.length } }; }
+  // --- Resumen: datos, avance, tabla por estado (fórmulas sobre la hoja Ítems), en pocas palabras y cómo leerlo ---
+  [3, 24, 11, 11, 46, 40].forEach(function(w, i){ wsR.getColumn(i + 1).width = w; });
+  titulo(wsR, 6, 'Resumen del requerimiento ' + cod);
+  const et = function(f, t){ const c = wsR.getCell(f, 2); c.value = t; c.font = { bold:true, size:12, color:{ argb:NAVY } }; wsR.getRow(f).height = 22; };
+  let f = 4; et(f, 'Datos'); f++;
+  const ob = [...new Set(D.L.map(function(x){ return String(x.r.obs || '').trim(); }).filter(Boolean))].join(' / ');
+  [['Cliente', cli], ['Proyecto', [r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join(' · ')], ['Pidió', titleCase(r0.responsable || '—') + (appAreaDe(r0.responsable) ? ' · ' + appAreaDe(r0.responsable) : '')], ['Fecha del requerimiento', fecha(r0.fReq)],
+   ['Ítems', D.L.length + (D.arch ? ' (+' + D.arch + ' archivados)' : '')]].concat(ob ? [['Observación', ob]] : []).forEach(function(d){ wsR.getCell(f, 2).value = d[0]; wsR.getCell(f, 2).font = { bold:true, color:{ argb:SOFT } };
+    wsR.mergeCells(f, 3, f, 6); const c = wsR.getCell(f, 3); c.value = d[1]; c.font = { bold:true }; c.alignment = { wrapText:true, vertical:'middle', horizontal:'left' }; if(d[1] instanceof Date) c.numFmt = 'dd/mm/yyyy';
+    wsR.getRow(f).height = d[0] === 'Observación' ? Math.min(60, 15 * Math.ceil(String(d[1]).length / 90)) || 18 : 18; f++; });
+  f++; et(f, 'Avance'); f++;
+  const rI = "'Ítems'!$F$" + fI + ':$F$' + lI;
+  wsR.getCell(f, 2).value = { formula:nI ? 'COUNTIF(' + rI + ',"En obra")/' + nI : '0', result:D.pct / 100 }; wsR.getCell(f, 2).numFmt = PF; wsR.getCell(f, 2).font = { bold:true, size:26, color:{ argb:A(RQR_G.ok[2]) } };
+  wsR.mergeCells(f, 3, f, 6); wsR.getCell(f, 3).value = 'del requerimiento ya está en obra (' + D.n.ok + ' de ' + D.L.length + ' ítems)'; wsR.getCell(f, 3).font = { size:11, color:{ argb:SOFT } }; wsR.getCell(f, 3).alignment = { vertical:'middle' };
+  wsR.getRow(f).height = 36; barra(wsR, 'B' + f, A(RQR_G.ok[2])); f += 2;
+  et(f, 'Por estado'); f++;
+  const hR = wsR.getRow(f); hR.values = ['', 'Estado', 'Ítems', '% del total', 'Qué significa', 'Responsable']; hR.height = 22;
+  hR.eachCell(function(c, j){ if(j < 2) return; c.font = { bold:true, color:{ argb:NAVY } }; c.fill = fill('FFE9F0FF'); c.border = { bottom:{ style:'medium', color:{ argb:NAVY } } }; c.alignment = { vertical:'middle' }; });
+  f++; const f0 = f, ks = ['comp', 'desp', 'cam'].concat(D.n.rev ? ['rev'] : [], ['ok']), fT = f0 + ks.length;
+  ks.forEach(function(k, i){ const G = RQR_G[k], rw = f0 + i, l = D.L.filter(function(x){ return x.g === k; });
+    const resp = k === 'ok' ? '—' : [...new Set(l.map(function(x){ return x.resp; }).filter(Boolean))].join(' · ') || '—';
+    wsR.getCell(rw, 2).value = G[0]; wsR.getCell(rw, 2).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(rw, 2).fill = fill(A(G[3]));
+    wsR.getCell(rw, 3).value = { formula:nI ? 'COUNTIF(' + rI + ',B' + rw + ')' : '0', result:D.n[k] }; wsR.getCell(rw, 3).font = { bold:true, size:12 };
+    wsR.getCell(rw, 4).value = { formula:'IF($C$' + fT + '>0,C' + rw + '/$C$' + fT + ',0)', result:D.L.length ? D.n[k] / D.L.length : 0 }; wsR.getCell(rw, 4).numFmt = PF; barra(wsR, 'D' + rw, A(G[2]));
+    wsR.getCell(rw, 5).value = G[4]; wsR.getCell(rw, 6).value = resp; [5, 6].forEach(function(j){ wsR.getCell(rw, j).alignment = { wrapText:true, vertical:'middle' }; });
+    for(let j = 2; j <= 6; j++) wsR.getCell(rw, j).border = borde; wsR.getRow(rw).height = 30; });
+  wsR.getCell(fT, 2).value = 'Total'; wsR.getCell(fT, 2).font = { bold:true };
+  wsR.getCell(fT, 3).value = { formula:'SUM(C' + f0 + ':C' + (fT - 1) + ')', result:D.L.length }; wsR.getCell(fT, 3).font = { bold:true, size:12 };
+  wsR.getCell(fT, 4).value = { formula:'SUM(D' + f0 + ':D' + (fT - 1) + ')', result:D.L.length ? 1 : 0 }; wsR.getCell(fT, 4).numFmt = PF;
+  for(let j = 2; j <= 6; j++) wsR.getCell(fT, j).border = { top:{ style:'thin', color:{ argb:NAVY } } };
+  f = fT + 1; wsR.getCell(f, 2).value = 'OC pendientes'; wsR.getCell(f, 2).font = { bold:true, color:{ argb:SOFT } };
+  wsR.getCell(f, 3).value = { formula:nO ? "COUNTA('OC pendientes'!$A$4:$A$" + lO + ')' : '0', result:nO }; wsR.getCell(f, 3).font = { bold:true, size:12 };
+  wsR.mergeCells(f, 4, f, 6); wsR.getCell(f, 4).value = nO ? (D.tarde ? D.tarde + ' con atraso · ver la hoja "OC pendientes"' : 'todas a tiempo · ver la hoja "OC pendientes"') : 'ninguna'; wsR.getCell(f, 4).font = { color:{ argb:D.tarde ? A(RQR_G.comp[2]) : SOFT } };
+  f += 2; et(f, 'En pocas palabras'); f++;
+  D.frases.forEach(function(x){ const G = RQR_G[x[0]]; wsR.getCell(f, 2).value = x[1]; wsR.getCell(f, 2).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(f, 2).alignment = { vertical:'top' };
+    wsR.mergeCells(f, 3, f, 6); const c = wsR.getCell(f, 3); c.value = x[2]; c.alignment = { wrapText:true, vertical:'top' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(x[2].length / 105)); f++; });
+  f++; et(f, 'Cómo leerlo'); f++;
+  [['ok', 'En obra', 'Ya llegó a obra o ya salió completo del almacén.'], ['desp', 'Para despachar', 'Hay stock en el almacén: falta reservarlo o enviarlo a obra.'], ['cam', 'En camino', 'Viene con una orden de compra o ya salió una parte hacia la obra.'],
+   ['comp', 'Por comprar', 'No hay stock ni OC que lo cubra: hay que pasarlo a Compras, o Compras debe emitir la OC.'], ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras), el comprador (emitir o seguir la OC) o Almacén (despachar).'],
+   ['', 'Hojas', 'Ítems: el detalle de cada ítem (se puede filtrar). OC pendientes: cada OC con su comprador y si está atrasada. Enviado a obra: lo que ya salió del almacén.']].forEach(function(l){
+    const c = wsR.getCell(f, 2); c.value = l[1]; c.font = { bold:true, color:{ argb:l[0] ? A(RQR_G[l[0]][2]) : NAVY } }; if(l[0]) c.fill = fill(A(RQR_G[l[0]][3]));
+    wsR.mergeCells(f, 3, f, 6); const d = wsR.getCell(f, 3); d.value = l[2]; d.alignment = { wrapText:true, vertical:'middle' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(l[2].length / 105)); f++; });
+  const buf = await wb.xlsx.writeBuffer();
+  descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Resumen Req ' + nRq + ' - Grupo Friopacking.xlsx'); appToast('Excel listo ✔');
+  }catch(err){ console.error(err); appToast('No se pudo armar el Excel.'); }
+}
+// Almacén elige entre el resumen y la hoja con formato Nisira (la que ya usaba para las reservas)
+function rqPdfMenu(btn, cod){ document.querySelectorAll('.rqr-menu').forEach(function(m){ m.remove(); }); const e = escapeHtml;
+  const m = document.createElement('div'); m.className = 'rqr-menu';
+  m.innerHTML = `<button type="button" data-rqrpdf="${e(cod)}"><b>Resumen del requerimiento</b><small>Cómo va: qué falta, quién lo ve, OC pendientes y lo enviado</small></button><button type="button" data-rqrhoja="${e(cod)}"><b>Hoja para almacén</b><small>Formato Nisira con las reservas</small></button>`;
+  document.body.appendChild(m); const b = btn.getBoundingClientRect(); m.style.top = Math.round(b.bottom + 6) + 'px'; m.style.left = Math.round(Math.max(8, Math.min(innerWidth - 288, b.right - 280))) + 'px'; }
+document.addEventListener('click', function(ev){ const t = ev.target; if(!t || !t.closest || t.closest('[data-reqpdf]')) return; const a = t.closest('[data-rqrpdf]'), h = t.closest('[data-rqrhoja]');
+  if(a || h || !t.closest('.rqr-menu')) document.querySelectorAll('.rqr-menu').forEach(function(m){ m.remove(); });
+  if(a) rqResumenPdf(a.dataset.rqrpdf); if(h) rqHojaPdf(h.dataset.rqrhoja); });
 async function rqHojaPdf(cod){
   rqPreparar();
   const items = RQ.filas.filter(function(r){ return r.codRequerimiento === cod && r.estadoCalc !== 'Archivado'; });
