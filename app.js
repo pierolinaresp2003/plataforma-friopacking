@@ -16678,6 +16678,13 @@ function rqSkDe(r, k){ const fx = k === 'rev' || k === 'com' ? rqFifoDe(r) : nul
 const RQ_SVG_CAJA = '<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" fill="currentColor" opacity=".18"/><path d="M3 7.5 12 12l9-4.5M12 12v9M3 7.5v9L12 21l9-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 const RQ_SVG_CAMION = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2zM13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>';
 const RQ_SVG_CARRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.6l2.4 11.2h11.3l2-8H6.3"/></svg>';
+// OC abiertas de un código con lo que aún falta que llegue (v607): para avisar en el req de dónde sale lo que falta despachar.
+function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const m = new Map();
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
+      const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
+      const k = String(x.idProducto).trim(), l = m.get(k) || m.set(k, []).get(k), o = l.find(function(y){ return y.oc === x.codOrden; });
+      if(o) o.q += f; else l.push({ oc:x.codOrden, q:f, f:x.fCompromiso || null }); }); return m; });
+  return M.get(String(id || '').trim()) || []; }
 // Fila de un ítem del requerimiento (también en la lista "Para pasar a Compras"). conReq: 1 = muestra el N° de req., 2 = además el cliente.
 function rqFilaHtml(r, i, conReq){
   // Fila simple (12.11.2026, Piero: "minimalista, que se entienda el estado actual y el stock como ícono"): un ícono del paso actual,
@@ -16691,7 +16698,9 @@ function rqFilaHtml(r, i, conReq){
     return `<span class="rqx-alerta"><b>⚠ Validación${quien ? ' de ' + escapeHtml(quien) : ''}:</b> ${ob.hay > 0 ? `solo hay ${nn(ob.hay)} de ${nn(ob.tot)} ${um}` : `no está en almacén (${nn(ob.tot)} ${um})`}. Faltan <b>${nn(ob.q)} ${um}</b>: revisa la reserva y ${ob.hay > 0 ? 'pasa el resto' : 'pásalo'} a pedido en Nisira${nota ? ' · “' + escapeHtml(polarCorta(nota, 80)) + '”' : ''}.</span>`; })() : '';
   // Salida parcial a obra como alerta en la fila (v607, 30.11.2026, Piero: "salió una parte, debe dar esa alerta en la fila… no fue por el total").
   const fS = (k === 'sal' || k === 'obra') && r.cantSalida > 0 ? (r.cantidad || 0) - r.cantSalida : 0;
-  const parTxt = fS > 0.001 ? `<span class="rqx-alerta"><b>⚠ Salida parcial:</b> salieron ${nn(r.cantSalida)} de ${nn(r.cantidad)} ${um} a obra${r.fSalida ? ' el ' + rqFecha(r.fSalida) : ''}; faltan <b>${nn(fS)} ${um}</b> por despachar.</span>` : '';
+  // Lo que falta, si viene en una OC abierta del mismo código (Piero: "solo se enviaron 12 y lo que falta es lo de la OC, necesito esa alerta en el req").
+  const ocP = fS > 0.001 ? rqOcPend(r.idProducto) : [];
+  const parTxt = fS > 0.001 ? `<span class="rqx-alerta"><b>⚠ Salida parcial:</b> salieron ${nn(r.cantSalida)} de ${nn(r.cantidad)} ${um} a obra${r.fSalida ? ' el ' + rqFecha(r.fSalida) : ''}; faltan <b>${nn(fS)} ${um}</b>${ocP.length ? ` → llegan con la ${ocP.map(function(o){ return `<button type="button" class="rqx-oc" data-rqoc="${escapeHtml(o.oc)}">OC ${escapeHtml(String(o.oc).replace(/^000\d-0*/, ''))}</button> (${nn(o.q)} ${um} por llegar${o.f ? ', pactada ' + rqFecha(o.f) : ''})`; }).join(' y la ')}` : ' por despachar'}.</span>` : '';
   return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${skc}"${aCompras ? ' data-comp="1"' : ''}>
     <div class="rqx-fila" data-rqxab="1" role="button" tabindex="0" aria-expanded="false">
       <span class="rqx-t"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span>
