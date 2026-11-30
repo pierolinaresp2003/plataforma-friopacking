@@ -12928,7 +12928,7 @@ function irASeccion(seccion){
 document.getElementById('gerForm').addEventListener('submit', (e)=>{
   e.preventDefault();
   const inp = document.getElementById('gerClave');
-  if(fpHuella(inp.value) === GER_LLAVE){
+  if(!appSinGer() && fpHuella(inp.value) === GER_LLAVE){   // sin Gerencial: ni con la clave (30.11.2026)
     gerAbierto = true;
     try{ sessionStorage.setItem(GER_SESION, '1'); }catch(err){}
     document.getElementById('gerErr').hidden = true;
@@ -13041,7 +13041,10 @@ const APP_VISTAS = {
 // El acceso "Logística" de antes es ahora Compras.
 function appTipoNorm(t){ return t === 'logistica' ? 'compras' : t; }
 // Vistas que ven lo gerencial (con la clave de la app ya puesta).
-function appVeGerencial(t){ return t === 'gerencia' || t === 'compras' || t === 'almacen' || t === 'gerencial' || (t === 'operario' && APP_EN_PC); }
+// Usuarios que ven todo menos Gerencial (30.11.2026, Piero: "aflores@friopacking.pe / Ricardo Flores Ponce / que vea todo, menos gerencial por favor").
+const APP_SIN_GER_USR = ['aflores'];
+function appSinGer(){ return !!(APP.usuario && APP_SIN_GER_USR.indexOf(appUsuarioDe(APP.usuario.correo)) !== -1); }
+function appVeGerencial(t){ return !appSinGer() && (t === 'gerencia' || t === 'compras' || t === 'almacen' || t === 'gerencial' || (t === 'operario' && APP_EN_PC)); }
 // Vistas que usan el Inicio y las pantallas de Logística (Compras y Almacén son partes de ella).
 function appEsLogistica(v){ return v === 'logistica' || v === 'compras' || v === 'comex' || v === 'almacen'; }
 // Pantallas propias del celular (se dibujan en #section-inicio) y su título.
@@ -13153,6 +13156,7 @@ function appRevisarAcceso(){
 }
 if(APP.usuario){
   if(appVistasPermitidas().indexOf(APP.vista) === -1) APP.vista = appVistaInicial(APP.usuario.tipo);
+  if(appSinGer()){ gerAbierto = false; try{ sessionStorage.removeItem(GER_SESION); }catch(err){} }   // sin Gerencial (30.11.2026)
   // Gerencia con la clave ya puesta (acceso guardado o en esta sesión): no se le vuelve a pedir.
   if(appVeGerencial(APP.usuario.tipo) && RQ_MOVIL.matches && !appNecesitaClave()){ gerAbierto = true; try{ sessionStorage.setItem(GER_SESION, '1'); }catch(err){} }
 } else APP.vista = null;
@@ -13648,7 +13652,7 @@ function pzResumenYa(){ const u = APP.usuario ? APP.usuario.correo : '';
   try{ const c = JSON.parse(localStorage.getItem('fp-pzres') || 'null'); if(c && c.u === u && c.l) return { linea:c.l }; }catch(e){} return null; }
 // Módulos de la portada: los permitidos más Gerencial (vive en su link con clave) para quien lo tenga (18.11.2026).
 function appModulosPortada(){ const vs = appVistasPermitidas().filter(function(k){ return APP_VISTAS[k]; });
-  return APP.usuario && !GD_MODO && (APP_ACCESO[APP.usuario.tipo] || []).indexOf('gerencial') !== -1 ? ['gerencial'].concat(vs) : vs; }
+  return APP.usuario && !GD_MODO && !appSinGer() && (APP_ACCESO[APP.usuario.tipo] || []).indexOf('gerencial') !== -1 ? ['gerencial'].concat(vs) : vs; }
 function appLanzador(forzar){
   const vs = appModulosPortada();
   if(vs.length < 2 && !forzar) return;
