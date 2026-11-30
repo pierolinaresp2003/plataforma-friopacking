@@ -20854,15 +20854,24 @@ function appCotAbrir(){ const e = escapeHtml, L = appCotItems(); if(!L.length) r
     P.set(k, { n:appImpNombre(h.n), ruc:h.ruc, tag:'Ya le compramos ' + h.c + ' de estos SKU', sug:false }); });
   const provs = [...P.values()].map(function(p){ const x = cotProvDe(p.n, p.ruc); return Object.assign(p, { mail:x ? [x.to].concat(x.cc || []).join(',') : '', nom:x && x.nombre ? x.nombre : p.n }); });
   const it = cats.map(function(c){ const l = cotJuntar(L.filter(function(r){ return skuCategoria(r) === c; }));
-    return `<div class="cot-c"><b>${e(c)}</b>${l.map(function(r){ return `<div><span>${e(r.producto || r.idProducto)}</span><em>${appN(r.cantPedido, 2)} ${e(r.unidad || '')}</em></div>`; }).join('')}</div>`; }).join('');
-  rsvModal(`<header><div><small>Solicitud de cotización</small><h3>${appN(cotJuntar(L).length)} SKU · ${e(cats.length === 1 ? cats[0] : cats.length + ' categorías')}</h3><p>Elige a quién enviarla. Va a M. Luján con copia a Compras y al supervisor del requerimiento; los proveedores en copia oculta (no se ven entre ellos). El asunto lleva el código COT para guardar las respuestas.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    return `<div class="cot-c">${cats.length > 1 ? `<b>${e(c)}</b>` : ''}${l.map(function(r){ return `<div><span>${e(r.producto || r.idProducto)}</span><em>${appN(r.cantPedido, 2)} ${e(r.unidad || '')}</em></div>`; }).join('')}</div>`; }).join('');
+  // Ventana más simple (v624, 30.11.2026, Piero: "se ve bien rara y no se entiende bien a simple vista, debe ser en simple"): tres pasos numerados,
+  // los ítems sin repetir la categoría, los proveedores en tarjetas cortas (nombre, correo y una etiqueta) con Todos / Ninguno y el conteo.
+  const nSel = provs.filter(function(p){ return p.mail && p.sug; }).length;
+  rsvModal(`<header><div><small>Cotizar con proveedores</small><h3>${appN(cotJuntar(L).length)} SKU · ${e(cats.length === 1 ? cats[0] : cats.length + ' categorías')}</h3></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <div class="cot-paso"><b>1</b>Ítems que se van a cotizar</div>
     <div class="cot-its">${it}</div>
-    <div class="alt-l cot-pl">${provs.map(function(p, i){ return `<label class="alt-it"><input type="checkbox" data-cotprov="${i}" value="${e(p.mail)}"${p.mail && p.sug ? ' checked' : ''}${p.mail ? '' : ' disabled'}><span class="alt-t"><b>${e(p.nom)}</b><small>${p.mail ? e(p.mail) : 'Sin correo en DB Proveedores · escríbelo abajo'}</small></span><span class="alt-q"><small>${e(p.tag)}</small></span></label>`; }).join('') || '<p class="rsv-nota">No hay proveedores sugeridos para estas categorías: escribe los correos abajo.</p>'}</div>
-    <label class="rsv-lbl">Otros correos<input id="cotOtros" placeholder="ventas@proveedor.com, …" autocomplete="off"></label>
-    <p class="rsv-nota">Se copia la tabla con formato: en el correo pega con Ctrl+V. El Excel sirve para que el proveedor llene precio, moneda y plazo.</p>
+    <div class="cot-paso"><b>2</b>¿A quién se la envías?<span id="cotNsel">${nSel} elegido${nSel === 1 ? '' : 's'}</span><button type="button" class="cot-tg" data-cottodos="1">Todos</button><button type="button" class="cot-tg" data-cottodos="0">Ninguno</button></div>
+    <div class="cot-pl cot-pg">${provs.map(function(p, i){ const ya = !p.sug; return `<label class="cot-p" title="${e(p.nom + ' · ' + p.tag)}"><input type="checkbox" data-cotprov="${i}" value="${e(p.mail)}"${p.mail && p.sug ? ' checked' : ''}${p.mail ? '' : ' disabled'}><span><b>${e(titleCase(appImpNombre(p.nom) || p.nom))}</b><small>${p.mail ? e(p.mail.split(',')[0]) : 'Sin correo: escríbelo abajo'}</small></span><i${ya ? ' class="ya"' : ''}>${ya ? 'Ya le compramos' : 'Sugerido'}</i></label>`; }).join('') || '<p class="rsv-nota">No hay proveedores sugeridos para estas categorías: escribe los correos abajo.</p>'}</div>
+    <label class="rsv-lbl">¿Falta alguno? Escribe su correo<input id="cotOtros" placeholder="ventas@proveedor.com, …" autocomplete="off"></label>
+    <div class="cot-paso"><b>3</b><span class="cot-pt">Abre el correo y pega la tabla con <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>
+    <p class="cot-va">Va a M. Luján, con copia a Compras y al supervisor. Los proveedores van en copia oculta y el asunto lleva el código COT. El Excel es para que el proveedor llene precio, moneda y plazo.</p>
     <footer><button type="button" class="rsv-b" data-cotxls="1">${INV_XLS_BTN.match(/<svg[\s\S]*<\/svg>/)[0]}Excel para cotizar</button><button type="button" class="rsv-b ok" data-cotmail="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>Abrir correo</button></footer>`);
   const f = document.getElementById('rsvFondo'); if(!f) return; f.classList.add('cot-modal');
-  f.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-cotxls],[data-cotmail]'); if(!b) return;
+  const cuenta = function(){ const n = f.querySelectorAll('[data-cotprov]:checked').length, s = document.getElementById('cotNsel'); if(s) s.textContent = n + (n === 1 ? ' elegido' : ' elegidos'); };
+  f.addEventListener('change', cuenta);
+  f.addEventListener('click', function(ev){ const t = ev.target.closest && ev.target.closest('[data-cottodos]'); if(t){ f.querySelectorAll('[data-cotprov]:not(:disabled)').forEach(function(x){ x.checked = t.dataset.cottodos === '1'; }); return cuenta(); }
+    const b = ev.target.closest && ev.target.closest('[data-cotxls],[data-cotmail]'); if(!b) return;
     if(b.dataset.cotxls) return appCotExcel(L);
     const bcc = [...f.querySelectorAll('[data-cotprov]:checked')].map(function(x){ return x.value; }).concat(String(f.querySelector('#cotOtros').value || '').split(/[;,\s]+/)).filter(function(x){ return /@/.test(x); }).join(',');
     if(!bcc) return appToast('Elige al menos un proveedor con correo.');
