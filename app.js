@@ -14132,13 +14132,57 @@ function cmpSalPry(cod, t, cant){ const S = ALMACEN_DATA && ALMACEN_DATA.almMov 
   let falta = cant > 0 ? cant : Infinity; for(const x of L){ if(x[0] < a) continue; if(x[0] > b || falta <= 0) break; const q = Math.min(x[2], falta), p = (S.p[x[1]] || [''])[0]; falta -= q; if(p) M.set(p, (M.get(p) || 0) + q); }
   const T = [...M.values()].reduce(function(s, v){ return s + v; }, 0); if(!T) return null;
   const E = [...M.entries()].sort(function(p, q){ return q[1] - p[1]; }); return { p:E.map(function(e){ return e[0]; }), w:E.map(function(e){ return e[1] / T; }) }; }
+// Familias de Compras en simple (30.11.2026, Piero: "necesito que compras por familia tenga mejores familias en simple agrupadas, por ejemplo
+// si algo es cables pues no puedes separarlo · en control e instrumentacion fuera de cables"): se agrupa por lo que es el producto y no por la
+// marca (Danfoss, Siemens y Schneider se reparten), todo cable va a Cables y conductores y los variadores van juntos. Solo en Compras
+// (Compras por familia y su Excel); Inventario sigue con sus familias. Devuelve [familia, tipo].
+function cmpFamGrupo(nom, sub, prod){
+  const P = sinAcentos(String(prod || '')).toUpperCase(), s0 = String(sub || '').split(' › ')[0].trim(), S = sinAcentos(s0).toUpperCase();
+  const ELE = 'Material eléctrico', CTL = 'Control e instrumentación', VAL = 'Válvulas', TUB = 'Tubería y accesorios';
+  const elT = function(){ return /VARIADOR|ARRANCADOR/.test(S) ? 'Variadores y arrancadores' : /^ACCESORIOS DE CONTACTOR/.test(S) ? 'Accesorios de contactor y guardamotor' : /GUARDAMOTOR/.test(S) ? 'Guardamotores'
+    : /^CONTACTOR/.test(S) ? 'Contactores' : /INTERRUPTOR|TERMOMAGN|DIFERENCIAL|PROTECCION Y MANIOBRA/.test(S) ? 'Interruptores y protección' : /^RELE/.test(S) ? 'Relés'
+    : /TABLERO|GABINETE/.test(S) ? 'Tableros y gabinetes' : /^PULSADOR/.test(S) ? 'Pulsadores y señalización' : /^OTROS/.test(S) ? 'Otros eléctricos' : s0; };
+  // El cable solo va a Cables (no el sensor o actuador que trae su cable, ni el cable de acero)
+  if(nom !== 'Cables y conductores' && !/CABLE (DE )?ACER|ACERADO/.test(P) && (/^(CABLES?|CONDUCTOR(ES)?|ALAMBRE)\b/.test(P) || /\bCABLE (SET|DE EXPANSION)\b|CABLE SHI/.test(P)))
+    return ['Cables y conductores', /APANTALL|SHI|INSTRUMENT|CONTROL|ICAD|ETS|NOVOCON|EXPANSION|\bSET\b/.test(P) ? 'Control y apantallados' : 'Otros'];
+  if(/RACK DE COMPRESOR/.test(P)) return ['Unidades condensadoras', 'Rack de compresor'];
+  if(nom === 'Danfoss'){
+    if(/^VARIADORES/.test(S)) return [ELE, 'Variadores y arrancadores'];
+    if(/^SENSORES/.test(S)){ const s1 = sinAcentos(String(sub).split(' › ')[1] || '').toUpperCase(); return [CTL, /NIVEL/.test(s1) ? 'De nivel' : /PRESION/.test(s1) ? 'De presion' : /GAS/.test(s1) ? 'De gases' : /TEMPERA/.test(s1) ? 'De temperatura' : 'Sensores']; }
+    if(/^(PRESOSTATOS|CONTROLADORES)/.test(S)) return [CTL, 'Presostatos y controladores'];
+    if(/^COMPRESORES Y EQUIPOS/.test(S)) return /CONDENSADORA/.test(P) ? ['Unidades condensadoras', 'Con compresor hermético'] : ['Equipos especiales de frío', /INTERCAMBIADOR/.test(P) ? 'Intercambiadores' : 'Purgadores de aire'];
+    return [VAL, /^(SVA|VALV\. DE CIERRE)/.test(S) ? 'De cierre (SVA)' : /^ICF/.test(S) ? 'Estaciones ICF' : /^(ICM|ACTUADORES ICAD|MOTORIZADAS|KITS)/.test(S) ? 'Motorizadas (ICM)'
+      : /^(ICS|REGULADORAS|REG)\b/.test(S) ? 'Reguladoras (ICS)' : /^HVAC/.test(S) ? 'Balanceo (AB-QM)' : /^(SFA|DSV|VALV\. DE SEGURIDAD)/.test(S) ? 'De alivio'
+      : /^(SOLENOIDES|EVRA)/.test(S) ? 'Solenoide' : /^CHECK/.test(S) ? 'Check' : /^(FIA|FILTROS)/.test(S) ? 'Filtros' : /^BRIDAS/.test(S) ? 'Visores y conexiones' : /^EXPANSION/.test(S) ? 'Expansión termostática' : 'Otros']; }
+  if(nom === 'Siemens' || nom === 'Schneider electric'){
+    if(/TRANSPALETA/.test(P)) return ['Ferretería y herramientas', 'Otros'];
+    if(/^PUERTA/.test(P)) return ['Puertas y ventanas', /RAPIDA/.test(P) ? 'Rápida' : 'Otros'];
+    if(/^(ENFRIADOR|EVAPORADOR)/.test(P)) return ['Evaporadores y enfriadores', 'Otros'];
+    if(/^(PLC|HMI)/.test(S)) return [CTL, 'PLC y automatización'];
+    if(/^MEDIDORES/.test(S)) return [CTL, 'Medidores de energía'];
+    if(/^FINALES/.test(S)) return [CTL, 'Sensores'];
+    return [ELE, elT()]; }
+  if(nom === ELE) return /^CONTROL Y AUTOMATIZACION/.test(S) ? [CTL, 'PLC y automatización'] : [ELE, elT()];
+  if(nom === CTL && /^VARIADOR/.test(S)) return [ELE, 'Variadores y arrancadores'];
+  if(nom === 'Tableros y fabricaciones') return /^RACK/.test(S) ? ['Racks y estanterías', 'Racks'] : /TABLERO ELECTRICO/.test(S) ? [ELE, 'Tableros y gabinetes'] : /^DE BANDEJA/.test(S) ? [ELE, 'Bandejas y canalización']
+    : /^DE TOLDO/.test(S) ? ['Lonas y cortinas', 'Otros'] : /^AISLAMIENTO/.test(S) ? ['Aislamiento', 'Espuma elastomérica'] : [TUB, 'PVC'];
+  if(nom === 'Tuberías sch') return [TUB, /INOX/.test(S) ? 'SCH acero inoxidable' : 'SCH acero al carbono'];
+  if(nom === 'Ppr') return /VALVULA/.test(sinAcentos(String(sub)).toUpperCase()) ? [VAL, 'PPR'] : [TUB, 'PPR'];
+  if(nom === 'Accesorios inox') return [TUB, 'Accesorios inox'];
+  if(nom === 'Juntas y válvulas check') return /^VALVULAS CHECK/.test(S) ? [VAL, 'Check'] : [TUB, 'Juntas flexibles'];
+  if(nom === 'Uniformes') return ['EPP y uniformes', 'Uniformes'];
+  if(nom === 'Epp y seguridad') return ['EPP y uniformes', s0];
+  return [nom, sub]; }
+// Amoníaco / glicol / freón solo se ve en evaporadores y enfriadores (30.11.2026, Piero: "eso de amoniaco glicol solo es para los que son
+// equipos evaporadores, para el resto no se divide así"). Sin familia elegida es la vista de evaporadores por origen.
+function cfConApl(fam){ fam = fam === undefined ? APP_CF.fam : fam; return !fam || cfKey(fam) === 'evaporadores-y-enfriadores'; }
 function cmpXlsDatos(Y){
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75, hoy = appIndCorte(), mesCorte = hoy.getUTCFullYear() === Y ? hoy.getUTCMonth() + 1 : 12;
   // OC + código → proyectos (para la aplicación) y unidad de medida
   // Velocidad (26.11.2026): la familia, la subfamilia, el país y la OC normalizada se calculan una vez por código / proveedor, no por cada línea.
   const CC = appMemo('cmpXlsCat', function(){ return { cat:new Map(), oc:new Map(), pais:new Map() }; });
   const nk = function(o){ let v = CC.oc.get(o); if(v === undefined){ v = String(o || '').trim().replace(/^(\d+)-0*/, '$1-'); CC.oc.set(o, v); } return v; };
-  const catDe = function(r){ const k = r.codigo + '\u0001' + (r.producto || ''); let v = CC.cat.get(k); if(!v){ const pr = { idProducto:r.codigo, producto:r.producto || '' }, fam = pmCat(pr); v = [famNom(fam), pmSubfam(fam, pr)]; CC.cat.set(k, v); } return v; };
+  const catDe = function(r){ const k = r.codigo + '\u0001' + (r.producto || ''); let v = CC.cat.get(k); if(!v){ const pr = { idProducto:r.codigo, producto:r.producto || '' }, fam = pmCat(pr); v = cmpFamGrupo(famNom(fam), pmSubfam(fam, pr), pr.producto); CC.cat.set(k, v); } return v; };
   const paisDe = function(r){ const k = (r.proveedor || '') + '\u0001' + (r.oc || ''); let v = CC.pais.get(k); if(v === undefined){ v = pmPais(r.proveedor, r.oc) || null; CC.pais.set(k, v); } return v; };
   const PU = appMemo('cmpXlsPry', function(){ const pry = new Map(), um = new Map();   // una sola vez para 2026 y 2025 (16.11.2026, velocidad)
   getReqRows().forEach(function(r){ if(r.idProducto && r.unidad && !um.has(r.idProducto)) um.set(r.idProducto, r.unidad);
@@ -14368,7 +14412,7 @@ function cqProvCorto(n){ const t = sinAcentos(String(n || '')).toUpperCase();
   const M = [[/HISPANIA/, 'Hispania'], [/THERMOFIN/, 'Thermofin'], [/HENGCHANG/, 'Hengchang'], [/MODINE/, 'Modine'], [/FB-?LATAM/, 'FB-Latam'], [/KOBOL/, 'Kobol'], [/GUNTNER/, 'Güntner'], [/CENTRO DEL FRIO/, 'Centro del Frío'], [/DANVAL/, 'Danval'], [/AOLAN/, 'Aolan'], [/A\.?B\.? ?IMPORTACIONES/, 'AB Importaciones'], [/EVAPCO/, 'Evapco'], [/KRAMER/, 'Kramer'], [/BOHN/, 'Bohn']];
   const m = M.find(function(x){ return x[0].test(t); }); if(m) return m[1]; const w = (appImpNombre(n) || n || '—').split(/\s+/)[0]; return w.charAt(0) + w.slice(1).toLowerCase(); }
 function cqUsd(L, f){ return L.reduce(function(a, x){ return f(x) ? a + x.usd : a; }, 0); }
-function cqGraficosHtml(F, O){ O = O || {}; const e = escapeHtml, A3 = CQ_APL.filter(function(a){ return a[0] !== 'otr'; }), mesC = appIndCorte().getUTCMonth() + 1, M = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+function cqGraficosHtml(F, O){ O = O || {}; const APL0 = O.sinApl ? [['otr', 'Compras', '#2f6fd6']] : CQ_APL, aK = O.sinApl ? function(){ return 'otr'; } : cqAplK, e = escapeHtml, A3 = CQ_APL.filter(function(a){ return a[0] !== 'otr'; }), mesC = appIndCorte().getUTCMonth() + 1, M = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'], mesDe = function(x){ return +(x.r.mes || (x.f ? new Date(x.f).getUTCMonth() + 1 : 0)); };
   const k$ = function(v){ return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : Math.round(v) + ''; };
   // 1) Tendencia mensual por aplicación (misma escala en los 3): año actual en color, anterior en gris punteado
@@ -14383,12 +14427,12 @@ function cqGraficosHtml(F, O){ O = O || {}; const e = escapeHtml, A3 = CQ_APL.fi
     return `<div class="cqc-sm" style="--c:${a[2]}"><div class="cqc-h"><span><i></i>${a[1]}</span><b>${cqM(ta)}</b>${cqVar(ta, tbHasta)}</div><small>${F.yB} a la misma fecha: ${cqM(tbHasta)} · todo ${F.yB}: ${cqM(tb)}</small>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Compras por mes de ${a[1]}">${ejes}<path d="${linea(sb)}" class="cqc-lb"/><path d="${linea(sa)}" class="cqc-la"/>${pts(sb, F.yB, 'cqc-pb')}${pts(sa, F.yA, 'cqc-pa')}</svg></div>`; }).join('');
   // [aplicación, US$, proveedores [[nombre, US$, país]] de mayor a menor]
-  function porApl(L){ return CQ_APL.map(function(a){ const P = new Map(); let t = 0; L.forEach(function(x){ if(cqAplK(x) !== a[0]) return; t += x.usd; const k = x.r.proveedor || '—', q = P.get(k) || [k, 0, x.pais]; q[1] += x.usd; P.set(k, q); });
+  function porApl(L){ return APL0.map(function(a){ const P = new Map(); let t = 0; L.forEach(function(x){ if(aK(x) !== a[0]) return; t += x.usd; const k = x.r.proveedor || '—', q = P.get(k) || [k, 0, x.pais]; q[1] += x.usd; P.set(k, q); });
     return [a, t, [...P.values()].sort(function(p, q){ return q[1] - p[1]; })]; }); }
   // Barras agrupadas (12.11.2026, Piero: "glicol, amoníaco y freón uno al lado del otro, en barras, con tarjetas para ver 2025 y 2026"):
   // en cada grupo una barra por aplicación del año elegido arriba con las tarjetas.
   const yS = APP_CQ.cy === F.yB ? F.yB : F.yA, deAnio = function(o){ return yS === F.yA ? o.a : o.b; };
-  const APLs = CQ_APL.filter(function(a){ return a[0] !== 'otr' || [].concat(TGx(), QGx()).some(function(o){ return o.a.concat(o.b).some(function(z){ return z[0][0] === 'otr' && z[1]; }); }); });
+  const APLs = APL0.filter(function(a){ return a[0] !== 'otr' || [].concat(TGx(), QGx()).some(function(o){ return o.a.concat(o.b).some(function(z){ return z[0][0] === 'otr' && z[1]; }); }); });
   const columnas = function(G, alto, sel){ const n = G.length, QW = 1240, QH = alto, qpl = 48, qpb = 44, qpt = 24, gw = (QW - qpl - 10) / n;
     const mxQ = Math.max.apply(null, [1].concat([].concat.apply([], G.map(function(o){ return deAnio(o).map(function(z){ return z[1]; }); })))), QY = function(v){ return (QH - qpb - qpt) * v / mxQ; };
     const eje = [0, .5, 1].map(function(f){ const v = mxQ * f, y = QH - qpb - QY(v); return `<line x1="${qpl}" x2="${QW - 6}" y1="${y}" y2="${y}" class="cqc-g"/><text x="${qpl - 6}" y="${y + 3}" class="cqc-y">${k$(v)}</text>`; }).join('');
@@ -14420,8 +14464,8 @@ function cqGraficosHtml(F, O){ O = O || {}; const e = escapeHtml, A3 = CQ_APL.fi
   const tarjetasAnio = `<div class="cqc-yt" role="tablist">${[F.yA, F.yB].map(function(y){ return `<button type="button" role="tab" class="${y === yS ? 'on' : ''}" data-cqcy="${y}">${y}</button>`; }).join('')}</div>`;
   const provHtml = function(G){ const P = new Map(); G.forEach(function(o){ if(o.fut && yS === F.yA) return; deAnio(o).forEach(function(z){ z[2].forEach(function(pv){ const q = P.get(pv[0]) || { n:pv[0], t:0, pais:pv[2], a:{} }; q.t += pv[1]; q.a[z[0][0]] = (q.a[z[0][0]] || 0) + pv[1]; P.set(pv[0], q); }); }); });
     const L = [...P.values()].sort(function(a, b){ return b.t - a.t; }), T = L.reduce(function(s, q){ return s + q.t; }, 0); if(!L.length) return '';
-    return `<div class="cqc-pvs"><small>Proveedores en ${yS}</small>${L.map(function(q){ return `<span class="cqc-pv" data-altip="${escapeHtml(appImpNombre(q.n) || q.n)}|${CQ_APL.filter(function(a){ return q.a[a[0]]; }).map(function(a){ return a[1] + ': ' + cqM(q.a[a[0]]); }).join('|')}" data-tipc="neu">${cqBandera(q.pais, 18)}<b>${escapeHtml(cqProvCorto(q.n))}</b><em>${cqM(q.t)}</em><i>${Math.round(q.t / (T || 1) * 100)}%</i><span class="cqc-pv-b">${CQ_APL.map(function(a){ return q.a[a[0]] ? `<u style="flex:${q.a[a[0]]};background:${a[2]}"></u>` : ''; }).join('')}</span></span>`; }).join('')}</div>`; };
-  const leyB = `<div class="cqc-ley">${APLs.map(function(a){ return `<span><i style="background:${a[2]}"></i>${a[1]}</span>`; }).join('')}</div>`;
+    return `<div class="cqc-pvs"><small>Proveedores en ${yS}</small>${L.map(function(q){ return `<span class="cqc-pv" data-altip="${escapeHtml(appImpNombre(q.n) || q.n)}|${APL0.filter(function(a){ return q.a[a[0]]; }).map(function(a){ return a[1] + ': ' + cqM(q.a[a[0]]); }).join('|')}" data-tipc="neu">${cqBandera(q.pais, 18)}<b>${escapeHtml(cqProvCorto(q.n))}</b><em>${cqM(q.t)}</em><i>${Math.round(q.t / (T || 1) * 100)}%</i><span class="cqc-pv-b">${CQ_APL.map(function(a){ return q.a[a[0]] ? `<u style="flex:${q.a[a[0]]};background:${a[2]}"></u>` : ''; }).join('')}</span></span>`; }).join('')}</div>`; };
+  const leyB = O.sinApl ? '' : `<div class="cqc-ley">${APLs.map(function(a){ return `<span><i style="background:${a[2]}"></i>${a[1]}</span>`; }).join('')}</div>`;
   // 2) Por tipo de equipo
   function TGx(){ return TGx._v || (TGx._v = (O.tipos || CQ_TIPOS).map(function(t){ const de = O.de || cqTipoEq, sub = O.tipos && !O.eq, la = F.L.filter(function(x){ return de(x) === t[0]; }), lb = F.LB.filter(function(x){ return de(x) === t[0]; });
     return { k:t[0], lab:sub ? escapeHtml(polarCorta(t[1], 22)) : t[1].replace('Serpentín ', 'Serp. '), a:porApl(la), b:porApl(lb), na:sub ? null : la.reduce(function(s, x){ return s + (x.cant || 0); }, 0), nb:sub ? null : lb.reduce(function(s, x){ return s + (x.cant || 0); }, 0), ta:cqUsd(la, function(){ return true; }) }; })
@@ -14431,10 +14475,10 @@ function cqGraficosHtml(F, O){ O = O || {}; const e = escapeHtml, A3 = CQ_APL.fi
   const ley = `<div class="cqc-ley">${A3.map(function(a){ return `<span><i style="background:${a[2]}"></i>${a[1]}</span>`; }).join('')}<span><i class="b"></i>${F.yB} (más claro / punteado)</span></div>`;
   return `<div class="cqc">${O.solo ? '' : `
     <section class="cqc-card cqc-w"><header><div><h3>Tendencia mensual por aplicación</h3><small>US$ comprados cada mes · ${F.yA} en color, ${F.yB} punteado · misma escala en los tres</small></div>${ley}</header><div class="cqc-sms">${multiple}</div></section>`}
-    <section class="cqc-card cqc-w"><header><div><h3>${O.tit || 'Por tipo de equipo'} · ${yS}</h3><small>US$ por aplicación, una barra al lado de la otra; cada barra dividida por proveedor · toca un tipo para ver qué se compró</small></div>${tarjetasAnio}</header>${leyB}${TGx().length ? columnas(TGx(), 360, 'Compras por tipo de equipo') + provHtml(TGx()) : '<div class="pmf-vacio">Sin compras.</div>'}</section>${O.solo ? '' : `
+    <section class="cqc-card cqc-w"><header><div><h3>${O.tit || 'Por tipo de equipo'} · ${yS}</h3><small>${O.sinApl ? 'US$ por tipo' : 'US$ por aplicación, una barra al lado de la otra'}; cada barra dividida por proveedor · toca un tipo para ver qué se compró</small></div>${tarjetasAnio}</header>${leyB}${TGx().length ? columnas(TGx(), 360, 'Compras por tipo de equipo') + provHtml(TGx()) : '<div class="pmf-vacio">Sin compras.</div>'}</section>${O.solo ? '' : `
     <section class="cqc-card cqc-w"><header><div><h3>Por trimestre · ${yS}</h3><small>US$ por aplicación, una barra al lado de la otra; cada barra dividida por proveedor</small></div>${tarjetasAnio}</header>${leyB}${columnas(QGx(), 360, 'Compras por trimestre')}${provHtml(QGx())}</section>`}</div>`; }
 function cqOrigenHtml(fam){
-  const e = escapeHtml;
+  const e = escapeHtml, APL_V = cfConApl() ? CQ_APL : [];
   if(!GASTO_DATA || !GASTO_DATA.rows || !GASTO_DATA.rows.length) return '<div class="ini-card"><div class="ini-vacio">Carga Consulta.xlsx (o abre con los datos publicados) para ver las compras por origen.</div></div>';
   const F = cqFiltrar(), X = cqAgr(F.L), XB = F.cmp ? cqAgr(F.LB) : null, yTxt = APP_CQ.y === 'todo' ? 'todos los años' : String(APP_CQ.y), C = F.cmp;
   const grupos = CQ_GRUPOS.map(function(g){ const l = cqLineas(g, APP_CQ.y), t = l.reduce(function(a, x){ return a + x.usd; }, 0), tb = C ? cqLineas(g, F.yB).reduce(function(a, x){ return a + x.usd; }, 0) : 0;
@@ -14448,7 +14492,7 @@ function cqOrigenHtml(fam){
     return `<td><button type="button" class="cq-c${C ? ' cmp' : ''}" data-cqcel="${p.k}|${a[0]}" style="--h:${(0.08 + 0.5 * v / mx).toFixed(2)};--c:${a[2]}" title="Ver el detalle"><b>${v ? cqM(v) : '—'}</b>${C ? `<small>${F.yB}: ${vb ? cqM(vb) : '—'}</small>${cqVar(v, vb)}` : `<small>${appN(Math.round(v / (p.A.t || 1) * 100))}% del país</small>`}</button></td>`; };
   const fila = function(p, i){ const n = p.A.n.size + (p.B ? p.B.n.size : 0);
     return `<tr style="--i:${Math.min(i, 14)}"${p.k === 'pe' ? ' class="cq-pe"' : ''}><th scope="row"><button type="button" class="cq-p" data-cqcel="${p.k}|*">${p.k === 'xx' ? '<span class="pm-fl x">IMP</span>' : cqBandera(p.k, 26)}<span><b>${e(cqPaisNom(p.k))}</b><small>${C ? appN(p.A.n.size) + ' OC en ' + F.yA + ' · ' + appN(p.B.n.size) + ' en ' + F.yB : appN(n) + ' OC'}</small></span></button></th>
-      <td class="cq-t"><button type="button" data-cqcel="${p.k}|*"><b>${p.A.t ? cqM(p.A.t) : '—'}${C ? ' ' + cqVar(p.A.t, p.B.t) : ''}</b><span class="cq-tb"><i style="width:${(p.A.t / mxT * 100).toFixed(1)}%"></i></span>${C ? `<span class="cq-tb b"><i style="width:${(p.B.t / mxT * 100).toFixed(1)}%"></i></span><small>${F.yB}: ${p.B.t ? cqM(p.B.t) : '—'}</small>` : `<small>${X.t ? Math.round(p.A.t / X.t * 100) : 0}% del total</small>`}</button></td>${CQ_APL.map(function(a){ return celda(p, a); }).join('')}</tr>`; };
+      <td class="cq-t"><button type="button" data-cqcel="${p.k}|*"><b>${p.A.t ? cqM(p.A.t) : '—'}${C ? ' ' + cqVar(p.A.t, p.B.t) : ''}</b><span class="cq-tb"><i style="width:${(p.A.t / mxT * 100).toFixed(1)}%"></i></span>${C ? `<span class="cq-tb b"><i style="width:${(p.B.t / mxT * 100).toFixed(1)}%"></i></span><small>${F.yB}: ${p.B.t ? cqM(p.B.t) : '—'}</small>` : `<small>${X.t ? Math.round(p.A.t / X.t * 100) : 0}% del total</small>`}</button></td>${APL_V.map(function(a){ return celda(p, a); }).join('')}</tr>`; };
   const chip = function(attr, v, sel, t){ return `<button type="button" class="pm-ch${sel ? ' sel' : ''}" data-${attr}="${v}">${t}</button>`; };
   const kpi = function(a){ const v = X.A[a[0]], vb = XB ? XB.A[a[0]] : 0;
     return `<button type="button" class="cq-k" data-cqcel="*|${a[0]}" style="--c:${a[2]}"${v || vb ? '' : ' disabled'}><i></i><small>${a[1]}</small><b>${cqM(v)}</b><span>${C ? F.yB + ': ' + cqM(vb) + ' ' + cqVar(v, vb) : (X.t ? Math.round(v / X.t * 100) : 0) + '%'}</span></button>`; };
@@ -14456,13 +14500,13 @@ function cqOrigenHtml(fam){
     <div class="cq-top"><div${fam ? ' hidden' : ''}><h2>Evaporadores y enfriadores por origen</h2><small>${C ? `Compras de ${F.yA} comparadas con ${F.yB}` : `Compras de ${e(yTxt)}`} por país del proveedor y aplicación (amoníaco, glicol o freón) · toca un monto para ver lo que se compró</small></div>
       <div class="cq-fil"><div class="pm-chs">${chip('cqver', 'todo', APP_CQ.ver !== 'imp', 'Nacional e importado')}${chip('cqver', 'imp', APP_CQ.ver === 'imp', 'Solo importado')}</div></div></div>
     <div class="cq-head${C ? ' cmp' : ''}"><div class="cq-tot"><small>${e(F.g.t)} · ${C ? F.yA : e(yTxt)}</small><b>${cqM(X.t)}</b>${C ? `<span class="cq-tot-b">${F.yB}: <b>${cqM(XB.t)}</b> ${cqVar(X.t, XB.t)}</span>` : ''}<span>${appN(X.oc)} OC · ${appN(X.pv)} proveedores · ${X.t ? Math.round(X.imp / X.t * 100) : 0}% importado</span></div>
-      <div class="cq-ks">${CQ_APL.map(kpi).join('')}</div></div>
+      <div class="cq-ks">${APL_V.map(kpi).join('')}</div></div>
     ${C ? `<div class="cq-ley"><span><i class="a"></i>${F.yA}</span><span><i class="b"></i>${F.yB}</span><small>Cada celda: arriba ${F.yA}, abajo ${F.yB} y la variación</small></div>` : ''}
     ${fam ? '' : cqGraficosHtml(F)}
-    ${filas.length ? `<div class="cq-mw"><table class="cq-mat"><thead><tr><th>País del proveedor</th><th>Total</th>${CQ_APL.map(function(a){ return `<th style="--c:${a[2]}"><i></i>${a[1]}</th>`; }).join('')}</tr></thead>
-      <tbody>${filas.map(fila).join('')}</tbody><tfoot><tr><th>Total</th><td class="cq-t"><button type="button" data-cqcel="*|*"><b>${cqM(X.t)}${C ? ' ' + cqVar(X.t, XB.t) : ''}</b>${C ? `<small>${F.yB}: ${cqM(XB.t)}</small>` : ''}</button></td>${CQ_APL.map(function(a){ const v = X.A[a[0]], vb = XB ? XB.A[a[0]] : 0; return `<td>${v || vb ? `<button type="button" class="cq-c tot" data-cqcel="*|${a[0]}"><b>${cqM(v)}</b>${C ? `<small>${F.yB}: ${cqM(vb)}</small>${cqVar(v, vb)}` : ''}</button>` : '<span class="cq-0">—</span>'}</td>`; }).join('')}</tr></tfoot></table></div>`
+    ${filas.length ? `<div class="cq-mw"><table class="cq-mat"><thead><tr><th>País del proveedor</th><th>Total</th>${APL_V.map(function(a){ return `<th style="--c:${a[2]}"><i></i>${a[1]}</th>`; }).join('')}</tr></thead>
+      <tbody>${filas.map(fila).join('')}</tbody><tfoot><tr><th>Total</th><td class="cq-t"><button type="button" data-cqcel="*|*"><b>${cqM(X.t)}${C ? ' ' + cqVar(X.t, XB.t) : ''}</b>${C ? `<small>${F.yB}: ${cqM(XB.t)}</small>` : ''}</button></td>${APL_V.map(function(a){ const v = X.A[a[0]], vb = XB ? XB.A[a[0]] : 0; return `<td>${v || vb ? `<button type="button" class="cq-c tot" data-cqcel="*|${a[0]}"><b>${cqM(v)}</b>${C ? `<small>${F.yB}: ${cqM(vb)}</small>${cqVar(v, vb)}` : ''}</button>` : '<span class="cq-0">—</span>'}</td>`; }).join('')}</tr></tfoot></table></div>`
       : '<div class="ini-card"><div class="ini-vacio">No hay compras de este grupo en el período.</div></div>'}
-    <p class="cq-nota">Aplicación: primero por el equipo (descripción o modelo del fabricante: Frick, Mycom, Snowman, Hengchang, Thermofin, Alfa Laval…), luego por el refrigerante del proyecto (R.PRY: el del requerimiento o, si la compra no tiene requerimiento, el de las salidas de almacén a proyecto) y, si no, por otra compra del mismo código. "Sin definir" = no se pudo saber. Montos en US$ al TC de la plataforma.</p></div>`;
+    <p class="cq-nota"${APL_V.length ? '' : ' hidden'}>Aplicación: primero por el equipo (descripción o modelo del fabricante: Frick, Mycom, Snowman, Hengchang, Thermofin, Alfa Laval…), luego por el refrigerante del proyecto (R.PRY: el del requerimiento o, si la compra no tiene requerimiento, el de las salidas de almacén a proyecto) y, si no, por otra compra del mismo código. "Sin definir" = no se pudo saber. Montos en US$ al TC de la plataforma.</p></div>`;
 }
 function cqSel(k){ const v = k.split('|'), F = cqFiltrar(), de = cqCtx().de, f = function(x){ return (v[0] === '*' || cqPaisK(x) === v[0]) && (v[1] === '*' || cqAplK(x) === v[1]) && (!v[2] || de(x) === v[2]); };
   return { v:v, F:F, L:F.L.concat(F.LB).filter(f).sort(function(a, b){ return b.f - a.f || b.usd - a.usd; }) }; }
@@ -14478,14 +14522,14 @@ function cqDetalle(k){ const e = escapeHtml, S = cqSel(k), v = S.v, F = S.F, L =
     return `<tr style="--i:${Math.min(i, 20)}"${C && x.anio === F.yB ? ' class="cqd-b"' : ''}><td class="cqd-f">${rqFecha(x.f)}</td><td><button type="button" class="pm-oc" data-oc="${e(x.r.oc)}">${cqBandera(x.pais, 18)}OC ${e(String(x.r.oc || '').replace(/^000\d-0*/, ''))}</button></td>
       <td class="cqd-pv">${e(polarCorta(appImpNombre(x.r.proveedor || ''), 34))}</td><td class="cqd-p"><b>${e(x.r.producto || '')}</b><small>${e(x.r.codigo)} · <span class="cqd-tp">${e(cqTipoNom(x))}</span></small></td>
       <td class="cqd-q">${appN(x.cant, 2)}${x.um ? ' <small>' + e(x.um.toLowerCase()) + '</small>' : ''}</td><td class="cqd-u">${cqM(x.usd)}</td>
-      <td class="cqd-a"><span class="cqd-ap" style="--c:${(CQ_APL.find(function(a){ return a[0] === cqAplK(x); }) || CQ_APL[3])[2]}">${e(x.apl0)}</span>${x.aplSrc ? `<em class="cqd-src">según ${e(x.aplSrc)}</em>` : ''}${pr.length ? `<small>${pr.map(function(id){ return e(id) + (cliDe(id) ? ' · ' + e(polarCorta(cliDe(id), 26)) : ''); }).join('<br>')}</small>` : ''}</td></tr>`; }).join('');
+      <td class="cqd-a">${cfConApl() ? `<span class="cqd-ap" style="--c:${(CQ_APL.find(function(a){ return a[0] === cqAplK(x); }) || CQ_APL[3])[2]}">${e(x.apl0)}</span>${x.aplSrc ? `<em class="cqd-src">según ${e(x.aplSrc)}</em>` : ''}` : ''}${pr.length ? `<small>${pr.map(function(id){ return e(id) + (cliDe(id) ? ' · ' + e(polarCorta(cliDe(id), 26)) : ''); }).join('<br>')}</small>` : ''}</td></tr>`; }).join('');
   appListaAbrir(e(tit), e(F.g.t + ' · ' + yTxt), `<div class="cqd">
     <div class="cqd-k">${C ? `<div class="cqd-big"><small>Comprado en ${F.yA}</small><b>${cqM(tA)}</b></div><div class="cqd-big b"><small>Comprado en ${F.yB}</small><b>${cqM(tB)}</b></div><div><small>Variación</small><b>${cqVar(tA, tB) || '—'}</b></div>`
       : `<div class="cqd-big"><small>Comprado</small><b>${cqM(tA)}</b></div>`}<div><small>OC</small><b>${appN(new Set(L.map(function(x){ return x.r.oc; })).size)}</b></div><div><small>Proveedores</small><b>${appN(PV.length)}</b></div><div><small>${APP_CF.fam ? 'Cantidad' : 'Equipos / unidades'}</small><b>${appN(L.reduce(function(a, x){ return a + x.cant; }, 0))}</b></div>
       <button type="button" class="pmf-ir cqd-xls" data-cqxls="${e(k)}">Descargar Excel</button></div>
     <div class="cqd-pvs">${PV.slice(0, 8).map(function(p){ return `<div class="cqd-pvb"><span>${cqBandera(p.pais, 18)}<b>${e(polarCorta(appImpNombre(p.n), 38))}</b></span><small>${C ? cqM(p.a) + ' · ' + F.yB + ': ' + cqM(p.b) : cqM(p.t)}</small><i><em style="width:${(p.a / mxP * 100).toFixed(1)}%"></em></i>${C ? `<i class="b"><em style="width:${(p.b / mxP * 100).toFixed(1)}%"></em></i>` : ''}</div>`; }).join('')}</div>
     ${C ? `<div class="cq-ley"><span><i class="a"></i>${F.yA}</span><span><i class="b"></i>${F.yB}</span><small>Las líneas de ${F.yB} van en gris</small></div>` : ''}
-    <div class="pm-dw"><table class="pm-dt cqd-t"><thead><tr><th>Fecha</th><th>OC</th><th>Proveedor</th><th>Producto</th><th class="n">Cant.</th><th class="n">US$</th><th>Aplicación · proyecto</th></tr></thead><tbody>${filas}</tbody></table></div></div>`);
+    <div class="pm-dw"><table class="pm-dt cqd-t"><thead><tr><th>Fecha</th><th>OC</th><th>Proveedor</th><th>Producto</th><th class="n">Cant.</th><th class="n">US$</th><th>${cfConApl() ? 'Aplicación · proyecto' : 'Proyecto'}</th></tr></thead><tbody>${filas}</tbody></table></div></div>`);
   const oc = document.getElementById('appOC'); if(oc) oc.classList.add('ancho'); }
 function cqExcel(k){ const S = cqSel(k), v = S.v, F = S.F, L = S.L;
   const wb = XLSX.utils.book_new(), ws = XLSX.utils.json_to_sheet(L.map(function(x){ return { 'Año':x.anio, Fecha:isoDay(x.f), OC:x.r.oc, 'País':cqPaisNom(cqPaisK(x)), Proveedor:appImpNombre(x.r.proveedor || ''), 'Código':x.r.codigo, Producto:x.r.producto, Tipo:cqTipoNom(x), Subfamilia:x.sub,
@@ -14567,15 +14611,16 @@ function cfListaFilas(){ const e = escapeHtml, D = cfD(), q = crtNorm(APP_CF.q.t
   const W = q.split(' ').filter(Boolean), enNom = function(m){ const n = crtNorm(m.fam); return W.every(function(w){ return n.indexOf(w) !== -1; }); };   // primero las familias cuyo nombre coincide
   const L = cfFamilias().filter(function(m){ return !W.length || W.every(function(w){ return (I.get(m.fam) || '').indexOf(w) !== -1; }); }).sort(function(p, r){ return W.length ? enNom(r) - enNom(p) : 0; });
   if(!L.length) return `<div class="pmf-vacio">Ninguna familia con "${e(APP_CF.q)}".</div>`;
-  return L.map(function(m, i){ const T = m.apl.amo + m.apl.gli + m.apl.fre + m.apl.otr;
+  const mxA = Math.max.apply(null, [1].concat(L.map(function(m){ return m.a; })));
+  return L.map(function(m, i){ const T = cfConApl(m.fam) ? m.apl.amo + m.apl.gli + m.apl.fre + m.apl.otr : 0;
     return `<button type="button" class="cf-fc" data-cffam="${e(m.fam)}" style="--i:${Math.min(i, 12)}"><span class="cf-fc-ic">${iconForFamilia(sinAcentos(m.fam.toUpperCase()))}</span>
       <span class="cf-fc-t"><b>${e(m.fam)}</b><small>${D.yB} a la misma fecha: ${cqM(m.b)} · cierre ${D.yB}: ${cqM(m.bT)}</small></span>
       <span class="cf-fc-n"><b>${cqM(m.a)}</b>${cfChip(m.a, m.b)}</span>
-      <span class="cf-fc-bar">${T ? CQ_APL.map(function(a){ return m.apl[a[0]] ? `<i style="flex:${m.apl[a[0]].toFixed(0)};background:${a[2]}" title="${a[1]}: ${cqM(m.apl[a[0]])}"></i>` : ''; }).join('') : ''}</span></button>`; }).join(''); }
+      <span class="cf-fc-bar">${T ? CQ_APL.map(function(a){ return m.apl[a[0]] ? `<i style="flex:${m.apl[a[0]].toFixed(0)};background:${a[2]}" title="${a[1]}: ${cqM(m.apl[a[0]])}"></i>` : ''; }).join('') : (m.a ? `<i style="width:${(m.a / mxA * 100).toFixed(1)}%;background:#2f6fd6"></i>` : '')}</span></button>`; }).join(''); }
 function cfListaHtml(){ const e = escapeHtml, D = cfD();
   return `<div class="cf"><div class="cf-hero"><h2>Compras por familia</h2><p>${D.y} al ${cfFecha(D.corte)} contra ${D.yB} a la misma fecha · US$ sin IGV · elige una familia para ver su informe</p>
     <input type="search" id="cfQ" class="cf-bus" placeholder="Buscar familia, tipo, producto o código" value="${e(APP_CF.q)}" autocomplete="off">
-    <div class="cf-ley">${CQ_APL.map(function(a){ return `<span><i style="background:${a[2]}"></i>${a[1]}</span>`; }).join('')}</div></div>
+    <div class="cf-ley"><span>Evaporadores y enfriadores:</span>${CQ_APL.map(function(a){ return `<span><i style="background:${a[2]}"></i>${a[1]}</span>`; }).join('')}</div></div>
     <div class="cf-fams" id="cfL">${cfListaFilas()}</div></div>`; }
 function cfCard(sec, kick, tit, body, cls){ return `<section class="cf-card cf-nav${cls ? ' ' + cls : ''}" data-cfsec="${sec}"><header><span class="cf-ic">${CF_ICO[sec]}</span><div><small>${kick}</small><h3>${tit}</h3></div></header><div class="cf-card-b">${body}</div><button type="button" class="cf-ver" data-cfsec="${sec}">Ver detalle →</button></section>`; }
 function cfShare(C, n, cierre){ if(cierre){ const t = (C.PB.get(n) || { t:0 }).t; return C.tB ? t / C.tB * 100 : 0; } const r = C.rank.find(function(x){ return x.n === n; }); return r && C.tA ? r.a / C.tA * 100 : 0; }
@@ -14613,7 +14658,7 @@ function cfBarrasMes(a, b, yA, yB){ const W = 560, H = 170, pl = 40, pb = 20, pt
       + `<text x="${cx.toFixed(1)}" y="${H - 5}" class="cqc-x">${M[i]}</text></g>`; }
   return s + '</svg>'; }
 function cfTiposHtml(C){ const e = escapeHtml, D = cfD(), F = cfF(C.fam);
-  const graf = cqGraficosHtml(F, { tipos:C.T.lista, de:C.T.de, solo:true, eq:!!C.T.eq, tit:'Por tipo y aplicación' });
+  const graf = cqGraficosHtml(F, { tipos:C.T.lista, de:C.T.de, solo:true, eq:!!C.T.eq, tit:C.T.eq ? 'Por tipo y aplicación' : 'Por tipo', sinApl:!C.T.eq });
   const pvs = function(o){ const M = new Map(), MT = new Map(), T = o.a || 1, TT = o.bT || 1; o.la.forEach(function(x){ M.set(x.r.proveedor, (M.get(x.r.proveedor) || 0) + x.usd); }); o.lt.forEach(function(x){ MT.set(x.r.proveedor, (MT.get(x.r.proveedor) || 0) + x.usd); });
     const L = [...M.entries()].sort(function(a, b){ return b[1] - a[1]; }).slice(0, 3); if(!L.length) return '<p class="cf-mut">Sin compras en ' + D.y + '.</p>';
     return L.map(function(p){ const s = p[1] / T * 100; return `<div class="cf-pv"><div><b>${e(cfProvNom(p[0]))}</b><span>${Math.round(s)}%</span></div><i class="cf-bar"><em style="width:${s.toFixed(1)}%"></em></i><small>${cqM(p[1])} · cierre ${D.yB}: ${Math.round((MT.get(p[0]) || 0) / TT * 100)}%</small></div>`; }).join(''); };
@@ -14696,7 +14741,7 @@ function cfPrecioHtml(C){ const e = escapeHtml, D = cfD();
   if(!conVar) return `<section class="cf-card cf-tw">${tabla('Tipo', T.map(function(t){ const r = t.F[0]; return fila(r, t.o.lab + ' · US$ por ' + cfUm(r.um)); }).join(''))}</section>`;
   return `<div class="cf-pgrid">${T.map(function(t){ const uh = t.F.slice().sort(function(a, b){ return b.usd - a.usd; })[0].um; return `<section class="cf-card cf-tw cf-pcard"><header style="--c:${t.o.c}"><span><i></i>${e(t.o.lab)}</span><small>US$ por ${cfUm(uh)}</small></header>${tabla(cfKey(C.fam) === 'paneles-y-perfiles' ? 'Espesor' : 'Variante', t.F.map(function(r){ return fila(r, r.v || 'General', uh); }).join(''))}</section>`; }).join('')}</div>`; }
 function cfFamHtml(){ const e = escapeHtml, D = cfD(), C = cfCalc(APP_CF.fam), sec = APP_CF.sec || 'inicio', fc = cfFecha(D.corte), fam = C.fam, top = C.top ? cfProvNom(C.top.n) : '';
-  const H = { inicio:['Compras de ' + fam.toLowerCase() + ' · ' + D.y, 'US$ sin IGV · 1 de enero al ' + fc + ' de cada año'], tipos:['Tipos de ' + fam.toLowerCase(), D.yB + ' vs ' + D.y + ' a la misma fecha · la gráfica: US$ por aplicación, cada barra dividida por proveedor'],
+  const H = { inicio:['Compras de ' + fam.toLowerCase() + ' · ' + D.y, 'US$ sin IGV · 1 de enero al ' + fc + ' de cada año'], tipos:['Tipos de ' + fam.toLowerCase(), D.yB + ' vs ' + D.y + ' a la misma fecha · la gráfica: US$ por ' + (cfConApl(fam) ? 'aplicación' : 'tipo') + ', cada barra dividida por proveedor'],
     dep:['Dependencia' + (top ? ' de ' + top : ''), 'Cuánto del gasto depende de un solo proveedor'], rank:['Ranking de proveedores', '1 de enero al ' + fc + ' de cada año'],
     pry:cfPryCmp(C) ? ['Qué clientes explican la variación', D.yB + ' vs ' + D.y + ' a la misma fecha, por proyecto'] : ['A qué clientes y proyectos fue el gasto', D.y + ' al ' + fc + ' · por el proyecto del requerimiento de cada compra'], precio:['Precio por ' + (cfKey(fam) === 'paneles-y-perfiles' ? 'm² según espesor' : 'tipo'), 'US$ por unidad · ' + D.yB + ' todo el año · ' + D.y + ' al corte'],
     pais:['Por país del proveedor', D.y + ' contra ' + D.yB + ' a la misma fecha · toca un monto para ver lo que se compró'] }[sec] || ['', ''];
