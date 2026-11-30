@@ -16691,8 +16691,9 @@ const RQ_SVG_CAJA = '<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21
 const RQ_SVG_CAMION = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h11v10H2zM13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>';
 const RQ_SVG_CARRO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.6l2.4 11.2h11.3l2-8H6.3"/></svg>';
 // OC abiertas de un código con lo que aún falta que llegue (v607): para avisar en el req de dónde sale lo que falta despachar.
-function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const m = new Map();
-    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '')) return;
+function rqOcPend(id){ const M = appMemo('rqOcPend' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const m = new Map(), a0 = appIndCorte().getUTCFullYear();
+    // Solo OC de este año (v620, Piero: "esa OC no debería salir porque es del año pasado")
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '') || (x.fOrden && new Date(+x.fOrden).getUTCFullYear() < a0)) return;
       const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
       const k = String(x.idProducto).trim(), l = m.get(k) || m.set(k, []).get(k), o = l.find(function(y){ return y.oc === x.codOrden; });
       if(o) o.q += f; else l.push({ oc:x.codOrden, q:f, f:x.fCompromiso || null, p:x.proveedor || '', u:x.usuarioCompras || '' }); }); return m; });
