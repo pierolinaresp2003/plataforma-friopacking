@@ -16706,9 +16706,10 @@ function rqFilaHtml(r, i, conReq){
   const alc = ocQ >= fS - 0.001;
   const parChip = fS > 0.001 ? (ocP.length
       ? `<span class="rqx-sk ${alc ? 'cam' : 'par'}" title="${escapeHtml('Salieron ' + nn(r.cantSalida) + ' de ' + nn(r.cantidad) + ' ' + (r.unidad || '') + '; faltan ' + nn(fS) + '. En camino: ' + ocTit + (alc ? ' → alcanza.' : ' → NO alcanza: faltarían ' + nn(fS - ocQ) + ' ' + (r.unidad || '') + '.'))}">${RQ_SVG_CAMION}<b>${alc ? nn(fS) : nn(ocQ) + '/' + nn(fS)}</b><small>en camino${alc ? '' : ' · no alcanza'}</small></span>`
-      : `<span class="rqx-sk par" title="${escapeHtml('Salieron ' + nn(r.cantSalida) + ' de ' + nn(r.cantidad) + ' ' + (r.unidad || '') + '; faltan ' + nn(fS) + ' por despachar (sin OC abierta de este código)')}">${RQ_SVG_CAJA}<b>${nn(fS)}</b><small>por despachar</small></span>`) : '';
+      // Sin OC abierta = no tiene pedido: pasa a Compras (v612, Piero: "si no tiene OC abierta quiere decir que no tiene pedido, así que debería pasarse a compras").
+      : `<span class="rqx-sk comp" title="${escapeHtml('Salieron ' + nn(r.cantSalida) + ' de ' + nn(r.cantidad) + ' ' + (r.unidad || '') + '; faltan ' + nn(fS) + ' y no hay OC abierta de este código: hay que pasarlo a Compras')}">${RQ_SVG_CARRO}<b>${nn(fS)}</b><small>pasa a Compras</small></span>`) : '';
   const parTxt = '';
-  return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${parChip ? (ocP.length ? 'cam' : 'par') : skc}"${aCompras ? ' data-comp="1"' : ''}>
+  return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${parChip ? (ocP.length ? 'cam' : 'comp') : skc}"${aCompras || (parChip && !ocP.length) ? ' data-comp="1"' : ''}>
     <div class="rqx-fila" data-rqxab="1" role="button" tabindex="0" aria-expanded="false">
       <span class="rqx-t"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span>
       <span class="rqx-ar" title="Área de quien pidió">${escapeHtml(appAreaDe(r.responsable) || '—')}</span>
@@ -16742,7 +16743,7 @@ function rqFilaDet(r, conReq){ const um = escapeHtml(r.unidad || ''), nn = funct
       const fS = r.cantSalida > 0 ? (r.cantidad || 0) - r.cantSalida : 0, oP = fS > 0.001 ? rqOcPend(r.idProducto) : [], oQ = oP.reduce(function(s, o){ return s + o.q; }, 0), hC = [];
       if(oP.length) hC.push(f('🚛', 'Faltan ' + nn(fS) + ' ' + um + ' · en camino', nn(Math.min(oQ, fS)) + ' ' + um + (oQ >= fS - 0.001 ? ' · alcanza' : ' · no alcanza'),
         oP.map(function(o){ return 'OC ' + c(o.oc) + ' · ' + nn(o.q) + ' por llegar' + (o.f ? ' · pactada ' + rqFecha(o.f) : ''); }).join('<br>'), `data-rqoc="${escapeHtml(oP[0].oc)}" title="Ver la OC"`));
-      else if(fS > 0.001) hC.push(f('⏳', 'Faltan ' + nn(fS) + ' ' + um, 'por despachar', 'sin OC abierta de este código'));
+      else if(fS > 0.001) hC.push(f('🛒', 'Faltan ' + nn(fS) + ' ' + um, 'pasa a Compras', 'sin OC abierta de este código: hay que pedirlo'));
       // Cada ficha bajo su columna de la fila; si una falta, la de al lado ocupa su espacio (v611, Piero: "cada tarjeta en la columna que corresponda… sin espacios en blanco").
       const cH = hS.length || hC.length ? (hS.length ? (hC.length ? '' : ' a-s') : ' a-c') : ' a-h';
       return `<div class="rqx-hs al${cH}"><div class="rqx-g1">${h.join('')}</div>${hS.length ? `<div class="rqx-g2">${hS.join('')}</div>` : ''}${hC.length ? `<div class="rqx-g3">${hC.join('')}</div>` : ''}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
@@ -18082,7 +18083,8 @@ document.addEventListener('click', function(ev){ const b = ev.target.closest && 
   if(!q) return; if(b.dataset.rsvfila) return rsvSelMarcar(it, q[0]); if(b.dataset.rqalt) return altAbrir(q[0], b.dataset.rqalt); }, true);
 document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape') rsvCerrar(); });
 // Filtro "Atención" también dentro del requerimiento (13.11.2026, Piero): con stock · OC en camino · para Compras (mismo criterio que Seguimiento)
-function rqAtnHtml(L){ const n = { stock:0, cam:0, comp:0, obs:0 }; L.forEach(function(r){ const p = supPaso(r); if(p === 'rev' || p === 'com'){ const c = supSkCat(r); if(c) n[c]++; } });
+function rqParCat(r){ const p = supPaso(r); if(!((p === 'sal' || p === 'obra') && r.cantSalida > 0 && (r.cantidad || 0) - r.cantSalida > 0.001)) return ''; return rqOcPend(r.idProducto).length ? 'cam' : 'comp'; }   // v612
+function rqAtnHtml(L){ const n = { stock:0, cam:0, comp:0, obs:0 }; L.forEach(function(r){ const p = supPaso(r); if(p === 'rev' || p === 'com'){ const c = supSkCat(r); if(c) n[c]++; } else { const c = rqParCat(r); if(c) n[c]++; } });
   return `<div class="sup-skc rq-atn"><span>Atención</span>${[['stock', 'Con stock', RQ_SVG_CAJA], ['cam', 'OC en camino', RQ_SVG_CAMION], ['comp', 'Para Compras', RQ_SVG_CARRO], ['obs', 'Observadas', RQ_SVG_OBS]].map(function(o){ return `<button type="button" class="${o[0]}" data-rqatn="${o[0]}"${n[o[0]] ? '' : ' disabled'}>${o[2]}${o[1]}<b>${appN(n[o[0]])}</b></button>`; }).join('')}</div>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-rqatn]'); if(!b) return; const rqm = b.closest('.rqm'); if(!rqm) return;
   rqAtnPoner(rqm, rqm.dataset.skf === b.dataset.rqatn ? '' : b.dataset.rqatn); });
