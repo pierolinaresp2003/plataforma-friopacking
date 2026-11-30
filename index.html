@@ -5309,6 +5309,25 @@ html[data-theme="dark"] .ctb td.cz,html[data-theme="dark"] .ctb tr.skt-f:nth-chi
   .cot-cmp > thead > tr > th:first-child,.cot-cmp > tbody > tr:not(.cot-det) > td:first-child,.cot-cmp > tfoot > tr > td:first-child{position:sticky;left:0;z-index:2;}
   .cot-cmp > tbody > tr:not(.cot-det) > td:first-child,.cot-cmp > tfoot > tr > td:first-child{background:var(--card);box-shadow:1px 0 0 var(--border);} .cot-cmp > thead > tr > th:first-child{z-index:3;}
   .cot-cmp tr.cot-det > td > div,.cot-cmp tr.cot-det > td > table{position:sticky;left:7px;width:calc(100vw - 58px);} .cot-dt td.v{width:auto;min-width:110px;} .cot-dt td.o{min-width:0;} }
+
+/* Pendientes en 4 estados (v614): en revisión · por comprar · para despachar · en camino */
+.rqx-pend{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:6px;min-width:0;}
+.rqx-pl{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap;}
+.rqx-pend > small{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;} .rqx-pend .pm-al-ic{grid-column:3;grid-row:1;}
+.rqx-bar{grid-column:1 / -1;display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(100,116,139,.16);} .rqx-bar i{display:block;height:100%;}
+.rqx-bar .ok{background:#22a35a;} .rqx-bar .desp{background:#0d9488;} .rqx-bar .cam{background:#2f6fe0;} .rqx-bar .comp{background:#dc3b30;} .rqx-bar.pre i{opacity:.45;}
+.g-rev .rqx-pl{background:rgba(91,63,176,.12);color:#5b3fb0;} .g-comp .rqx-pl{background:rgba(220,59,48,.12);color:#b42318;} .g-desp .rqx-pl{background:rgba(13,148,136,.13);color:#0b6f63;} .g-cam .rqx-pl{background:rgba(47,111,224,.12);color:#1f56b8;} .g-ok .rqx-pl{background:rgba(34,163,90,.13);color:#1e7a3c;}
+.rqx-gh{display:flex;align-items:baseline;gap:8px;margin:16px 4px 6px;font-size:13.5px;} .rqx-gh b{font-weight:800;} .rqx-gh span{font-size:12px;font-weight:700;color:var(--ink-soft);} .rqx-gh small{font-size:12px;color:var(--ink-soft);}
+.rqx-gh.g-rev b{color:#5b3fb0;} .rqx-gh.g-comp b{color:#b42318;} .rqx-gh.g-desp b{color:#0b6f63;} .rqx-gh.g-cam b{color:#1f56b8;} .rqx-gh.g-ok b{color:#1e7a3c;}
+html[data-theme="dark"] .g-rev .rqx-pl, html[data-theme="dark"] .rqx-gh.g-rev b{color:#a596ec;} html[data-theme="dark"] .g-comp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-comp b{color:#f08a82;}
+html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp b{color:#4fd5c0;} html[data-theme="dark"] .g-cam .rqx-pl, html[data-theme="dark"] .rqx-gh.g-cam b{color:#8aa9ea;} html[data-theme="dark"] .g-ok .rqx-pl, html[data-theme="dark"] .rqx-gh.g-ok b{color:#61cd8c;}
+@media (min-width:901px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 112px 70px 340px 116px 84px 16px !important;} }
+@media (max-width:900px){ .rqm.cub .rqx-pend{grid-column:1 / -1;grid-row:2;} .rqx-gh small{display:none;} }
+@media (min-width:901px) and (max-width:1300px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 64px 300px 104px 64px 16px !important;gap:12px;} .rqm.cub .rqx-ar, .rqm.cub .rqx-cab > span:nth-child(2){display:none;} }
+.rqx-head .pmx-ks.rqx-k4{grid-template-columns:repeat(2,minmax(96px,1fr));}
+.rqm[data-fil] .rqx-gh, .rqm[data-cub] .rqm-listos{display:none;}
+.rqm[data-cub="rev"] .rqx-it:not([data-cub="rev"]), .rqm[data-cub="rev"] .rqx-gh:not(.g-rev), .rqm[data-cub="comp"] .rqx-it:not([data-cub="comp"]), .rqm[data-cub="comp"] .rqx-gh:not(.g-comp),
+.rqm[data-cub="desp"] .rqx-it:not([data-cub="desp"]), .rqm[data-cub="desp"] .rqx-gh:not(.g-desp), .rqm[data-cub="cam"] .rqx-it:not([data-cub="cam"]), .rqm[data-cub="cam"] .rqx-gh:not(.g-cam){display:none !important;}
 </style>
 </head>
 <body>
@@ -5784,7 +5803,7 @@ html[data-theme="dark"] .ctb td.cz,html[data-theme="dark"] .ctb tr.skt-f:nth-chi
 </div><!-- /app-shell -->
 
 
-<script src="app.js?v=613" charset="utf-8"></script>
+<script src="app.js?v=614" charset="utf-8"></script>
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
