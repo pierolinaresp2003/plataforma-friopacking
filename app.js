@@ -21217,8 +21217,24 @@ function ncSkuPer(items){ const e = escapeHtml, n = new Map(); items.forEach(fun
   return `<div class="ncs-per">${b('', '<span class="skt-av sin">👥</span>', 'Todos', items.length)}${ks.map(function(k){ return b(k, ncAv(k === '-' ? '' : k), k === '-' ? 'Sin asignar' : String(PD_PERSONAS[k] || k), n.get(k)); }).join('')}</div>`; }
 function ncSkuVista(D, lista){ const e = escapeHtml;
   return `<div class="ncs"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}<label class="pmm-q ncs-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_PC.mod === 'osa' ? 'Buscar OC, producto, proveedor, pedido o cliente' : 'Buscar SKU, producto, pedido, req., familia o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>
-      ${APP_PC.mod === 'osa' ? '' : INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el listado para cotizar (agrupado por familia)')}</div>${NCM.rep || ''}</div>
+      ${APP_PC.mod === 'osa' ? '' : INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el listado para cotizar (agrupado por familia)')}${TUT_BTN}</div>${NCM.rep || ''}</div>
     <div id="pcLista">${lista}</div>${ncCotBarra()}</div>`; }
+// Tutorial de cómo cotizar (v625, 30.11.2026, Piero: "lo subes al app para que salga arriba como un tutorial cuando se entre a pendientes con un
+// icono de pregunta"): el video va en Supabase (bucket privado compras, tutoriales/cotizar.mp4), no en el repositorio público; se baja con la sesión.
+// El administrador puede cambiarlo desde la misma ventana.
+const TUT_COT = 'tutoriales/cotizar.mp4', TUT = { url:'' };
+const TUT_BTN = '<button type="button" class="imx-ib tut-b" data-tutcot="1" title="Tutorial: cómo cotizar (video con voz)" aria-label="Tutorial: cómo cotizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9"/><path d="M12 17.4h.01"/></svg></button>';
+async function tutCotAbrir(){ const e = escapeHtml, adm = !!(APP.usuario && APP.usuario.admin);
+  const f = rsvModal(`<header><div><small>Tutorial con voz</small><h3>Cómo cotizar desde la plataforma</h3></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <div class="tut-v" id="tutV"><p class="rsv-nota">Cargando el video…</p></div>${adm ? '<label class="tut-sub">Cambiar el video (.mp4)<input type="file" accept="video/mp4" id="tutArch" hidden></label>' : ''}`);
+  f.classList.add('tut-modal');
+  const pon = function(){ const v = document.getElementById('tutV'); if(v) v.innerHTML = TUT.url ? `<video src="${e(TUT.url)}" controls autoplay playsinline></video>` : `<p class="rsv-nota">Todavía no hay video.${adm ? ' Súbelo abajo.' : ''}</p>`; };
+  f.addEventListener('change', async function(ev){ const x = ev.target; if(x.id !== 'tutArch' || !x.files[0]) return; const v = document.getElementById('tutV'); if(v) v.innerHTML = '<p class="rsv-nota">Subiendo el video…</p>';
+    try{ const r = await sbFetch('/storage/v1/object/compras/' + TUT_COT, { method:'POST', headers:{ 'Content-Type':'video/mp4', 'x-upsert':'true' }, body:x.files[0] }); if(!r.ok) throw new Error(r.status);
+      if(TUT.url) URL.revokeObjectURL(TUT.url); TUT.url = URL.createObjectURL(x.files[0]); appToast('Video subido ✔'); }catch(err){ appToast('No se pudo subir el video.'); } pon(); });
+  if(!TUT.url){ try{ const r = await sbFetch('/storage/v1/object/compras/' + TUT_COT); if(r.ok) TUT.url = URL.createObjectURL(await r.blob()); }catch(err){} }
+  pon(); }
+document.addEventListener('click', function(ev){ if(ev.target.closest && ev.target.closest('[data-tutcot]')) tutCotAbrir(); });
 // ================= Operaciones de Compras (v579, 27.11.2026) =================
 // Piero: "en otra plataforma teníamos estas opciones para enviar correos de las OC… para las funciones de generar OPD y esas cosas, inclúyelo en
 // el app… En Compras coloca 2 vistas, la del mapa y otra más normal por líneas para que se vea el status de la compra… incluye las funciones…
