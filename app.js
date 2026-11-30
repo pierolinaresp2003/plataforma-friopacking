@@ -11786,7 +11786,8 @@ function caminoLibre(){
       const q = Math.round(((r.cantidadOrden || 0) - Math.max(0, r.cantRecepcion || 0)) * 100) / 100;
       if(!(q > 0)) return;
       const k = r.codOrden + '|' + r.idProducto;
-      const y = m.get(k) || { cod:r.idProducto, desc:r.producto || '', um:r.unidad || '', oc:r.codOrden, prov:r.proveedor || '', q:0, fComp:r.fCompromiso || null, sinAp:false };
+      const y = m.get(k) || { cod:r.idProducto, desc:r.producto || '', um:r.unidad || '', oc:r.codOrden, prov:r.proveedor || '', q:0, fComp:r.fCompromiso || null, sinAp:false, u:r.usuarioCompras || '' };   // u: comprador de la OC (v622)
+      if(!y.u && r.usuarioCompras) y.u = r.usuarioCompras;
       y.q = Math.round((y.q + q) * 100) / 100;
       if(/sin aprobar/i.test(r.estadoOrden || '')) y.sinAp = true;
       if(r.fCompromiso && (!y.fComp || r.fCompromiso < y.fComp)) y.fComp = r.fCompromiso;
@@ -16717,6 +16718,37 @@ function rqCubDe(r){ const k = supPaso(r), q = +r.cantidad || 0, sal = Math.min(
   else if(k === 'alm') o.desp = f;
   else { o.oc = rqOcPend(r.idProducto); const oq = o.oc.reduce(function(s, x){ return s + x.q; }, 0); o.cam = r2(Math.min(f, oq)); o.comp = r2(f - o.cam); }   // salió una parte
   o.g = o.comp > 0.001 ? 'comp' : o.desp > 0.001 ? 'desp' : o.cam > 0.001 ? 'cam' : 'ok'; return o; }
+// OC en camino que cubren lo pendiente del ítem, con su comprador (v622, 30.11.2026, Piero: "si se tiene oc en camino pues el responsable también debe
+// salir cara como el comprador"): la OC del ítem, la OC sin req. que toma en revisión o la OC abierta del código si salió una parte; se reparten en orden hasta cubrir lo en camino.
+function rqCamOcs(r, o){ o = o || rqCubDe(r); if(!(o.cam > 0.001) || o.aObra) return [];
+  const r2 = function(v){ return Math.round(v * 100) / 100; };
+  if(o.k === 'oc') return r.codOrden ? [{ oc:r.codOrden, q:o.cam, f:r.fCompromiso || null, p:r.proveedor || '', u:r.usuarioCompras || '', sr:false }] : [];
+  const src = o.rv ? ((rqFifoDe(r) || {}).cam || []).map(function(c){ return { oc:c.y.oc, q:c.q, f:c.y.fComp || null, p:c.y.prov || '', u:c.y.u || '', sr:true }; })
+    : o.oc.map(function(x){ return { oc:x.oc, q:x.q, f:x.f, p:x.p, u:x.u, sr:false }; });
+  const L = []; let rest = o.cam;
+  src.forEach(function(x){ if(!(rest > 0.001)) return; const t = r2(Math.min(x.q, rest)); if(!(t > 0)) return; const y = L.find(function(z){ return z.oc === x.oc; });
+    if(y) y.q = r2(y.q + t); else L.push(Object.assign({}, x, { q:t })); rest = r2(rest - t); });
+  return L; }
+// Quién tiene el siguiente paso de un ítem del req (v622): Logística (Javier y Mary: reservar o pasar a Compras), Almacén (Katherine: despachar)
+// y el comprador de cada OC en camino (o el que tiene el pedido sin OC). Lo usan la fila de la pantalla y el resumen en PDF/Excel.
+function rqRespDe(r, o){ o = o || rqCubDe(r); const L = [];
+  const pon = function(c, rol, oc){ c = String(c || '').trim(); if(!c || !/[A-Za-z]/.test(c)) return; const p = pdPersona(c) || c.toUpperCase(); let z = L.find(function(y){ return y.c === p; });
+    if(!z){ z = { c:p, rol:rol, ocs:[] }; L.push(z); } if(oc && z.ocs.indexOf(oc) < 0) z.ocs.push(oc); };
+  if(o.g === 'ok') return L;
+  if(o.rv || o.g === 'rev' || (o.g === 'comp' && o.k !== 'com')){ pon('JCENTENO', 'log'); pon('MCONDORI', 'log'); }
+  else if(o.k === 'com') pon(pmRespCod(r) || (rqCompradorDe(r) || [])[1], 'comp');
+  else if(o.k !== 'oc' || o.g === 'desp') pon('KALBUJAR', 'alm');
+  rqCamOcs(r, o).forEach(function(x){ pon(x.u, 'comp', x.oc); });
+  if(!L.length && o.k === 'oc') pon(pmRespCod(r), 'comp', r.codOrden);
+  return L; }
+function rqRespHtml(L){ const e = escapeHtml; if(!L.length) return '';
+  const nom = function(z){ return PD_PERSONAS[z.c] || titleCase(z.c); }, uno = function(z){ return z.c === 'MCONDORI' ? 'Mary' : nom(z).split(' ')[0]; };
+  const A = L.filter(function(z){ return z.rol !== 'comp'; }), B = L.filter(function(z){ return z.rol === 'comp'; }), ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); };
+  const rolT = { log:'Logística: reservar o pasar a Compras', alm:'Almacén: despachar a obra' };
+  const tit = L.map(function(z){ return nom(z) + ' (' + (z.rol === 'comp' ? (z.ocs.length ? 'comprador de la OC ' + z.ocs.map(ocC).join(', ') : 'comprador: emitir la OC') : rolT[z.rol]) + ')'; }).join(' · ');
+  const avs = L.map(function(z){ const a = pmRespAv(z.c); return z.rol === 'comp' && A.length ? a.replace(/^<(img|i)/, '<$1 class="oc"') : a; }).join('');
+  const lab = (A.length ? `<small>${e(A.map(uno).join(' · '))}</small>` : '') + (B.length ? `<small${A.length ? ' class="oc"' : ''}>${A.length ? 'OC: ' : ''}${e(B.map(uno).join(' · '))}</small>` : '');
+  return L.length === 1 ? `<span class="pm-resp" title="${e(tit)}">${avs}${lab}</span>` : `<span class="pm-resp dos" title="${e(tit)}"><span class="pm-resp-avs">${avs}</span>${lab}</span>`; }
 function rqCubGh(g, n){ const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[4]; return `<div class="rqx-gh g-${g}"><b>${c[1]}</b><span>${appN(n)} ítem${n === 1 ? '' : 's'}</span>${c[3] ? `<small>${c[3]}</small>` : ''}${RQ_CUB_LEY}</div>`; }
 // Mini leyenda de los colores de la barra, a la derecha del título del grupo (v615, Piero: "como icono para abrir y ver qué significan los colores")
 const RQ_CUB_LEY = '<details class="rqx-ley"><summary title="¿Qué significan los colores?" aria-label="Qué significan los colores"><i class="ok"></i><i class="desp"></i><i class="cam"></i><i class="comp"></i></summary>'
@@ -16729,12 +16761,12 @@ function rqCubTxt(r, ST, o){ const nn = function(v){ return Number(v || 0).toLoc
   if(o.g === 'rev'){ pl = 'En revisión'; s.push('sin dato de stock'); if(ST[2]) s.push(ST[2]); }
   else if(o.rv){ pl = o.g === 'comp' ? 'Pasar a Compras ' + nn(o.comp) : o.g === 'desp' ? 'Despachar ' + nn(o.desp) : 'En camino ' + nn(o.cam);
     if(o.g !== 'desp' && o.desp) s.push((o.sd ? 'stock en ' + o.sd.s : 'stock') + ' para ' + nn(o.desp)); if(o.g === 'desp') s.push(o.sd ? 'stock en ' + o.sd.s : 'hay stock');
-    if(o.g !== 'cam' && o.cam) s.push(nn(o.cam) + ' en camino'); if(o.g === 'cam') s.push('OC sin req.');
+    if(o.g !== 'cam' && o.cam) s.push(nn(o.cam) + ' en camino'); if(o.g === 'cam'){ const oq = rqCamOcs(r, o); s.push(oq.length ? oq.map(function(x){ return oc(x.oc); }).join(', ') + ' sin req.' : 'OC sin req.'); }
     if(o.g !== 'comp' && o.comp) s.push(nn(o.comp) + ' a comprar'); s.push(rv); }
-  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.cam) s.push(nn(o.cam) + ' en camino'); } }
+  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.cam){ const oq = rqCamOcs(r, o); s.push(nn(o.cam) + ' en camino' + (oq.length ? ' (' + oq.map(function(x){ return oc(x.oc); }).join(', ') + ')' : '')); } } }
   else if(o.g === 'desp'){ pl = 'Despachar ' + nn(o.desp); s.push(k === 'oc' ? 'llegó una parte · ' + nn(o.cam) + ' en camino' : 'en almacén'); if(o.ok) s.push('salieron ' + nn(o.ok)); }
   else if(o.g === 'cam'){ if(o.aObra){ pl = 'En camino a obra'; if(ST[2]) s.push(ST[2]); }
-    else { pl = 'En camino ' + nn(o.cam); if(k === 'oc'){ if(r.codOrden) s.push(oc(r.codOrden)); if(ST[2]) s.push(ST[2]); } else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.oc.length) s.push(o.oc.map(function(x){ return oc(x.oc); }).join(', ')); } } }
+    else { pl = 'En camino ' + nn(o.cam); if(k === 'oc'){ if(r.codOrden) s.push(oc(r.codOrden)); if(ST[2]) s.push(ST[2]); } else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); const oq = rqCamOcs(r, o); if(oq.length) s.push(oq.map(function(x){ return oc(x.oc); }).join(', ')); } } }
   else { pl = ST[1] || 'En obra'; if(ST[2]) s.push(ST[2]); }
   return { pl:pl, sub:s.join(' · ') }; }
 function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, t = rqCubTxt(r, ST, o), pl = t.pl, s = t.sub ? [t.sub] : [];
@@ -16775,7 +16807,7 @@ function rqFilaHtml(r, i, conReq){
       <span class="rqx-ar" title="Área de quien pidió">${escapeHtml(appAreaDe(r.responsable) || '—')}</span>
       <span class="rqx-q"><b>${nn(r.cantidad)}</b>${um}</span>
       ${CB ? rqCubCelda(r, ST, CB) : `<span class="rqx-st"><b>${ST[1]}</b>${ST[2] ? `<small>${escapeHtml(ST[2])}</small>` : ''}${pmAlerta(r)}</span>`}
-      <span class="rqx-rp">${k === 'obra' || k === 'arch' ? '' : pmResp(r)}</span>
+      <span class="rqx-rp">${k === 'obra' || k === 'arch' ? '' : CB ? rqRespHtml(rqRespDe(r, CB)) : pmResp(r)}</span>
       <span class="rqx-skw">${CB ? '' : parChip}<span class="rqx-sk ${skc}"${parChip || CB ? ' hidden' : ''}${sk ? ` title="${escapeHtml(sk[2])}"` : aCompras ? ` title="${fx.faltaVal > 0 ? `Al validar la reserva faltaron ${nn(fx.faltaVal)} ${um}: pasan a Compras` : `Sin stock libre en Lurín: ${nn(fx.falta)} ${um} pasará a Compras`}"` : cam ? ` title="Sin stock en Lurín; ${nn(fx.camQ)} ${um} llegan con una OC en camino"` : sd ? ` title="Sin stock libre en Lurín; hay ${nn(sd.q)} ${um} en ${sd.s}"` : ''}>${ob ? `${RQ_SVG_OBS}<b>${nn(ob.q)}</b><small>a pedido</small>` : sk ? `<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" fill="currentColor" opacity=".18"/><path d="M3 7.5 12 12l9-4.5M12 12v9M3 7.5v9L12 21l9-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>${sk[0] === 'ok' ? nn(fx.disp) : sk[1]}</b><small>en stock</small>` : aCompras ? `${RQ_SVG_CARRO}<b>${nn(rqAComprar(fx))}</b><small>pasará a Compras</small>` : cam ? `${RQ_SVG_CAMION}<b>${nn(fx.camQ)}</b><small>en camino</small>` : sd ? `<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" fill="currentColor" opacity=".18"/><path d="M3 7.5 12 12l9-4.5M12 12v9M3 7.5v9L12 21l9-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>${nn(sd.q)}</b><small>en ${sd.s}</small>` : ''}</span>
       <span class="rqx-x">${altIconos(r, fx && fx.falta > 0 && !sd && fx.asig + fx.camQ < fx.falta - 0.001 && !rsvOtraSede(r))}${rsvPendiente(r) ? `<button type="button" class="rqx-rsvb${RSV_SEL.has(r) ? ' on' : ''}" data-rsvfila="1" title="Marcar para reservar" aria-label="Marcar para reservar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>` : ''}<span class="rqx-rsl">${ya > 0 ? `<span class="rqx-rs" title="Reservado en almacén">🔒 ${nn(ya)}</span>` : ''}</span></span></span>
       <svg class="rqx-flecha" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>${obTxt}${parTxt}${rsvSelLinea(r)}
@@ -22324,39 +22356,51 @@ function rqrDatos(cod){
   const todos = RQ.filas.filter(function(r){ return r.codRequerimiento === cod; }); if(!todos.length) return null;
   const items = todos.filter(function(r){ return r.estadoCalc !== 'Archivado'; }), corte = appIndCorte();
   const ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); }, atr = function(f){ const d = f ? busdayCount(f, corte) || 0 : 0; return d > 0 ? d : 0; };
-  // OC pendientes del req: la OC del ítem o, si salió una parte, la OC abierta del código con lo que falta
-  const OC = new Map(), ponOc = function(c, p, u, f, it, q){ if(!c) return; let x = OC.get(c);
-    if(!x){ x = { oc:c, prov:appImpNombre(p || '') || p || '—', resp:rqrNom(u), f:f || null, at:atr(f), its:[] }; OC.set(c, x); }
+  // OC pendientes del req: la OC del ítem, la OC sin req. que toma en revisión o, si salió una parte, la OC abierta del código (repartidas hasta cubrir lo en camino, v622)
+  const OC = new Map(), ponOc = function(c, p, u, f, it, q, sr){ if(!c) return; let x = OC.get(c);
+    if(!x){ x = { oc:c, prov:appImpNombre(p || '') || p || '—', resp:rqrNom(u), f:f || null, at:atr(f), sr:!!sr, its:[] }; OC.set(c, x); }
     if(!x.resp && u) x.resp = rqrNom(u); x.its.push({ it:it, q:q }); if(!it.ocx) it.ocx = x; };
+  const nm = function(l){ return l.map(function(z){ return rqrNom(z.c); }).filter(Boolean).join(' · '); };
   const L = items.map(function(r, i){ if(r._pm == null) r._pm = rqPasoEn(r);
-    const o = rqCubDe(r), t = rqCubTxt(r, rqEstadoCorto(r), o), g = o.g;
-    // Quién tiene el siguiente paso: Logística (pasar a Compras o reservar), el comprador (emitir o seguir la OC) o Almacén (despachar)
-    let resp = '';
-    if(g !== 'ok'){ if(o.rv || (g === 'comp' && o.k !== 'com')) resp = RQR_LOG;
-      else if(o.k === 'com' || o.k === 'oc'){ const c = rqCompradorDe(r); resp = c ? String(c[1]).replace(/\s*\(.*\)$/, '') : rqrNom(pmRespCod(r)); }
-      else if(g === 'cam' && o.oc.length) resp = rqrNom(o.oc[0].u) || rqrNom(pmRespCod(r));
-      else resp = rqrNom(pmRespCod(r)) || 'Katherine Albujar'; }
-    const it = { r:r, n:i + 1, o:o, g:g, pl:t.pl, sub:t.sub, resp:resp, ocx:null };
-    if(o.k === 'oc' && r.codOrden && o.cam > 0) ponOc(r.codOrden, r.proveedor, r.usuarioCompras, r.fCompromiso, it, o.cam);
-    else if(!o.rv && o.cam > 0) o.oc.forEach(function(x){ ponOc(x.oc, x.p, x.u, x.f, it, Math.min(x.q, o.cam)); });
+    const o = rqCubDe(r), t = rqCubTxt(r, rqEstadoCorto(r), o), g = o.g, P = rqRespDe(r, o), oq = rqCamOcs(r, o);
+    // Responsable: quien tiene el siguiente paso (Logística: reservar o pasar a Compras · Almacén: despachar). Comprador: el de cada OC en camino o el que debe emitirla (v622)
+    const A = P.filter(function(z){ return z.rol !== 'comp'; }), B = P.filter(function(z){ return z.rol === 'comp'; });
+    const it = { r:r, n:i + 1, o:o, g:g, pl:t.pl, sub:t.sub, P:P, oq:oq, resp:nm(A), area:A.length ? (A[0].rol === 'log' ? 'Logística' : 'Almacén') : '', comp:nm(B), ocx:null };
+    oq.forEach(function(x){ ponOc(x.oc, x.p, x.u, x.f, it, x.q, x.sr); });
     return it; });
   const n = {}; RQR_ORD.forEach(function(k){ n[k] = L.filter(function(x){ return x.g === k; }).length; });
-  const env = L.filter(function(x){ return (+x.r.cantSalida || 0) > 0; });
+  // Lo enviado: solo lo que salió completo. Lo que salió en parte ya tiene su estado arriba con lo que falta (v622, Piero: "si ya diste status arriba de algo
+  // que se envió no se puede repetir abajo en lo enviado, ahí solo sale todo lo que se envió")
+  const env = L.filter(function(x){ return x.g === 'ok'; }), par = L.filter(function(x){ return x.g !== 'ok' && !x.o.aObra && (+x.r.cantSalida || 0) > 0; });
   const ocs = [...OC.values()].sort(function(a, b){ return b.at - a.at || (a.f || 0) - (b.f || 0); }), tarde = ocs.filter(function(o){ return o.at > 0; }).length;
   const pct = L.length ? Math.round(n.ok / L.length * 100) : 0;
+  const its = function(k){ return k + (k === 1 ? ' ítem' : ' ítems'); }, yy = function(a){ return a.length < 2 ? a[0] || '' : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; };
+  const quien = function(l, f){ return yy([...new Set([].concat.apply([], l.map(function(x){ return x.P.filter(f || function(){ return true; }).map(function(z){ return rqrNom(z.c); }); })).filter(Boolean))]); };
+  const esC = function(z){ return z.rol === 'comp'; }, noC = function(z){ return z.rol !== 'comp'; }, LOG = RQR_LOG.replace(' · ', ' y ');
   // En pocas palabras: una línea por estado, con quién lo ve
-  const its = function(k){ return k + (k === 1 ? ' ítem' : ' ítems'); }, quien = function(l){ return [...new Set(l.map(function(x){ return x.resp; }).filter(Boolean))].join(' y ').replace(/ · /g, ' y '); };
-  const F = [['ok', 'Avance', pct + '% del requerimiento ya está en obra: ' + n.ok + ' de ' + its(L.length) + '.']];
+  const F = [['ok', 'Avance', pct + '% del requerimiento ya está en obra: ' + n.ok + ' de ' + its(L.length) + ' salieron completos' + (par.length ? '; ' + par.length + ' más salieron en parte y lo que les falta va en su estado' : '') + '.']];
   const cP = L.filter(function(x){ return x.g === 'comp' && x.o.k !== 'com'; }), cC = L.filter(function(x){ return x.g === 'comp' && x.o.k === 'com'; });
-  if(cP.length) F.push(['comp', 'Pasar a Compras', its(cP.length) + ' sin stock ni OC que ' + (cP.length === 1 ? 'lo' : 'los') + ' cubra. Lo ve Logística: ' + RQR_LOG.replace(' · ', ' y ') + '.']);
-  if(cC.length) F.push(['comp', 'En Compras sin OC', its(cC.length) + ' con pedido y todavía sin orden de compra. Comprador: ' + quien(cC) + '.']);
+  if(cP.length) F.push(['comp', 'Pasar a Compras', its(cP.length) + ' sin stock ni OC que ' + (cP.length === 1 ? 'lo' : 'los') + ' cubra. Lo ve Logística: ' + LOG + '.']);
+  if(cC.length) F.push(['comp', 'En Compras sin OC', its(cC.length) + ' con pedido y todavía sin orden de compra. Comprador: ' + (quien(cC, esC) || 'sin asignar') + '.']);
   const d = L.filter(function(x){ return x.g === 'desp'; }), dR = d.filter(function(x){ return x.o.rv; });
-  if(d.length) F.push(['desp', 'Para despachar', its(d.length) + ' con stock en almacén' + (dR.length ? ' (' + dR.length + ' aún por reservar)' : '') + '. Lo ve: ' + quien(d) + '.']);
-  const c = L.filter(function(x){ return x.g === 'cam'; });
-  if(c.length) F.push(['cam', 'En camino', its(c.length) + (ocs.length ? ' con ' + ocs.length + ' OC pendiente' + (ocs.length === 1 ? '' : 's') + (tarde ? ' (' + tarde + ' con atraso)' : ', todas a tiempo') : '') + '.' + (ocs.length ? ' Compradores: ' + [...new Set(ocs.map(function(o){ return o.resp; }).filter(Boolean))].join(' y ') + '.' : '')]);
-  if(n.rev) F.push(['rev', 'En revisión', its(n.rev) + ' sin dato de stock: hay que revisarlos.']);
-  if(env.length){ const comp = env.filter(function(x){ return (x.r.cantSalida || 0) >= (x.r.cantidad || 0) - 0.001; }).length; F.push(['ok', 'Enviado a obra', its(env.length) + ' ya salieron del almacén: ' + comp + ' completo' + (comp === 1 ? '' : 's') + ' y ' + (env.length - comp) + ' en parte.']); }
-  return { cod:cod, r0:items[0] || todos[0], L:L, n:n, env:env, ocs:ocs, tarde:tarde, arch:todos.length - items.length, pct:pct, frases:F, corte:corte, ocC:ocC };
+  if(d.length) F.push(['desp', 'Para despachar', its(d.length) + ' con stock en almacén' + (dR.length ? ' (' + dR.length + ' aún por reservar)' : '') + '. Lo ve: ' + quien(d, noC) + '.']);
+  const c = L.filter(function(x){ return x.g === 'cam'; }), cA = c.filter(function(x){ return x.o.aObra; });
+  if(c.length) F.push(['cam', 'En camino', (!cA.length ? its(c.length) + ' llegan con OC.' : cA.length === c.length ? its(c.length) + ' ya salieron completos y van a la obra.' : its(c.length) + ': ' + (c.length - cA.length) + ' llegan con OC y ' + cA.length + ' ya salieron completos hacia la obra.')]);
+  if(ocs.length) F.push(['cam', 'OC pendientes', ocs.length + ' OC' + (tarde ? ', ' + tarde + ' con atraso (' + ocs.filter(function(o){ return o.at > 0; }).map(function(o){ return ocC(o.oc); }).join(', ') + ')' : ', todas a tiempo') + '. Compradores: ' + (yy([...new Set(ocs.map(function(o){ return o.resp; }).filter(Boolean))]) || 'sin dato') + '.']);
+  if(n.rev) F.push(['rev', 'En revisión', its(n.rev) + ' sin dato de stock: hay que revisarlos. Lo ve Logística: ' + LOG + '.']);
+  // Quién tiene qué (v622, Piero: "que esté bien analizada la información y sintetizada"): por persona, sus ítems pendientes, qué hacer y sus OC
+  const Q = new Map(), suma = function(key, nom, area, x, acc, oc){ let q = Q.get(key); if(!q){ q = { nom:nom, area:area, its:new Set(), acc:new Map(), ocs:new Set() }; Q.set(key, q); }
+    q.its.add(x); q.acc.set(acc, (q.acc.get(acc) || 0) + 1); (oc || []).forEach(function(k){ q.ocs.add(k); }); };
+  L.forEach(function(x){ if(x.g === 'ok') return;
+    if(x.P.some(function(z){ return z.rol === 'log'; })) suma('log', LOG, 'Logística', x, x.g === 'comp' ? 'por pasar a Compras' : x.g === 'desp' ? 'por reservar (hay stock)' : x.g === 'cam' ? 'por reservar de la OC sin req.' : 'por revisar (sin dato de stock)');
+    x.P.forEach(function(z){ if(z.rol === 'alm') suma(z.c, rqrNom(z.c), 'Almacén', x, x.o.aObra ? 'en camino a obra' : x.g === 'desp' ? 'por despachar' : 'por completar cuando llegue la OC');
+      else if(z.rol === 'comp') suma(z.c, rqrNom(z.c), 'Compras', x, z.ocs.length ? 'con OC en camino' : 'por emitir la OC', z.ocs); }); });
+  const AO = { 'Logística':0, 'Almacén':1, 'Compras':2 };
+  const QT = [...Q.values()].map(function(q){ const oL = [...q.ocs].map(function(k){ return OC.get(k); }).filter(Boolean).sort(function(a, b){ return b.at - a.at; });
+      const txt = [...q.acc].map(function(a){ return its(a[1]) + ' ' + a[0]; }).join(' · ') + (oL.length ? ' · OC ' + oL.map(function(o){ return ocC(o.oc) + (o.at > 0 ? ' (' + o.at + ' d.h. de atraso)' : ''); }).join(', ') : '');
+      return { nom:q.nom, area:q.area, n:q.its.size, txt:txt, nOc:oL.length, tarde:oL.filter(function(o){ return o.at > 0; }).length }; })
+    .sort(function(a, b){ return AO[a.area] - AO[b.area] || b.n - a.n; });
+  return { cod:cod, r0:items[0] || todos[0], L:L, n:n, env:env, par:par, ocs:ocs, tarde:tarde, arch:todos.length - items.length, pct:pct, frases:F, quien:QT, corte:corte, ocC:ocC };
 }
 function rqrCliente(r0){ const c = appImpNombre(r0.proyecto || '') || r0.proyecto || '—'; return SUP_CLI_UNIR[c] || c; }
 async function rqResumenPdf(cod){
@@ -22409,7 +22453,7 @@ async function rqResumenPdf(cod){
   const K = [['comp', [nPC ? nPC + ' por pasar a Compras' : '', D.n.comp - nPC ? (D.n.comp - nPC) + ' sin OC' : ''].filter(Boolean).join(' · ') || 'Nada por comprar'],
     ['desp', D.n.desp ? (nDR ? nDR + ' aún por reservar' : 'Listo en almacén') : 'Nada por despachar'],
     ['cam', D.ocs.length ? D.ocs.length + ' OC' + (D.tarde ? ' · ' + D.tarde + ' con atraso' : ' a tiempo') : D.n.cam ? 'Ya salió hacia la obra' : 'Nada en camino'],
-    ['ok', D.env.length + (D.env.length === 1 ? ' ítem con envío a obra' : ' ítems con envío a obra')]];
+    ['ok', D.par.length ? '+' + D.par.length + ' con salida parcial' : 'Salieron completos']];
   const kw = (CW - 9) / 4;
   K.forEach(function(k, i){ const x = M + i * (kw + 3), G = RQR_G[k[0]]; col(claro(G[1], .88), 'setFillColor'); pdf.roundedRect(x, y, kw, 22, 2.5, 2.5, 'F'); col(G[1], 'setFillColor'); pdf.rect(x, y + 3, 1.3, 16, 'F');
     fu('bold', 20, G[1]); pdf.text(String(D.n[k[0]]), x + 5, y + 10.5); fu('bold', 8.5, INK); pdf.text(G[0], x + 5, y + 15.5); fu('normal', 6.8, SOFT); pdf.text(pdf.splitTextToSize(T(k[1]), kw - 7)[0], x + 5, y + 19.5); });
@@ -22421,13 +22465,29 @@ async function rqResumenPdf(cod){
   D.frases.forEach(function(f){ fu('normal', 8.8, INK); const l = pdf.splitTextToSize(T(f[2]), CW - 42); salto(l.length * 4.2 + 3); const G = RQR_G[f[0]];
     col(G[1], 'setFillColor'); pdf.circle(M + 2, y + 1.3, 1.4, 'F'); fu('bold', 8.8, G[1]); pdf.text(T(f[1]), M + 6, y + 2.4); fu('normal', 8.8, INK); pdf.text(l, M + 42, y + 2.4); y += l.length * 4.2 + 2.6; });
   y += 4;
+  // Quién tiene qué: una fila por persona con sus ítems pendientes, qué le toca y sus OC (v622)
+  if(D.quien.length){ seccion('Quién tiene qué', 'lo pendiente por persona');
+    D.quien.forEach(function(q, j){ fu('normal', 8.2, INK); const l = pdf.splitTextToSize(T(q.txt), CW - 74); fu('bold', 8.6, INK); const nl = pdf.splitTextToSize(T(q.nom), 50).slice(0, 2);
+      const h = Math.max(nl.length * 3.8 + 4.5, l.length * 3.8 + 2) + 2.5; salto(h);
+      if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - .5, CW, h, 'F'); }
+      const ac = q.area === 'Compras' ? RQR_G.cam[1] : q.area === 'Almacén' ? RQR_G.desp[1] : RQR_G.rev[1]; col(ac, 'setFillColor'); pdf.rect(M, y - .5, 1.2, h, 'F');
+      fu('bold', 8.6, INK); pdf.text(nl, M + 4, y + 3.4); fu('normal', 6.8, ac); pdf.text(T(q.area), M + 4, y + 3.4 + nl.length * 3.8);
+      fu('bold', 12, ac); pdf.text(String(q.n), M + 60, y + 4.6, { align:'center' }); fu('normal', 6, SOFT); pdf.text(q.n === 1 ? 'ítem' : 'ítems', M + 60, y + 7.6, { align:'center' });
+      fu('normal', 8.2, q.tarde ? RQR_G.comp[1] : INK); pdf.text(l, M + 70, y + 3.4);
+      y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); });
+    y += 4; }
   // Lo que falta, agrupado por lo que hay que hacer
-  const XP = M + 8, WP = 74, XA = M + 86, WA = 66, XR = M + 156, WR = CW - 156;
+  const XP = M + 8, WP = 68, XA = M + 80, WA = 62, XR = M + 146, WR = CW - 146;
   const fila = function(x, j){ const r = x.r;
     fu('bold', 8.3, INK); const pn = pdf.splitTextToSize(T(r.producto || '—'), WP).slice(0, 2);
     fu('normal', 7.3, SOFT); const sb = pdf.splitTextToSize(T(x.sub), WA).slice(0, 2);
-    fu('bold', 7.8, INK); const rs = pdf.splitTextToSize(T(x.resp || '—'), WR).slice(0, 3);
-    const h = Math.max(pn.length * 3.6 + 5, 6.5 + sb.length * 3.3 + 4.5, rs.length * 3.5 + 5.5) + 2.5;
+    // Responsable (siguiente paso) y, aparte, el comprador de la OC en camino (v622)
+    const RB = []; fu('bold', 7.6, INK);
+    if(x.resp) RB.push([pdf.splitTextToSize(T(('Responsable' + (x.area ? ' · ' + x.area : '')).toUpperCase()), WR), pdf.splitTextToSize(T(x.resp), WR).slice(0, 3), SOFT]);
+    if(x.comp){ fu('normal', 6.1, SOFT); const et = pdf.splitTextToSize(T('COMPRADOR' + (x.oq.length ? ' · OC ' + x.oq.map(function(o){ return D.ocC(o.oc); }).join(', ') : ' · SIN OC')), WR); fu('bold', 7.6, INK); RB.push([et, pdf.splitTextToSize(T(x.comp), WR).slice(0, 3), RQR_G.cam[1]]); }
+    if(!RB.length) RB.push([['RESPONSABLE'], ['—'], SOFT]);
+    const hR = RB.reduce(function(t, b){ return t + b[0].length * 2.7 + .9 + b[1].length * 3.4 + .7; }, 0) - .5;
+    const h = Math.max(pn.length * 3.6 + 5, 6.5 + sb.length * 3.3 + 4.5, hR) + 2.5;
     salto(h);
     if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - .5, CW, h, 'F'); }
     fu('bold', 8, SOFT); pdf.text(String(x.n), M + 2, y + 3.6);
@@ -22437,7 +22497,7 @@ async function rqResumenPdf(cod){
     fu('normal', 7.3, SOFT); pdf.text(sb, XA, y + 8.6);
     const by = y + 6.5 + sb.length * 3.3 + .8, q = x.o.q || 1; let b = XA; col([232, 238, 247], 'setFillColor'); pdf.rect(XA, by, WA, 2.2, 'F');
     [['ok', x.o.ok], ['desp', x.o.desp], ['cam', x.o.cam], ['comp', x.o.comp]].forEach(function(s){ if(!(s[1] > 0.001)) return; const w = Math.max(0, Math.min(WA - (b - XA), WA * s[1] / q)); if(!w) return; col(x.o.rv ? claro(RQR_G[s[0]][1], .5) : RQR_G[s[0]][1], 'setFillColor'); pdf.rect(b, by, w, 2.2, 'F'); b += w + .4; });
-    fu('normal', 6.3, SOFT); pdf.text('RESPONSABLE', XR, y + 2.6); fu('bold', 7.8, INK); pdf.text(rs, XR, y + 6.2);
+    let ry = y + 2.6; RB.forEach(function(b){ fu('normal', 6.1, b[2]); pdf.text(b[0], XR, ry); ry += b[0].length * 2.7 + .9; fu('bold', 7.6, INK); pdf.text(b[1], XR, ry); ry += b[1].length * 3.4 + .7; });
     y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); };
   const pend = D.L.filter(function(x){ return x.g !== 'ok'; });
   if(pend.length){ seccion('Lo que falta', pend.length + (pend.length === 1 ? ' ítem' : ' ítems') + ', agrupados por lo que hay que hacer');
@@ -22455,7 +22515,7 @@ async function rqResumenPdf(cod){
       const h = Math.max(pv.length, rs.length, 1) * 3.6 + 2 + il.length * 3.1 + 2;
       if(salto(h)) tcab();
       if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - 1, CW, h, 'F'); }
-      fu('bold', 8, NAVY); pdf.text(T(D.ocC(o.oc)), X[0] + 2, y + 3);
+      fu('bold', 8, NAVY); pdf.text(T(D.ocC(o.oc)), X[0] + 2, y + 3); if(o.sr){ fu('normal', 6.2, SOFT); pdf.text('sin req.', X[0] + 2, y + 6.2); }
       fu('normal', 7.8, INK); pdf.text(pv, X[1] + 2, y + 3); fu('bold', 7.8, INK); pdf.text(rs, X[2] + 2, y + 3);
       fu('normal', 7.8, INK); pdf.text(o.f ? rqFecha(o.f) : 'sin fecha', X[3] + 2, y + 3);
       const est = o.at > 0 ? o.at + ' d.h. de atraso' : o.f ? 'A tiempo' : 'Sin fecha pactada', ec = o.at > 0 ? RQR_G.comp[1] : o.f ? RQR_G.ok[1] : SOFT;
@@ -22465,18 +22525,18 @@ async function rqResumenPdf(cod){
       y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); });
     y += 4; }
   // Lo que ya se envió a obra
-  if(D.env.length){ seccion('Lo que ya se envió a obra', D.env.length + (D.env.length === 1 ? ' ítem' : ' ítems') + ' con salida del almacén');
+  if(D.env.length){ seccion('Lo que ya se envió a obra', D.env.length + (D.env.length === 1 ? ' ítem que salió completo' : ' ítems que salieron completos') + (D.par.length ? ' · lo que salió en parte va arriba' : ''));
     const C = [['PRODUCTO', 62], ['ENVIADO', 22], ['SALIÓ', 19], ['DESDE', 15], ['GUÍA DE SALIDA', 30], ['EN OBRA', CW - 148]], X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
     const tcab = function(){ col([233, 239, 250], 'setFillColor'); pdf.rect(M, y, CW, 6.5, 'F'); fu('bold', 6.8, NAVY); C.forEach(function(c, i){ pdf.text(c[0], X[i] + 2, y + 4.3); }); y += 8.5; };
     tcab();
-    D.env.forEach(function(x, j){ const r = x.r, comp = (r.cantSalida || 0) >= (r.cantidad || 0) - 0.001;
+    D.env.forEach(function(x, j){ const r = x.r, sl = +r.cantSalida || +r.cantObra || +r.cantidad || 0, comp = sl >= (r.cantidad || 0) - 0.001;
       fu('bold', 7.8, INK); const pn = pdf.splitTextToSize(T(r.producto || '—'), C[0][1] - 3).slice(0, 2);
       fu('normal', 7.2, INK); const eo = pdf.splitTextToSize(r.fObra || r.cantObra > 0 ? 'Recibido' + (r.cantObra > 0 ? ' ' + nn(r.cantObra) : '') + (r.fObra ? ' el ' + rqFecha(r.fObra) : '') + (r.docObra ? ' · guía ' + T(r.docObra) : '') : 'En camino a obra', C[5][1] - 3).slice(0, 2);
       const h = Math.max(pn.length * 3.5 + 3.4, eo.length * 3.4, 6) + 2;
       if(salto(h)) tcab();
       if(j % 2 === 0){ col([248, 250, 253], 'setFillColor'); pdf.rect(M, y - 1, CW, h, 'F'); }
       fu('bold', 7.8, INK); pdf.text(pn, X[0] + 2, y + 3); fu('normal', 6.6, SOFT); pdf.text(T(r.idProducto), X[0] + 2, y + 3 + pn.length * 3.5);
-      const ec = comp ? RQR_G.ok[1] : RQR_G.desp[1]; fu('bold', 8, ec); pdf.text(nn(r.cantSalida) + ' de ' + nn(r.cantidad), X[1] + 2, y + 3); fu('normal', 6.6, ec); pdf.text(comp ? 'completo' : 'parcial · faltan ' + nn((r.cantidad || 0) - (r.cantSalida || 0)), X[1] + 2, y + 6.4);
+      const ec = comp ? RQR_G.ok[1] : RQR_G.desp[1]; fu('bold', 8, ec); pdf.text(nn(sl) + ' de ' + nn(r.cantidad), X[1] + 2, y + 3); fu('normal', 6.6, ec); pdf.text(comp ? 'completo' : 'parcial · faltan ' + nn((r.cantidad || 0) - sl), X[1] + 2, y + 6.4);
       fu('normal', 7.5, INK); pdf.text(r.fSalida ? rqFecha(r.fSalida) : '—', X[2] + 2, y + 3); pdf.text(T(r.sedeSalida || '—'), X[3] + 2, y + 3); fu('normal', 7, INK); pdf.text(pdf.splitTextToSize(T(r.docSalida || '—'), C[4][1] - 3).slice(0, 2), X[4] + 2, y + 3);
       fu('normal', 7.2, r.fObra || r.cantObra > 0 ? RQR_G.ok[1] : RQR_G.cam[1]); pdf.text(eo, X[5] + 2, y + 3);
       y += h; col(LINEA, 'setDrawColor'); pdf.setLineWidth(.15); pdf.line(M, y - 1, M + CW, y - 1); });
@@ -22486,7 +22546,7 @@ async function rqResumenPdf(cod){
   [['ok', 'En obra', 'Ya llegó a obra o ya salió completo del almacén.'], ['desp', 'Para despachar', 'Hay stock en el almacén: falta reservarlo o enviarlo a obra.'],
    ['cam', 'En camino', 'Viene con una orden de compra o ya salió una parte hacia la obra.'], ['comp', 'Por comprar', 'No hay stock ni OC que lo cubra: hay que pasarlo a Compras, o Compras debe emitir la OC.'],
    ['rev', 'Barra clara', 'Ítem aún en revisión: Logística todavía no reserva el stock ni lo pasa a pedido; la barra muestra lo que pasaría.'],
-   ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras), el comprador (emitir o seguir la OC) o Almacén (despachar).']].forEach(function(l){
+   ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras) o Almacén (despachar). Comprador: quien emite la OC o sigue la OC en camino.']].forEach(function(l){
     fu('normal', 8, INK); const t = pdf.splitTextToSize(l[2], CW - 36); salto(t.length * 3.8 + 2.5);
     if(l[0] === 'rev'){ col(claro(RQR_G.cam[1], .5), 'setFillColor'); pdf.rect(M, y - .4, 7, 2.4, 'F'); } else if(l[0]){ col(RQR_G[l[0]][1], 'setFillColor'); pdf.rect(M, y - .4, 7, 2.4, 'F'); }
     fu('bold', 8, l[0] && l[0] !== 'rev' ? RQR_G[l[0]][1] : INK); pdf.text(l[1], M + 10, y + 1.8); fu('normal', 8, INK); pdf.text(t, M + 36, y + 1.8); y += t.length * 3.8 + 2.2; });
@@ -22522,17 +22582,17 @@ async function rqResumenExcel(cod){
   const wsE = wb.addWorksheet('Enviado a obra', { views:[{ showGridLines:false, state:'frozen', ySplit:3 }] });
   // --- Ítems: uno por fila, con su estado, qué hacer, el reparto de la cantidad y su responsable ---
   const CI = [['N°', 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Estado', 15], ['Qué hacer', 20, 'w'], ['Detalle', 40, 'w'], ['Ya salió', 9, 'n'], ['Para despachar', 10, 'n'], ['En camino', 10, 'n'], ['Por comprar', 10, 'n'],
-    ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Pedido', 13], ['OC', 10], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n']];
+    ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Comprador (OC)', 22, 'w'], ['Pedido', 13], ['OC', 14, 'w'], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n']];
   titulo(wsI, CI.length, 'Ítems del requerimiento ' + cod); cabeza(wsI, 3, CI);
   const nI = D.L.length, fI = 4, lI = Math.max(fI, fI + nI - 1);
   filas(wsI, fI, CI, D.L.map(function(x, i){ const r = x.r, o = x.o, q = +r.cantidad || 0, ox = x.ocx, f = i + fI, at = ox ? ox.at : 0;
       return [x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[x.g][0], x.pl, x.sub, o.ok, o.desp, o.cam, o.comp,
-        { formula:'IF(E' + f + '>0,I' + f + '/E' + f + ',0)', result:q > 0 ? o.ok / q : 0 }, x.resp || '', String(r.codPedido || '').replace(/^000\d-0*/, ''), ox ? D.ocC(ox.oc) : String(r.codOrden || '').replace(/^000\d-0*/, ''),
+        { formula:'IF(E' + f + '>0,I' + f + '/E' + f + ',0)', result:q > 0 ? o.ok / q : 0 }, x.resp || '', x.comp || '', String(r.codPedido || '').replace(/^000\d-0*/, ''), x.oq.length ? x.oq.map(function(o){ return D.ocC(o.oc) + (o.sr ? ' (sin req.)' : ''); }).join(', ') : String(r.codOrden || '').replace(/^000\d-0*/, ''),
         ox ? ox.prov : (r.proveedor ? appImpNombre(r.proveedor) || r.proveedor : ''), ox ? fecha(ox.f) : fecha(r.fCompromiso), at || 0]; }),
     function(rw, i){ const x = D.L[i], G = RQR_G[x.g], e = rw.getCell(6); e.fill = fill(A(G[3])); e.font = { bold:true, color:{ argb:A(G[2]) } };
       rw.getCell(7).font = { bold:true, color:{ argb:A(G[2]) } }; rw.getCell(3).font = { bold:true };
       [[9, 'ok'], [10, 'desp'], [11, 'cam'], [12, 'comp']].forEach(function(p){ if(+rw.getCell(p[0]).value > 0) rw.getCell(p[0]).font = { bold:true, color:{ argb:A(RQR_G[p[1]][2]) } }; });
-      if(+rw.getCell(19).value > 0) rw.getCell(19).font = { bold:true, color:{ argb:A(RQR_G.comp[2]) } }; });
+      if(+rw.getCell(20).value > 0) rw.getCell(20).font = { bold:true, color:{ argb:A(RQR_G.comp[2]) } }; if(x.comp) rw.getCell(15).font = { bold:true, color:{ argb:A(RQR_G.cam[2]) } }; });
   if(nI){ barra(wsI, 'M' + fI + ':M' + lI, A(RQR_G.ok[2])); wsI.autoFilter = { from:{ row:3, column:1 }, to:{ row:lI, column:CI.length } }; }
   // --- OC pendientes con su responsable ---
   const CO = [['OC', 11], ['Proveedor', 36, 'w'], ['Responsable (comprador)', 26, 'w'], ['Fecha pactada', 13, 'f'], ['Días de atraso', 10, 'n'], ['Estado', 14], ['Ítems', 7, 'n'], ['Qué trae', 70, 'w']];
@@ -22549,11 +22609,11 @@ async function rqResumenExcel(cod){
   const CE = [['N°', 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Enviado', 9, 'n'], ['% enviado', 13, 'p'], ['Salió', 12, 'f'], ['Desde', 12], ['Guía de salida', 16], ['Recibido en obra', 11, 'n'], ['Fecha en obra', 12, 'f'], ['Guía de ingreso', 16], ['Estado', 12]];
   titulo(wsE, CE.length, 'Lo enviado a obra · requerimiento ' + cod); cabeza(wsE, 3, CE);
   const nE = D.env.length, lE = Math.max(4, 3 + nE);
-  if(nE) filas(wsE, 4, CE, D.env.map(function(x, i){ const r = x.r, f = i + 4, q = +r.cantidad || 0, s = +r.cantSalida || 0;
+  if(nE) filas(wsE, 4, CE, D.env.map(function(x, i){ const r = x.r, f = i + 4, q = +r.cantidad || 0, s = +r.cantSalida || +r.cantObra || q;
       return [x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, s, { formula:'IF(E' + f + '>0,F' + f + '/E' + f + ',0)', result:q > 0 ? s / q : 0 }, fecha(r.fSalida), r.sedeSalida || '', r.docSalida || '', +r.cantObra || 0, fecha(r.fObra), r.docObra || '',
         { formula:'IF(F' + f + '>=E' + f + ',"Completo","Parcial")', result:s >= q - 0.001 ? 'Completo' : 'Parcial' }]; }),
     function(rw){ rw.getCell(3).font = { bold:true }; });
-  else { wsE.getCell(4, 1).value = 'Todavía no sale nada de este requerimiento hacia la obra.'; wsE.getCell(4, 1).font = { italic:true, color:{ argb:SOFT } }; }
+  else { wsE.getCell(4, 1).value = 'Todavía no sale completo ningún ítem hacia la obra (lo que salió en parte está en la hoja Ítems).'; wsE.getCell(4, 1).font = { italic:true, color:{ argb:SOFT } }; }
   if(nE){ barra(wsE, 'G4:G' + lE, A(RQR_G.ok[2]));
     wsE.addConditionalFormatting({ ref:'N4:N' + lE, rules:[{ type:'expression', formulae:['$F4>=$E4'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.ok[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.ok[3]) } } } },
       { type:'expression', formulae:['$F4<$E4'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.desp[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.desp[3]) } } } }] });
@@ -22578,7 +22638,7 @@ async function rqResumenExcel(cod){
   hR.eachCell(function(c, j){ if(j < 2) return; c.font = { bold:true, color:{ argb:NAVY } }; c.fill = fill('FFE9F0FF'); c.border = { bottom:{ style:'medium', color:{ argb:NAVY } } }; c.alignment = { vertical:'middle' }; });
   f++; const f0 = f, ks = ['comp', 'desp', 'cam'].concat(D.n.rev ? ['rev'] : [], ['ok']), fT = f0 + ks.length;
   ks.forEach(function(k, i){ const G = RQR_G[k], rw = f0 + i, l = D.L.filter(function(x){ return x.g === k; });
-    const resp = k === 'ok' ? '—' : [...new Set(l.map(function(x){ return x.resp; }).filter(Boolean))].join(' · ') || '—';
+    const resp = k === 'ok' ? '—' : [...new Set([].concat.apply([], l.map(function(x){ return x.P.map(function(z){ return rqrNom(z.c); }); })).filter(Boolean))].join(' · ') || '—';
     wsR.getCell(rw, 2).value = G[0]; wsR.getCell(rw, 2).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(rw, 2).fill = fill(A(G[3]));
     wsR.getCell(rw, 3).value = { formula:nI ? 'COUNTIF(' + rI + ',B' + rw + ')' : '0', result:D.n[k] }; wsR.getCell(rw, 3).font = { bold:true, size:12 };
     wsR.getCell(rw, 4).value = { formula:'IF($C$' + fT + '>0,C' + rw + '/$C$' + fT + ',0)', result:D.L.length ? D.n[k] / D.L.length : 0 }; wsR.getCell(rw, 4).numFmt = PF; barra(wsR, 'D' + rw, A(G[2]));
@@ -22591,13 +22651,22 @@ async function rqResumenExcel(cod){
   f = fT + 1; wsR.getCell(f, 2).value = 'OC pendientes'; wsR.getCell(f, 2).font = { bold:true, color:{ argb:SOFT } };
   wsR.getCell(f, 3).value = { formula:nO ? "COUNTA('OC pendientes'!$A$4:$A$" + lO + ')' : '0', result:nO }; wsR.getCell(f, 3).font = { bold:true, size:12 };
   wsR.mergeCells(f, 4, f, 6); wsR.getCell(f, 4).value = nO ? (D.tarde ? D.tarde + ' con atraso · ver la hoja "OC pendientes"' : 'todas a tiempo · ver la hoja "OC pendientes"') : 'ninguna'; wsR.getCell(f, 4).font = { color:{ argb:D.tarde ? A(RQR_G.comp[2]) : SOFT } };
+  // Quién tiene qué (v622): una fila por persona con sus ítems pendientes, qué le toca y sus OC
+  if(D.quien.length){ f += 2; et(f, 'Quién tiene qué'); f++;
+    const hQ = wsR.getRow(f); hQ.values = ['', 'Persona', 'Área', 'Ítems', 'Qué le toca']; wsR.mergeCells(f, 5, f, 6); hQ.height = 22;
+    [2, 3, 4, 5].forEach(function(j){ const c = wsR.getCell(f, j); c.font = { bold:true, color:{ argb:NAVY } }; c.fill = fill('FFE9F0FF'); c.border = { bottom:{ style:'medium', color:{ argb:NAVY } } }; c.alignment = { vertical:'middle' }; }); f++;
+    D.quien.forEach(function(q){ const G = q.area === 'Compras' ? RQR_G.cam : q.area === 'Almacén' ? RQR_G.desp : RQR_G.rev;
+      wsR.getCell(f, 2).value = q.nom; wsR.getCell(f, 2).font = { bold:true }; wsR.getCell(f, 3).value = q.area; wsR.getCell(f, 3).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(f, 3).fill = fill(A(G[3]));
+      wsR.getCell(f, 4).value = q.n; wsR.getCell(f, 4).font = { bold:true, size:12 }; wsR.mergeCells(f, 5, f, 6); const c = wsR.getCell(f, 5); c.value = q.txt; if(q.tarde) c.font = { color:{ argb:A(RQR_G.comp[2]) } };
+      [2, 3, 4, 5].forEach(function(j){ wsR.getCell(f, j).alignment = { wrapText:true, vertical:'middle' }; wsR.getCell(f, j).border = borde; }); wsR.getRow(f).height = Math.max(22, 15 * Math.ceil(q.txt.length / 80)); f++; });
+    f--; }
   f += 2; et(f, 'En pocas palabras'); f++;
   D.frases.forEach(function(x){ const G = RQR_G[x[0]]; wsR.getCell(f, 2).value = x[1]; wsR.getCell(f, 2).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(f, 2).alignment = { vertical:'top' };
     wsR.mergeCells(f, 3, f, 6); const c = wsR.getCell(f, 3); c.value = x[2]; c.alignment = { wrapText:true, vertical:'top' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(x[2].length / 105)); f++; });
   f++; et(f, 'Cómo leerlo'); f++;
   [['ok', 'En obra', 'Ya llegó a obra o ya salió completo del almacén.'], ['desp', 'Para despachar', 'Hay stock en el almacén: falta reservarlo o enviarlo a obra.'], ['cam', 'En camino', 'Viene con una orden de compra o ya salió una parte hacia la obra.'],
-   ['comp', 'Por comprar', 'No hay stock ni OC que lo cubra: hay que pasarlo a Compras, o Compras debe emitir la OC.'], ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras), el comprador (emitir o seguir la OC) o Almacén (despachar).'],
-   ['', 'Hojas', 'Ítems: el detalle de cada ítem (se puede filtrar). OC pendientes: cada OC con su comprador y si está atrasada. Enviado a obra: lo que ya salió del almacén.']].forEach(function(l){
+   ['comp', 'Por comprar', 'No hay stock ni OC que lo cubra: hay que pasarlo a Compras, o Compras debe emitir la OC.'], ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras) o Almacén (despachar). Comprador: quien emite la OC o sigue la OC en camino.'],
+   ['', 'Hojas', 'Ítems: el detalle de cada ítem (se puede filtrar). OC pendientes: cada OC con su comprador y si está atrasada. Enviado a obra: solo lo que ya salió completo (lo que salió en parte está en Ítems, con lo que le falta).']].forEach(function(l){
     const c = wsR.getCell(f, 2); c.value = l[1]; c.font = { bold:true, color:{ argb:l[0] ? A(RQR_G[l[0]][2]) : NAVY } }; if(l[0]) c.fill = fill(A(RQR_G[l[0]][3]));
     wsR.mergeCells(f, 3, f, 6); const d = wsR.getCell(f, 3); d.value = l[2]; d.alignment = { wrapText:true, vertical:'middle' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(l[2].length / 105)); f++; });
   const buf = await wb.xlsx.writeBuffer();
