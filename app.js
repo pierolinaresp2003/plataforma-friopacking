@@ -13639,8 +13639,6 @@ function pzResumen(){ if(!appHayDatos()) return null; return appMemo('pzRes', fu
     o.super = [[pend, 'req. pendientes', ''], [G.reduce(function(a, g){ return a + g.tot - g.ok; }, 0), 'ítems por llegar', '']];
     if(alm) frases.push('<b>' + appN(alm) + ' ítems por despachar</b>'); }catch(err){ console.error(err); }
   o.linea = frases.length ? 'Hoy hay ' + (frases.length > 1 ? frases.slice(0, -1).join(', ') + ' y ' + frases[frases.length - 1] : frases[0]) + '.' : '';
-  // Los 3 números de hoy en tarjetas (30.11.2026, portada nueva)
-  o.k = [].concat(o.compras || [], o.almacen ? [[o.almacen[1][0], 'Ítems por despachar', o.almacen[1][2]]] : []);
   return o; }); }
 // Portada sin esperar (26.11.2026, Piero: "optimiza todo el app… que vaya rápido"): la línea de hoy sale al instante con lo último calculado
 // en este equipo y el cálculo (~1 s en el celular) se hace en un rato libre, solo si la portada sigue abierta; al terminar cambia solo el texto.
@@ -13649,9 +13647,9 @@ function pzResumenYa(){ const u = APP.usuario ? APP.usuario.correo : '';
     if(!pzResumenYa._p){ pzResumenYa._p = true; const ric = window.requestIdleCallback || function(f){ return setTimeout(f, 300); };
       ric(function cuenta(){ const lz = document.getElementById('appLanz'); if(!lz || !lz.classList.contains('abierto') || lz.classList.contains('fuera')){ pzResumenYa._p = false; return; }
         if(Date.now() - APP_TOQUE < 1200) return setTimeout(cuenta, 700); pzResumenYa._p = false;
-        const R = pzResumen(); try{ localStorage.setItem('fp-pzres', JSON.stringify({ u:u, l:(R && R.linea) || '', k:(R && R.k) || null })); }catch(e){}
+        const R = pzResumen(); try{ localStorage.setItem('fp-pzres', JSON.stringify({ u:u, l:(R && R.linea) || '' })); }catch(e){}
         if(lz.classList.contains('abierto') && !lz.classList.contains('fuera')) appLanzador(lz._desdeLogo); }, { timeout:2500 }); } }
-  try{ const c = JSON.parse(localStorage.getItem('fp-pzres') || 'null'); if(c && c.u === u && c.l) return { linea:c.l, k:c.k || null }; }catch(e){} return null; }
+  try{ const c = JSON.parse(localStorage.getItem('fp-pzres') || 'null'); if(c && c.u === u && c.l) return { linea:c.l }; }catch(e){} return null; }
 // Módulos de la portada: los permitidos más Gerencial (vive en su link con clave) para quien lo tenga (18.11.2026).
 function appModulosPortada(){ const vs = appVistasPermitidas().filter(function(k){ return APP_VISTAS[k]; });
   return APP.usuario && !GD_MODO && !appSinGer() && (APP_ACCESO[APP.usuario.tipo] || []).indexOf('gerencial') !== -1 ? ['gerencial'].concat(vs) : vs; }
@@ -13682,35 +13680,30 @@ function appLanzador(forzar){
   const go = sv('<path d="M9 5l7 7-7 7"/>');
   const fecha0 = new Date().toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' }), fecha = fecha0.charAt(0).toUpperCase() + fecha0.slice(1);
   const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = pzResumenYa();
-  // Portada nueva (30.11.2026, Piero: "por favor cambia esta pestaña de inicio se ve mal"): a la izquierda el saludo y los 3 números de
-  // hoy en tarjetas; a la derecha los módulos como tarjetas. Gerencial arriba y "Logística" como título de Compras, Comex y Almacén (ya no
-  // hay que abrirlo). Sin las ruedas grandes de fondo.
-  const fila = function(k, i){ const v = APP_VISTAS[k] || { nombre:'Logística' }, tx = `<span class="pz-ic">${ico[k] || ''}</span><span class="pz-tx"><b>${escapeHtml(v.nombre)}</b><span>${escapeHtml(ext[k] || v.desc || '')}</span></span><span class="pz-go">${go}</span>`;
-    if(k === 'gerencial') return `<a class="pzv-mod pz-gerencial" href="https://directorio-logistica.vercel.app/" target="_blank" rel="noopener" style="--i:${i}">${tx}</a>`;
-    return `<button type="button" class="pzv-mod pz-${k}" data-lzv="${k}" style="--i:${i}">${tx}</button>`; };
+  const fila = function(k, i, grupo){ const v = APP_VISTAS[k] || { nombre:'Logística' };
+    if(k === 'gerencial') return '<a class="pz-mod pz-gerencial" href="https://directorio-logistica.vercel.app/" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico[k] || '') + '</span><span class="pz-tx"><b>' + escapeHtml(v.nombre) + '</b><span>' + escapeHtml(ext[k] || 'Resumen de todo Logistica') + '</span></span><span class="pz-go">' + go + '</span></a>';
+    return `<button type="button" class="pz-mod pz-${k}" ${grupo ? 'data-lzgrupo="1"' : `data-lzv="${k}"`} style="--i:${i}"><span class="pz-ic">${ico[k] || ''}</span><span class="pz-tx"><b>${escapeHtml(v.nombre)}</b><span>${escapeHtml(ext[k] || v.desc || 'Compras, Comex y Almacén')}</span></span>
+      <span class="pz-go">${go}</span></button>`; };
+  // Gerencia (15.10.2026, Piero): primero Gerencial y abajo "Logística", que abre Compras, Comex y Almacén (18.11.2026).
   const resto = vs.filter(function(k){ return k !== 'gerencial'; });
   const filas = vs.indexOf('gerencial') !== -1 && resto.length
-    ? fila('gerencial', 0) + `<p class="pzv-sec" style="--i:1">Logística</p>` + resto.map(function(k, i){ return fila(k, i + 2); }).join('')
+    ? fila('gerencial', 0) + `<div class="lz-grupo">${fila('logistica', 1, true)}<div class="lz-subs">${resto.map(function(k, i){ return fila(k, i + 2); }).join('')}</div></div>`
     : vs.map(function(k, i){ return fila(k, i); }).join('');
   const oper = !!APP.usuario && APP.usuario.tipo === 'operario';   // el operario no ve el resumen de Compras/Almacén (25.11.2026, Piero)
   const hoy = R && R.linea && !oper ? R.linea : (appHayDatos() ? (oper ? '' : 'Elige un módulo para empezar.') : SNAP_ESTADO && SNAP_ESTADO.error
     ? 'No pude cargar los datos (' + escapeHtml(/failed to fetch|networkerror|load failed/i.test(SNAP_ESTADO.error) ? 'sin conexión con el servidor' : SNAP_ESTADO.error) + '). <button type="button" class="pz-reint" data-lzreint="1">Reintentar</button>' : 'Cargando lo importante de hoy…');
-  const K = R && R.k && R.k.length && !oper ? R.k : null, ir = { 'OC vencidas':'compras', 'SKU sin OC':'compras', 'Ítems por despachar':'almacen' };
-  const kHtml = K ? K.map(function(z, i){ const d = vs.indexOf(ir[z[1]]) !== -1 ? ir[z[1]] : '';
-    return (d ? `<button type="button" class="pzv-k ${z[2] || ''}" data-lzv="${d}" style="--i:${i}">` : `<div class="pzv-k ${z[2] || ''}" style="--i:${i}">`) + `<b>${appN(z[0])}</b><span>${z[1]}</span>` + (d ? '</button>' : '</div>'); }).join('') : '';
-  const sub = K ? 'Esto es lo que pide atención hoy:' : hoy;
   // Ya abierta (llegaron los datos): solo se cambian los textos, sin volver a armar la pantalla (19.11.2026, Piero: "se actualiza mal,
   // se carga 2 veces"): antes se rehacía todo y la foto de fondo volvía a entrar y "Logística" se cerraba.
   const pz0 = el.classList.contains('abierto') && el.querySelector('.pz');
   if(pz0 && el._filas === filas && el._correo === correo){
     const pon = function(sel, html){ const x = pz0.querySelector(sel); if(x && x.innerHTML !== html) x.innerHTML = html; };
-    pon('.pz-fecha', escapeHtml(fecha)); pon('.pz-hola', sal[0] + (sal[1] ? ', <b>' + sal[1] + '</b>' : '')); pon('.pz-sub', sub); pon('.pzv-ks', kHtml);
+    pon('.pz-fecha', escapeHtml(fecha)); pon('.pz-hola', sal[0] + (sal[1] ? ', <b>' + sal[1] + '</b>' : '')); pon('.pz-sub', hoy);
     el._desdeLogo = !!forzar; return; }
   el._filas = filas; el._correo = correo;
-  el.innerHTML = `<div class="pz pzv"><header class="pzv-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
-      ${correo ? `<span class="pzv-av">${escapeHtml(correo.charAt(0).toUpperCase())}</span><span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
-    <section class="pzv-hero"><i class="pz-iso o pzv-iso" aria-hidden="true"></i><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${sub}</p><div class="pzv-ks">${kHtml}</div></section>
-    <main class="pzv-der"><p class="pzv-kick">Módulos</p><div class="pzv-mods">${filas}</div></main></div>`;
+  el.innerHTML = `<div class="pz"><div class="pz-fondo" aria-hidden="true"><i class="pz-iso i1"></i><i class="pz-iso i2"></i><i class="pz-iso o i3"></i><i class="pz-iso i4"></i></div><header class="pz-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
+      ${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
+    <main class="pz-main"><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${hoy}</p>
+      <div class="pz-mods">${filas}</div></main></div>`;
   el.classList.add('abierto'); el._desdeLogo = !!forzar;
 }
 document.addEventListener('click', function(e){
