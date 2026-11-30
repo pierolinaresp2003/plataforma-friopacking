@@ -13042,7 +13042,7 @@ const APP_VISTAS = {
 function appTipoNorm(t){ return t === 'logistica' ? 'compras' : t; }
 // Vistas que ven lo gerencial (con la clave de la app ya puesta).
 // Usuarios que ven todo menos Gerencial (30.11.2026, Piero: "aflores@friopacking.pe / Ricardo Flores Ponce / que vea todo, menos gerencial por favor").
-const APP_SIN_GER_USR = ['aflores'];
+const APP_SIN_GER_USR = ['aflores', 'jaltamirano', 'jpomez'];   // + Jaime Altamirano y José Pomez (30.11.2026, Piero: "que tengan acceso igual a todo menos gerencial")
 function appSinGer(){ return !!(APP.usuario && APP_SIN_GER_USR.indexOf(appUsuarioDe(APP.usuario.correo)) !== -1); }
 function appVeGerencial(t){ return !appSinGer() && (t === 'gerencia' || t === 'compras' || t === 'almacen' || t === 'gerencial' || (t === 'operario' && APP_EN_PC)); }
 // Vistas que usan el Inicio y las pantallas de Logística (Compras y Almacén son partes de ella).
