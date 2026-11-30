@@ -21127,7 +21127,8 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     // Cada tarjeta debajo de su proveedor (v579, 27.11.2026, Piero: "que cada tarjeta esté debajo del proveedor donde corresponda… para que se entienda mejor").
     return `<tr class="cot-det" data-cotdetrow="${i}" hidden><td colspan="3" class="cot2-dl"><small>Lo que ofrece cada proveedor ↓</small></td>${cards}</tr>`; };
   // Columnas de proveedor del mismo ancho (v580, Piero: "que tengan el mismo tamaño")
-  const th = P.map(function(pv){ return `<th class="c" style="width:${(62 / Math.max(1, P.length)).toFixed(2)}%"><span>${e(pv.nom)}</span>${cotPdfA(pv.arc, 'PDF')}</th>`; }).join('');
+  const KG = cotCierre(s), conOc = function(pv){ return KG.F.some(function(x){ return x.gan && provK(x.gan.p) === pv.k; }); };   // el proveedor con el que se cerró (30.11.2026)
+  const th = P.map(function(pv){ return `<th class="c${conOc(pv) ? ' gana' : ''}" style="width:${(62 / Math.max(1, P.length)).toFixed(2)}%"><span>${e(pv.nom)}</span>${conOc(pv) ? '<i class="cot2-ocb">Se cerró con este</i>' : ''}${cotPdfA(pv.arc, 'PDF')}</th>`; }).join('');
   const filas = F.map(function(f, i){ const it = f.it, E = espDe(f);
     return `<tr><td><button type="button" class="cot2-p" data-cotdet="${i}"><b>${e(polarCorta(it.desc, 55))}</b><small>${appN(it.cant)} ${e(um(it))}</small></button></td>
       <td class="c esp">${E.v != null ? usd(E.v) + `<small>${E.deMer ? 'según ofertas de hoy' : 'según tus compras'}</small>` : '—'}</td>
@@ -21137,10 +21138,58 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
         const dif = c === f.best && !c.alt && f.ucU ? (c.v - f.ucU) / f.ucU * 100 : null;   // la mejor oferta frente a la última compra (v567)
         return `<td class="c${c === f.best && !c.alt ? ' mejor' : ''}"><button type="button" class="cot-cel" data-cotdet="${i}">${usd(c.v)}${dif != null && Math.abs(dif) >= 0.05 ? `<i class="cot2-dif ${dif < 0 ? 'dn' : 'up'}">${dif < 0 ? '▼' : '▲'} ${Math.abs(dif).toFixed(1)} % vs última</i>` : ''}${tag}</button></td>`; }).join('')}</tr>` + det(f, i); }).join('');
   const pie = `<tfoot><tr><td>Total</td><td></td><td></td>${P.map(function(pv){ return `<td class="c">${usd(pv.tot)}${pv.n < its.length ? `<small>${appN(pv.n)} de ${appN(its.length)}</small>` : ''}</td>`; }).join('')}</tr></tfoot>`;
-  appListaAbrir('Cotización · ' + e(s.cot), appN(its.length) + ' productos' + (s.creado ? ' · enviada el ' + e(fmtDate(new Date(s.creado))) : ''), `<div class="cot-an">${kpis}
+  const K = cotCierre(s), cie = K.F.length ? (function(){ const pct = function(a, b){ return b ? (a / b * 100).toFixed(1) + ' %' : ''; }, gk = function(t){ return gdCorto(appImpNombre(t) || t) || t; };
+    const ga = K.F.map(function(x){ return x.gan; }).filter(Boolean), arc = ga.length ? ga[0].p.archivo : '', fe = ga.length ? ga[0].p.fecha : '';
+    const k = function(cls, t, v, sub){ return `<div class="${cls}"><small>${t}</small><b>${v}</b><span>${sub}</span></div>`; }, aP = K.prom - K.pag, aM = K.max - K.pag, aA = K.ant - K.pagA, sob = K.pag - K.best;
+    const fil = K.F.map(function(x){ const a = (x.avg - x.pu) * (x.it.cant || 0), ac = x.ant ? (x.ant.pu - x.pu) * (x.it.cant || 0) : null;
+      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.it.cant)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}</small></td>
+        <td class="c">${x.n > 1 ? usd(x.avg) : '—'}<small>${x.n > 1 ? appN(x.n) + ' ofertas' : 'una oferta'}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` : '—'}</td>
+        <td class="c ${x.n > 1 ? (a > 0.005 ? 'dn' : a < -0.005 ? 'up' : '') : ac != null ? (ac >= 0 ? 'dn' : 'up') : ''}">${x.n > 1 ? (a > 0.005 ? usd(a) : a < -0.005 ? '+' + usd(-a) + '<small>sobre el promedio</small>' : '—') : (ac != null ? (ac >= 0 ? usd(ac) : '+' + usd(-ac)) + '<small>vs compra anterior</small>' : '—')}</td></tr>`; }).join('');
+    return `<div class="cot2-cie"><div class="cot2-cie-h"><span class="cot2-cie-ok">✓ ${K.F.length < K.nIts ? 'OC parcial' : 'Cerrada'}</span><b>OC ${e(K.ocs.map(function(o){ return o.replace(/^000\d-0*/, ''); }).join(', '))} · ${e(K.provs.join(', '))}</b>
+        <small>Se cerró con la cotización de ${e(K.provs.join(', '))}${fe ? ' del ' + e(fmtDate(new Date(String(fe).slice(0, 10) + 'T12:00:00'))) : ''}${K.F.length < K.nIts ? ' · ' + appN(K.F.length) + ' de ' + appN(K.nIts) + ' productos' : ''}</small>${cotPdfA(arc, 'Ver la cotización')}</div>
+      <div class="cot2-k">${k('cot2-best', 'Monto de la OC', usd(K.pag), appN(K.F.length) + ' producto' + (K.F.length === 1 ? '' : 's') + (K.F.some(function(x){ return !x.enOc; }) ? ' · precio de la oferta donde la OC aún no llega' : ''))}
+        ${K.nOf > 1 && aP > 0.005 ? k('cot2-aho', 'Ahorro vs el promedio ofertado', usd(aP), pct(aP, K.prom) + ' menos · promedio ' + usd(K.prom)) : ''}
+        ${K.nOf > 1 && aM > 0.005 ? k('cot2-aho', 'Ahorro vs la oferta más alta', usd(aM), pct(aM, K.max) + ' menos · más alta ' + usd(K.max)) : ''}
+        ${K.nA ? k(aA >= 0 ? 'cot2-aho' : 'cot2-mas', 'Frente a la compra anterior', (aA >= 0 ? '' : '+') + usd(Math.abs(aA)), pct(Math.abs(aA), K.ant) + (aA >= 0 ? ' menos' : ' más') + ' · antes ' + usd(K.ant) + (K.nA < K.F.length ? ' (' + appN(K.nA) + ' productos)' : '')) : ''}
+        ${sob > 0.5 ? k('cot2-mas', 'Sobre la oferta más barata', usd(sob), pct(sob, K.best) + ' más · la más barata sumaba ' + usd(K.best)) : ''}</div>
+      <div class="pm-dw"><table class="pm-dt cot2-cie-t"><thead><tr><th>Ahorro por producto</th><th class="c">Cerrado a</th><th class="c">Promedio ofertado</th><th class="c">Compra anterior</th><th class="c">Ahorro vs promedio</th></tr></thead><tbody>${fil}</tbody></table></div></div>`; })() : '';
+  appListaAbrir('Cotización · ' + e(s.cot), appN(its.length) + ' productos' + (s.creado ? ' · enviada el ' + e(fmtDate(new Date(s.creado))) : ''), `<div class="cot-an">${cie}${kpis}
     ${P.length ? `<div class="pm-dw"><table class="pm-dt cot-cmp cot2-t"><thead><tr><th>Producto</th><th class="c">Precio esperado</th><th class="c">Última compra</th>${th}</tr></thead><tbody>${filas}</tbody>${pie}</table></div>`
       : `<div class="cot-vacio">Aún no llega ningún precio para esta solicitud. Cuando los proveedores manden su cotización, aquí sale la comparativa.</div>`}</div>`);   // sin "Quién respondió" (v571, Piero: "quita esto"); arriba queda cuántos respondieron
   const oc = document.getElementById('appOC'); if(oc) oc.classList.add('ancho'); }
+// Cotización cerrada (30.11.2026, Piero: "una vez se cierre la oc la cotización debe especificar esa cotización con la que se cerró y detallar
+// mejor el ahorro que se hizo"): por cada producto con OC, la oferta con la que se cerró (la del proveedor de la OC) y lo que se paga en la OC
+// (Consulta.xlsx; si aún no llega, el precio de esa oferta). El ahorro se mide contra el promedio ofertado, la oferta más alta y la compra
+// anterior a esta OC; si se pagó más que la oferta más barata, también se dice.
+function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|' + getReqRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length + '|' + ((GASTO_DATA && GASTO_DATA.rows) || []).length, function(){
+  const c0 = function(x){ return String(x || '').trim(); }, nk = function(o){ return c0(o).replace(/^(\d+)-0*/, '$1-'); }, TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75;
+  const pal = function(t){ return sinAcentos(gdCorto(appImpNombre(t || '') || t || '')).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(function(w){ return w.length > 2; }); };
+  const mismo = function(a, b){ const A = pal(a), B = pal(b); return A.length && B.length && A.filter(function(w){ return B.indexOf(w) !== -1; }).length >= Math.min(2, A.length, B.length); };
+  const OC = new Map(); getReqRows().concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){ if(!r.codPedido || !r.idProducto || !r.codOrden || /anul/i.test(r.estadoOrden || '')) return;
+    const k = c0(r.codPedido) + '|' + c0(r.idProducto); if(!OC.has(k)) OC.set(k, { oc:c0(r.codOrden), prov:r.proveedor || '' }); });
+  const G = new Map(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(!r.oc || !r.codigo || !(r.cantidad > 0)) return; const k = nk(r.oc) + '|' + c0(r.codigo), g = G.get(k) || { q:0, u:0, prov:r.proveedor || '' }; g.q += +r.cantidad; g.u += (r.montoPEN || 0) / TC; G.set(k, g); });
+  const U = new Map(); COTD.pre.forEach(function(p){ if(p.cot !== s.cot) return; const k = c0(p.codigo) + '|' + String(p.ruc || p.proveedor || '').toUpperCase(), o = U.get(k); if(!o || String(p.fecha || '') >= String(o.fecha || '')) U.set(k, p); });
+  const its = []; (s.items || []).forEach(function(it){ const k = c0(it.cod); if(!k) return; const x = its.find(function(y){ return y.cod === k; }); if(x) x.cant += +it.cant || 0; else its.push({ cod:k, desc:it.desc || k, cant:+it.cant || 0, ped:c0(it.ped), oc:c0(it.oc), um:it.um || '' }); });
+  const F = []; its.forEach(function(it){ const o = OC.get(it.ped + '|' + it.cod) || (it.oc ? { oc:it.oc, prov:'' } : null); if(!o) return;
+    const l = [...U.values()].filter(function(p){ return c0(p.codigo) === it.cod && cotUsd(p) > 0; }).map(function(p){ const v = cotVerif(it.desc, p); return { p:p, v:cotUsd(p), alt:v.k === 'alt' || v.k === 'dif' }; });
+    const ex = l.filter(function(x){ return !x.alt; }), pool = ex.length ? ex : l; if(!pool.length) return;
+    const g = G.get(nk(o.oc) + '|' + it.cod), prov = o.prov || (g && g.prov) || '', ocU = g && g.q ? g.u / g.q : null;
+    let gan = prov ? l.find(function(x){ return mismo(x.p.proveedor, prov); }) : null;
+    if(!gan && ocU) gan = l.slice().sort(function(a, b){ return Math.abs(a.v - ocU) - Math.abs(b.v - ocU); })[0];
+    const pu = ocU || (gan ? gan.v : null); if(pu == null) return;
+    const vs = pool.map(function(x){ return x.v; }), ant = (cotPrecioRef(it.cod).C || []).find(function(c){ return nk(c.oc) !== nk(o.oc) && c.pu > 0; });
+    F.push({ it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, ant:ant || null }); });
+  const S = function(f){ return F.reduce(function(a, x){ return a + f(x) * (x.it.cant || 0); }, 0); }, FA = F.filter(function(x){ return x.ant; });
+  return { F:F, nIts:its.length, pag:S(function(x){ return x.pu; }), prom:S(function(x){ return x.avg; }), max:S(function(x){ return x.max; }), best:S(function(x){ return x.best; }),
+    ant:FA.reduce(function(a, x){ return a + x.ant.pu * (x.it.cant || 0); }, 0), pagA:FA.reduce(function(a, x){ return a + x.pu * (x.it.cant || 0); }, 0), nA:FA.length, nOf:Math.max.apply(null, [0].concat(F.map(function(x){ return x.n; }))),
+    ocs:[...new Set(F.map(function(x){ return x.oc; }))], provs:[...new Set(F.map(function(x){ return gdCorto(appImpNombre(x.prov) || x.prov) || x.prov; }).filter(Boolean))] }; }); }
+// El ahorro en una línea: contra el promedio si hubo varias ofertas; si no, contra la compra anterior
+function cotAhorroTxt(K){ const usd = function(v){ return 'US$ ' + Math.round(v).toLocaleString('es-PE'); }, a = K.prom - K.pag, b = K.ant - K.pagA;
+  if(K.nOf > 1 && a > 0.5) return ['ok', 'Ahorro ' + usd(a) + ' (' + (a / K.prom * 100).toFixed(1) + ' %) vs el promedio'];
+  if(K.nOf > 1 && a < -0.5) return ['up', usd(-a) + ' (' + (-a / K.prom * 100).toFixed(1) + ' %) más que el promedio'];
+  if(K.nA && b > 0.5) return ['ok', 'Ahorro ' + usd(b) + ' (' + (b / K.ant * 100).toFixed(1) + ' %) vs la compra anterior'];
+  if(K.nA && b < -0.5) return ['up', usd(-b) + ' (' + (-b / K.ant * 100).toFixed(1) + ' %) más que la compra anterior'];
+  return K.nOf <= 1 ? ['neu', 'Una sola oferta'] : null; }
 // Registro de cotizaciones (v573, 26.11.2026, Piero: "un módulo para consultar estas cotizaciones… que tenga el registro"): cada solicitud COT
 // enviada, la más reciente primero, con sus productos, el pedido, cuántos proveedores respondieron, la mejor oferta y si ya tiene OC (y a quién).
 // Tocar una fila abre su comparativa. Lo que aún no tiene OC sigue en la pestaña Pendiente.
@@ -21177,13 +21226,15 @@ function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(
   if(!L.length) return `<div class="ini-vacio">${q ? 'No hay cotizaciones con "' + e(APP_CR.q) + '".' : 'Todavía no hay cotizaciones en este estado.'}</div>`;
   return `<div class="oc2-grid cotc-grid">${L.map(function(x){ const s = x.s;
     const est = x.est === 'oc' ? ['Con OC', 'ok'] : x.est === 'par' ? ['OC parcial', 'prox'] : x.mejor != null ? ['Con ofertas', 'cam'] : ['Esperando respuestas', 'neu'];
+    const K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null;
     return `<div class="oc2 cotc t-${est[1]}" data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
       <div class="oc2-h"><span class="oc2-big"><b>${appN(x.resp)}</b><small>de ${appN(x.inv)} resp.</small></span>
         <span class="oc2-t"><span class="oc2-l1"><span class="oc2-cods">${e(s.cot)}</span><em class="oc2-est">${est[0]}</em></span>
           <b class="oc2-prov" title="${e(x.tipo)}">${e(x.tipo || 'Productos')}</b>
           <small class="oc2-cli">${e([x.clis.join(', '), x.prys.join(', ')].filter(Boolean).join(' · ') || 'Sin proyecto')}</small></span>
-        <span class="oc2-q cotc-m"><b>${x.mejor != null ? usd(x.mejor) : '—'}</b><small>${x.mejor != null ? 'mejor oferta' : 'sin precios aún'}</small></span></div>
-      <div class="oc2-pie"><span>📅 ${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</span><span>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</span>${x.ocs.length ? `<span class="ok">OC ${e(x.ocs.map(c).join(', '))}${x.provOc.length ? ' · ' + e(x.provOc.join(', ')) : ''}</span>` : ''}</div></div>`; }).join('')}</div>`; }
+        ${K && K.F.length ? `<span class="oc2-q cotc-m"><b>${usd(K.pag)}</b><small>${x.est === 'par' ? 'en OC (parcial)' : 'cerrada en OC'}</small></span>`
+          : `<span class="oc2-q cotc-m"><b>${x.mejor != null ? usd(x.mejor) : '—'}</b><small>${x.mejor != null ? 'mejor oferta' : 'sin precios aún'}</small></span>`}</div>
+      <div class="oc2-pie"><span>📅 ${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</span><span>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</span>${x.ocs.length ? `<span class="ok">OC ${e(x.ocs.map(c).join(', '))}${x.provOc.length ? ' · ' + e(x.provOc.join(', ')) : ''}</span>` : ''}${A ? `<span class="aho ${A[0]}">${e(A[1])}</span>` : ''}</div></div>`; }).join('')}</div>`; }
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
   const T = cotRegFilas(), n = { '':T.length, sin:T.filter(function(x){ return x.est === 'sin'; }).length, oc:T.filter(function(x){ return x.est !== 'sin'; }).length };
