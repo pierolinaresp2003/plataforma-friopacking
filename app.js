@@ -16702,8 +16702,10 @@ function rqFilaHtml(r, i, conReq){
   const ocP = fS > 0.001 ? rqOcPend(r.idProducto) : [];
   // Como chip en la columna de stock, igual que los "en camino" (v609, Piero: "que la alerta salga en la fila como los en camino… el pendiente de lo que falta").
   const ocQ = ocP.reduce(function(s, o){ return s + o.q; }, 0), ocTit = ocP.map(function(o){ return 'OC ' + String(o.oc).replace(/^000\d-0*/, '') + ' (' + nn(o.q) + ' ' + (r.unidad || '') + ' por llegar' + (o.f ? ', pactada ' + rqFecha(o.f) : '') + ')'; }).join(' y ');
+  // Cuánto viene y si alcanza para lo que falta (v611, Piero: "debe salir cuánto está en camino, pero también indicar si cumple con lo que falta").
+  const alc = ocQ >= fS - 0.001;
   const parChip = fS > 0.001 ? (ocP.length
-      ? `<span class="rqx-sk cam" title="${escapeHtml('Salieron ' + nn(r.cantSalida) + ' de ' + nn(r.cantidad) + ' ' + (r.unidad || '') + '; faltan ' + nn(fS) + ': llegan con la ' + ocTit)}">${RQ_SVG_CAMION}<b>${nn(Math.min(fS, ocQ))}</b><small>en camino</small></span>`
+      ? `<span class="rqx-sk ${alc ? 'cam' : 'par'}" title="${escapeHtml('Salieron ' + nn(r.cantSalida) + ' de ' + nn(r.cantidad) + ' ' + (r.unidad || '') + '; faltan ' + nn(fS) + '. En camino: ' + ocTit + (alc ? ' → alcanza.' : ' → NO alcanza: faltarían ' + nn(fS - ocQ) + ' ' + (r.unidad || '') + '.'))}">${RQ_SVG_CAMION}<b>${alc ? nn(fS) : nn(ocQ) + '/' + nn(fS)}</b><small>en camino${alc ? '' : ' · no alcanza'}</small></span>`
       : `<span class="rqx-sk par" title="${escapeHtml('Salieron ' + nn(r.cantSalida) + ' de ' + nn(r.cantidad) + ' ' + (r.unidad || '') + '; faltan ' + nn(fS) + ' por despachar (sin OC abierta de este código)')}">${RQ_SVG_CAJA}<b>${nn(fS)}</b><small>por despachar</small></span>`) : '';
   const parTxt = '';
   return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${parChip ? (ocP.length ? 'cam' : 'par') : skc}"${aCompras ? ' data-comp="1"' : ''}>
@@ -16734,9 +16736,16 @@ function rqFilaDet(r, conReq){ const um = escapeHtml(r.unidad || ''), nn = funct
       if(r.codOrden) h.push(f('🧾', 'OC ' + c(r.codOrden), escapeHtml(polarCorta(appImpNombre(r.proveedor || '') || r.proveedor || '—', 24)), [r.fOrden ? 'emitida ' + rqFecha(r.fOrden) + (hO ? ' · ' + hO : '') : '', comp ? 'por ' + escapeHtml(comp) : '', r.fCompromiso && !(r.cantRecep > 0) ? 'llega ' + rqFecha(r.fCompromiso) : ''].filter(Boolean).join('<br>'), `data-rqoc="${escapeHtml(r.codOrden)}" title="Ver la OC"`));
       if(r.cantRecep > 0) h.push(f('🏬', 'Llegó al almacén', nn(r.cantRecep) + ' ' + um, r.fRecep ? rqFecha(r.fRecep) : ''));
       // Movimiento completo, sin cortar (13.11.2026, Piero): fecha, sede de salida y guía; en obra, la guía de ingreso que hace la obra
-      if(r.fSalida || r.cantSalida > 0) h.push(f('🚚', 'Salió a obra', nn(r.cantSalida) + ' ' + um, [r.fSalida ? rqFecha(r.fSalida) : '', r.sedeSalida ? 'desde ' + escapeHtml(r.sedeSalida) : ''].filter(Boolean).join(' · ') + (r.docSalida ? '<br>Guía de salida: <b>' + escapeHtml(r.docSalida) + '</b>' : '')));
-      if(r.fObra || r.cantObra > 0) h.push(f('🏗️', 'Recibido en obra', nn(r.cantObra) + ' ' + um, (r.fObra ? rqFecha(r.fObra) : '') + (r.docObra ? '<br>Guía de ingreso: <b>' + escapeHtml(r.docObra) + '</b>' : '')));
-      return `<div class="rqx-hs">${h.join('')}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
+      const hS = []; if(r.fSalida || r.cantSalida > 0) hS.push(f('🚚', 'Salió a obra', nn(r.cantSalida) + ' ' + um, [r.fSalida ? rqFecha(r.fSalida) : '', r.sedeSalida ? 'desde ' + escapeHtml(r.sedeSalida) : ''].filter(Boolean).join(' · ') + (r.docSalida ? '<br>Guía de salida: <b>' + escapeHtml(r.docSalida) + '</b>' : '')));
+      if(r.fObra || r.cantObra > 0) hS.push(f('🏗️', 'Recibido en obra', nn(r.cantObra) + ' ' + um, (r.fObra ? rqFecha(r.fObra) : '') + (r.docObra ? '<br>Guía de ingreso: <b>' + escapeHtml(r.docObra) + '</b>' : '')));
+      // Lo que falta de una salida parcial y la OC con que llega (v611, Piero: "abajo igual debe salir la OC correspondiente").
+      const fS = r.cantSalida > 0 ? (r.cantidad || 0) - r.cantSalida : 0, oP = fS > 0.001 ? rqOcPend(r.idProducto) : [], oQ = oP.reduce(function(s, o){ return s + o.q; }, 0), hC = [];
+      if(oP.length) hC.push(f('🚛', 'Faltan ' + nn(fS) + ' ' + um + ' · en camino', nn(Math.min(oQ, fS)) + ' ' + um + (oQ >= fS - 0.001 ? ' · alcanza' : ' · no alcanza'),
+        oP.map(function(o){ return 'OC ' + c(o.oc) + ' · ' + nn(o.q) + ' por llegar' + (o.f ? ' · pactada ' + rqFecha(o.f) : ''); }).join('<br>'), `data-rqoc="${escapeHtml(oP[0].oc)}" title="Ver la OC"`));
+      else if(fS > 0.001) hC.push(f('⏳', 'Faltan ' + nn(fS) + ' ' + um, 'por despachar', 'sin OC abierta de este código'));
+      // Cada ficha bajo su columna de la fila; si una falta, la de al lado ocupa su espacio (v611, Piero: "cada tarjeta en la columna que corresponda… sin espacios en blanco").
+      const cH = hS.length || hC.length ? (hS.length ? (hC.length ? '' : ' a-s') : ' a-c') : ' a-h';
+      return `<div class="rqx-hs al${cH}"><div class="rqx-g1">${h.join('')}</div>${hS.length ? `<div class="rqx-g2">${hS.join('')}</div>` : ''}${hC.length ? `<div class="rqx-g3">${hC.join('')}</div>` : ''}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
 // Detalle del pedido al tocar su ficha (13.11.2026, Piero): quién lo generó, cuándo (con hora), comprador, estado y sus ítems con su OC
 function rqPedAbrir(cp){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, c = function(v){ return e(String(v || '').replace(/^000\d-0*/, '')); };
   const L = (RQ.filas || []).filter(function(r){ return r.codPedido === cp; }); if(!L.length) return appToast('No encontré el pedido.');
