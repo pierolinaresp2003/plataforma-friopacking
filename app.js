@@ -1916,6 +1916,8 @@ document.getElementById('fileInput').addEventListener('change', async function(e
   lastLoadFiles = parsed.map(p => ({ name: p.file.name, key: p.sig ? p.sig.key : null, error: p.error || null }));
   const PROC_ORDER = { pedidosinreq: 0, maestro: 1, consulta: 2, almacen: 3, proveedores: 4, supervisores: 5, ocfin: 6, embarques: 7, organigrama: 8 };
   parsed.sort((a,b) => (PROC_ORDER[a.sig && a.sig.key] ?? 9) - (PROC_ORDER[b.sig && b.sig.key] ?? 9));
+  // Comprador de cada OC desde R.EOC (Consulta.xlsx), antes de leer el Maestro, por si este lo trae corrido (ver ocUsr, v617)
+  try{ const pc = parsed.find(function(p){ return p.wb && p.sig && p.sig.key === 'consulta'; }); if(pc) REOC_USR = reocUsuarios(pc.wb); }catch(err){ console.warn('R.EOC usuarios', err); }
   const MAE = [];   // Excel que quedan guardados aparte al subirlos (17.11.2026, Piero: "debes guardar los excel que subo… no borrarlo al actualizar")
   for(const { file, wb, sig } of parsed){
     if(sig && sig.key === 'maestro'){
@@ -1966,6 +1968,8 @@ document.getElementById('fileInput').addEventListener('change', async function(e
       setFileState('almacen', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
     }
   }
+  try{ const malU = getProcesoRows().filter(function(r){ return r.codOrden && !/[A-Za-z]/.test(r.usuarioCompras || ''); }).length;
+    if(maestroSeen && malU > 50) showPublishBanner('⚠ ' + malU.toLocaleString('es-PE') + ' líneas de OC del Reporte Maestro no traen el comprador (UsuarioCompras con números): sube también Consulta.xlsx (hoja R.EOC) en la misma carga para corregirlo; sin eso Compras y Comex salen vacíos.', true); }catch(err){}
   if(MAE.length){ const ok = [], mal = [];
     for(const m of MAE){ try{ if(!sbSesion()) throw new Error('sin sesión'); await sbMaestroGuardar(m[0], m[1]); ok.push(m[2]); }catch(err){ console.warn(m[0], err); mal.push(m[2]); } }
     showPublishBanner(mal.length ? '⚠ ' + escapeHtml(mal.join(', ')) + ': leído pero no se pudo guardar. Entra con tu usuario administrador y vuelve a cargarlo.'
@@ -1984,6 +1988,21 @@ document.getElementById('fileInput').addEventListener('change', async function(e
   e.target.value = "";
 });
 
+// v617 (30.11.2026, Piero: "¿por qué está vacío Compras? ya subí la data actualizada… en Comex tampoco sale nada"): Nisira cambió el orden de las
+// columnas del reporte R.EOC (Consulta.xlsx) y el Reporte Maestro trajo el tipo de cambio (3.36…) en "UsuarioCompras" en vez del comprador
+// (MLUJAN, CCHECA…). Sin comprador, Compras y Comex quedaban vacíos. Si UsuarioCompras no trae letras, se toma de R.EOC (OC → usuario),
+// leyendo R.EOC por el contenido de sus columnas (no por su título, que quedó desfasado).
+let REOC_USR = null;
+function reocUsuarios(wb){ const sn = wb.SheetNames.find(function(n){ return n.trim().toLowerCase() === 'r.eoc'; }); if(!sn) return null;
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header:1, raw:true, defval:null }), mu = rows.slice(0, 600), cods = new Set(Object.keys(PD_PERSONAS));
+  let nc = 0; mu.forEach(function(r){ if(r && r.length > nc) nc = r.length; });
+  let cOc = -1, cU = -1, bOc = 0, bU = 0;
+  for(let j = 0; j < nc; j++){ let a = 0, b = 0; mu.forEach(function(r){ const v = String(r && r[j] != null ? r[j] : '').trim(); if(/^\d{4}-\d{7}$/.test(v)) a++; if(cods.has(v.toUpperCase())) b++; }); if(a > bOc){ bOc = a; cOc = j; } if(b > bU){ bU = b; cU = j; } }
+  if(cOc < 0 || cU < 0 || bU < 5) return null;
+  const m = new Map(); rows.forEach(function(r){ if(!r) return; const oc = String(r[cOc] != null ? r[cOc] : '').trim(), u = String(r[cU] != null ? r[cU] : '').trim(); if(/^\d{4}-\d{7}$/.test(oc) && /[A-Za-z]/.test(u)) m.set(oc, u); });
+  return m.size ? m : null; }
+function ocUsr(v, oc){ v = v == null ? '' : String(v).trim(); if(/[A-Za-z]/.test(v)) return v; const m = String(oc || '').match(/\d{4}-\d{7}/), u = m && REOC_USR ? REOC_USR.get(m[0]) : '';
+  return u || (/^[\d.,\s-]*$/.test(v) ? '' : v); }
 function processWorkbook(wb, filename){
   let sheetName = wb.SheetNames.find(n => n.trim().toLowerCase() === "reporte maestro");
   if(!sheetName) sheetName = wb.SheetNames[0];
@@ -2304,7 +2323,7 @@ function processWorkbook(wb, filename){
         // un req de 300 puede pasarse a pedido en dos tandas.
         cantPedido: numOrNull(col.cantidadPedido!==-1 ? r[col.cantidadPedido] : null),
         estadoPedido: estadoPedidoAt,
-        codOrden: codOrdenAt, usuarioCompras: txt(col.usuarioCompras),
+        codOrden: codOrdenAt, usuarioCompras: ocUsr(txt(col.usuarioCompras), codOrdenAt),
         estadoOrden: txt(col.estadoOrden),
         fOrden, fAprob, fCompromiso, fRecep,
         cantOrden: numOrNull(col.cantidadOrden!==-1 ? r[col.cantidadOrden] : null),
@@ -2350,7 +2369,7 @@ function processWorkbook(wb, filename){
           ? Number(r[col.cantidadPedido]) : null,
         // Cantidad pedida en el requerimiento (09.11.2026): la usa el correo de certificados cuando se atendió de stock.
         cantidadReq: (col.cantidadReq!==-1 && r[col.cantidadReq]!=null && !isNaN(Number(r[col.cantidadReq]))) ? Number(r[col.cantidadReq]) : null,
-        usuarioCompras: col.usuarioCompras!==-1 ? (r[col.usuarioCompras]||"").toString().trim() : "",
+        usuarioCompras: ocUsr(col.usuarioCompras!==-1 ? (r[col.usuarioCompras]||"").toString().trim() : "", codOrdenAt),
         responsableSalida: col.responsableSalida!==-1 ? (r[col.responsableSalida]||"").toString().trim() : "",
         codRequerimiento: col.codRequerimiento!==-1 ? (r[col.codRequerimiento]||"").toString().trim() : "",
         codPedido: col.codPedido!==-1 ? (r[col.codPedido]||"").toString().trim() : "",
@@ -2493,7 +2512,7 @@ function processPedidoSinReq(wb, filename){
       pendRows.push({
         codPedido: cp, idProyecto: idPry, fPedido: col.fechaPedido!==-1 ? parseExcelDate(r[col.fechaPedido]) : null,
         estadoPedido: t(col.estadoPedido), responsablePedido: resp, cantPedido: num(col.cantidadPedido),
-        codOrden: t(col.codOrden), estadoOrden: t(col.estadoOrden), usuarioCompras: t(col.usuarioCompras),
+        codOrden: t(col.codOrden), estadoOrden: t(col.estadoOrden), usuarioCompras: ocUsr(t(col.usuarioCompras), t(col.codOrden)),
         proveedor: t(col.nombreProveedor), idProducto: t(col.idProducto), producto: t(col.producto),
         unidad: t(col.medida), cantOrden: num(col.cantidadOrden), cantRecep: num(col.cantRecepcion),
         fOrden: col.fechaOrden!==-1 ? parseExcelDate(r[col.fechaOrden]) : null,
@@ -2507,7 +2526,7 @@ function processPedidoSinReq(wb, filename){
     const coRaw = col.codOrden!==-1 ? (r[col.codOrden]||"").toString().trim() : "";
     const codOrdenAt = (coRaw === "-" || coRaw === "#N/A") ? "" : coRaw;
     if(!codOrdenAt) continue;
-    const usuarioComprasAt = col.usuarioCompras!==-1 ? (r[col.usuarioCompras]||"").toString().trim() : "";
+    const usuarioComprasAt = ocUsr(col.usuarioCompras!==-1 ? (r[col.usuarioCompras]||"").toString().trim() : "", codOrdenAt);
     const fPedidoAt = col.fechaPedido!==-1 ? parseExcelDate(r[col.fechaPedido]) : null;
     const fOrdenAt = col.fechaOrden!==-1 ? parseExcelDate(r[col.fechaOrden]) : null;
     const fAprobAt = col.fechaAprob!==-1 ? parseExcelDate(r[col.fechaAprob]) : null;
