@@ -16721,31 +16721,40 @@ function rqCubDe(r){ const k = supPaso(r), q = +r.cantidad || 0, sal = Math.min(
 // OC en camino que cubren lo pendiente del ítem, con su comprador (v622, 30.11.2026, Piero: "si se tiene oc en camino pues el responsable también debe
 // salir cara como el comprador"): la OC del ítem, la OC sin req. que toma en revisión o la OC abierta del código si salió una parte; se reparten en orden hasta cubrir lo en camino.
 function rqCamOcs(r, o){ o = o || rqCubDe(r); if(!(o.cam > 0.001) || o.aObra) return [];
-  const r2 = function(v){ return Math.round(v * 100) / 100; };
-  if(o.k === 'oc') return r.codOrden ? [{ oc:r.codOrden, q:o.cam, f:r.fCompromiso || null, p:r.proveedor || '', u:r.usuarioCompras || '', sr:false }] : [];
-  const src = o.rv ? ((rqFifoDe(r) || {}).cam || []).map(function(c){ return { oc:c.y.oc, q:c.q, f:c.y.fComp || null, p:c.y.prov || '', u:c.y.u || '', sr:true }; })
-    : o.oc.map(function(x){ return { oc:x.oc, q:x.q, f:x.f, p:x.p, u:x.u, sr:false }; });
+  const r2 = function(v){ return Math.round(v * 100) / 100; }, uu = function(u, oc){ return /[A-Za-z]/.test(u || '') ? u : rqOcComprador(oc); };
+  if(o.k === 'oc') return r.codOrden ? [{ oc:r.codOrden, q:o.cam, f:r.fCompromiso || null, p:r.proveedor || '', u:uu(r.usuarioCompras, r.codOrden), sr:false }] : [];
+  const src = o.rv ? ((rqFifoDe(r) || {}).cam || []).map(function(c){ return { oc:c.y.oc, q:c.q, f:c.y.fComp || null, p:c.y.prov || '', u:uu(c.y.u, c.y.oc), sr:true }; })
+    : o.oc.map(function(x){ return { oc:x.oc, q:x.q, f:x.f, p:x.p, u:uu(x.u, x.oc), sr:false }; });
   const L = []; let rest = o.cam;
   src.forEach(function(x){ if(!(rest > 0.001)) return; const t = r2(Math.min(x.q, rest)); if(!(t > 0)) return; const y = L.find(function(z){ return z.oc === x.oc; });
     if(y) y.q = r2(y.q + t); else L.push(Object.assign({}, x, { q:t })); rest = r2(rest - t); });
   return L; }
+// Comprador de una OC (v623, 30.11.2026, Piero: "en req no se ven reflejados los cambios… de responsable de compras"): la OC 12332 llega con
+// UsuarioCompras vacío o con números (columnas corridas en R.EOC), así que se toma el de cualquier otra línea de esa OC y, si ninguna lo trae, el responsable del pedido
+// (solo si es comprador: en las OC sin req. el responsable es Logística).
+function rqOcComprador(oc){ const M = appMemo('rqOcComp' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){ const u = new Map(), p = new Map();
+    getProcesoRows().concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){ const o = String(r.codOrden || '').trim(); if(!o) return; const a = String(r.usuarioCompras || '').trim(), b = String(r.responsablePedido || '').trim();
+      if(!u.has(o) && pdEsComprador(pdPersona(a))) u.set(o, a); if(!p.has(o) && pdEsComprador(pdPersona(b))) p.set(o, b); });
+    return { u:u, p:p }; });
+  const o = String(oc || '').trim(); return M.u.get(o) || M.p.get(o) || ''; }
 // Quién tiene el siguiente paso de un ítem del req (v622): Logística (Javier y Mary: reservar o pasar a Compras), Almacén (Katherine: despachar)
 // y el comprador de cada OC en camino (o el que tiene el pedido sin OC). Lo usan la fila de la pantalla y el resumen en PDF/Excel.
 function rqRespDe(r, o){ o = o || rqCubDe(r); const L = [];
-  const pon = function(c, rol, oc){ c = String(c || '').trim(); if(!c || !/[A-Za-z]/.test(c)) return; const p = pdPersona(c) || c.toUpperCase(); let z = L.find(function(y){ return y.c === p; });
-    if(!z){ z = { c:p, rol:rol, ocs:[] }; L.push(z); } if(oc && z.ocs.indexOf(oc) < 0) z.ocs.push(oc); };
+  const pon = function(c, rol, oc, prob){ c = String(c || '').trim(); if(!c || !/[A-Za-z]/.test(c)) return; const p = pdPersona(c) || c.toUpperCase(); let z = L.find(function(y){ return y.c === p; });
+    if(!z){ z = { c:p, rol:rol, ocs:[], prob:!!prob }; L.push(z); } if(oc && z.ocs.indexOf(oc) < 0) z.ocs.push(oc); };
   if(o.g === 'ok') return L;
   if(o.rv || o.g === 'rev' || (o.g === 'comp' && o.k !== 'com')){ pon('JCENTENO', 'log'); pon('MCONDORI', 'log'); }
   else if(o.k === 'com') pon(pmRespCod(r) || (rqCompradorDe(r) || [])[1], 'comp');
   else if(o.k !== 'oc' || o.g === 'desp') pon('KALBUJAR', 'alm');
-  rqCamOcs(r, o).forEach(function(x){ pon(x.u, 'comp', x.oc); });
+  // Sin comprador en ninguna línea de la OC: el que suele comprar ese producto o familia, marcado como probable (v623)
+  rqCamOcs(r, o).forEach(function(x){ if(x.u) return pon(x.u, 'comp', x.oc); const s = rqCompradorDe({ idProducto:r.idProducto, familia:r.familia }); if(s) pon(s[1], 'comp', x.oc, true); });
   if(!L.length && o.k === 'oc') pon(pmRespCod(r), 'comp', r.codOrden);
   return L; }
 function rqRespHtml(L){ const e = escapeHtml; if(!L.length) return '';
   const nom = function(z){ return PD_PERSONAS[z.c] || titleCase(z.c); }, uno = function(z){ return z.c === 'MCONDORI' ? 'Mary' : nom(z).split(' ')[0]; };
   const A = L.filter(function(z){ return z.rol !== 'comp'; }), B = L.filter(function(z){ return z.rol === 'comp'; }), ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); };
   const rolT = { log:'Logística: reservar o pasar a Compras', alm:'Almacén: despachar a obra' };
-  const tit = L.map(function(z){ return nom(z) + ' (' + (z.rol === 'comp' ? (z.ocs.length ? 'comprador de la OC ' + z.ocs.map(ocC).join(', ') : 'comprador: emitir la OC') : rolT[z.rol]) + ')'; }).join(' · ');
+  const tit = L.map(function(z){ return nom(z) + ' (' + (z.rol === 'comp' ? (z.ocs.length ? (z.prob ? 'comprador probable de la OC ' : 'comprador de la OC ') + z.ocs.map(ocC).join(', ') : 'comprador: emitir la OC') : rolT[z.rol]) + ')'; }).join(' · ');
   const avs = L.map(function(z){ const a = pmRespAv(z.c); return z.rol === 'comp' && A.length ? a.replace(/^<(img|i)/, '<$1 class="oc"') : a; }).join('');
   const lab = (A.length ? `<small>${e(A.map(uno).join(' · '))}</small>` : '') + (B.length ? `<small${A.length ? ' class="oc"' : ''}>${A.length ? 'OC: ' : ''}${e(B.map(uno).join(' · '))}</small>` : '');
   return L.length === 1 ? `<span class="pm-resp" title="${e(tit)}">${avs}${lab}</span>` : `<span class="pm-resp dos" title="${e(tit)}"><span class="pm-resp-avs">${avs}</span>${lab}</span>`; }
@@ -22360,7 +22369,7 @@ function rqrDatos(cod){
   const OC = new Map(), ponOc = function(c, p, u, f, it, q, sr){ if(!c) return; let x = OC.get(c);
     if(!x){ x = { oc:c, prov:appImpNombre(p || '') || p || '—', resp:rqrNom(u), f:f || null, at:atr(f), sr:!!sr, its:[] }; OC.set(c, x); }
     if(!x.resp && u) x.resp = rqrNom(u); x.its.push({ it:it, q:q }); if(!it.ocx) it.ocx = x; };
-  const nm = function(l){ return l.map(function(z){ return rqrNom(z.c); }).filter(Boolean).join(' · '); };
+  const nm = function(l){ return l.map(function(z){ const x = rqrNom(z.c); return x && z.prob ? x + ' (probable)' : x; }).filter(Boolean).join(' · '); };
   const L = items.map(function(r, i){ if(r._pm == null) r._pm = rqPasoEn(r);
     const o = rqCubDe(r), t = rqCubTxt(r, rqEstadoCorto(r), o), g = o.g, P = rqRespDe(r, o), oq = rqCamOcs(r, o);
     // Responsable: quien tiene el siguiente paso (Logística: reservar o pasar a Compras · Almacén: despachar). Comprador: el de cada OC en camino o el que debe emitirla (v622)
