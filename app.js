@@ -217,6 +217,22 @@ function cliLogo(cli){ const t = String(cli || '').toUpperCase().trim(); if(!t |
   const l = CLI_LOGOS.find(function(x){ return x[0].test(t); }); if(l) return `<span class="cli-logo"><img src="fotos/${l[1]}" alt="" loading="lazy"></span>`;
   return ''; }   // sin logo conocido: no se pone nada (12.11.2026, Piero)
 function pryTodos(){ return Object.assign({}, PRY_INFO_SNAP, PRY_INFO_PSR, PRY_INFO_RM); }
+// Lo facturado (v634, 01.12.2026, Piero: "esto debe comparar con el total facturado de friopacking, este dato se tiene en el excel de pry"):
+// Tabla_R.PRY.xlsx trae una fila por proyecto (PRY, PRD, VSR…) con Vventa, Moneda, Fecha y Est_dsc. Se guarda solo la suma por mes de la
+// fecha del proyecto, dólares y soles aparte, sin anulados (va en el snapshot y en fp_maestro, no en el código). El Gerencial lo compara con lo comprado.
+let PRY_VENTA = null;   // { m:{ 'AAAA-MM':[usd, soles] }, n, hasta }
+function processRPry(wb){
+  const s = function(v){ return v == null ? '' : String(v).trim(); }, m = {}; let n = 0, hasta = '';
+  wb.SheetNames.forEach(function(h){ let c = null;
+    XLSX.utils.sheet_to_json(wb.Sheets[h], {header:1, raw:true, defval:null}).forEach(function(row){ if(!row) return;
+      if(!c){ const t = row.map(function(x){ return s(x).toLowerCase(); }), iv = t.indexOf('vventa'), iF = t.indexOf('fecha');
+        if(iv !== -1 && iF !== -1) c = { v:iv, f:iF, e:t.indexOf('est_dsc'), mo:t.indexOf('moneda') }; return; }
+      const v = Number(row[c.v]) || 0, f = isoDay(parseExcelDate(row[c.f]));
+      if(!(v > 0) || !f || /anul/i.test(s(row[c.e]))) return;
+      const x = m[f.slice(0, 7)] || (m[f.slice(0, 7)] = [0, 0]); x[/sol/i.test(s(row[c.mo])) ? 1 : 0] += v; n++; if(f > hasta) hasta = f; }); });
+  PRY_VENTA = n ? { m:m, n:n, hasta:hasta } : null;
+  return n ? { ok:true, message:n + ' proyectos con valor de venta (hasta el ' + hasta.split('-').reverse().join('/') + ').' } : { ok:false, message:'no encontré las columnas Vventa y Fecha.' };
+}
 // Solo coincidencia exacta: "Fecha" o "Estado" a secas no deben caer en FechaRequerimiento / EstadoPedido.
 function pryColumnas(h){
   const ex = function(ns){ for(const n of ns){ const i = h.findIndex(function(x){ return (x || '').toString().trim().toLowerCase() === n.toLowerCase(); }); if(i !== -1) return i; } return -1; };
@@ -926,6 +942,7 @@ function appMaestrosAplicar(snap, M){ const pub = Date.parse(snap.publishedAt ||
   if(M.areas && M.areas.datos && Object.keys(M.areas.datos).length) snap.areas = M.areas.datos;
   if(vale('embarques', snap.embarques && snap.embarques.rows && snap.embarques.rows.length) && M.embarques.datos.rows) snap.embarques = M.embarques.datos;
   if(vale('ocfin', snap.ocFinalizadas)) snap.ocFinalizadas = M.ocfin.datos;
+  if(vale('rpry', snap.ventaPry)) snap.ventaPry = M.rpry.datos;   // v634
   if(vale('proveedores', snap.proveedores)){ if(M.proveedores.datos.mail) snap.proveedores = M.proveedores.datos.mail; if(M.proveedores.datos.pais) snap.provPais = M.proveedores.datos.pais; if(M.proveedores.datos.ubi) snap.provUbi = M.proveedores.datos.ubi; }
   else if(M.proveedores && M.proveedores.datos && M.proveedores.datos.ubi && !snap.provUbi) snap.provUbi = M.proveedores.datos.ubi;
   if(vale('supervisores', snap.supervisores)){ if(M.supervisores.datos.mail) snap.supervisores = M.supervisores.datos.mail; if(M.supervisores.datos.rol) snap.accesos = M.supervisores.datos.rol; if(M.supervisores.datos.info) snap.supInfo = M.supervisores.datos.info; }
@@ -1155,6 +1172,7 @@ function buildSnapshot(){
     ocFinalizadas: Object.keys(OC_FIN).length ? OC_FIN : null,   // OC Finalizadas.xlsx (30.09.2026)
     proyectos: pryTodos(),   // datos del proyecto por IdProyecto (07.10.2026)
     embarques: EMB_DATA.rows && EMB_DATA.rows.length ? EMB_DATA : null,   // seguimiento de contenedores (07.10.2026)
+    ventaPry: PRY_VENTA || undefined,   // Tabla_R.PRY: lo facturado por mes (v634)
     filename: DATA.filename,
     corte: DATA.corte ? DATA.corte.toISOString() : null,
     excluded: DATA.excluded,
@@ -1479,12 +1497,15 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
   const proyectos = [...usados].map(function(id){ const p = PY[id] || {};
     return { id:id, name:id === SIN ? 'Stock y compras sin proyecto' : (p.n || id), sector:id === SIN ? 'Centro' : secDe(id, null), weight:r2(pyAmt.get(id) || 0) }; });
+  // Lo facturado por mes (v634): valor de venta de los proyectos de Tabla_R.PRY por la fecha del proyecto; soles al mismo tipo de cambio.
+  const VP = (S.ventaPry && S.ventaPry.m) || {}, facturado = Object.keys(VP).filter(function(k){ return enRango(k + '-01'); })
+    .map(function(k){ return { y:+k.slice(0, 4), m:+k.slice(5, 7), amt:r2(VP[k][0] + VP[k][1] / TC) }; });
   const ant = desempenoSector.filter(function(x){ return x.y === Y - 1; }), tot = ant.reduce(function(a, x){ return a + x.deliv; }, 0), ok = ant.reduce(function(a, x){ return a + x.delivOk; }, 0);
   const anios = [Y - 2, Y - 1, Y].filter(function(y){ return compras.some(function(c){ return c.y === y; }) || y === Y; });
   return { version:Date.parse(ver) || Date.now(), generadoEn:new Date().toISOString(),
     meta:{ currentYear:Y, years:anios, maxCut:M, defaultCut:Math.max(1, cerrado), asOf:corte },
     categorias:[...new Set(compras.map(function(c){ return c.cat; }))].sort(),
-    proyectos:proyectos, proveedores:proveedores, compras:compras, notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
+    proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
     desempenoSector:desempenoSector, materiales:materiales, stockSinMovimiento:stockSinMovimiento,
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
@@ -1492,6 +1513,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       'Sector: por la sede de salida (Trujillo = Norte, Lima = Centro, Ica = Sur) o por el departamento del proyecto.',
       'embarques: la plataforma no tiene el flete ni su presupuesto (van en 0); "merch" es el valor de las OC y "other" el sobrecosto del seguimiento de Comex.',
       'costos: solo servicios de transporte y peajes comprados con OC; no hay presupuesto por rubro (bud = null).',
+      'facturado: valor de venta de los proyectos (Tabla_R.PRY, Vventa) por mes de la fecha del proyecto, sin anulados.',
       'notasCredito: la plataforma no las registra (lista vacía). desempenoSector: docs e inv en 0 (sin dato).',
       'materiales: requerimientos de los últimos 6 meses con OC o todavía sin salida; "required" = fecha del requerimiento + 15 días hábiles (meta OTIF).',
       'stockSinMovimiento: productos con stock y sin salidas en 90 días o más, por sucursal (el KPI del Gerencial usa 180 días).' ] };
@@ -1567,7 +1589,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=631';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=634';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -1694,6 +1716,7 @@ function loadFromSnapshot(snap){
   if(snap.ocFinalizadas) OC_FIN = snap.ocFinalizadas;
   PRY_INFO_SNAP = snap.proyectos || {}; PRY_INFO_RM = {}; PRY_INFO_PSR = {};
   if(snap.embarques && snap.embarques.rows) EMB_DATA = snap.embarques;
+  if(snap.ventaPry) PRY_VENTA = snap.ventaPry;
   const isLegacyProcesoSnapshot = !(snap.procesoSchemaVersion >= 2);
   if(isLegacyProcesoSnapshot && snap.proceso && snap.proceso.rows && snap.proceso.rows.length){
     console.warn('Snapshot publicado con un formato antiguo de "proceso" (sin procesoSchemaVersion >= 2) — se ignoró el campo "rp" heredado de cada fila y se usó JCENTENO por defecto para el Indicador 1. Vuelve a publicar ("Guardar y compartir") con el archivo actual para actualizar el link.');
@@ -1909,6 +1932,7 @@ const FILE_SIGNATURES = [
       sheets.some(s=>/^seguimiento operativo/i.test(s.trim())) },
   // OC Finalizadas.xlsx (30.09.2026): va primero para que ninguna otra regla lo tome por su nombre de hoja.
   { key: 'ocfin', label: 'OC Finalizadas.xlsx', match: (name, sheets) => /oc.?finaliz|finalizad|oc.?cerrad/i.test(name) || sheets.some(s=>/finalizad/i.test(s)) },
+  { key: 'rpry', label: 'Tabla_R.PRY.xlsx', match: (name) => /r\.?pry/i.test(name) },   // lo facturado por proyecto, para el Gerencial (v634)
   { key: 'maestro', label: 'Reporte Maestro.xlsx', match: (name, sheets) => /reporte.?maestro/i.test(name) || (!NOMBRE_DE_OTRO_ARCHIVO.test(name) && sheets.some(s=>s.trim().toLowerCase()==='reporte maestro')) },
   { key: 'consulta', label: 'Consulta.xlsx', match: (name, sheets) => /consulta/i.test(name) || sheets.some(s=>s.trim().toLowerCase()==='consulta') },
   { key: 'almacen', label: 'Reporte Almacen.xlsx', match: (name, sheets) => /almac[ée]n/i.test(name) || /inventario/i.test(name) || sheets.some(s=>/inventario/i.test(s)) || sheets.some(s=>/almac[ée]n/i.test(s)) || sheets.some(s=>/stock/i.test(s)) },
@@ -2005,6 +2029,11 @@ document.getElementById('fileInput').addEventListener('change', async function(e
       setFileState('embarques', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
       if(res.ok) MAE.push(['embarques', EMB_DATA, 'Seguimiento de contenedores']);
       if(!res.ok) showPublishBanner('❌ Seguimiento de contenedores: ' + escapeHtml(res.message), true);
+    } else if(sig && sig.key === 'rpry'){   // v634
+      const res = processRPry(wb);
+      setFileState('rpry', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
+      if(res.ok){ MAE.push(['rpry', PRY_VENTA, 'Tabla R.PRY (facturado)']); if(GD_SNAP) GD_SNAP.ventaPry = PRY_VENTA; DIR_DATOS = null; }
+      else showPublishBanner('❌ Tabla_R.PRY.xlsx: ' + escapeHtml(res.message), true);
     } else if(sig && sig.key === 'supervisores'){
       const res = processSupervisores(wb, file.name);
       setFileState('supervisores', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
