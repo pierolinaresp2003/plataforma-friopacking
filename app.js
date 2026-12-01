@@ -19941,13 +19941,14 @@ function ocEnTransito(cod){ const i = ocImportInfo(cod); return !!(i && (i.etd |
 function appOCDatos(cod){
   const filas = getReqRows().concat((PEDIDO_SIN_REQ_ROWS || []).filter(function(r){ return !psrRepetida(r); })).filter(function(r){ return r.codOrden === cod; });
   if(!filas.length) return null;
-  const vistos = new Set();
   // Las recepciones siguientes de un mismo ítem llegan como filas "continuación" (sin cantidad ni unidad):
   // se suman a su ítem en vez de verse como otro ítem "Llegó · 18.5 de 0" (06.10.2026, Piero: OC 12038).
   const qDe = function(r){ return r.cantOrden != null ? r.cantOrden : r.cantidadOrden; }, xDe = function(r){ return (r.cantRecep != null ? r.cantRecep : r.cantRecepcion) || 0; };
   const esCont = function(r){ return !(qDe(r) > 0) && !r.unidad; };
-  const items = filas.filter(function(r){ if(esCont(r)) return false; const k = r.idProducto + '|' + (r.codRequerimiento || '') + '|' + qDe(r); if(vistos.has(k)) return false; vistos.add(k); return true; })
-    .map(function(r){ return { r:r, q:qDe(r), x:xDe(r), abierta:pdOcAbierta(r), fRec:r.fRecep || null }; });
+  const items = [], porK = new Map();   // v637: la misma línea repetida en la OC se suma (ocLineasReales)
+  ocLineasReales(filas.filter(function(r){ return !esCont(r); })).forEach(function(r){ const k = r.idProducto + '|' + (r.codRequerimiento || '') + '|' + qDe(r), i = porK.get(k);
+    if(!i){ const y = { r:r, q:qDe(r), x:xDe(r), abierta:pdOcAbierta(r), fRec:r.fRecep || null }; porK.set(k, y); items.push(y); return; }
+    i.q = Math.round((i.q + qDe(r)) * 100) / 100; i.x = Math.round((i.x + xDe(r)) * 100) / 100; if(pdOcAbierta(r)) i.abierta = true; if(r.fRecep && (!i.fRec || r.fRecep > i.fRec)) i.fRec = r.fRecep; });
   const contVistas = new Set();
   filas.forEach(function(r){
     if(!esCont(r)) return;
@@ -27910,16 +27911,23 @@ function polarReservadoProyecto(idPry){
     <p><b>${it.length}</b> ítems ya llegaron y esperan salir a obra.</p>
     ${it.slice(0, 8).map(function(r){ return `<div class="asis-item"><div class="d">${escapeHtml(polarCorta(r.producto, 60))}</div><div class="q">${polarNum((r.cantRecep || 0) - (r.cantSalida || 0))} ${escapeHtml(r.unidad || '')} · req <span class="mono">${escapeHtml(r.codRequerimiento)}</span> · llegó ${rqFecha(r.fRecep)}</div></div>`; }).join('')}`;
 }
-// Líneas de OC únicas (Reporte Maestro + pedidos directos), con monto.
-function polarLineasOC(){
-  const vistos = new Set(), out = [];
-  getProcesoRows().concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){
-    if(!r.codOrden) return;
-    const k = r.codOrden + '|' + r.idProducto + '|' + (r.codRequerimiento || '');
-    if(vistos.has(k)) return; vistos.add(k); out.push(r);
-  });
-  return out;
-}
+// Líneas reales de una OC (v637, 01.12.2026, Piero: OC 12658 "solo salen 120 mts y en total la oc está por 240 mts"): en Nisira una OC puede
+// tener la misma línea dos veces (mismo req., producto y cantidad: ítems 001 y 002) y en el Reporte Maestro salen como filas idénticas; antes
+// quedaba una sola. Las filas que solo cambian en la salida a obra son la misma línea con varias salidas. Por OC + producto + req.: una fila por
+// línea con cantidad (las de recepción siguiente, sin cantidad, no cuentan si hay alguna con cantidad). Contra Consulta.xlsx nunca suma de más.
+const OC_SAL = ['fSalida', 'cantSalida', 'docSalida', 'sedeSalida', 'fObra', 'cantObra', 'docObra', 'responsableSalida', 'd6'];
+function ocLineasReales(filas){ const G = new Map(), out = [];
+  filas.forEach(function(r){ if(!r.codOrden) return; const k = r.codOrden + '|' + r.idProducto + '|' + (r.codRequerimiento || ''), g = G.get(k); if(g) g.push(r); else G.set(k, [r]); });
+  G.forEach(function(g){ const q = g.filter(function(r){ return +(r.cantOrden != null ? r.cantOrden : r.cantidadOrden) > 0; });
+    if(q.length < 2){ out.push(q[0] || g[0]); return; }
+    const L = new Map(); q.forEach(function(r){ const ls = JSON.stringify(r, function(c, v){ return OC_SAL.indexOf(c) !== -1 ? undefined : v; }), fs = JSON.stringify(r), l = L.get(ls) || { r:r, n:new Map() };
+      L.set(ls, l); l.n.set(fs, (l.n.get(fs) || 0) + 1); });
+    L.forEach(function(l){ const m = Math.max.apply(null, [...l.n.values()]); for(let i = 0; i < m; i++) out.push(l.r); }); });
+  return out; }
+// Líneas de OC (Reporte Maestro + pedidos directos), con monto.
+function polarLineasOC(){ return appMemo('lineasOC', function(){
+  const clave = function(r){ return r.codOrden + '|' + r.idProducto + '|' + (r.codRequerimiento || ''); }, a = ocLineasReales(getProcesoRows()), vistos = new Set(a.map(clave));
+  return a.concat(ocLineasReales(PEDIDO_SIN_REQ_ROWS || []).filter(function(r){ return !vistos.has(clave(r)); })); }); }
 function polarMontos(filas){
   const m = montoPorMonedaOrigen(filas);
   return (m.soles ? fmtPEN(m.soles) : '') + (m.soles && m.dolares ? ' + ' : '') + (m.dolares ? fmtUSD(m.dolares) : '') || '—';
