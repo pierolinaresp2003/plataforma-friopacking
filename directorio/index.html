@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="assets/logo-logistica.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <title>Directorio de Gestión Logística | Grupo Friopacking</title>
+    <!-- v631 (01.12.2026, Piero: "https://directorio-logistica.vercel.app/ puedes replicar esto en el modulo gerencial de nosotros?
+         que sea igual todo nada más que contenga la información según mi logica"): es el mismo Directorio, pero los datos
+         no salen de un archivo: los arma la plataforma (la ventana que lo contiene) con su propia lógica, al abrir Gerencial. -->
+    <script>
+      (function(){
+        var f0 = window.fetch;
+        window.fetch = function(u, o){
+          if(String(u && u.url || u).indexOf('resumen-publico.json') !== -1){
+            var P = null; try{ P = window.parent !== window && window.parent.dirDatosGerencial; }catch(e){ P = null; }
+            if(typeof P !== 'function') return Promise.reject(new Error('Abre el Directorio desde Gerencial en la plataforma.'));
+            return P().then(function(d){ return new Response(JSON.stringify(d), { status:200, headers:{ 'Content-Type':'application/json' } }); });
+          }
+          return f0.apply(this, arguments);
+        };
+      })();
+    </script>
+    <script type="module" crossorigin src="assets/directorio.js?v=631"></script>
+    <link rel="stylesheet" crossorigin href="assets/directorio.css?v=631">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

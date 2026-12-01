@@ -1367,7 +1367,7 @@ async function appMantenerAnteriores(snapshot){
 // (listas por fila en USD: compras, embarques, despachos, desempeño por sector, materiales y stock sin movimiento) y además trae
 // "resumen" con las cifras oficiales del Gerencial. Se arma del mismo snapshot que se publica. Lo que la plataforma no tiene
 // (fletes, presupuestos, notas de crédito, documentos) va vacío o en 0 y se explica en "notas".
-function dirDataset(S, ver){
+function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375;
   const dia = function(s){ return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null; };
   const r2 = function(x){ return Math.round((+x || 0) * 100) / 100; };
@@ -1416,8 +1416,8 @@ function dirDataset(S, ver){
     const k = [r.a, r.m, p.id, cat, py, og].join('|'), c = CO.get(k) || { y:r.a, m:r.m, sup:p.id, cat:cat, proj:py, origin:og, amt:0, ocs:new Set() };
     c.amt += amt; c.ocs.add(r.oc || ('L' + f + p.id)); CO.set(k, c); });
   const compras = [...CO.values()].map(function(c){ const d = [];
-    c.ocs.forEach(function(oc){ const o = OC.get(oc); if(o && o.cyc.length) d.push(o.cyc.reduce(function(a, b){ return a + b; }, 0) / o.cyc.length); });
-    return { y:c.y, m:c.m, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:c.ocs.size, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null }; });
+    c.ocs.forEach(function(oc){ if(cic){ const v = cic.get(oc); if(v != null) d.push(v); return; } const o = OC.get(oc); if(o && o.cyc.length) d.push(o.cyc.reduce(function(a, b){ return a + b; }, 0) / o.cyc.length); });
+    return { y:c.y, m:c.m, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:c.ocs.size, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null, cycN:d.length }; });
   // ---- costos: solo lo que se compra como servicio de transporte o peaje (la plataforma no tiene presupuesto por rubro) ----
   const CS = new Map();
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-01'; if(!enRango(f)) return;
@@ -1447,13 +1447,14 @@ function dirDataset(S, ver){
     if(fs && enRango(fs)){ const k = fs.slice(0, 7) + '|' + py, d = DS.get(k) || { y:+fs.slice(0, 4), m:+fs.slice(5, 7), proj:py, g:new Set() }; d.g.add(r.gs || r.gob || (r.n + fs)); DS.set(k, d); }
     if(!f || !enRango(f)) return;
     // Entregas a obra: mismo criterio que el OTIF de la plataforma (salida en ≤ 15 días hábiles y completa); lo que aún está en plazo no cuenta.
-    const dias = fs ? dh(f, fs) : null; if(fs || dh(f, hoy) > OTIF_META){ const qs = r.qs != null ? r.qs : r.qob, x = de(f, secDe(r.ipy, r.so)); x.deliv++;
+    const dias = fs ? dh(f, fs) : null; if(!otif && (fs || dh(f, hoy) > OTIF_META)){ const qs = r.qs != null ? r.qs : r.qob, x = de(f, secDe(r.ipy, r.so)); x.deliv++;
       if(dias != null && dias <= OTIF_META && qs != null && r.q != null && qs >= r.q - 1e-9) x.delivOk++; }
     if(f >= lim && (r.co || !fs)){ let id = (r.n || 'REQ') + '-' + (r.ip || materiales.length); const n = idsMat.get(id) || 0; idsMat.set(id, n + 1); if(n) id += '-' + (n + 1);
       const req = addBusinessDays(new Date(f + 'T12:00:00Z'), OTIF_META), rq = req ? isoDay(req) : f, p = r.pv ? prov(r.pv, '', null) : null, late = (fs || hoy) > rq;
       materiales.push({ id:id, proj:py, material:r.pr || r.ip || '', required:rq, committed:dia(r.fx), reqId:r.n || null, reqDate:f, poId:r.co || null, poDate:dia(r.fo), sup:p ? p.id : null,
         receipt:dia(r.fc), dispatch:fs, impact:fs ? (late ? 'Entregado tarde' : 'Entregado a tiempo') : (late ? 'Atrasado' : 'En plazo') }); } });
   // Pedido a tiempo: requerimiento → pedido en la meta del indicador 1 (días hábiles ya calculados en Reporte Maestro).
+  if(otif) otif.forEach(function(o){ if(!enRango(o.f)) return; const x = de(o.f, secDe(o.py, o.so)); x.deliv++; if(o.ok) x.delivOk++; });   // v631: mismo OTIF que Gerencial
   const metaD1 = 1; PR.forEach(function(r){ const f = dia(r.fr); if(!f || !enRango(f) || r.d1 == null) return; const x = de(f, secDe(r.ipy, null)); x.req++; if(r.d1 <= metaD1) x.reqOk++; });
   const despachos = [...DS.values()].map(function(d){ return { y:d.y, m:d.m, proj:d.proj, n:d.g.size }; });
   const desempenoSector = [...DE.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m || (a.sector < b.sector ? -1 : 1); });
@@ -1510,6 +1511,65 @@ function gerencialResumen(){
     return { generado:new Date().toISOString(), periodo:{ mes:P.M.etq, nombre:P.M.nom, anio:P.M.y, corte:isoDay(P.corte), corteTxt:fmtDate(P.corte) }, objetivos:objetivos, paneles:paneles };
   }catch(e){ console.warn('gerencialResumen', e); return null; }
 }
+// Directorio en Gerencial (v631, 01.12.2026, Piero: "https://directorio-logistica.vercel.app/ puedes replicar esto en el modulo gerencial
+// de nosotros? que sea igual todo nada más que contenga la información según mi logica"): Gerencial abre el mismo Directorio (carpeta
+// directorio/, en un marco a pantalla completa) y la plataforma le entrega los datos con el formato de su contrato, armados con su propia
+// lógica: dirDataset (compras, embarques, despachos, sectores, stock…) y los 5 objetivos del Gerencial mes a mes con las mismas funciones
+// del módulo (OTIF, ciclo de compra, cumplimiento de proveedores, despacho a tiempo e importaciones en plazo). Lo que la plataforma no
+// tiene (flete, notas de crédito, presupuesto por rubro) el Directorio lo muestra "Sin datos".
+let GD_SNAP = null, DIR_DATOS = null;
+function dirCicOC(d, h){ const M = new Map();   // mismo criterio que gdCiclo: por OC, el mayor d2 + d3 (días hábiles pedido → OC aprobada)
+  const filas = indConFiltros({ desde:d, hasta:h }, function(){ return rowsForIndicator(gdInd('d2')).filter(function(r){ return r.camino === 'compra' && r.d2 != null && r.d3 != null; }); });
+  if(Array.isArray(filas)) filas.forEach(function(r){ const v = r.d2 + r.d3; if(!r.codOrden || !(v >= 0)) return; const x = M.get(r.codOrden); if(x == null || v > x) M.set(r.codOrden, v); });
+  return M; }
+function dirObjetivos(Y){
+  const P = gdPer(), hoy = appIndCorte(), suma = function(l){ return l.reduce(function(a, b){ return a + b; }, 0); };
+  const r2 = function(v){ return v == null || isNaN(v) ? null : Math.round(v * 100) / 100; };
+  const cnt = function(o){ return { num:o.ok.length, den:o.ok.length + o.tarde.length + o.venc.length }; };
+  const L = [
+    ['o1', 'otif', 'pct', function(r){ const o = gxOtif(r.desde, r.hasta); return { num:o.ok.length, den:o.tot.length }; }],
+    ['o2', 'cic', 'days', function(r){ const l = gdCiclo(r.desde, r.hasta).dias; return { sum:suma(l), n:l.length }; }],
+    ['o3', 'prov', 'pct', function(r){ return cnt(gxEntregas(r.desde, r.hasta)); }],
+    ['o4', 'desp', 'pct', function(r){ const s = gdSt(r, 'd6'); return { num:s.cumpleN || 0, den:s.cumpleDenom || 0 }; }],
+    ['o5', 'imp', 'pct', function(r){ return cnt(gdImpPlazo(r.desde, r.hasta)); }] ];
+  const meses = []; for(let y = Y - 1; y <= Y; y++) for(let m = 0; m < 12; m++){ if(Date.UTC(y, m, 1) > hoy.getTime()) break; meses.push(gdRango(y, m)); }
+  const B = { desde:(Y - 1) + '-01-01', hasta:(Y - 1) + '-12-31' };
+  return L.map(function(o, i){ const K = GD_K[o[1]];
+    const mensual = meses.map(function(r){ let x = {}; try{ x = o[3](r) || {}; }catch(e){ console.warn('directorio', o[1], e); }
+      return { y:r.y, m:r.m + 1, num:x.num || 0, den:x.den || 0, sum:r2(x.sum || 0), n:x.n || 0 }; });
+    const base = r2(gdVal(o[1], B));
+    return { id:o[0], n:i + 1, kpi:K.n, unit:o[2], higherIsBetter:!K.bajo, target:gdMeta(o[1]), baseline:base != null && base < 0 ? null : base, result:r2(gdVal(o[1], P.M)),
+      lastClosedMonth:P.M.m + 1, mensual:mensual }; }); }
+function dirArmar(){
+  const S = GD_SNAP || buildSnapshot();
+  let cic = null; try{ cic = dirCicOC('2000-01-01', isoDay(appIndCorte())); }catch(e){ console.warn('directorio ciclo', e); }
+  let ot = null; try{ const c = appIndCorte(); ot = appOtifDatos({ per:'custom', desde:(c.getUTCFullYear() - 2) + '-01-01', hasta:isoDay(c), pry:'', persona:'' }).l
+    .map(function(x){ return { f:isoDay(x.r.fReq), py:x.r.idProyecto, so:x.r.sedeSalida, ok:!x.tipo }; }); }catch(e){ console.warn('directorio otif', e); }
+  const d = dirDataset(S, new Date().toISOString(), cic && cic.size ? cic : null, ot && ot.length ? ot : null), Y = d.meta.currentYear, P = gdPer();
+  d.meta.lastClosedMonth = P.M.y === Y ? P.M.m + 1 : null;
+  try{ d.objetivosGerenciales = dirObjetivos(Y); }catch(e){ console.warn('directorio objetivos', e); d.objetivosGerenciales = []; }
+  const E = new Map(); d.embarques.forEach(function(e){ if(!e.etd) return; const k = e.etd.slice(0, 7), x = E.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0 }; x.n += e.orders || 0; E.set(k, x); });
+  d.ordenesConEtd = [...E.values()]; d.sinCostoImportacion = true;
+  d.fuente = 'Plataforma Integrada de Logística'; d.notaFuente = d.notas.join(' ');
+  return d; }
+// El Directorio (en su marco) pide los datos: se esperan los datos publicados y se arman una sola vez.
+function dirDatosGerencial(){
+  if(DIR_DATOS) return DIR_DATOS;
+  if(SNAP_ESTADO && SNAP_ESTADO.error && !appHayDatos()) loadPublishedSnapshot(true);
+  DIR_DATOS = new Promise(function(ok, no){ let n = 0;
+    (function esperar(){ n++;
+      if(appHayDatos() && (GD_SNAP || n > 20)){ setTimeout(function(){ try{ appRegistrarIngreso(); ok(dirArmar()); }catch(e){ console.error(e); DIR_DATOS = null; no(e); } }, 30); return; }
+      if(n > 40 && SNAP_ESTADO && SNAP_ESTADO.error){ DIR_DATOS = null; return no(new Error('No pude abrir los datos publicados (' + SNAP_ESTADO.error + ').')); }
+      if(n > 900){ DIR_DATOS = null; return no(new Error('Los datos de la plataforma no terminaron de cargar.')); }
+      setTimeout(esperar, 400); })(); });
+  return DIR_DATOS; }
+window.dirDatosGerencial = dirDatosGerencial;
+function dirMostrar(cont){
+  if(cont) cont.innerHTML = '';
+  if(document.getElementById('dirMarco')) return;
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=631';
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
+  document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
   if(!DATA){ return; }
   // Publica en Supabase (20.10.2026): solo un administrador con sesión iniciada en la app.
@@ -1613,7 +1673,7 @@ async function loadPublishedSnapshot(manual){
     if(!snap){ SNAP_ESTADO = { error:'el archivo publicado no se pudo descomprimir' }; return; }
     const mae = pMae ? await pMae : null; if(mae) appMaestrosAplicar(snap, mae);
     if(pAg) await pAg; if(pRes) await pRes;
-    await appCeder(); loadFromSnapshot(snap); SNAP_ESTADO = 'ok';
+    await appCeder(); loadFromSnapshot(snap); if(GD_MODO) GD_SNAP = snap; SNAP_ESTADO = 'ok';   // v631: el Directorio lo usa
     appAgAplicar();   // OC enviadas por agencia fuera de los indicadores del comprador desde el inicio, sin recalcular dos veces
   }catch(e){
     SNAP_ESTADO = { error:(e && e.message) || String(e) };
@@ -13681,7 +13741,7 @@ function appLanzador(forzar){
   const fecha0 = new Date().toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' }), fecha = fecha0.charAt(0).toUpperCase() + fecha0.slice(1);
   const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = pzResumenYa();
   const fila = function(k, i, grupo){ const v = APP_VISTAS[k] || { nombre:'Logística' };
-    if(k === 'gerencial') return '<a class="pz-mod pz-gerencial" href="https://directorio-logistica.vercel.app/" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico[k] || '') + '</span><span class="pz-tx"><b>' + escapeHtml(v.nombre) + '</b><span>' + escapeHtml(ext[k] || 'Resumen de todo Logistica') + '</span></span><span class="pz-go">' + go + '</span></a>';
+    if(k === 'gerencial') return '<a class="pz-mod pz-gerencial" href="' + GD_LINK + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico[k] || '') + '</span><span class="pz-tx"><b>' + escapeHtml(v.nombre) + '</b><span>' + escapeHtml(ext[k] || 'Resumen de todo Logistica') + '</span></span><span class="pz-go">' + go + '</span></a>';
     return `<button type="button" class="pz-mod pz-${k}" ${grupo ? 'data-lzgrupo="1"' : `data-lzv="${k}"`} style="--i:${i}"><span class="pz-ic">${ico[k] || ''}</span><span class="pz-tx"><b>${escapeHtml(v.nombre)}</b><span>${escapeHtml(ext[k] || v.desc || 'Compras, Comex y Almacén')}</span></span>
       <span class="pz-go">${go}</span></button>`; };
   // Gerencia (15.10.2026, Piero): primero Gerencial y abajo "Logística", que abre Compras, Comex y Almacén (18.11.2026).
@@ -15421,6 +15481,7 @@ function appRenderInicio(){
   }
   let cuerpo = '';
   if(APP.vista === 'gerencial' && !gdClaveOk()){ cont.innerHTML = gdCandadoHtml(); const i = document.getElementById('gdClave'); if(i && !RQ_MOVIL.matches) setTimeout(function(){ i.focus(); }, 50); return; }
+  if(APP.vista === 'gerencial' && GD_MODO){ dirMostrar(cont); return; }   // v631: Gerencial es el Directorio de Gestión Logística
   if(!hay){
     appIntentos++;
     const err = SNAP_ESTADO && SNAP_ESTADO.error;
