@@ -1424,9 +1424,13 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   // ---- compras (Consulta.xlsx: OC aprobadas y atendidas, en USD al tipo de cambio de la plataforma) ----
   const CB = { 'Contado':0, 'Crédito 0-30 días':30, 'Crédito 30-60 días':60, 'Crédito 60+ días':90 };
   const CO = new Map(), ocV = new Map(), pyAmt = new Map();
+  // Para stock (v639, 01.12.2026, Piero: "que salga de esa compra cuánto es la cantidad para stock en monto; para stock es lo que tiene pedido
+  // directo, lo que nace de un req no es para stock"): línea de OC (OC + código) que viene de un pedido directo y de ningún requerimiento.
+  const DIRK = new Set(), REQK = new Set(), STK = new Map(); PD.forEach(function(r){ if(r.co) DIRK.add(r.co + '|' + r.ip); }); PR.forEach(function(r){ if(r.co) REQK.add(r.co + '|' + r.ip); });
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
     const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
     const amt = (r.mo || 0) / TC, cat = r.fa || 'Sin familia', py = ocPry(r.oc) || SIN;
+    if(r.oc && DIRK.has(r.oc + '|' + r.ic) && !REQK.has(r.oc + '|' + r.ic)){ const ks = r.a + '|' + r.m; STK.set(ks, (STK.get(ks) || 0) + amt); }   // v639
     p.cats.set(cat, (p.cats.get(cat) || 0) + amt); p.mes.set(f.slice(0, 7), (p.mes.get(f.slice(0, 7)) || 0) + amt);
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
     if(r.oc) ocV.set(r.oc, (ocV.get(r.oc) || 0) + amt);
@@ -1505,7 +1509,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   return { version:Date.parse(ver) || Date.now(), generadoEn:new Date().toISOString(),
     meta:{ currentYear:Y, years:anios, maxCut:M, defaultCut:Math.max(1, cerrado), asOf:corte },
     categorias:[...new Set(compras.map(function(c){ return c.cat; }))].sort(),
-    proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
+    proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, stock:[...STK.entries()].map(function(x){ const k = x[0].split('|'); return { y:+k[0], m:+k[1], amt:r2(x[1]) }; }), notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
     desempenoSector:desempenoSector, materiales:materiales, stockSinMovimiento:stockSinMovimiento,
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
@@ -1514,6 +1518,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       'embarques: la plataforma no tiene el flete ni su presupuesto (van en 0); "merch" es el valor de las OC y "other" el sobrecosto del seguimiento de Comex.',
       'costos: solo servicios de transporte y peajes comprados con OC; no hay presupuesto por rubro (bud = null).',
       'facturado: valor de venta de los proyectos (Tabla_R.PRY, Vventa) por mes de la fecha del proyecto, sin anulados.',
+      'stock: lo comprado para stock, es decir las líneas de OC que vienen de un pedido directo (PedidoSinReq) y no de un requerimiento.',
       'notasCredito: la plataforma no las registra (lista vacía). desempenoSector: docs e inv en 0 (sin dato).',
       'materiales: requerimientos de los últimos 6 meses con OC o todavía sin salida; "required" = fecha del requerimiento + 15 días hábiles (meta OTIF).',
       'stockSinMovimiento: productos con stock y sin salidas en 90 días o más, por sucursal (el KPI del Gerencial usa 180 días).' ] };
@@ -1589,7 +1594,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=635';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=639';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
