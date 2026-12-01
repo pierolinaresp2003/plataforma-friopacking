@@ -11115,6 +11115,9 @@ function rqEstadoReal(r){
     // OC en "OC Finalizadas.xlsx" sin haber llegado (26.10.2026, Piero: "considera las OC finalizadas como tal también para lo de
     // supervisor"): se cerró, ya no viene → cuenta como archivado (cerrado sin atender), no como OC en camino.
     r.ocFin = !recibido && ocFinalizada(r.codOrden);
+    // Req archivado con su OC todavía abierta (v633, 01.12.2026, Piero: "estos salen como para compras, pero se tiene stock disponible en almacen… el variador tiene una oc de importacion que no está detectando"): el req 23617 se archivó y se volvió a pedir
+    // en el 23695, pero la OC 0002-0001893 sigue viniendo. El req ya no cuenta como pendiente y lo que trae la OC queda libre (caminoLibre).
+    if(!recibido && !r.ocFin && arch(r.estado)){ r.ocLibre = true; return 'Archivado'; }
     return recibido ? 'Recibido en Almacén' : r.ocFin ? 'Archivado' : 'Enviado a pedido — cuenta con OC';
   }
   // Archivado es solo el req archivado (19.11.2026, Piero: "estos archivados corresponden a los pedidos archivados, eso está mal; deben
@@ -11841,7 +11844,10 @@ function ocLlegadaInfo(oc, fComp, sinAp){
 function caminoLibre(){
   return appMemo('caminoLibre', function(){
     const m = new Map();
-    (PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){
+    rqPreparar();   // v633: OC de req archivados (r.ocLibre): lo que traen ya no es de ningún req
+    const vl = new Set(), libres = (RQ.filas || []).filter(function(r){ const k = r.codOrden + '|' + r.idProducto + '|' + r.codRequerimiento + '|' + r.codPedido;   // una vez por línea de OC, como polarLineasOC
+      if(!r.ocLibre || r.pedReemp || vl.has(k)) return false; vl.add(k); return true; }).map(function(r){ return Object.assign({}, r, { codRequerimiento:'', cantidadOrden:r.cantOrden, cantRecepcion:r.cantRecep }); });
+    (PEDIDO_SIN_REQ_ROWS || []).concat(libres).forEach(function(r){
       if(!r.codOrden || r.codRequerimiento || !pdOcPendiente(r) || !ocDelAnio(r)) return;   // solo OC de este año (v621)
       const q = Math.round(((r.cantidadOrden || 0) - Math.max(0, r.cantRecepcion || 0)) * 100) / 100;
       if(!(q > 0)) return;
@@ -12052,7 +12058,7 @@ function rqFifo(){
     };
     pend.filter(valida).sort(ord).forEach(function(r){ toma(r, true); });
     pend.filter(function(r){ return !valida(r); }).sort(ord).forEach(function(r){ toma(r, false); });
-    return { por:por, res:res, cam:cam, corte:corte, viejas:pend.filter(function(r){ return !valida(r); }) };
+    return { libre:function(cod){ return poolLima(cod).resto; }, por:por, res:res, cam:cam, corte:corte, viejas:pend.filter(function(r){ return !valida(r); }) };
   });
 }
 function rqFifoDe(r){ return rqFifo().por.get(r) || null; }
@@ -16826,7 +16832,8 @@ function rqCubDe(r){ const k = supPaso(r), q = +r.cantidad || 0, sal = Math.min(
   else if(k === 'com') o.comp = f;
   else if(k === 'oc'){ const rc = Math.min(q, Math.max(0, +r.cantRecep || 0)); o.desp = r2(Math.max(0, rc - sal)); o.cam = r2(f - o.desp); }
   else if(k === 'alm') o.desp = f;
-  else { o.oc = rqOcPend(r.idProducto); const oq = o.oc.reduce(function(s, x){ return s + x.q; }, 0); o.cam = r2(Math.min(f, oq)); o.comp = r2(f - o.cam); }   // salió una parte
+  else { o.oc = rqOcPend(r.idProducto); const oq = o.oc.reduce(function(s, x){ return s + x.q; }, 0);   // salió una parte
+    o.desp = r2(Math.min(f, (rqLimaLibre(r) || {}).libre || 0)); o.cam = r2(Math.min(f - o.desp, oq)); o.comp = r2(f - o.desp - o.cam); }   // v633: primero el stock libre de Lurín (antes iba todo a "por comprar")
   o.g = o.comp > 0.001 ? 'comp' : o.desp > 0.001 ? 'desp' : o.cam > 0.001 ? 'cam' : 'ok'; return o; }
 // OC en camino que cubren lo pendiente del ítem, con su comprador (v622, 30.11.2026, Piero: "si se tiene oc en camino pues el responsable también debe
 // salir cara como el comprador"): la OC del ítem, la OC sin req. que toma en revisión o la OC abierta del código si salió una parte; se reparten en orden hasta cubrir lo en camino.
@@ -16882,8 +16889,8 @@ function rqCubTxt(r, ST, o){ const nn = function(v){ return Number(v || 0).toLoc
     if(o.g !== 'desp' && o.desp) s.push((o.sd ? 'stock en ' + o.sd.s : 'stock') + ' para ' + nn(o.desp)); if(o.g === 'desp') s.push(o.sd ? 'stock en ' + o.sd.s : 'hay stock');
     if(o.g !== 'cam' && o.cam) s.push(nn(o.cam) + ' en camino'); if(o.g === 'cam'){ const oq = rqCamOcs(r, o); s.push(oq.length ? oq.map(function(x){ return oc(x.oc); }).join(', ') + ' sin req.' : 'OC sin req.'); }
     if(o.g !== 'comp' && o.comp) s.push(nn(o.comp) + ' a comprar'); s.push(rv); }
-  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.cam){ const oq = rqCamOcs(r, o); s.push(nn(o.cam) + ' en camino' + (oq.length ? ' (' + oq.map(function(x){ return oc(x.oc); }).join(', ') + ')' : '')); } } }
-  else if(o.g === 'desp'){ pl = 'Despachar ' + nn(o.desp); s.push(k === 'oc' ? 'llegó una parte · ' + nn(o.cam) + ' en camino' : 'en almacén'); if(o.ok) s.push('salieron ' + nn(o.ok)); }
+  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.desp) s.push(nn(o.desp) + ' en almacén'); if(o.cam){ const oq = rqCamOcs(r, o); s.push(nn(o.cam) + ' en camino' + (oq.length ? ' (' + oq.map(function(x){ return oc(x.oc); }).join(', ') + ')' : '')); } } }
+  else if(o.g === 'desp'){ pl = 'Despachar ' + nn(o.desp); s.push(k === 'oc' ? 'llegó una parte · ' + nn(o.cam) + ' en camino' : 'en almacén'); if(o.ok) s.push('salieron ' + nn(o.ok)); if(k !== 'oc' && o.cam) s.push(nn(o.cam) + ' en camino'); }
   else if(o.g === 'cam'){ if(o.aObra){ pl = 'En camino a obra'; if(ST[2]) s.push(ST[2]); }
     else { pl = 'En camino ' + nn(o.cam); if(k === 'oc'){ if(r.codOrden) s.push(oc(r.codOrden)); if(ST[2]) s.push(ST[2]); } else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); const oq = rqCamOcs(r, o); if(oq.length) s.push(oq.map(function(x){ return oc(x.oc); }).join(', ')); } } }
   else { pl = ST[1] || 'En obra'; if(ST[2]) s.push(ST[2]); }
@@ -23075,8 +23082,13 @@ async function rqPdfNativo(cod){
 // (lo reservado para este mismo sí le sirve). Lo recibido en almacén para este req ya es suyo: no aplica.
 function rqLimaLibre(r){
   // Por orden de llegada (rqFifo): "libre" = lo que queda en Lima después de los reqs anteriores.
-  const x = rqFifoDe(r); if(!x || !x.hay) return null;
-  return { lima:x.lima, reservado:x.antes, libre:x.disp, falta:x.falta, um:x.um };
+  const x = rqFifoDe(r); if(x) return x.hay ? { lima:x.lima, reservado:x.antes, libre:x.disp, falta:x.falta, um:x.um } : null;
+  // Ítem que salió en parte (v633, 01.12.2026, Piero: "estos salen como para compras, pero se tiene stock disponible en almacen"): no entra
+  // en el reparto, así que se toma lo que queda en Lurín después de las reservas y de lo que llegó para otros req (más lo reservado para él).
+  const p = rqLimaDe(String(r.idProducto || '').trim()), falta = Math.round(((r.cantidad || 0) - (r.cantSalida || 0)) * 100) / 100; if(!p || !(falta > 0) || rqItemListo(r)) return null;
+  const F = rqFifo(), propio = (F.res.get(r.idProducto) || []).reduce(function(t, y){ return t + (y.r === r ? y.q : 0); }, 0);
+  const libre = Math.max(0, Math.round(((F.libre(r.idProducto) || 0) + propio) * 100) / 100);
+  return { lima:p.lima || 0, reservado:Math.max(0, Math.round(((p.lima || 0) - libre) * 100) / 100), libre:libre, falta:falta, um:p.unidad || r.unidad || '' };
 }
 // Semáforo de una línea pendiente (06.10.2026, Piero): verde = el stock libre en Lima alcanza; amarillo = viene
 // en camino sin REQ (o Lima cubre solo una parte); rojo = en revisión y sin stock en Lima ni en camino.
