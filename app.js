@@ -26039,7 +26039,8 @@ function gdNavHtml(act){ const i = GD_NAV.findIndex(function(x){ return x[0] ===
       <div class="gd-pager"><button type="button" data-gd="pag|-1" aria-label="Módulo anterior"${i <= 0 ? ' disabled' : ''}>${gdIc('arrowL')}</button><b>${i < 0 ? '–' : i + 1} / ${GD_NAV.length}</b><button type="button" data-gd="pag|1" aria-label="Módulo siguiente"${i >= GD_NAV.length - 1 ? ' disabled' : ''}>${gdIc('arrowR')}</button></div></nav></div>`; }
 // Candado del link gerencial: además del usuario, la clave gerencial (Supabase la compara con su hash; no está en el código).
 function gdPuede(){ return !!(APP.usuario && appVeGerencial(APP.usuario.tipo)); }
-function gdClaveOk(){ if(!gdPuede()) return false; try{ return sessionStorage.getItem('fp-gd-ok') === '1'; }catch(err){ return false; } }
+// v632 (01.12.2026, Piero: "quita la clave de gerencial"): Gerencial ya no pide la clave gerencial; basta con tener acceso (gdPuede).
+function gdClaveOk(){ return gdPuede(); }
 function gdCandadoHtml(){ const e = escapeHtml, nom = APP.usuario ? (APP.usuario.nombre || APP.usuario.correo) : '';
   return `<div class="gd-lock"><div class="gd-lock-c"><img src="${LOGO_AREA_B64}" alt="Logística y Almacén" class="gd-lock-logo"><img src="fotos/logo-friopacking.png" alt="Grupo Friopacking" class="gd-lock-logo" onerror="this.style.display='none'"><span class="gd-lock-i">${gdIc('lock')}</span>
     <h1>Reporte Gerencial de Logística</h1>${gdPuede() ? `<p>Acceso restringido. Ingresa la clave gerencial.</p>
