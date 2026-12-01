@@ -1426,7 +1426,10 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const CO = new Map(), ocV = new Map(), pyAmt = new Map();
   // Para stock (v639, 01.12.2026, Piero: "que salga de esa compra cuánto es la cantidad para stock en monto; para stock es lo que tiene pedido
   // directo, lo que nace de un req no es para stock"): línea de OC (OC + código) que viene de un pedido directo y de ningún requerimiento.
-  const DIRK = new Set(), REQK = new Set(), STK = new Map(); PD.forEach(function(r){ if(r.co) DIRK.add(r.co + '|' + r.ip); }); PR.forEach(function(r){ if(r.co) REQK.add(r.co + '|' + r.ip); });
+  // v640 (Piero: "considera para stock lo que luego no tuvo un requerimiento; también se hacen compras directas anticipándose a que se genere
+  // requerimiento"): el pedido directo que tiene proyecto y luego ese proyecto pidió el mismo código en un requerimiento no es para stock.
+  const PYREQ = new Set(); RQ.forEach(function(r){ if(r.ipy && r.ip) PYREQ.add(r.ipy + '|' + r.ip); });
+  const DIRK = new Set(), REQK = new Set(), STK = new Map(); PD.forEach(function(r){ if(r.co && !(r.ipy && PYREQ.has(r.ipy + '|' + r.ip))) DIRK.add(r.co + '|' + r.ip); }); PR.forEach(function(r){ if(r.co) REQK.add(r.co + '|' + r.ip); });
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
     const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
     const amt = (r.mo || 0) / TC, cat = r.fa || 'Sin familia', py = ocPry(r.oc) || SIN;
@@ -1518,7 +1521,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       'embarques: la plataforma no tiene el flete ni su presupuesto (van en 0); "merch" es el valor de las OC y "other" el sobrecosto del seguimiento de Comex.',
       'costos: solo servicios de transporte y peajes comprados con OC; no hay presupuesto por rubro (bud = null).',
       'facturado: valor de venta de los proyectos (Tabla_R.PRY, Vventa) por mes de la fecha del proyecto, sin anulados.',
-      'stock: lo comprado para stock, es decir las líneas de OC que vienen de un pedido directo (PedidoSinReq) y no de un requerimiento.',
+      'stock: lo comprado para stock, es decir las líneas de OC que vienen de un pedido directo (PedidoSinReq) y no de un requerimiento; si el pedido directo tiene proyecto y ese proyecto luego pidió el mismo código, no cuenta.',
       'notasCredito: la plataforma no las registra (lista vacía). desempenoSector: docs e inv en 0 (sin dato).',
       'materiales: requerimientos de los últimos 6 meses con OC o todavía sin salida; "required" = fecha del requerimiento + 15 días hábiles (meta OTIF).',
       'stockSinMovimiento: productos con stock y sin salidas en 90 días o más, por sucursal (el KPI del Gerencial usa 180 días).' ] };
