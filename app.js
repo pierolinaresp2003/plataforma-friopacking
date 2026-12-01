@@ -16927,7 +16927,8 @@ function rqCubTxt(r, ST, o){ const nn = function(v){ return Number(v || 0).toLoc
 function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, t = rqCubTxt(r, ST, o), pl = t.pl, s = t.sub ? [t.sub] : [];
   const w = function(v){ return o.q > 0 ? Math.max(0, Math.min(100, v / o.q * 100)) : 0; }, seg = function(c, v){ return v > 0.001 ? `<i class="${c}" style="width:${w(v).toFixed(1)}%"></i>` : ''; };
   const tit = [o.ok ? nn(o.ok) + (k === 'obra' || k === 'arch' ? ' en obra' : ' salieron') : '', o.desp ? nn(o.desp) + ' para despachar' : '', o.cam ? nn(o.cam) + ' en camino' : '', o.comp ? nn(o.comp) + ' por comprar' : ''].filter(Boolean).join(' · ');
-  return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.rv ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span></span>`; }
+  return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.rv ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span>${o.comp > 0.001 ? (function(){ const A = cabAltDe(r), a = A[0]; if(!a) return '';   // v638: cable alternativo en Lurín
+    return `<small class="rqx-altc" title="${e(A.slice(0, 5).map(function(x){ return x.d + ' (' + x.c + '): ' + nn(x.libre) + ' ' + x.u + ' libres en Lurín'; }).join('\n'))}">Alternativa en Lurín: <b>${e(polarCorta(a.d, 48))}</b> · ${nn(a.libre)} ${e(a.u)} libres${a.libre >= o.comp - 0.001 ? ' · alcanza' : ''}${A.length > 1 ? ' · +' + (A.length - 1) + ' más' : ''}</small>`; })() : ''}</span>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-rqcub]'); if(!b) return; const rqm = b.closest('.rqm'); if(!rqm) return;
   const v = rqm.dataset.cub === b.dataset.rqcub ? '' : b.dataset.rqcub; if(v) rqm.dataset.cub = v; else delete rqm.dataset.cub;
   rqm.querySelectorAll('[data-rqcub]').forEach(function(x){ x.classList.toggle('sel', x.dataset.rqcub === v); }); });
@@ -18304,6 +18305,27 @@ function altLista(r){ let R; try{ R = tdBuscar(r.producto || ''); }catch(e){ R =
   const vis = new Set([r.idProducto]), out = [];
   R.exactos.concat(R.reemp).forEach(function(y){ const x = y.x || y; if(vis.has(x.c) || !(x.l > 0)) return; vis.add(x.c); out.push({ x:x, dif:y.dif || [] }); });
   return out.slice(0, 6); }
+// Cable alternativo en Lurín (v638, 01.12.2026, Piero: "cuando esté para compras pues salga la opción de cables como alternativo; si piden 4g4 y
+// se tiene afumex 4x4, entonces eso puede servir como una alternativa"): mismo número de conductores y misma sección (aquí la G y la X valen igual,
+// a diferencia de la homologación) y misma pantalla, de cualquier marca. Solo multipolares (los unipolares dependen del color) y sin compuestos (3x16 + 3G2.5).
+function cabAltClave(desc){ const s0 = sinAcentos(String(desc || '')).toUpperCase(); if(!RX_ES_CABLE.test(s0)) return null;
+  const s = s0.replace(/²/g, '2').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d+)\s*AWG\b/g, function(m, a){ return AWG_A_MM2[a] ? AWG_A_MM2[a] + 'MM2' : m; });
+  if(/\+/.test(s) || /\d\s*X\s*\d+(\.\d+)?\s*X\s*\d/.test(s)) return null;   // compuestos y pares
+  const m = /\b(\d+)\s*(?:-\s*1\s*)?[GX]\s*X?\s*(\d+(?:\.\d+)?)\s*MM/.exec(s); let n = m ? +m[1] : 0, sec = m ? +m[2] : 0;
+  if(!m){ const t = /\bTRIPOLAR\b/.test(s) ? 3 : /\bBIPOLAR\b/.test(s) ? 2 : 0, x = t ? /(\d+(?:\.\d+)?)\s*MM\s*2/.exec(s) : null; if(!x) return null; n = t; sec = +x[1]; }
+  if(!(n >= 2) || !(sec > 0)) return null;
+  const pant = /APANT|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b/.test(s0);
+  // Clase de tensión: un cable de 0.6/1 kV solo se reemplaza por otro de 0.6/1 kV (no por un vulcanizado de 500 V).
+  const kv = /\b0?\s*[.,]?\s*6\s*[.,]?\s*[\/-]\s*1\s*[.,]?\s*KV\b|\b1\s*KV\b|\b1000\s*V\b|\bRZ1|\bN2X|\bNYY\b|AFUMEX|\bR[OV]Z?1?-?K\b/.test(s0) ? '1' : '0';
+  return n + '|' + sec + '|' + (pant ? (/INSTRUMENTACION/.test(s) ? 'PI' : 'P') : 'S') + '|' + kv; }
+function cabAltIdx(){ return appMemo('cabAltIdx', function(){ const M = new Map(), vis = new Set();
+  const pon = function(c, d, u){ if(!c || vis.has(c)) return; vis.add(c); const k = cabAltClave(d); if(!k) return; const l = M.get(k) || []; l.push({ c:c, d:d, u:u || '' }); M.set(k, l); };
+  ((ALMACEN_DATA && ALMACEN_DATA.rows) || []).forEach(function(p){ pon(p.codigo, p.descripcion, p.unidad); });
+  almOtrosLista().forEach(function(p){ pon(p.codigo, p.descripcion, p.unidad); });
+  return M; }); }
+function cabAltDe(r){ const k = cabAltClave(r.producto); if(!k) return []; const F = rqFifo(), p = rqStockDe(r.idProducto), mios = new Set([r.idProducto].concat((p && p.codigos) || []));
+  return (cabAltIdx().get(k) || []).filter(function(x){ return !mios.has(x.c); }).map(function(x){ return Object.assign({ libre:Math.max(0, Math.round((F.libre(x.c) || 0) * 100) / 100) }, x); })
+    .filter(function(x){ return x.libre >= 1; }).sort(function(a, b){ return b.libre - a.libre; }); }
 function altHay(r){ const fx = rqFifoDe(r); return fx ? Math.max(0, Number(fx.asig) || 0) : 0; }
 function altMensaje(r, L, sel){ const nom = titleCase(String(r.responsable || '').split(' ')[0] || ''), c = appImpNombre(r.proyecto || '') || r.proyecto || '', nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const elegidas = L.filter(function(a, i){ return sel[i]; }), hay = altHay(r);
