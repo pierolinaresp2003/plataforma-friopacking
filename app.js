@@ -24973,33 +24973,43 @@ function appPcResumen(){ let cod = pdPersona(APP_PC.persona || ''); const e = es
 // OC + código). Ahorro neto = (referencia − precio de la OC) × cantidad de la OC, en US$ sin IGV; lo pagado de más se resta. Adicionales: OC cotizadas,
 // cobertura (% del monto con 3 o más ofertas), compra a la mejor oferta y, como contexto, frente a la compra anterior.
 function cmpAhorro(R){ return appMemo('cmpAho:' + R.cod + R.P.desde + R.P.hasta + '|' + COTD.firma, function(){
-  const EO = new Set(R.ocs || []), vis = new Set(), L = [];
+  const EO = new Set(R.ocs || []), vis = new Set(), L = [], C = new Map();
   COTD.sol.filter(function(s){ return s.estado !== 'anulada'; }).sort(function(a, b){ return String(b.creado || '').localeCompare(String(a.creado || '')); }).forEach(function(s){
-    cotCierre(s).F.forEach(function(x){ const oc = String(x.oc || '').trim(), k = oc + '|' + x.it.cod; if(!EO.has(oc) || vis.has(k)) return; vis.add(k); L.push(x); }); });
-  const S = function(l, f){ return l.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, M2 = L.filter(function(x){ return x.n >= 2; }), A = L.filter(function(x){ return x.ant; }), rt = {};
-  L.forEach(function(x){ rt[x.rt] = (rt[x.rt] || 0) + 1; });
-  return { n:L.length, ocs:new Set(L.map(function(x){ return String(x.oc).trim(); })).size, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }), pag:S(L, function(x){ return x.pu; }), rt:rt,
-    n3U:S(L.filter(function(x){ return x.n >= 3; }), function(x){ return x.pu; }), n2:M2.length, mejN:M2.filter(cotEsMejor).length, sob:S(M2, function(x){ return Math.max(0, x.pu - x.best); }),
+    cotCierre(s).F.forEach(function(x){ const oc = String(x.oc || '').trim(), k = oc + '|' + x.it.cod; if(!EO.has(oc) || vis.has(k)) return; vis.add(k); L.push(x);
+      (C.get(s.cot) || C.set(s.cot, []).get(s.cot)).push(x); }); });   // v646: también por cotización
+  const S = function(l, f){ return l.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, M2 = L.filter(function(x){ return x.n >= 2; }), A = L.filter(function(x){ return x.ant; });
+  return { n:L.length, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }),
+    n2:M2.length, mejN:M2.filter(cotEsMejor).length, sob:S(M2, function(x){ return Math.max(0, x.pu - x.best); }),
     ant:S(A, function(x){ return x.ant.pu - x.pu; }), antT:S(A, function(x){ return x.ant.pu; }), nA:A.length,
-    top:L.map(function(x){ return { x:x, a:(x.ref - x.pu) * (x.q || 0) }; }).filter(function(y){ return Math.abs(y.a) >= 0.5; }).sort(function(a, b){ return Math.abs(b.a) - Math.abs(a.a); }).slice(0, 5) }; }); }
-function cmpHojaAhorro(R, A){   // v644 (02.12.2026, Piero: "haz simple el análisis, es para gerencia; ve directo a la carnecita"; sin cuántas OC se cotizaron)
+    cots:[...C.entries()].map(function(c){ const l = c[1]; return { cot:c[0], aho:S(l, function(x){ return x.ref - x.pu; }), refT:S(l, function(x){ return x.ref; }),
+      ocs:[...new Set(l.map(function(x){ return String(x.oc).trim().replace(/^000\d-0*/, ''); }))], provs:[...new Set(l.map(function(x){ return gdCorto(appImpNombre(x.prov) || x.prov) || x.prov; }).filter(Boolean))] }; })
+      .sort(function(a, b){ return b.aho - a.aho; }) }; }); }
+// Hoja de ahorro (v646, 02.12.2026, Piero: "la idea es mostrar cuánto se ahorró con la gestión de esa semana… se mide una vez se genera la OC… ese ahorro
+// se va sumando semana a semana por cada cotización; ese resumen por cotización también debería mostrarse"): el ahorro del período, el acumulado del año
+// y cada cotización con su ahorro. Simple, para gerencia (v644).
+function cmpHojaAhorro(R, A, AA){
   const e = escapeHtml, per = cpxPer(R.P.desde, R.P.hasta), usd = function(v){ return 'US$ ' + Math.round(Math.abs(v || 0)).toLocaleString('en-US'); }, pc = function(a, b){ return b ? (a / b * 100).toFixed(1).replace(/\.0$/, '') + '%' : '—'; };
   const cab = `<div class="cpx-card cpx-cab">${cpxLogo()}<div class="cpx-cab-t"><h1>Ahorro en compras</h1><div class="cpx-cab-p"><span class="cpx-pill">${CPX_ICO.persona('#fff', 26)}${e(R.cod)}</span><span class="cpx-fecha">${CPX_ICO.cal(CPX_C.blue, 26)}${per}</span></div></div></div>`;
-  if(!COTD.ok || !A.n) return `<div class="cpx-hoja">${cab}<div class="cpx-card"><h2>Ahorro por cotización</h2><p class="cpx-nota">${COTD.ok ? 'Sin cotizaciones registradas en el período.' : 'No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.'}</p></div></div>`;
-  const neg = A.aho < -0.5, col = neg ? '#cf5a5a' : '#1a9c86', antC = A.ant >= 0 ? '#1a9c86' : '#cf5a5a';
+  if(!COTD.ok) return `<div class="cpx-hoja">${cab}<div class="cpx-card"><h2>Ahorro por cotización</h2><p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p></div></div>`;
+  const colDe = function(v){ return v < -0.5 ? '#cf5a5a' : '#1a9c86'; }, sig = function(v){ return v < -0.5 ? '−' : ''; }, mer = function(a, b){ return b ? pc(Math.abs(a), b) + (a < -0.5 ? ' sobre el' : ' por debajo del') + ' precio de mercado' : ''; };
+  const anio = R.P.hasta.slice(0, 4), acu = AA && R.P.desde > anio + '-01-01' ? `<div class="cpx-aho-acu"><span>Acumulado ${anio}</span><b style="color:${colDe(AA.aho)}">${sig(AA.aho)}${usd(AA.aho)}</b><small>${mer(AA.aho, AA.refT)}</small></div>` : '';
   const tile = function(v, c, t, sub){ return `<div><div class="cpx-act-v"><b style="color:${c}">${v}</b></div><span>${t}</span>${sub ? `<small class="cpx-aho-t">${sub}</small>` : ''}</div>`; };
+  const tipo = function(cot){ const y = cotRegFilas().find(function(z){ return z.s.cot === cot; }); return y ? y.tipo : ''; };
   return `<div class="cpx-hoja">${cab}
-      <div class="cpx-card"><h2>Ahorro por cotización</h2><div class="cpx-aho-v"><b style="color:${col}">${neg ? '−' : ''}${usd(A.aho)}</b><span style="color:${col}">${pc(Math.abs(A.aho), A.refT)} ${neg ? 'sobre el' : 'por debajo del'} precio de mercado</span></div></div>
-      <div class="cpx-card"><h2>Adicionales</h2><div class="cpx-act dos">${tile(A.n2 ? pc(A.mejN, A.n2) : '—', '#050f36', 'Compras a la mejor oferta', A.sob > 0.5 ? '+' + usd(A.sob) + ' sobre la más barata' : '')}${A.nA ? tile((A.ant >= 0 ? '−' : '+') + pc(Math.abs(A.ant), A.antT), antC, 'Frente a la compra anterior', usd(A.ant) + (A.ant >= 0 ? ' menos' : ' más')) : ''}</div></div>
-      ${A.top.length ? `<div class="cpx-card"><h2>Mayores diferencias</h2>${A.top.map(function(y){ const x = y.x;
-        return `<div class="cpx-cli cpx-aho-l"><span>${e(polarCorta(x.it.desc, 42))}<small>OC ${e(String(x.oc).replace(/^000\d-0*/, ''))} · ${e(gdCorto(appImpNombre(x.prov) || x.prov) || x.prov || '')}</small></span><b style="color:${y.a < 0 ? '#cf5a5a' : '#1a9c86'}">${y.a < 0 ? '−' : ''}${usd(y.a)}</b></div>`; }).join('')}</div>` : ''}</div>`; }
+      <div class="cpx-card"><h2>Ahorro por cotización</h2>${A.n ? `<div class="cpx-aho-v"><b style="color:${colDe(A.aho)}">${sig(A.aho)}${usd(A.aho)}</b><span style="color:${colDe(A.aho)}">${mer(A.aho, A.refT)}</span></div>`
+        : `<div class="cpx-aho-v"><b style="color:#2f5f95">US$ 0</b><span style="color:#2f5f95">sin OC con cotización en el período</span></div>`}${acu}</div>
+      ${A.n ? `<div class="cpx-card"><h2>Por cotización</h2>${A.cots.slice(0, 8).map(function(c){ const t = tipo(c.cot);
+          return `<div class="cpx-cli cpx-aho-l"><span>${e(c.cot)}${t ? ' · ' + e(polarCorta(t, 34)) : ''}<small>OC ${e(c.ocs.join(', '))}${c.provs.length ? ' · ' + e(c.provs.join(', ')) : ''}</small></span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}<small>${c.refT ? pc(Math.abs(c.aho), c.refT) : ''}</small></b></div>`; }).join('')}${A.cots.length > 8 ? `<p class="cpx-nota">+${A.cots.length - 8} cotizaciones más</p>` : ''}</div>
+      <div class="cpx-card"><h2>Adicionales</h2><div class="cpx-act dos">${tile(A.n2 ? pc(A.mejN, A.n2) : '—', '#050f36', 'Compras a la mejor oferta', A.sob > 0.5 ? '+' + usd(A.sob) + ' sobre la más barata' : '')}${A.nA ? tile((A.ant >= 0 ? '−' : '+') + pc(Math.abs(A.ant), A.antT), A.ant >= 0 ? '#1a9c86' : '#cf5a5a', 'Frente a la compra anterior', usd(A.ant) + (A.ant >= 0 ? ' menos' : ' más')) : ''}</div></div>` : ''}
+    </div>`; }
 async function appCmpImagenes(cod){
   if(!COTD.ok){ cotCargar(); for(let i = 0; i < 40 && !COTD.ok && COTD.cargando; i++) await new Promise(function(ok){ setTimeout(ok, 200); }); }   // v642: las cotizaciones, para la hoja de ahorro
   const st = APP_F.indicadores, r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
   const R0 = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Ahorro en compras', 'Nivel de aviso de entrega', 'Pedidos sin OC'];
   // v645 (Piero: "le puse del 23/11 al 2/12 y sale como al 1/12"): si el "hasta" elegido pasa el corte de los datos, la hoja muestra el elegido.
   const R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;   // v643: sin la hoja Tiempos del comprador (02.12.2026, Piero: "esa foto ya no la coloques en el resumen")
-  const H = cmpHojas(R); H.splice(1, 0, cmpHojaAhorro(R, cmpAhorro(R)));
+  const anio = R.P.hasta.slice(0, 4), RA = desde > anio + '-01-01' ? appCmpRep(cod, anio + '-01-01', hasta) : null;   // v646: acumulado del año, se va sumando semana a semana
+  const H = cmpHojas(R); H.splice(1, 0, cmpHojaAhorro(R, cmpAhorro(R), RA ? cmpAhorro(RA) : null));
   return appGenerarImagenes(H, { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
     titulo:'Resumen de ' + R.nom, sub:almPerTxt(R), sec:function(el, i){ return tit[i] || ''; } });
 }
