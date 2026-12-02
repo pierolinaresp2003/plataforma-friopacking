@@ -24988,10 +24988,9 @@ function cmpHojaAhorro(R, A){
 async function appCmpImagenes(cod){
   if(!COTD.ok){ cotCargar(); for(let i = 0; i < 40 && !COTD.ok && COTD.cargando; i++) await new Promise(function(ok){ setTimeout(ok, 200); }); }   // v642: las cotizaciones, para la hoja de ahorro
   const st = APP_F.indicadores, r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
-  const R = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Ahorro en compras', 'Nivel de aviso de entrega', 'Pedidos sin OC', 'Tiempos del comprador'];
-  const stP = Object.assign({}, st, { persona:appFPersonas().find(function(v){ return pdPersona(v) === cod; }) || st.persona });
+  const R = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Ahorro en compras', 'Nivel de aviso de entrega', 'Pedidos sin OC'];   // v643: sin la hoja Tiempos del comprador (02.12.2026, Piero: "esa foto ya no la coloques en el resumen")
   const H = cmpHojas(R); H.splice(1, 0, cmpHojaAhorro(R, cmpAhorro(R)));
-  return appGenerarImagenes(H.concat([cmpHojaTiempos(R, stP)]), { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
+  return appGenerarImagenes(H, { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
     titulo:'Resumen de ' + R.nom, sub:almPerTxt(R), sec:function(el, i){ return tit[i] || ''; } });
 }
 // ---------- Comex · Camila Mora en Indicadores (12.10.2026, Piero: "a ella se le debe medir en base al Excel de
