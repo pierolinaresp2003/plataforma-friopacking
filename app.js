@@ -21188,7 +21188,11 @@ function cotMarcas(){ if(cotMarcas._f === COTD.firma && cotMarcas._l) return cot
 function cotMarcaPedida(desc){ const d = ' ' + cotMarcaNorm(desc) + ' '; return cotMarcas().find(function(m){ return d.indexOf(' ' + m + ' ') !== -1; }) || ''; }
 function cotOtraMarca(mp, marca){ const mo = cotMarcaNorm(marca); return !!(mp && mo && mo.indexOf(mp) === -1 && mp.indexOf(mo) === -1); }
 function cotVerif(desc, p){ const R = cotSpec(desc), O = cotSpec(p.descripcion), alt = cotEsAlt(p), A = { k:'alt', t:'Alternativa', why:p.obs || 'El proveedor lo marcó como alternativa' };
-  const mp = cotMarcaPedida(desc); if(cotOtraMarca(mp, p.marca)) return { k:'alt', t:'Otra marca', why:'Pediste ' + mp + '; ofrece ' + cotMarcaNorm(p.marca) };   // v644
+  // v645 (02.12.2026): en cables manda la lógica del cable equivalente (Piero: "el afumex 4x4 también es un reemplazo válido, sigue esa lógica para el resto
+  // de cables"): mismos conductores, sección, pantalla y tensión es el mismo cable aunque sea otra marca o tipo (N2XOH por RZ1-K) o el proveedor lo
+  // marque como alternativa. Por eso la marca pedida no aplica a cables.
+  const kc = cabAltClave(desc); if(kc && kc === cabAltClave(p.descripcion)) return { k:'ok', t:'Mismo cable', why:'Mismos conductores, sección, pantalla y tensión' + (alt ? ' (el proveedor lo marcó como alternativa)' : '') };
+  const mp = kc ? '' : cotMarcaPedida(desc); if(cotOtraMarca(mp, p.marca)) return { k:'alt', t:'Otra marca', why:'Pediste ' + mp + '; ofrece ' + cotMarcaNorm(p.marca) };   // v644
   if(!String(p.descripcion || '').trim()) return alt ? A : { k:'rev', t:'Revisar', why:'El proveedor no detalló qué producto ofrece' };
   if(R && O){
     if(R.u !== O.u || R.n !== O.n || Math.abs(R.s - O.s) > 1e-6) return { k:'dif', t:'Distinto a lo pedido', why:'Pediste ' + cotSpecTxt(R) + '; ofrece ' + cotSpecTxt(O) };
@@ -21307,7 +21311,7 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     const k = function(cls, t, v, sub){ return `<div class="${cls}"><small>${t}</small><b>${v}</b><span>${sub}</span></div>`; }, aA = K.ant - K.pagA;
     // v642: el ahorro de cada producto contra su referencia (mediana de la COT; con una sola oferta, mercado, compra anterior o su oferta)
     const fil = K.F.map(function(x){ const a = (x.ref - x.pu) * (x.q || 0);
-      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
+      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && !cabAltClave(x.it.desc) && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
         <td class="c">${usd(x.ref)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` : '—'}</td>
         <td class="c ${a > 0.005 ? 'dn' : a < -0.005 ? 'up' : ''}">${a > 0.005 ? usd(a) : a < -0.005 ? '−' + usd(-a) + '<small>pagado sobre la referencia</small>' : '—'}</td></tr>`; }).join('');
     return `<div class="cot2-cie"><div class="cot2-cie-h"><span class="cot2-cie-ok">✓ ${K.F.length < K.nIts ? 'OC parcial' : 'Cerrada'}</span><b>OC ${e(K.ocs.map(function(o){ return o.replace(/^000\d-0*/, ''); }).join(', '))} · ${e(K.provs.join(', '))}</b>
@@ -24992,7 +24996,9 @@ function cmpHojaAhorro(R, A){   // v644 (02.12.2026, Piero: "haz simple el anál
 async function appCmpImagenes(cod){
   if(!COTD.ok){ cotCargar(); for(let i = 0; i < 40 && !COTD.ok && COTD.cargando; i++) await new Promise(function(ok){ setTimeout(ok, 200); }); }   // v642: las cotizaciones, para la hoja de ahorro
   const st = APP_F.indicadores, r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
-  const R = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Ahorro en compras', 'Nivel de aviso de entrega', 'Pedidos sin OC'];   // v643: sin la hoja Tiempos del comprador (02.12.2026, Piero: "esa foto ya no la coloques en el resumen")
+  const R0 = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Ahorro en compras', 'Nivel de aviso de entrega', 'Pedidos sin OC'];
+  // v645 (Piero: "le puse del 23/11 al 2/12 y sale como al 1/12"): si el "hasta" elegido pasa el corte de los datos, la hoja muestra el elegido.
+  const R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;   // v643: sin la hoja Tiempos del comprador (02.12.2026, Piero: "esa foto ya no la coloques en el resumen")
   const H = cmpHojas(R); H.splice(1, 0, cmpHojaAhorro(R, cmpAhorro(R)));
   return appGenerarImagenes(H, { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
     titulo:'Resumen de ' + R.nom, sub:almPerTxt(R), sec:function(el, i){ return tit[i] || ''; } });
