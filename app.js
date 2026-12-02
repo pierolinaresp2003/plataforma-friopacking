@@ -221,6 +221,8 @@ function pryTodos(){ return Object.assign({}, PRY_INFO_SNAP, PRY_INFO_PSR, PRY_I
 // Tabla_R.PRY.xlsx trae una fila por proyecto (PRY, PRD, VSR…) con Vventa, Moneda, Fecha y Est_dsc. Se guarda solo la suma por mes de la
 // fecha del proyecto, dólares y soles aparte, sin anulados (va en el snapshot y en fp_maestro, no en el código). El Gerencial lo compara con lo comprado.
 let PRY_VENTA = null;   // { m:{ 'AAAA-MM':[usd, soles] }, n, hasta }
+// Homologación del maestro de artículos (v641): { g:[[principal, homologados…]], n, f } — viene de fp_maestro (clave homolog), no va en el código.
+let HOM_GRUPOS = null;
 function processRPry(wb){
   const s = function(v){ return v == null ? '' : String(v).trim(); }, m = {}; let n = 0, hasta = '';
   wb.SheetNames.forEach(function(h){ let c = null;
@@ -943,6 +945,7 @@ function appMaestrosAplicar(snap, M){ const pub = Date.parse(snap.publishedAt ||
   if(vale('embarques', snap.embarques && snap.embarques.rows && snap.embarques.rows.length) && M.embarques.datos.rows) snap.embarques = M.embarques.datos;
   if(vale('ocfin', snap.ocFinalizadas)) snap.ocFinalizadas = M.ocfin.datos;
   if(vale('rpry', snap.ventaPry)) snap.ventaPry = M.rpry.datos;   // v634
+  if(vale('homolog', snap.homolog)) snap.homolog = M.homolog.datos;   // v641
   if(vale('proveedores', snap.proveedores)){ if(M.proveedores.datos.mail) snap.proveedores = M.proveedores.datos.mail; if(M.proveedores.datos.pais) snap.provPais = M.proveedores.datos.pais; if(M.proveedores.datos.ubi) snap.provUbi = M.proveedores.datos.ubi; }
   else if(M.proveedores && M.proveedores.datos && M.proveedores.datos.ubi && !snap.provUbi) snap.provUbi = M.proveedores.datos.ubi;
   if(vale('supervisores', snap.supervisores)){ if(M.supervisores.datos.mail) snap.supervisores = M.supervisores.datos.mail; if(M.supervisores.datos.rol) snap.accesos = M.supervisores.datos.rol; if(M.supervisores.datos.info) snap.supInfo = M.supervisores.datos.info; }
@@ -1173,6 +1176,7 @@ function buildSnapshot(){
     proyectos: pryTodos(),   // datos del proyecto por IdProyecto (07.10.2026)
     embarques: EMB_DATA.rows && EMB_DATA.rows.length ? EMB_DATA : null,   // seguimiento de contenedores (07.10.2026)
     ventaPry: PRY_VENTA || undefined,   // Tabla_R.PRY: lo facturado por mes (v634)
+    homolog: HOM_GRUPOS || undefined,   // homologación del maestro de artículos (v641)
     filename: DATA.filename,
     corte: DATA.corte ? DATA.corte.toISOString() : null,
     excluded: DATA.excluded,
@@ -1725,6 +1729,7 @@ function loadFromSnapshot(snap){
   PRY_INFO_SNAP = snap.proyectos || {}; PRY_INFO_RM = {}; PRY_INFO_PSR = {};
   if(snap.embarques && snap.embarques.rows) EMB_DATA = snap.embarques;
   if(snap.ventaPry) PRY_VENTA = snap.ventaPry;
+  if(snap.homolog) HOM_GRUPOS = snap.homolog;   // v641
   const isLegacyProcesoSnapshot = !(snap.procesoSchemaVersion >= 2);
   if(isLegacyProcesoSnapshot && snap.proceso && snap.proceso.rows && snap.proceso.rows.length){
     console.warn('Snapshot publicado con un formato antiguo de "proceso" (sin procesoSchemaVersion >= 2) — se ignoró el campo "rp" heredado de cada fila y se usó JCENTENO por defecto para el Indicador 1. Vuelve a publicar ("Guardar y compartir") con el archivo actual para actualizar el link.');
@@ -16935,8 +16940,8 @@ function rqCubTxt(r, ST, o){ const nn = function(v){ return Number(v || 0).toLoc
 function rqCubCelda(r, ST, o){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, k = o.k, t = rqCubTxt(r, ST, o), pl = t.pl, s = t.sub ? [t.sub] : [];
   const w = function(v){ return o.q > 0 ? Math.max(0, Math.min(100, v / o.q * 100)) : 0; }, seg = function(c, v){ return v > 0.001 ? `<i class="${c}" style="width:${w(v).toFixed(1)}%"></i>` : ''; };
   const tit = [o.ok ? nn(o.ok) + (k === 'obra' || k === 'arch' ? ' en obra' : ' salieron') : '', o.desp ? nn(o.desp) + ' para despachar' : '', o.cam ? nn(o.cam) + ' en camino' : '', o.comp ? nn(o.comp) + ' por comprar' : ''].filter(Boolean).join(' · ');
-  return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.rv ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span>${o.comp > 0.001 ? (function(){ const A = cabAltDe(r), a = A[0]; if(!a) return '';   // v638: cable alternativo en Lurín
-    return `<small class="rqx-altc" title="${e(A.slice(0, 5).map(function(x){ return x.d + ' (' + x.c + '): ' + nn(x.libre) + ' ' + x.u + ' libres en Lurín'; }).join('\n'))}">Alternativa en Lurín: <b>${e(polarCorta(a.d, 48))}</b> · ${nn(a.libre)} ${e(a.u)} libres${a.libre >= o.comp - 0.001 ? ' · alcanza' : ''}${A.length > 1 ? ' · +' + (A.length - 1) + ' más' : ''}</small>`; })() : ''}</span>`; }
+  return `<span class="rqx-pend g-${o.g}"><span class="rqx-pl">${e(pl)}</span><small title="${e(s.join(' · '))}">${e(s.join(' · '))}</small>${pmAlerta(r)}<span class="rqx-bar${o.rv ? ' pre' : ''}"${tit ? ` title="${e(tit + ' ' + (r.unidad || ''))}"` : ''}>${seg('ok', o.ok)}${seg('desp', o.desp)}${seg('cam', o.cam)}${seg('comp', o.comp)}</span>${o.comp > 0.001 ? (function(){ const H = homAltDe(r), A = H.length ? H : cabAltDe(r), a = A[0]; if(!a) return '';   // v638: cable alternativo en Lurín · v641: primero el código homologado
+    return `<small class="rqx-altc" title="${e(A.slice(0, 5).map(function(x){ return x.d + ' (' + x.c + '): ' + nn(x.libre) + ' ' + x.u + ' libres en Lurín'; }).join('\n'))}">${H.length ? 'Homologado en Lurín' : 'Alternativa en Lurín'}: <b>${e(polarCorta(a.d, 48))}</b> · ${H.length ? e(a.c) + ' · ' : ''}${nn(a.libre)} ${e(a.u)} libres${a.libre >= o.comp - 0.001 ? ' · alcanza' : ''}${A.length > 1 ? ' · +' + (A.length - 1) + ' más' : ''}</small>`; })() : ''}</span>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-rqcub]'); if(!b) return; const rqm = b.closest('.rqm'); if(!rqm) return;
   const v = rqm.dataset.cub === b.dataset.rqcub ? '' : b.dataset.rqcub; if(v) rqm.dataset.cub = v; else delete rqm.dataset.cub;
   rqm.querySelectorAll('[data-rqcub]').forEach(function(x){ x.classList.toggle('sel', x.dataset.rqcub === v); }); });
@@ -18311,29 +18316,46 @@ function altCorreoSup(nom){ const k = claveNombre(nom || ''); if(!k) return '';
   const A = appAccesos() || {}, u = Object.keys(A).find(function(x){ return A[x] && claveNombre(A[x].n || '') === k; }); return u ? A[u].c || '' : ''; }
 function altLista(r){ let R; try{ R = tdBuscar(r.producto || ''); }catch(e){ R = { exactos:[], reemp:[] }; }
   const vis = new Set([r.idProducto]), out = [];
+  homAltDe(r).forEach(function(a){ vis.add(a.c); out.push({ x:{ c:a.c, d:a.d, u:a.u, l:a.libre }, dif:['código homologado'] }); });   // v641: primero los homologados
   R.exactos.concat(R.reemp).forEach(function(y){ const x = y.x || y; if(vis.has(x.c) || !(x.l > 0)) return; vis.add(x.c); out.push({ x:x, dif:y.dif || [] }); });
   return out.slice(0, 6); }
 // Cable alternativo en Lurín (v638, 01.12.2026, Piero: "cuando esté para compras pues salga la opción de cables como alternativo; si piden 4g4 y
 // se tiene afumex 4x4, entonces eso puede servir como una alternativa"): mismo número de conductores y misma sección (aquí la G y la X valen igual,
 // a diferencia de la homologación) y misma pantalla, de cualquier marca. Solo multipolares (los unipolares dependen del color) y sin compuestos (3x16 + 3G2.5).
+// v641 (02.12.2026, Piero: "el afumex 4x4 también es un reemplazo válido, sigue esa lógica para el resto de cables"): solo secciones comerciales (fuera puertas
+// 2000X3000 MM y sensores), los de comunicación (RS-485, Ethernet) y los VFD quedan aparte, el N2XSY y el "APTANALLADO" tienen pantalla, INSTRUM. es
+// instrumentación, y en baja tensión el NLT (300 V) no se cruza con el NMT/vulcanizado.
+const CAB_SEC = new Set([0.25, 0.34, 0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500, 630]);
 function cabAltClave(desc){ const s0 = sinAcentos(String(desc || '')).toUpperCase(); if(!RX_ES_CABLE.test(s0)) return null;
   const s = s0.replace(/²/g, '2').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d+)\s*AWG\b/g, function(m, a){ return AWG_A_MM2[a] ? AWG_A_MM2[a] + 'MM2' : m; });
   if(/\+/.test(s) || /\d\s*X\s*\d+(\.\d+)?\s*X\s*\d/.test(s)) return null;   // compuestos y pares
+  if(/RS\s*-?\s*485|COMUNICACION|\bCAT\.?\s*\d|ETHERNET|\bVFD\b|\bEMC\b/.test(s)) return null;
   const m = /\b(\d+)\s*(?:-\s*1\s*)?[GX]\s*X?\s*(\d+(?:\.\d+)?)\s*MM/.exec(s); let n = m ? +m[1] : 0, sec = m ? +m[2] : 0;
   if(!m){ const t = /\bTRIPOLAR\b/.test(s) ? 3 : /\bBIPOLAR\b/.test(s) ? 2 : 0, x = t ? /(\d+(?:\.\d+)?)\s*MM\s*2/.exec(s) : null; if(!x) return null; n = t; sec = +x[1]; }
-  if(!(n >= 2) || !(sec > 0)) return null;
-  const pant = /APANT|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b/.test(s0);
+  if(!(n >= 2) || n > 61 || !CAB_SEC.has(sec)) return null;
+  const pant = /APANT|APTANAL|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b|\bN2XS/.test(s0);
   // Clase de tensión: un cable de 0.6/1 kV solo se reemplaza por otro de 0.6/1 kV (no por un vulcanizado de 500 V).
   const kv = /\b0?\s*[.,]?\s*6\s*[.,]?\s*[\/-]\s*1\s*[.,]?\s*KV\b|\b1\s*KV\b|\b1000\s*V\b|\bRZ1|\bN2X|\bNYY\b|AFUMEX|\bR[OV]Z?1?-?K\b/.test(s0) ? '1' : '0';
-  return n + '|' + sec + '|' + (pant ? (/INSTRUMENTACION/.test(s) ? 'PI' : 'P') : 'S') + '|' + kv; }
+  const cl = kv === '1' ? '1' : /VULCANIZ|\bNMT\b|\bTSJ/.test(s) ? 'M' : /\bNLT\b|\bNPT\b/.test(s) ? 'L' : '0';
+  return n + '|' + sec + '|' + (pant ? (/INSTRUM/.test(s) ? 'PI' : 'P') : 'S') + '|' + cl; }
 function cabAltIdx(){ return appMemo('cabAltIdx', function(){ const M = new Map(), vis = new Set();
   const pon = function(c, d, u){ if(!c || vis.has(c)) return; vis.add(c); const k = cabAltClave(d); if(!k) return; const l = M.get(k) || []; l.push({ c:c, d:d, u:u || '' }); M.set(k, l); };
   ((ALMACEN_DATA && ALMACEN_DATA.rows) || []).forEach(function(p){ pon(p.codigo, p.descripcion, p.unidad); });
   almOtrosLista().forEach(function(p){ pon(p.codigo, p.descripcion, p.unidad); });
   return M; }); }
-function cabAltDe(r){ const k = cabAltClave(r.producto); if(!k) return []; const F = rqFifo(), p = rqStockDe(r.idProducto), mios = new Set([r.idProducto].concat((p && p.codigos) || []));
+function cabAltDe(r){ const k = cabAltClave(r.producto); if(!k) return []; const F = rqFifo(), p = rqStockDe(r.idProducto), mios = new Set([r.idProducto].concat((p && p.codigos) || [], homGrupo(r.idProducto)));
   return (cabAltIdx().get(k) || []).filter(function(x){ return !mios.has(x.c); }).map(function(x){ return Object.assign({ libre:Math.max(0, Math.round((F.libre(x.c) || 0) * 100) / 100) }, x); })
     .filter(function(x){ return x.libre >= 1; }).sort(function(a, b){ return b.libre - a.libre; }); }
+// Alternativas por homologación en los requerimientos (v641, 02.12.2026, Piero: "cuando se haga un requerimiento que en base a esta homologación se den las
+// alternativas correspondientes que se tengan en stock en almacén… aunque los supervisores generen con códigos que no son los homologados"). Grupos del
+// maestro de artículos revisados uno por uno (misma especificación y misma UM; en cables, la lógica del cable alternativo); sin ellos, los del Reporte Almacén.
+function homGrupo(cod){ const G = HOM_GRUPOS && HOM_GRUPOS.g; if(homGrupo._s !== G){ homGrupo._s = G; homGrupo._m = new Map(); (G || []).forEach(function(l){ l.forEach(function(c){ homGrupo._m.set(c, l); }); }); }
+  const l = homGrupo._m.get(cod); if(l) return l; const p = rqStockDe(cod); return p && p.codigos && p.codigos.length ? p.codigos : [cod]; }
+// Códigos homologados con stock libre en Lurín (lo que ya está reservado no cuenta), el de más stock primero.
+function homAltDe(r){ const F = rqFifo();
+  return homGrupo(r.idProducto).filter(function(c){ return c !== r.idProducto; }).map(function(c){ const p = rqStockDe(c);
+    return { c:c, d:(p && p.descripcion) || '', u:(p && p.unidad) || r.unidad || '', libre:Math.max(0, Math.round((F.libre(c) || 0) * 100) / 100) }; })
+    .filter(function(x){ return x.libre > 0.001; }).sort(function(a, b){ return b.libre - a.libre; }); }
 function altHay(r){ const fx = rqFifoDe(r); return fx ? Math.max(0, Number(fx.asig) || 0) : 0; }
 function altMensaje(r, L, sel){ const nom = titleCase(String(r.responsable || '').split(' ')[0] || ''), c = appImpNombre(r.proyecto || '') || r.proyecto || '', nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const elegidas = L.filter(function(a, i){ return sel[i]; }), hay = altHay(r);
