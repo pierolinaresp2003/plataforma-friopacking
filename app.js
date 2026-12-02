@@ -20109,7 +20109,11 @@ function appOCHtml(d){
   const cotsDe = function(){ try{ const o = COTD.sol.map(function(x){ return x.cot; }), l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))]; return l.sort(function(a, b){ return o.indexOf(a) - o.indexOf(b); }); }catch(err){ return []; } }, cots = cotsDe();
   // v654 (Piero: "¿dónde puedo ver la cotización?"): si las cotizaciones aún no estaban cargadas al abrir la OC, se cargan y el botón aparece apenas llegan.
   if(!COTD.ok){ cotCargar(); let t = 0; const espera = setInterval(function(){ if(!COTD.ok && ++t < 40) return; clearInterval(espera); const l = cotsDe(), acc = document.querySelector('#appOC .ocx2-acc[data-oc="' + cod + '"]');
-    if(l.length && acc && !acc.querySelector('[data-occot]')) acc.insertAdjacentHTML('afterbegin', cotBtn(l)); }, 300); }
+    if(l.length && acc && !acc.querySelector('[data-occot]')) acc.insertAdjacentHTML('afterbegin', cotBtn(l));
+    if(acc && COTD.ok && !polarSinPrecios()) try{ const A2 = ocAhorro(d), R0 = document.getElementById('appOC');   // v655: el ahorro con las COT ya cargadas
+      R0.querySelectorAll('[data-ahoix]').forEach(function(w){ w.innerHTML = ocAhoItem(A2, +w.dataset.ahoix); }); const dz = R0.querySelector('[data-ocaho]'); if(dz) dz.outerHTML = ocAhoDato(A2); }catch(err){} }, 300); }
+  // Ahorro de la OC por ítem (v655): con su COT o frente a la última OC (ver ocAhorro)
+  const AH = polarSinPrecios() ? null : (function(){ try{ return ocAhorro(d); }catch(err){ return null; } })();
   // Quién pidió y para qué PRY / cliente (v598, 27.11.2026, Piero: "si tiene req debe salir el responsable en columna ahí mismo a la derecha y el pry-cliente").
   const AVC = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const av = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
@@ -20117,7 +20121,7 @@ function appOCHtml(d){
     const cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
     if(!n && !pry && !cli) return '<div class="ocx2-it-r"></div>';
     return `<div class="ocx2-it-r">${n ? `<span class="ocx2-it-rq" title="Responsable del requerimiento">${av(n)}<b>${e(titleCase(n))}</b></span>` : ''}${pry || cli ? `<small title="${e([pry, cli].filter(Boolean).join(' · '))}">${pry ? `<em>${e(pry)}</em>` : ''}${pry && cli ? ' · ' : ''}${e(polarCorta(cli, 40))}</small>` : ''}</div>`; };
-  const it = function(i){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
+  const it = function(i, ix){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
     const st = !abierta ? ['ok', 'Llegó'] : i.x > 0 ? ['cam', 'En parte'] : atraso > 0 ? ['mal', 'Falta'] : ['neu', 'Falta'];
     return `<div class="ocx2-it st-${st[0]}">
       <div class="ocx2-it-t"><b>${rqTxt(r.producto || r.idProducto)}</b><span>${r.idProducto ? `<button type="button" class="ocv-it-c" data-sku="${e(r.idProducto)}" title="Ver la ficha del producto">${e(r.idProducto)}</button>` : ''}${r.codRequerimiento ? `<button type="button" class="ocv-req" data-ocreq="${e(r.codRequerimiento)}">Req. ${e(r.codRequerimiento.replace(/^000\d-0*/, ''))}</button>` : '<small>Directo</small>'}</span>
@@ -20125,7 +20129,7 @@ function appOCHtml(d){
       ${quien(r)}
       <div class="ocx2-it-q"><span><b>${polarNum(q)}</b><small>/ ${polarNum(i.q)} ${um}</small></span><i><em style="width:${pc}%"></em></i></div>
       <em class="ocx2-it-st">${st[1]}${i.fRec && !abierta ? ' · ' + e(dm(i.fRec)) : ''}</em>
-      ${!polarSinPrecios() && r.precioUnit != null ? `<div class="ocx2-it-p"><b>${e(r.moneda ? r.moneda + ' ' : '')}${Number(r.precioUnit).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 })}</b><small>c/u</small></div>` : '<div class="ocx2-it-p"></div>'}
+      ${!polarSinPrecios() && r.precioUnit != null ? `<div class="ocx2-it-p"><b>${e(r.moneda ? r.moneda + ' ' : '')}${Number(r.precioUnit).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 })}</b><small>c/u</small><span class="ocx2-aho-w" data-ahoix="${ix}">${ocAhoItem(AH, ix)}</span></div>` : '<div class="ocx2-it-p"></div>'}
     </div>`; };
   const finNota = fin && OC_FIN[cod] && (OC_FIN[cod].motivo || OC_FIN[cod].por) ? `<div class="oc-nota">✔ ${e([OC_FIN[cod].motivo, OC_FIN[cod].por, OC_FIN[cod].f].filter(Boolean).join(' · '))}</div>` : '';
   const lado = (imp ? embOCHtml(cod) : '') + finNota;
@@ -20138,9 +20142,9 @@ function appOCHtml(d){
         <div class="ocx2-top"><span class="oc2-big"><b>${e(String(big[0]))}</b><small>${e(big[1])}</small></span>
           <div class="ocx2-id"><div class="oc2-l1"><span class="oc2-cods"><small>OC</small>${e(corto)}</span><em class="oc2-est">${e(atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0])}</em><em>${esImp ? 'Importación' : 'Nacional'}</em>${ag ? '<em class="ag">Por agencia</em>' : ''}</div>
             <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><small>${e(clis.slice(0, 3).join(' · '))}</small></div>
-          <div class="ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
+          <div class="ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
         <div class="ocx2-ds"><div class="ocx2-d ocx2-rec"><small>Recibido</small><b>${appN(rec)} de ${appN(n)} · ${pctV}%</b><i><em style="width:${pctV}%"></em></i></div>
-          ${polarSinPrecios() ? '' : dato('Monto', e(d.montos)) + dato('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase()))}
+          ${polarSinPrecios() ? '' : dato('Monto', e(d.montos)) + dato('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase())) + ocAhoDato(AH)}
           ${dato('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx2-comp')}${dato('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</div>
         ${via}
         ${ag ? `<div class="oc2-pie"><span class="ag">${OC2_ICO.camion}${e(appAgTxt(ag, true))}</span></div>` : ''}
@@ -20237,6 +20241,7 @@ function appPanelMostrar(html){
     if(b.dataset.ocreq){ appOCCerrar(); polarCerrar(true); return appAbrirReq(b.dataset.ocreq); }
     if(b.dataset.ocleo){ appOCCerrar(); return polarAbrir('OC ' + b.dataset.ocleo); }
     if(b.dataset.occot){ const s0 = COTD.sol.find(function(x){ return x.cot === b.dataset.occot; }); if(!s0) return appToast('Aún no cargan las cotizaciones.'); const pila = (el._pila || []).concat([el.innerHTML]); cotComparativaAbrir(s0, ''); el._pila = pila; return; }   // v653: la COT desde la OC
+    if(b.dataset.occotsub) return cotSubirAbrir(b.dataset.occotsub);   // v655: subir una cotización que no llegó por correo
     if(b.dataset.ocprov){ appOCCerrar(); return polarAbrir('correo de ' + b.dataset.ocprov); }
     if(b.dataset.ocpdf) return appPanelPdf();
     if(b.dataset.geirrep){ const v = appFPersonas().find(function(x){ return pdPersona(x) === b.dataset.geirrep; }); appOCCerrar(); APP_F.indicadores.persona = v || ''; APP_REP.sec = 'equipo'; return appInicio('indicadores'); }
@@ -21141,7 +21146,7 @@ async function appCotCorreo(L, cats, bcc){ const e = escapeHtml, cod = function(
 // Excel BD Cotizaciones). En SKU sin OC, el pedido muestra su COT y el ícono de la derecha abre el análisis de precios del código.
 const COTD = { sol:[], pre:[], arc:[], ok:false, t:0, cargando:false, idx:null, firma:'' };
 async function cotCargar(){ if(COTD.cargando || Date.now() - COTD.t < 180000) return; COTD.cargando = true; let cambio = false;
-  try{ const a = await sbFetch('/rest/v1/fp_cotizaciones?select=cot,creado,cco,items,estado,por&order=creado.desc&limit=1000'), b = await sbFetch('/rest/v1/fp_cot_precios?select=*&order=fecha.desc.nullslast&limit=10000'), c = await sbFetch('/rest/v1/fp_cot_archivos?select=archivo,cot,proveedor,correo,recibido,estado,nota&limit=10000');
+  try{ const a = await sbFetch('/rest/v1/fp_cotizaciones?select=cot,creado,cco,items,estado,por,asunto&order=creado.desc&limit=1000'), b = await sbFetch('/rest/v1/fp_cot_precios?select=*&order=fecha.desc.nullslast&limit=10000'), c = await sbFetch('/rest/v1/fp_cot_archivos?select=archivo,cot,proveedor,correo,recibido,estado,nota&limit=10000');
     if(a.ok && b.ok){ const sol = await a.json(), pre = await b.json(), arc = c.ok ? await c.json() : [], f = JSON.stringify([sol.length, pre.length, arc.length, sol[0] && sol[0].cot, pre.reduce(function(m, p){ return Math.max(m, p.id || 0); }, 0)]);
       cambio = f !== COTD.firma; COTD.firma = f; COTD.sol = sol; COTD.pre = pre; COTD.arc = arc; COTD.ok = true; COTD.idx = null; }
     if(!COTD.od){ try{ COTD.od = await sbMaestroLeer('cot_onedrive'); }catch(e){} }
@@ -21258,18 +21263,18 @@ function cotPrecioRef(cod, ofertas){ cod = String(cod || '').trim();
   const med = function(l){ if(!l.length) return null; const s = l.slice().sort(function(a, b){ return a - b; }), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
   const R = (GASTO_DATA && GASTO_DATA.rows) || [], hoy = Date.now(), dia = 864e5, fe = function(r){ return Date.UTC(r.anio, (r.mes || 1) - 1, r.dia || 1); };
   const M = new Map(); let fam = '';
-  R.forEach(function(r){ if(String(r.codigo || '').trim() !== cod || !r.oc || !(r.cantidad > 0) || !(r.montoNativo > 0)) return; if(r.familia && !fam) fam = r.familia;
+  (gastoPorCod().get(cod) || []).forEach(function(r){ if(String(r.codigo || '').trim() !== cod || !r.oc || !(r.cantidad > 0) || !(r.montoNativo > 0)) return;   // v655: índice por código if(r.familia && !fam) fam = r.familia;
     const o = M.get(r.oc) || { oc:r.oc, f:fe(r), prov:r.proveedor || '', mon:r.moneda, q:0, m:0, imp:r.origen === 'importado' }; o.q += r.cantidad; o.m += r.montoNativo; M.set(r.oc, o); });
   const C = [...M.values()].map(function(o){ o.pu = aUsd(o.m / o.q, o.mon, o.oc); o.puN = o.imp ? o.pu * COT_NAC : o.pu; return o; }).sort(function(a, b){ return b.f - a.f; });   // puN: puesto en Perú (v648)
   const nac = C.filter(function(o){ return !o.imp && hoy - o.f <= 365 * dia; }).map(function(o){ return o.pu; });
   const imp = C.filter(function(o){ return o.imp && hoy - o.f <= 730 * dia; }).map(function(o){ return o.puN; });   // v648: nacionalizado
   fam = fam || FAMILIA_BY_PRODUCTO[cod] || '';
   // Variación anual de precios de la familia
-  let tasa = null, n = 0; try{ if(fam){ const L = [], d3 = hoy - 3 * 365 * dia;
+  let tasa = null, n = 0; try{ if(fam){ const T = appMemo('cotTasa|' + fam, function(){ const L = [], d3 = hoy - 3 * 365 * dia;   // v655: una vez por familia
     gdPrecioBase().forEach(function(l){ if(!l.length || (l[0].r.familia || '') !== fam) return;
       for(let i = 1; i < l.length; i++){ const a = l[i - 1], b = l[i]; if(a.mn !== b.mn || a.oc === b.oc) continue; const tb = Date.parse(b.k + 'T00:00:00Z'), ta = Date.parse(a.k + 'T00:00:00Z');
         const y = (tb - ta) / (365 * dia), q = b.pu / a.pu; if(tb < d3 || y < 0.25 || !(q > 0.2 && q < 5)) continue; L.push(Math.pow(q, 1 / y) - 1); } });
-    n = L.length; if(n >= 5) tasa = Math.max(-0.3, Math.min(0.5, med(L))); } }catch(err){}
+    return { n:L.length, t:L.length >= 5 ? Math.max(-0.3, Math.min(0.5, med(L))) : null }; }); n = T.n; tasa = T.t; } }catch(err){}
   // Precio esperado hoy: las últimas compras (hasta 3, de los últimos 3 años) llevadas a hoy con esa variación; la mediana, para que una compra rara no mande.
   // Precio esperado (v653, 02.12.2026, Piero: "evaluar el ahorro… considerando el precio esperado según la última orden de compra… considerar las fechas"):
   // la última OC del código (costo puesto en Perú) llevada a hoy con la variación anual de precios de su familia.
@@ -21421,6 +21426,89 @@ function cotAhorroTxt(K){ const usd = function(v){ return 'US$ ' + Math.round(v)
   if(a > 0.5) return ['ok', 'Ahorro ' + usd(a) + ' (' + p.toFixed(1) + ' %) vs ' + r];
   if(a < -0.5) return ['up', usd(-a) + ' (' + p.toFixed(1) + ' %) más que ' + r];
   return ['neu', r === COT_REF.ofe ? 'Pagó lo ofertado' : 'Sin ahorro vs ' + r]; }
+// ---------- Ahorro en la OC (v655, 02.12.2026) ----------
+// Piero: "¿en la OC también se podría ver el ahorro por ítem?… ¿añadiste lo de los ahorros previos que no tienen esto de cotización? ¿puedes considerarlo en
+// cada OC también?". Cada ítem: si pasó por una COT, su ahorro de la COT (ver cotCierre); si no, frente al precio esperado según la última OC anterior del
+// mismo código (llevada a la fecha de esta OC con la variación anual de su familia; nacionalizada solo si una es importación y la otra no). Si el precio
+// queda fuera de 1/3 a 3 veces lo esperado no se compara (otra unidad de medida o un error de digitación).
+function cotNk(o){ return String(o || '').trim().replace(/^(\d+)-0*/, '$1-'); }
+function cotManual(s){ return /^Cotizaci[oó]n manual/i.test(String((s && s.asunto) || '')); }
+function gastoPorCod(){ const R = (GASTO_DATA && GASTO_DATA.rows) || []; return appMemo('gasCod|' + R.length, function(){ const M = new Map();
+  R.forEach(function(r){ const c = String(r.codigo || '').trim(); if(c) (M.get(c) || M.set(c, []).get(c)).push(r); }); return M; }); }
+function gastoPorOc(){ const R = (GASTO_DATA && GASTO_DATA.rows) || []; return appMemo('gasOc|' + R.length, function(){ const M = new Map(), TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75;
+  R.forEach(function(r){ if(!r.oc || !r.codigo || !(r.cantidad > 0)) return; const ko = cotNk(r.oc), c = String(r.codigo).trim(), L = M.get(ko) || M.set(ko, new Map()).get(ko), pen = /^S\//.test(String(r.moneda || ''));
+    const g = L.get(c) || { oc:String(r.oc).trim(), cod:c, q:0, u:0, pen:true, f:Date.UTC(r.anio, (r.mes || 1) - 1, r.dia || 1) };
+    g.q += +r.cantidad; g.u += pen ? (r.montoNativo || 0) / (tcOcDe(r.oc) || TC) : (r.montoPEN || 0) / TC; g.pen = g.pen && pen; L.set(c, g); });   // como en cotCierre: US$ sin IGV
+  return M; }); }
+function cotPrecioRefM(c){ return appMemo('cotPR|' + c + '|' + ((GASTO_DATA && GASTO_DATA.rows) || []).length, function(){ return cotPrecioRef(c); }); }
+// Una línea sin COT: pu en US$ sin IGV, f = fecha de la OC
+function ahoSinCot(oc, c, pu, f){ if(!(pu > 0)) return null; const PR = cotPrecioRefM(c), k = cotNk(oc), cur = /^0002-/.test(String(oc || '').trim()); f = f || Date.now();
+  const a0 = (PR.C || []).find(function(x){ return cotNk(x.oc) !== k && x.pu > 0 && x.f <= f; }); if(!a0 || f - a0.f > 3 * 365 * 864e5) return null;   // una compra de hace más de 3 años ya no es referencia
+  const pa = a0.pu * cotFactor(a0.imp, cur), esp = pa * Math.pow(1 + (PR.tasa || 0), Math.max(0, (f - a0.f) / (365 * 864e5))), z = pu / esp;
+  if(!(z > 1 / 3 && z < 3)) return null;
+  return { pu:pu, ref:esp, rt:'ant', rn:1, ant:Object.assign({}, a0, { pu:pa, esp:esp, tasa:PR.tasa, fob:a0.imp && !cur ? a0.pu : null, nac:!a0.imp && cur ? a0.pu : null }) }; }
+function ocAhorro(d){ const cod = d.cod, k0 = cotNk(cod), M = new Map(), TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, TE = (TIPO_CAMBIO && (TIPO_CAMBIO['€'] || TIPO_CAMBIO.EUR)) || 3.9, tc = tcOcDe(cod) || tcHoy();
+  if(COTD.ok){ const rel = new Set(); d.items.forEach(function(i){ try{ cotDePedido(i.r).forEach(function(c){ rel.add(c); }); }catch(err){} });
+    COTD.sol.filter(function(s){ return rel.has(s.cot) && s.estado !== 'anulada'; }).sort(function(a, b){ return String(b.creado || '').localeCompare(String(a.creado || '')); })
+      .forEach(function(s){ cotCierre(s).F.forEach(function(x){ if(cotNk(x.oc) === k0 && !M.has(x.it.cod)) M.set(x.it.cod, Object.assign({ cot:s.cot }, x)); }); }); }
+  const fo = d.fOrden ? +d.fOrden : Date.now(), L = [];
+  d.items.forEach(function(i, ix){ const r = i.r, c = String(r.idProducto || '').trim(), q = +i.q || 0; if(!c || !(q > 0)) return;
+    const m = String(r.moneda || ''), pen = /S\//.test(m), pu = r.precioUnit > 0 ? (pen ? r.precioUnit / tc : /€|EUR/i.test(m) ? r.precioUnit * TE / TC : +r.precioUnit) : null;
+    const x = M.get(c) || ahoSinCot(cod, c, pu, fo); if(!x) return;
+    const alt = x.rt === 'alt', p = x.cot ? x.pu : pu;   // con COT, el precio de la OC que tomó la COT
+    L.push({ ix:ix, cod:c, x:x, q:q, pen:pen, alt:alt, aho:alt ? 0 : (x.ref - p) * q, refT:alt ? 0 : x.ref * q }); });
+  const V = L.filter(function(l){ return !l.alt; });
+  return { L:L, por:new Map(L.map(function(l){ return [l.ix, l]; })), n:V.length, aho:V.reduce(function(a, l){ return a + l.aho; }, 0), refT:V.reduce(function(a, l){ return a + l.refT; }, 0),
+    pen:L.length > 0 && L.every(function(l){ return l.pen; }), tc:tc }; }
+function ocAhoMon(v, pen, tc, dec){ const z = Math.abs(v || 0) * (pen ? tc : 1); return (pen ? 'S/ ' : 'US$ ') + z.toLocaleString('es-PE', { minimumFractionDigits:dec ? 2 : 0, maximumFractionDigits:dec ? 2 : 0 }); }
+function ocAhoItem(A, ix){ const l = A && A.por.get(ix); if(!l) return ''; const e = escapeHtml, x = l.x;
+  if(l.alt) return '<em class="ocx2-aho neu" title="Se compró otra marca o una alternativa: no se compara"><b>Otra marca</b></em>';
+  const tol = Math.max(0.005, l.refT * 0.005), cls = l.aho > tol ? 'ok' : l.aho < -tol ? 'up' : 'neu', p = l.refT ? Math.abs(l.aho) / l.refT * 100 : 0, fch = function(t){ return new Date(t).toISOString().slice(0, 10).split('-').reverse().join('/'); };
+  const etq = x.rt === 'med' ? 'vs mediana de ' + x.rn + ' ofertas' : x.rt === 'mer' ? 'vs precio de mercado' : x.rt === 'ant' ? 'vs última OC' : 'vs su oferta';
+  const tit = (cls === 'ok' ? 'Ahorro' : cls === 'up' ? 'Pagado de más' : 'Sin ahorro') + ' frente a ' + (x.rt === 'ant' && x.ant ? 'el precio esperado según la OC ' + String(x.ant.oc || '').replace(/^000\d-0*/, '') + ' del ' + fch(x.ant.f) + (x.ant.prov ? ' (' + x.ant.prov + ')' : '') + ', llevado a la fecha de esta OC'
+    : x.rt === 'med' ? 'la mediana de ' + x.rn + ' ofertas' : x.rt === 'mer' ? 'el precio de mercado (' + x.rn + ' proveedores)' : 'su oferta') + (x.cot ? ' · ' + x.cot : '') + ' · referencia US$ ' + cotN2(x.ref) + ' c/u';
+  return `<em class="ocx2-aho ${cls}" title="${e(tit)}"><b>${cls === 'ok' ? 'Ahorro ' + ocAhoMon(l.aho, l.pen, A.tc, true) : cls === 'up' ? ocAhoMon(l.aho, l.pen, A.tc, true) + ' más' : 'Sin ahorro'}</b><small>${cls === 'neu' ? '' : p.toFixed(1) + '% · '}${etq}</small></em>`; }
+function ocAhoDato(A){ if(!A || !A.n) return '<div class="ocx2-d ocx2-ahod" data-ocaho="1" hidden></div>';
+  const tol = Math.max(0.5, A.refT * 0.005), cls = A.aho > tol ? 'ok' : A.aho < -tol ? 'up' : 'neu', p = A.refT ? Math.abs(A.aho) / A.refT * 100 : 0;
+  return `<div class="ocx2-d ocx2-ahod t-${cls}" data-ocaho="1" title="${A.n} ítem${A.n === 1 ? '' : 's'} comparado${A.n === 1 ? '' : 's'}"><small>${cls === 'up' ? 'Pagado de más' : 'Ahorro'}</small><b>${ocAhoMon(A.aho, A.pen, A.tc)}${cls === 'neu' ? '' : ' · ' + p.toFixed(1) + '%'}</b></div>`; }
+// Subir una cotización que no llegó por correo (v655, 02.12.2026, Piero: "en la OC subir PDF para que se cree todo el análisis de la cotización y de igual
+// forma se guarde… cuando se cotiza de otra forma que no sea la tradicional de correo… las cosas se subirían a la carpeta y ya tú como Claude lo analizarías"):
+// el archivo va a OneDrive/Cotizaciones/COT-…/ como "AAAAMMDD-HHmm manual <archivo>" (hora UTC, como los del flujo de Outlook). La COT es la de la OC si ya
+// tiene todos sus códigos; si no, se registra una nueva ("Cotización manual · OC …") con los ítems de la OC. La tarea "Leer cotizaciones COT" lo lee (proveedor
+// y precios salen del PDF) y la comparativa y el ahorro salen solos. La carpeta se elige una vez en la PC (Chrome o Edge) y queda recordada en el equipo.
+async function cotCarpeta(){ let h = null; try{ h = await sbCache('cotDir'); }catch(err){}
+  if(h && h.queryPermission){ try{ let p = await h.queryPermission({ mode:'readwrite' }); if(p !== 'granted') p = await h.requestPermission({ mode:'readwrite' }); if(p === 'granted') return h; }catch(err){} }
+  h = await window.showDirectoryPicker({ id:'fpCotizaciones', mode:'readwrite' });
+  try{ await h.getFileHandle('BD Cotizaciones.xlsx'); }catch(err){ appToast('Elige la carpeta «Cotizaciones» del OneDrive (la que tiene BD Cotizaciones.xlsx).'); return null; }
+  try{ await sbCache('cotDir', h); }catch(err){} return h; }
+function cotSubirAbrir(cod){ const d = appOCDatos(cod); if(!d) return appToast('No encontré la OC ' + cod); if(!COTD.ok) cotCargar();
+  const e = escapeHtml, corto = cod.replace(/^000\d-0*/, ''), its = [];
+  d.items.forEach(function(i){ const r = i.r, c = String(r.idProducto || '').trim(); if(!c) return; const x = its.find(function(y){ return y.cod === c; }); if(x){ x.cant += +i.q || 0; return; }
+    its.push({ cod:c, desc:r.producto || '', cant:+i.q || 0, um:r.unidad || '', ped:r.codPedido || '', req:r.codRequerimiento || r.req || '', pry:r.idProyecto || '', sol:r.solicitante || '', oc:cod }); });
+  const cot0 = function(){ if(!COTD.ok) return ''; const l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))];
+    return l.find(function(c){ const s = COTD.sol.find(function(x){ return x.cot === c; }), cs = new Set(((s && s.items) || []).map(function(it){ return String(it.cod || '').trim(); })); return its.every(function(it){ return cs.has(it.cod); }); }) || ''; };
+  const pc = typeof window.showDirectoryPicker === 'function', c0 = cot0(); let nuevo = '';
+  const f = rsvModal(`<header><div><small>OC ${e(corto)} · ${e(polarCorta(d.f0.proveedor || '', 40))}</small><h3>Subir cotización</h3><p>Para lo cotizado por WhatsApp, teléfono o la web. Claude lee el archivo en su próxima revisión (lun–vie, cada 2 h) y arma la comparativa y el ahorro de la OC.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    ${pc ? `<label class="cotsub-f"><input type="file" id="cotSubF" accept=".pdf,.xlsx,.xls,application/pdf" multiple hidden><b>📎 Elegir archivos</b><small id="cotSubN">PDF o Excel, uno por proveedor · también puedes soltarlos aquí</small></label>
+      <p class="cotsub-p">${c0 ? 'Se guarda en <b>' + e(c0) + '</b>, la cotización de esta OC.' : 'Se registra una cotización nueva con ' + (its.length === 1 ? 'el ítem' : 'los ' + its.length + ' ítems') + ' de esta OC.'} La primera vez eliges la carpeta <b>Cotizaciones</b> del OneDrive.</p>`
+      : '<p class="cotsub-p">Desde el celular no se puede guardar en la carpeta del OneDrive: súbelo desde la PC (Chrome o Edge).</p>'}
+    <footer><button type="button" class="rsv-b" data-rsvx="1">${pc ? 'Cancelar' : 'Cerrar'}</button>${pc ? '<button type="button" class="rsv-b ok" id="cotSubOk">Guardar</button>' : ''}</footer>`);
+  if(!pc) return; const ok = f.querySelector('#cotSubOk'), inp = f.querySelector('#cotSubF'), zona = f.querySelector('.cotsub-f');
+  const nombres = function(){ const l = [...(inp.files || [])]; f.querySelector('#cotSubN').textContent = l.length ? l.map(function(a){ return a.name; }).join(' · ') : 'PDF o Excel, uno por proveedor'; zona.classList.toggle('on', l.length > 0); };
+  inp.addEventListener('change', nombres);
+  zona.addEventListener('dragover', function(ev){ ev.preventDefault(); zona.classList.add('arr'); }); zona.addEventListener('dragleave', function(){ zona.classList.remove('arr'); });
+  zona.addEventListener('drop', function(ev){ ev.preventDefault(); zona.classList.remove('arr'); if(ev.dataTransfer && ev.dataTransfer.files.length){ inp.files = ev.dataTransfer.files; nombres(); } });
+  ok.addEventListener('click', async function(){ const L = [...(f.querySelector('#cotSubF').files || [])]; if(!L.length) return appToast('Elige el PDF de la cotización.');
+    let dir = null; try{ dir = await cotCarpeta(); }catch(err){ if(err && err.name === 'AbortError') return; return appToast('No se pudo abrir la carpeta: ' + (err.message || err)); } if(!dir) return;
+    ok.disabled = true; ok.textContent = 'Guardando…';
+    try{ let cot = nuevo || cot0();
+      if(!cot){ const r = await sbFetch('/rest/v1/rpc/fp_cot_crear', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ p:{ asunto:'Cotización manual · OC ' + cod + (d.f0.proveedor ? ' · ' + d.f0.proveedor : ''), para:'', cc:'', cco:'', items:its } }) });
+        if(!r.ok) throw new Error('Supabase respondió ' + r.status); cot = nuevo = String(await r.json() || ''); if(!cot) throw new Error('no se generó el código COT'); }
+      const sub = await dir.getDirectoryHandle(cot, { create:true }), t = new Date().toISOString(), sello = t.slice(0, 10).replace(/-/g, '') + '-' + t.slice(11, 16).replace(':', '');
+      for(const a of L){ const nom = sello + ' manual ' + (String(a.name || 'cotizacion.pdf').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'cotizacion.pdf');
+        const w = await (await sub.getFileHandle(nom, { create:true })).createWritable(); await w.write(a); await w.close(); }
+      rsvCerrar(); COTD.t = 0; cotCargar(); appToast('✅ ' + (L.length === 1 ? 'Guardado' : L.length + ' archivos guardados') + ' en ' + cot + '. Claude lo lee en su próxima revisión.');
+    }catch(err){ ok.disabled = false; ok.textContent = 'Guardar'; appToast('No se pudo guardar: ' + (err.message || err)); } }); }
 // Registro de cotizaciones (v573, 26.11.2026, Piero: "un módulo para consultar estas cotizaciones… que tenga el registro"): cada solicitud COT
 // enviada, la más reciente primero, con sus productos, el pedido, cuántos proveedores respondieron, la mejor oferta y si ya tiene OC (y a quién).
 // Tocar una fila abre su comparativa. Lo que aún no tiene OC sigue en la pestaña Pendiente.
@@ -24935,7 +25023,7 @@ function cpxFam(nom){ const t = sinAcentos(String(nom || '')).toUpperCase();
 function cmpTiempoCot(cod, desde, hasta){ return appMemo('cmpTc:' + cod + desde + hasta + '|' + COTD.firma, function(){
   const FP = new Map(); getReqRows().concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){ const k = String(r.codPedido || '').trim(); if(k && r.fPedido && !FP.has(k)) FP.set(k, r.fPedido); });
   const L = []; let n = 0;
-  COTD.sol.forEach(function(s){ if(s.estado === 'anulada' || !s.creado || String(s.por || '').split('@')[0].toUpperCase() !== cod) return;
+  COTD.sol.forEach(function(s){ if(s.estado === 'anulada' || !s.creado || cotManual(s) || String(s.por || '').split('@')[0].toUpperCase() !== cod) return;   // v655: sin las subidas a mano
     const k = new Date(Date.parse(s.creado) - 5 * 3600e3).toISOString().slice(0, 10); if(k < desde || k > hasta) return; n++;   // fecha en Lima
     const fc = new Date(k + 'T00:00:00Z');
     new Set((s.items || []).map(function(it){ return String(it.ped || '').trim(); }).filter(Boolean)).forEach(function(pd){ const fp = FP.get(pd); if(fp) L.push(Math.max(0, busdayCount(fp, fc) || 0)); }); });
@@ -24951,12 +25039,13 @@ function cmpHojas(R){
   const A = cmpAhorro(R), T = cmpTiempoCot(R.cod, R.P.desde, R.P.hasta), s = R.rec.sem, tl = s[0] + s[1] + s[2] + s[3], pT = tl ? Math.round(s[0] / tl * 100) : null;
   const colDe = function(v){ return v < -0.5 ? '#cf5a5a' : '#1a9c86'; }, sig = function(v){ return v < -0.5 ? '−' : ''; };
   const tipo = function(cot){ const y = cotRegFilas().find(function(z){ return z.s.cot === cot; }); return y ? String(y.tipo || '').replace(/^[^·|]*·\s*/, '') : ''; };
+  const B = A.sc || { n:0, aho:0, refT:0 }, AT = A.aho + B.aho, RT = A.refT + B.refT;   // v655: con lo comprado sin cotización
   const ahorro = !COTD.ok ? '<p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p>'
-    : A.n ? `<div class="cpx-aho-v"><b style="color:${colDe(A.aho)}">${sig(A.aho)}${usd(A.aho)}</b><span style="color:${colDe(A.aho)}">${A.refT ? pc(Math.abs(A.aho), A.refT) + (A.aho < -0.5 ? ' sobre el' : ' por debajo del') + ' precio de mercado' : ''}</span></div>
-      ${A.cots.slice(0, 6).map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(c.cot)}${t ? ' · ' + e(polarCorta(t, 40)) : ''}<small>OC ${e(c.ocs.join(', '))}${c.provs.length ? ' · ' + e(c.provs.join(', ')) : ''}${c.marcas.length ? ' · marca ' + e(c.marcas.join(', ')) : ''}</small></span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}<small>${c.refT ? pc(Math.abs(c.aho), c.refT) : ''}</small></b></div>`; }).join('')}${A.cots.length > 6 ? `<p class="cpx-nota">+${A.cots.length - 6} cotizaciones más</p>` : ''}`
-    : '<div class="cpx-aho-v"><b style="color:#2f5f95">US$ 0</b><span style="color:#2f5f95">sin OC con cotización en el período</span></div>';
+    : A.n || B.n ? `<div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre el' : ' por debajo del') + ' precio de mercado' : ''}</span></div>
+      ${A.cots.slice(0, 6).map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(c.cot)}${t ? ' · ' + e(polarCorta(t, 40)) : ''}<small>OC ${e(c.ocs.join(', '))}${c.provs.length ? ' · ' + e(c.provs.join(', ')) : ''}${c.marcas.length ? ' · marca ' + e(c.marcas.join(', ')) : ''}</small></span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}<small>${c.refT ? pc(Math.abs(c.aho), c.refT) : ''}</small></b></div>`; }).join('')}${A.cots.length > 6 ? `<p class="cpx-nota">+${A.cots.length - 6} cotizaciones más</p>` : ''}${B.n ? `<div class="cpx-cli cpx-aho-l"><span>Compras sin cotización<small>${B.n} ítem${B.n === 1 ? '' : 's'} · frente a la última OC</small></span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}<small>${B.refT ? pc(Math.abs(B.aho), B.refT) : ''}</small></b></div>` : ''}`
+    : '<div class="cpx-aho-v"><b style="color:#2f5f95">US$ 0</b><span style="color:#2f5f95">sin compras para comparar en el período</span></div>';
   const h1 = `<div class="cpx-hoja cpx-fit">${cab('Gestión de compras', per)}
-      <div class="cpx-card"><h3 class="cpx-t">Ahorro por cotización</h3>${ahorro}</div>
+      <div class="cpx-card"><h3 class="cpx-t">Ahorro en compras</h3>${ahorro}</div>
       <div class="cpx-dos2"><div class="cpx-card cpx-kv"><h3 class="cpx-t">OC a tiempo en Lurín</h3><b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC a tiempo' + (tl - s[0] ? ' · tarde: ' + [s[1] ? s[1] + ' leve' : '', s[2] ? s[2] + ' media' : '', s[3] ? s[3] + ' crítica' : ''].filter(Boolean).join(', ') : '') : 'sin recepciones en Lurín'}</p></div>
         <div class="cpx-card cpx-kv"><h3 class="cpx-t">Tiempo de cotización</h3><b>${T.prom == null ? '—' : T.prom.toFixed(1)}<small>d.h.</small></b><p>${T.np ? 'del pedido al correo · ' + n(T.n) + ' cotizaci' + (T.n === 1 ? 'ón' : 'ones') : 'sin cotizaciones enviadas'}</p></div></div></div>`;
   // 2) Reporte de compras
@@ -25024,7 +25113,10 @@ function cmpAhorro(R){ return appMemo('cmpAho:' + R.cod + R.P.desde + R.P.hasta 
     cotCierre(s).F.forEach(function(x){ const oc = String(x.oc || '').trim(), k = oc + '|' + x.it.cod; if(!EO.has(oc) || vis.has(k)) return; vis.add(k); L.push(x);
       (C.get(s.cot) || C.set(s.cot, []).get(s.cot)).push(x); }); });   // v646: también por cotización
   const S = function(l, f){ return l.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, M2 = L.filter(function(x){ return x.n >= 2; }), A = L.filter(function(x){ return x.ant; });
-  return { n:L.length, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }),
+  // v655 (Piero: "¿añadiste lo de los ahorros previos que no tienen esto de cotización?"): lo comprado sin COT, frente al precio esperado según la última OC
+  const vk = new Set([...vis].map(function(k){ const p = k.split('|'); return cotNk(p[0]) + '|' + p[1]; })), GO = gastoPorOc(), B = [];
+  EO.forEach(function(oc){ const m = GO.get(cotNk(oc)); if(m) m.forEach(function(g, c){ if(vk.has(cotNk(oc) + '|' + c) || !(g.q > 0)) return; const x = ahoSinCot(oc, c, g.u / g.q, g.f); if(x) B.push(Object.assign(x, { q:g.q, oc:oc, cod:c })); }); });
+  return { sc:{ n:B.length, aho:S(B, function(x){ return x.ref - x.pu; }), refT:S(B, function(x){ return x.ref; }) }, n:L.length, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }),
     n2:M2.length, mejN:M2.filter(cotEsMejor).length, sob:S(M2, function(x){ return Math.max(0, x.pu - x.best); }),
     ant:S(A, function(x){ return x.ant.esp - x.pu; }), antT:S(A, function(x){ return x.ant.esp; }), nA:A.length,
     cots:[...C.entries()].map(function(c){ const l = c[1]; return { cot:c[0], aho:S(l, function(x){ return x.ref - x.pu; }), refT:S(l, function(x){ return x.ref; }),
