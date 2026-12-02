@@ -21219,6 +21219,9 @@ function cotPdfA(arc, txt){ const u = cotPdfUrl(arc); return u ? `<a class="cot-
 //    entre compras seguidas de un mismo código, en la misma moneda, en los últimos 3 años; hacen falta 5 casos o más).
 //  · Mercado nacional: lo que ofrecen hoy los proveedores (mismo producto) y lo pagado en compras nacionales (OC 0001) en 12 meses.
 //  · Importado: lo pagado en importaciones (OC 0002) del mismo código en 2 años, precio de la OC sin flete ni aduana.
+// Importación nacionalizada (v648, 02.12.2026, Piero: "ese precio lo estás comparando con una importación… no deberías nacionalizarla primero?"): para comparar
+// con precios nacionales, lo importado (precio FOB de la OC) va × 1.2, el costo aproximado de traerlo (su regla).
+const COT_NAC = 1.2;
 function cotPrecioRef(cod, ofertas){ cod = String(cod || '').trim();
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, TE = (TIPO_CAMBIO && (TIPO_CAMBIO['€'] || TIPO_CAMBIO.EUR)) || 3.9;
   const aUsd = function(v, mon){ const m = String(mon || ''); return /S\//.test(m) ? v / TC : /€|EUR/i.test(m) ? v * TE / TC : v; };
@@ -21227,9 +21230,9 @@ function cotPrecioRef(cod, ofertas){ cod = String(cod || '').trim();
   const M = new Map(); let fam = '';
   R.forEach(function(r){ if(String(r.codigo || '').trim() !== cod || !r.oc || !(r.cantidad > 0) || !(r.montoNativo > 0)) return; if(r.familia && !fam) fam = r.familia;
     const o = M.get(r.oc) || { oc:r.oc, f:fe(r), prov:r.proveedor || '', mon:r.moneda, q:0, m:0, imp:r.origen === 'importado' }; o.q += r.cantidad; o.m += r.montoNativo; M.set(r.oc, o); });
-  const C = [...M.values()].map(function(o){ o.pu = aUsd(o.m / o.q, o.mon); return o; }).sort(function(a, b){ return b.f - a.f; });
+  const C = [...M.values()].map(function(o){ o.pu = aUsd(o.m / o.q, o.mon); o.puN = o.imp ? o.pu * COT_NAC : o.pu; return o; }).sort(function(a, b){ return b.f - a.f; });   // puN: puesto en Perú (v648)
   const nac = C.filter(function(o){ return !o.imp && hoy - o.f <= 365 * dia; }).map(function(o){ return o.pu; });
-  const imp = C.filter(function(o){ return o.imp && hoy - o.f <= 730 * dia; }).map(function(o){ return o.pu; });
+  const imp = C.filter(function(o){ return o.imp && hoy - o.f <= 730 * dia; }).map(function(o){ return o.puN; });   // v648: nacionalizado
   fam = fam || FAMILIA_BY_PRODUCTO[cod] || '';
   // Variación anual de precios de la familia
   let tasa = null, n = 0; try{ if(fam){ const L = [], d3 = hoy - 3 * 365 * dia;
@@ -21238,7 +21241,7 @@ function cotPrecioRef(cod, ofertas){ cod = String(cod || '').trim();
         const y = (tb - ta) / (365 * dia), q = b.pu / a.pu; if(tb < d3 || y < 0.25 || !(q > 0.2 && q < 5)) continue; L.push(Math.pow(q, 1 / y) - 1); } });
     n = L.length; if(n >= 5) tasa = Math.max(-0.3, Math.min(0.5, med(L))); } }catch(err){}
   // Precio esperado hoy: las últimas compras (hasta 3, de los últimos 3 años) llevadas a hoy con esa variación; la mediana, para que una compra rara no mande.
-  let rec = C.filter(function(o){ return hoy - o.f <= 3 * 365 * dia; }).slice(0, 3); if(!rec.length) rec = C.slice(0, 3); const esp = med(rec.map(function(o){ return o.pu * Math.pow(1 + (tasa || 0), Math.max(0, (hoy - o.f) / (365 * dia))); }));
+  let rec = C.filter(function(o){ return hoy - o.f <= 3 * 365 * dia; }).slice(0, 3); if(!rec.length) rec = C.slice(0, 3); const esp = med(rec.map(function(o){ return o.puN * Math.pow(1 + (tasa || 0), Math.max(0, (hoy - o.f) / (365 * dia))); }));
   return { C:C, fam:fam, tasa:tasa, n:n, esp:esp, nEsp:rec.length, nac:{ v:med(nac), n:nac.length }, imp:{ v:med(imp), n:imp.length }, of:{ v:med(ofertas || []), n:(ofertas || []).length } }; }
 function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75;
   const usd = function(v){ return v == null || isNaN(v) ? '—' : 'US$ ' + v.toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 }); };
@@ -21254,13 +21257,13 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
   const P = [...PV.values()], noEs = function(k){ return k === 'alt' || k === 'dif'; };
   P.forEach(function(pv){ pv.n = 0; pv.tot = 0; pv.gana = 0; its.forEach(function(it){ const p = C.get(it.cod + '|' + pv.k); if(p){ pv.n++; pv.tot += cotUsd(p) * (it.cant || 0); } }); });
   P.sort(function(a, b){ return b.n - a.n || a.tot - b.tot; });
-  const F = its.map(function(it){ const uc = skuUltCompra(it.cod), ucU = uc && uc.pu != null ? (uc.mon === 'S/' ? uc.pu / TC : +uc.pu) : null;
+  const F = its.map(function(it){ const uc = skuUltCompra(it.cod), ucImp = !!(uc && /^0002-/.test(String(uc.oc || '').trim())), ucU = uc && uc.pu != null ? (uc.mon === 'S/' ? uc.pu / TC : +uc.pu) * (ucImp ? COT_NAC : 1) : null;   // v648: la importación, nacionalizada
     const cel = P.map(function(pv){ const p = C.get(it.cod + '|' + pv.k); if(!p) return null; const ver = cotVerif(it.desc, p); return { p:p, v:cotUsd(p), ver:ver, alt:noEs(ver.k), pv:pv }; });
     const ex = cel.filter(function(c){ return c && !c.alt; }), pool = ex.length ? ex : cel.filter(Boolean);
     const best = pool.length ? pool.reduce(function(m, c){ return c.v < m.v ? c : m; }) : null; if(best && !best.alt) best.pv.gana++;
     const avg = pool.length ? pool.reduce(function(a, c){ return a + c.v; }, 0) / pool.length : null;   // promedio de las ofertas comparables (v567)
     const med = pool.length ? cotMed(pool.map(function(c){ return c.v; })) : null;   // v642: la mediana, para que una oferta disparada no infle el ahorro
-    return { it:it, uc:uc, ucU:ucU, cel:cel, best:best, avg:avg, med:med }; });
+    return { it:it, uc:uc, ucU:ucU, ucImp:ucImp, cel:cel, best:best, avg:avg, med:med }; });
   const cub = F.filter(function(f){ return f.best; }), combo = cub.reduce(function(a, f){ return a + f.best.v * (f.it.cant || 0); }, 0);
   const comp = cub.filter(function(f){ return f.ucU; }), comboC = comp.reduce(function(a, f){ return a + f.best.v * (f.it.cant || 0); }, 0), ultC = comp.reduce(function(a, f){ return a + f.ucU * (f.it.cant || 0); }, 0);
   const RS = cotRespuestas(s), inv = String(s.cco || '').split(/[;,]/).filter(function(x){ return /@/.test(x); }).length;
@@ -21283,7 +21286,7 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
   // Precio esperado hoy como columna antes de la última compra (v575, 26.11.2026, Piero: "esto no puede salir mejor como columna? antes de
   // última compra… y que abajo solo salga la tarjeta de detalle de proveedor"): según tus compras; si nunca se compró, según las ofertas de hoy.
   const espDe = function(f){ const ofs = f.cel.filter(function(c){ return c && !c.alt; }).map(function(c){ return c.v; }), A = cotPrecioRef(f.it.cod, ofs), deMer = A.esp == null;
-    return { v:deMer ? (A.of && A.of.v) : A.esp, deMer:deMer }; };
+    return { v:deMer ? (A.of && A.of.v) : A.esp, deMer:deMer, A:A }; };
   // Detalle de un producto: lo que ofrece cada proveedor, en tarjetas
   const det = function(f, i){ const it = f.it;
     const cards = P.map(function(pv, j){ const c = f.cel[j]; if(!c) return '<td class="cot2-dc"></td>'; const p = c.p, q = +p.cantidad, W = c.ver;
@@ -21299,8 +21302,8 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
   const th = P.map(function(pv){ return `<th class="c${conOc(pv) ? ' gana' : ''}" style="width:${(62 / Math.max(1, P.length)).toFixed(2)}%"><span>${e(pv.nom)}</span>${conOc(pv) ? '<i class="cot2-ocb">Se cerró con este</i>' : ''}${cotPdfA(pv.arc, 'PDF')}</th>`; }).join('');
   const filas = F.map(function(f, i){ const it = f.it, E = espDe(f);
     return `<tr><td><button type="button" class="cot2-p" data-cotdet="${i}"><b>${e(polarCorta(it.desc, 55))}</b><small>${appN(it.cant)} ${e(um(it))}</small></button></td>
-      <td class="c esp">${E.v != null ? usd(E.v) + `<small>${E.deMer ? 'según ofertas de hoy' : 'según tus compras'}</small>` : '—'}</td>
-      <td class="c ult">${f.uc ? `<button type="button" class="cot-cel cot2-ult ocv-it-c" data-sku="${e(it.cod)}" title="${e((f.uc.prov || '') + ' · ' + fmtDate(f.uc.f) + ' · toca para ver el historial de compras')}">${f.ucU ? usd(f.ucU) : 'Sin precio'}${f.uc.prov ? `<small>${e(gdCorto(f.uc.prov) || f.uc.prov)}</small>` : ''}<small>${e(fmtDate(f.uc.f))}</small></button>` : '—'}</td>
+      <td class="c esp"${E.A && (E.A.nac.n || E.A.imp.n) ? ` title="${e([E.A.nac.n ? 'Nacional (último año): ' + usd(E.A.nac.v) : '', E.A.imp.n ? 'Importado nacionalizado ×1.2 (2 años): ' + usd(E.A.imp.v) : ''].filter(Boolean).join(' · '))}"` : ''}>${E.v != null ? usd(E.v) + `<small>${E.deMer ? 'según ofertas de hoy' : 'según tus compras'}</small>` : '—'}</td>
+      <td class="c ult">${f.uc ? `<button type="button" class="cot-cel cot2-ult ocv-it-c" data-sku="${e(it.cod)}" title="${e((f.uc.prov || '') + ' · ' + fmtDate(f.uc.f) + ' · toca para ver el historial de compras')}">${f.ucU ? usd(f.ucU) : 'Sin precio'}${f.uc.prov ? `<small>${e(gdCorto(f.uc.prov) || f.uc.prov)}</small>` : ''}<small>${e(fmtDate(f.uc.f))}</small>${f.ucImp ? '<small>importada · ×1.2</small>' : ''}</button>` : '—'}</td>
       ${f.cel.map(function(c){ if(!c) return '<td class="c vac">—</td>'; const q = +c.p.cantidad;
         const tag = c.alt ? '<i class="cot2-tag alt">alternativa</i>' : c.ver.k === 'rev' ? '<i class="cot2-tag">revisar</i>' : q > 0 && f.it.cant && q < f.it.cant ? '<i class="cot2-tag">parcial</i>' : '';
         const dif = c === f.best && !c.alt && f.ucU ? (c.v - f.ucU) / f.ucU * 100 : null;   // la mejor oferta frente a la última compra (v567)
@@ -21312,7 +21315,7 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     // v642: el ahorro de cada producto contra su referencia (mediana de la COT; con una sola oferta, mercado, compra anterior o su oferta)
     const fil = K.F.map(function(x){ const a = (x.ref - x.pu) * (x.q || 0);
       return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && !cabAltClave(x.it.desc) && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
-        <td class="c">${usd(x.ref)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` : '—'}</td>
+        <td class="c">${usd(x.ref)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` + (x.ant.fob != null ? `<small>importada: FOB ${usd(x.ant.fob)} × 1.2</small>` : '') : '—'}</td>
         <td class="c ${a > 0.005 ? 'dn' : a < -0.005 ? 'up' : ''}">${a > 0.005 ? usd(a) : a < -0.005 ? '−' + usd(-a) + '<small>pagado sobre la referencia</small>' : '—'}</td></tr>`; }).join('');
     return `<div class="cot2-cie"><div class="cot2-cie-h"><span class="cot2-cie-ok">✓ ${K.F.length < K.nIts ? 'OC parcial' : 'Cerrada'}</span><b>OC ${e(K.ocs.map(function(o){ return o.replace(/^000\d-0*/, ''); }).join(', '))} · ${e(K.provs.join(', '))}</b>
         <small>Se cerró con la cotización de ${e(K.provs.join(', '))}${fe ? ' del ' + e(fmtDate(new Date(String(fe).slice(0, 10) + 'T12:00:00'))) : ''}${K.F.length < K.nIts ? ' · ' + appN(K.F.length) + ' de ' + appN(K.nIts) + ' productos' : ''}</small>${cotPdfA(arc, 'Ver la cotización')}</div>
@@ -21347,7 +21350,7 @@ function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|'
     let gan = prov ? l.find(function(x){ return mismo(x.p.proveedor, prov); }) : null;
     if(!gan && ocU) gan = l.slice().sort(function(a, b){ return Math.abs(a.v - ocU) - Math.abs(b.v - ocU); })[0];
     const pu = ocU || (gan ? gan.v : null); if(pu == null) return;
-    const vs = pool.map(function(x){ return x.v; }), ant = (cotPrecioRef(it.cod).C || []).find(function(c){ return nk(c.oc) !== nk(o.oc) && c.pu > 0; });
+    const vs = pool.map(function(x){ return x.v; }), a0 = (cotPrecioRef(it.cod).C || []).find(function(c){ return nk(c.oc) !== nk(o.oc) && c.pu > 0; }), ant = a0 ? Object.assign({}, a0, { pu:a0.puN, fob:a0.imp ? a0.pu : null }) : null;   // v648: importada, nacionalizada
     // Referencia del ahorro (v642, 02.12.2026, Piero: "aunque solo sea a 1 proveedor, igual de alguna forma se debería medir la oferta"): con 2 o más
     // ofertas comparables, su mediana; con una sola, el precio de mercado (mediana de la última oferta de cada proveedor en las COT del año), si no
     // la compra anterior y, si tampoco hay, su propia oferta (lo que se negoció por debajo de lo ofertado). La cantidad es la de la OC.
