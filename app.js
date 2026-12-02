@@ -1177,6 +1177,7 @@ function buildSnapshot(){
     embarques: EMB_DATA.rows && EMB_DATA.rows.length ? EMB_DATA : null,   // seguimiento de contenedores (07.10.2026)
     ventaPry: PRY_VENTA || undefined,   // Tabla_R.PRY: lo facturado por mes (v634)
     homolog: HOM_GRUPOS || undefined,   // homologación del maestro de artículos (v641)
+    tcOC: TC_OC ? Object.fromEntries(TC_OC) : undefined, tcUlt: TC_ULT || undefined,   // tipo de cambio de cada OC (v649)
     filename: DATA.filename,
     corte: DATA.corte ? DATA.corte.toISOString() : null,
     excluded: DATA.excluded,
@@ -1730,6 +1731,7 @@ function loadFromSnapshot(snap){
   if(snap.embarques && snap.embarques.rows) EMB_DATA = snap.embarques;
   if(snap.ventaPry) PRY_VENTA = snap.ventaPry;
   if(snap.homolog) HOM_GRUPOS = snap.homolog;   // v641
+  if(snap.tcOC){ TC_OC = new Map(Object.entries(snap.tcOC)); TC_ULT = snap.tcUlt || TC_ULT; }   // v649
   const isLegacyProcesoSnapshot = !(snap.procesoSchemaVersion >= 2);
   if(isLegacyProcesoSnapshot && snap.proceso && snap.proceso.rows && snap.proceso.rows.length){
     console.warn('Snapshot publicado con un formato antiguo de "proceso" (sin procesoSchemaVersion >= 2) — se ignoró el campo "rp" heredado de cada fila y se usó JCENTENO por defecto para el Indicador 1. Vuelve a publicar ("Guardar y compartir") con el archivo actual para actualizar el link.');
@@ -3971,6 +3973,10 @@ function processConsulta(wb, filename){
 // ej. "OCO 0001-0002110" — verificado contra el archivo real de Piero, 03.09.2026). R.EOC solo cubre
 // órdenes desde 01/01/2026: un Documento de años anteriores simplemente no tiene forma de pago disponible.
 let FORMAPAGO_MAP = null; // Map<Documento, formaPagoTexto> | null
+// Tipo de cambio de cada OC según Nisira (R.EOC) y el más reciente (v649, 02.12.2026, Piero: "usar el tipo de cambio de la fecha de la OC… en vez del 3.375 fijo").
+let TC_OC = null, TC_ULT = null;   // Map<'0001-0012650', tc> · { tc, f }
+function tcOcDe(oc){ const k = String(oc || '').trim().replace(/^\S+\s+(?=\d{4}-)/, ''); return (TC_OC && TC_OC.get(k)) || null; }
+function tcHoy(){ return (TC_ULT && TC_ULT.tc) || (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75; }
 
 function processREOCFormaPago(wb, filename){
   const sheetName = wb.SheetNames.find(n => n.trim().toLowerCase() === "r.eoc");
@@ -3992,16 +3998,25 @@ function processREOCFormaPago(wb, filename){
     FORMAPAGO_MAP = null;
     return { ok:false, message: 'encontré la hoja "R.EOC" pero no reconocí sus columnas en las primeras 15 filas.' };
   }
-  const col = { documento: findCol(headerRow, ["Documento"]), formaPago: findCol(headerRow, ["Forma_pago"]) };
-  const map = new Map();
-  for(const r of rows.slice(headerRowIdx+1)){
-    if(!r || r.every(c => c==null || c==="")) continue;
+  const col = { documento: findCol(headerRow, ["Documento"]), formaPago: findCol(headerRow, ["Forma_pago"]), fecha: findCol(headerRow, ["Fecha"]) };
+  // v649 (02.12.2026): desde el 30.11.2026 los encabezados de R.EOC quedaron corridos respecto a los datos (la forma de pago cae bajo "Color" y el tipo de
+  // cambio bajo "Idusuarioc"). Por eso la forma de pago y el tipo de cambio de cada OC se ubican por su contenido y no por el nombre del encabezado.
+  const datos = rows.slice(headerRowIdx + 1).filter(r => r && !r.every(c => c == null || c === "")), muestra = datos.slice(0, 400);
+  const porContenido = function(test, min){ let best = -1, bn = 0; const W = Math.max(0, ...muestra.map(r => r.length));
+    for(let j = 0; j < W; j++){ let n = 0; muestra.forEach(function(r){ if(test(r[j])) n++; }); if(n > bn){ bn = n; best = j; } } return bn >= muestra.length * min ? best : -1; };
+  const esFp = function(v){ return /CONTADO|CR[EÉ]DITO|ANTICIPO|D[IÍ]AS|CONTRA ENTREGA|LETRA/i.test(String(v == null ? '' : v)); };
+  const esTc = function(v){ const t = String(v == null ? '' : v).trim(); return /^\d+([.,]\d+)?$/.test(t) && +t.replace(',', '.') > 2.5 && +t.replace(',', '.') < 5; };
+  const jFp = col.formaPago !== -1 && muestra.filter(r => esFp(r[col.formaPago])).length >= muestra.length * 0.3 ? col.formaPago : porContenido(esFp, 0.3), jTc = porContenido(esTc, 0.5);
+  const map = new Map(), tcs = new Map(); let ult = null;
+  for(const r of datos){
     const doc = col.documento!==-1 ? (r[col.documento]||"").toString().trim() : "";
     if(!doc) continue;
-    const fp = col.formaPago!==-1 ? (r[col.formaPago]||"").toString().trim() : "";
+    const fp = jFp!==-1 ? (r[jFp]||"").toString().trim() : "";
     if(fp) map.set(doc, fp);
+    if(jTc !== -1 && esTc(r[jTc])){ const tc = +String(r[jTc]).trim().replace(',', '.'), oc = doc.replace(/^\S+\s+(?=\d{4}-)/, ''), f = col.fecha !== -1 ? +r[col.fecha] || 0 : 0;
+      tcs.set(oc, tc); if(!ult || f >= ult.f) ult = { tc:tc, f:f }; }
   }
-  FORMAPAGO_MAP = map;
+  FORMAPAGO_MAP = map; TC_OC = tcs.size ? tcs : TC_OC; if(ult) TC_ULT = ult;
   return { ok:true, message: map.size.toLocaleString('es-PE', { maximumFractionDigits:2 }) + " formas de pago reconocidas (desde 2026)." };
 }
 
@@ -21134,8 +21149,13 @@ function cotIdx(){ if(COTD.idx) return COTD.idx; const P = new Map(), C = new Ma
 // COT en que se pidió cotizar este pedido (por pedido; las primeras solicitudes, sin pedido guardado, por requerimiento)
 function cotDePedido(r){ const I = cotIdx(), cod = String(r.idProducto || '').trim(), g = function(k){ return I.P.get(k + '|' + cod) || []; };
   const l = (r.codOrden ? g('o|' + String(r.codOrden).trim()) : []).concat(r.codPedido ? g('p|' + String(r.codPedido).trim()) : []); return l.length ? [...new Set(l)] : r.req ? g('r|' + String(r.req).trim()) : []; }
-function cotUsd(p){ if(p.precio_usd != null && p.precio_usd !== '') return +p.precio_usd; if(p.precio_unit == null || p.precio_unit === '') return null;
-  const TC = +p.tc || (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75; return /PEN|S\/|SOL/i.test(p.moneda || '') ? +p.precio_unit / TC : +p.precio_unit; }
+function cotUsd(p, tc){ if(p.precio_usd != null && p.precio_usd !== '') return +p.precio_usd; if(p.precio_unit == null || p.precio_unit === '') return null;
+  const TC = tc || +p.tc || tcHoy(); return cotPen(p) ? +p.precio_unit / TC : +p.precio_unit; }   // v649: con el TC de la OC (si se pasa) o el más reciente de Nisira
+function cotPen(p){ return /PEN|S\/|SOL/i.test((p && p.moneda) || ''); }
+// La oferta en su moneda y, si es en soles, el equivalente en US$ en pequeño (v649, Piero: "mostrar cada cotización en su moneda").
+function cotN2(v){ return Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+function cotMonHtml(sol, usd){ return sol != null ? 'S/ ' + cotN2(sol) + '<small class="cot-usd">US$ ' + cotN2(usd) + '</small>' : 'US$ ' + cotN2(usd); }
+function cotNat(p, v){ return cotMonHtml(cotPen(p) ? +p.precio_unit : null, v); }
 // Qué respondió cada proveedor de una COT (26.11.2026, Piero: "las respuestas que guarda son correos… no tienen la cotización"): con precio,
 // Cotizó; si no, lo último que dijo (sin stock, no cotiza, en proceso); el resto, sin respuesta. Se une por el dominio del correo.
 const COT_EST = { cotizo:['Cotizó', 'ok'], en_proceso:['En proceso', 'pr'], sin_stock:['Sin stock', 'no'], no_cotiza:['No cotiza', 'no'], otro:['Respondió', 'ot'] };
@@ -21224,13 +21244,13 @@ function cotPdfA(arc, txt){ const u = cotPdfUrl(arc); return u ? `<a class="cot-
 const COT_NAC = 1.2;
 function cotPrecioRef(cod, ofertas){ cod = String(cod || '').trim();
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, TE = (TIPO_CAMBIO && (TIPO_CAMBIO['€'] || TIPO_CAMBIO.EUR)) || 3.9;
-  const aUsd = function(v, mon){ const m = String(mon || ''); return /S\//.test(m) ? v / TC : /€|EUR/i.test(m) ? v * TE / TC : v; };
+  const aUsd = function(v, mon, oc){ const m = String(mon || ''); return /S\//.test(m) ? v / (tcOcDe(oc) || TC) : /€|EUR/i.test(m) ? v * TE / TC : v; };   // v649: soles con el TC de su OC
   const med = function(l){ if(!l.length) return null; const s = l.slice().sort(function(a, b){ return a - b; }), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
   const R = (GASTO_DATA && GASTO_DATA.rows) || [], hoy = Date.now(), dia = 864e5, fe = function(r){ return Date.UTC(r.anio, (r.mes || 1) - 1, r.dia || 1); };
   const M = new Map(); let fam = '';
   R.forEach(function(r){ if(String(r.codigo || '').trim() !== cod || !r.oc || !(r.cantidad > 0) || !(r.montoNativo > 0)) return; if(r.familia && !fam) fam = r.familia;
     const o = M.get(r.oc) || { oc:r.oc, f:fe(r), prov:r.proveedor || '', mon:r.moneda, q:0, m:0, imp:r.origen === 'importado' }; o.q += r.cantidad; o.m += r.montoNativo; M.set(r.oc, o); });
-  const C = [...M.values()].map(function(o){ o.pu = aUsd(o.m / o.q, o.mon); o.puN = o.imp ? o.pu * COT_NAC : o.pu; return o; }).sort(function(a, b){ return b.f - a.f; });   // puN: puesto en Perú (v648)
+  const C = [...M.values()].map(function(o){ o.pu = aUsd(o.m / o.q, o.mon, o.oc); o.puN = o.imp ? o.pu * COT_NAC : o.pu; return o; }).sort(function(a, b){ return b.f - a.f; });   // puN: puesto en Perú (v648)
   const nac = C.filter(function(o){ return !o.imp && hoy - o.f <= 365 * dia; }).map(function(o){ return o.pu; });
   const imp = C.filter(function(o){ return o.imp && hoy - o.f <= 730 * dia; }).map(function(o){ return o.puN; });   // v648: nacionalizado
   fam = fam || FAMILIA_BY_PRODUCTO[cod] || '';
@@ -21255,9 +21275,9 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     if(p.validez && !pv.val) pv.val = p.validez; if(p.archivo && String(p.fecha || '') >= pv.fa){ pv.arc = p.archivo; pv.fa = String(p.fecha || ''); }
     const kk = cd + '|' + k, o = C.get(kk); if(!o || String(p.fecha || '') >= String(o.fecha || '')) C.set(kk, p); });
   const P = [...PV.values()], noEs = function(k){ return k === 'alt' || k === 'dif'; };
-  P.forEach(function(pv){ pv.n = 0; pv.tot = 0; pv.gana = 0; its.forEach(function(it){ const p = C.get(it.cod + '|' + pv.k); if(p){ pv.n++; pv.tot += cotUsd(p) * (it.cant || 0); } }); });
+  P.forEach(function(pv){ pv.n = 0; pv.tot = 0; pv.gana = 0; pv.totS = 0; pv.pen = true; its.forEach(function(it){ const p = C.get(it.cod + '|' + pv.k); if(p){ pv.n++; pv.tot += cotUsd(p) * (it.cant || 0); pv.totS += (+p.precio_unit || 0) * (it.cant || 0); pv.pen = pv.pen && cotPen(p); } }); });
   P.sort(function(a, b){ return b.n - a.n || a.tot - b.tot; });
-  const F = its.map(function(it){ const uc = skuUltCompra(it.cod), ucImp = !!(uc && /^0002-/.test(String(uc.oc || '').trim())), ucU = uc && uc.pu != null ? (uc.mon === 'S/' ? uc.pu / TC : +uc.pu) * (ucImp ? COT_NAC : 1) : null;   // v648: la importación, nacionalizada
+  const F = its.map(function(it){ const uc = skuUltCompra(it.cod), ucImp = !!(uc && /^0002-/.test(String(uc.oc || '').trim())), ucU = uc && uc.pu != null ? (uc.mon === 'S/' ? uc.pu / (tcOcDe(uc.oc) || TC) : +uc.pu) * (ucImp ? COT_NAC : 1) : null;   // v648: la importación, nacionalizada
     const cel = P.map(function(pv){ const p = C.get(it.cod + '|' + pv.k); if(!p) return null; const ver = cotVerif(it.desc, p); return { p:p, v:cotUsd(p), ver:ver, alt:noEs(ver.k), pv:pv }; });
     const ex = cel.filter(function(c){ return c && !c.alt; }), pool = ex.length ? ex : cel.filter(Boolean);
     const best = pool.length ? pool.reduce(function(m, c){ return c.v < m.v ? c : m; }) : null; if(best && !best.alt) best.pv.gana++;
@@ -21292,7 +21312,7 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     const cards = P.map(function(pv, j){ const c = f.cel[j]; if(!c) return '<td class="cot2-dc"></td>'; const p = c.p, q = +p.cantidad, W = c.ver;
       const plazo = p.plazo_txt || (p.plazo_dias != null ? p.plazo_dias + ' días' : '');
       const li = [q > 0 ? 'Cantidad: ' + appN(q) + ' ' + um(it) + (it.cant && q < it.cant ? ' (pediste ' + appN(it.cant) + ')' : '') : '', plazo ? 'Entrega: ' + plazo : '', p.cond_pago ? 'Pago: ' + p.cond_pago : '', p.validez ? 'Válida: ' + p.validez : '', p.marca ? 'Marca: ' + p.marca : ''].filter(Boolean);
-      return `<div class="cot2-o${c === f.best ? ' mejor' : ''}"><div class="h"><b>${e(pv.nom)}</b><span>${usd(c.v)}</span></div>
+      return `<div class="cot2-o${c === f.best ? ' mejor' : ''}"><div class="h"><b>${e(pv.nom)}</b><span>${cotNat(c.p, c.v)}</span></div>
         <div class="st ${W.k}">${W.k === 'ok' ? '✓ Es lo que pediste' : W.k === 'rev' ? 'Revisar' : 'No es lo mismo'}${W.k !== 'ok' ? `<small>${e(W.why)}</small>` : ''}</div>
         <p>${e(p.descripcion || 'No detalló el producto')}</p>${li.length ? `<ul>${li.map(function(x){ return '<li>' + e(x) + '</li>'; }).join('')}</ul>` : ''}${cotPdfA(p.archivo, 'Ver cotización')}</div>`; }).map(function(h){ return h.indexOf('<td') === 0 ? h : '<td class="cot2-dc">' + h + '</td>'; }).join('');
     // Cada tarjeta debajo de su proveedor (v579, 27.11.2026, Piero: "que cada tarjeta esté debajo del proveedor donde corresponda… para que se entienda mejor").
@@ -21303,24 +21323,28 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
   const filas = F.map(function(f, i){ const it = f.it, E = espDe(f);
     return `<tr><td><button type="button" class="cot2-p" data-cotdet="${i}"><b>${e(polarCorta(it.desc, 55))}</b><small>${appN(it.cant)} ${e(um(it))}</small></button></td>
       <td class="c esp"${E.A && (E.A.nac.n || E.A.imp.n) ? ` title="${e([E.A.nac.n ? 'Nacional (último año): ' + usd(E.A.nac.v) : '', E.A.imp.n ? 'Importado nacionalizado ×1.2 (2 años): ' + usd(E.A.imp.v) : ''].filter(Boolean).join(' · '))}"` : ''}>${E.v != null ? usd(E.v) + `<small>${E.deMer ? 'según ofertas de hoy' : 'según tus compras'}</small>` : '—'}</td>
-      <td class="c ult">${f.uc ? `<button type="button" class="cot-cel cot2-ult ocv-it-c" data-sku="${e(it.cod)}" title="${e((f.uc.prov || '') + ' · ' + fmtDate(f.uc.f) + ' · toca para ver el historial de compras')}">${f.ucU ? usd(f.ucU) : 'Sin precio'}${f.uc.prov ? `<small>${e(gdCorto(f.uc.prov) || f.uc.prov)}</small>` : ''}<small>${e(fmtDate(f.uc.f))}</small>${f.ucImp ? '<small>importada · ×1.2</small>' : ''}</button>` : '—'}</td>
+      <td class="c ult">${f.uc ? `<button type="button" class="cot-cel cot2-ult ocv-it-c" data-sku="${e(it.cod)}" title="${e((f.uc.prov || '') + ' · ' + fmtDate(f.uc.f) + ' · toca para ver el historial de compras')}">${f.ucU ? (f.uc.mon === 'S/' ? cotMonHtml(f.uc.pu, f.ucU) : usd(f.ucU)) : 'Sin precio'}${f.uc.prov ? `<small>${e(gdCorto(f.uc.prov) || f.uc.prov)}</small>` : ''}<small>${e(fmtDate(f.uc.f))}</small>${f.ucImp ? '<small>importada · ×1.2</small>' : ''}</button>` : '—'}</td>
       ${f.cel.map(function(c){ if(!c) return '<td class="c vac">—</td>'; const q = +c.p.cantidad;
         const tag = c.alt ? '<i class="cot2-tag alt">alternativa</i>' : c.ver.k === 'rev' ? '<i class="cot2-tag">revisar</i>' : q > 0 && f.it.cant && q < f.it.cant ? '<i class="cot2-tag">parcial</i>' : '';
         const dif = c === f.best && !c.alt && f.ucU ? (c.v - f.ucU) / f.ucU * 100 : null;   // la mejor oferta frente a la última compra (v567)
-        return `<td class="c${c === f.best && !c.alt ? ' mejor' : ''}"><button type="button" class="cot-cel" data-cotdet="${i}">${usd(c.v)}${dif != null && Math.abs(dif) >= 0.05 ? `<i class="cot2-dif ${dif < 0 ? 'dn' : 'up'}">${dif < 0 ? '▼' : '▲'} ${Math.abs(dif).toFixed(1)} % vs última</i>` : ''}${tag}</button></td>`; }).join('')}</tr>` + det(f, i); }).join('');
-  const pie = `<tfoot><tr><td>Total</td><td></td><td></td>${P.map(function(pv){ return `<td class="c">${usd(pv.tot)}${pv.n < its.length ? `<small>${appN(pv.n)} de ${appN(its.length)}</small>` : ''}</td>`; }).join('')}</tr></tfoot>`;
+        return `<td class="c${c === f.best && !c.alt ? ' mejor' : ''}"><button type="button" class="cot-cel" data-cotdet="${i}">${cotNat(c.p, c.v)}${dif != null && Math.abs(dif) >= 0.05 ? `<i class="cot2-dif ${dif < 0 ? 'dn' : 'up'}">${dif < 0 ? '▼' : '▲'} ${Math.abs(dif).toFixed(1)} % vs última</i>` : ''}${tag}</button></td>`; }).join('')}</tr>` + det(f, i); }).join('');
+  const pie = `<tfoot><tr><td>Total</td><td></td><td></td>${P.map(function(pv){ return `<td class="c">${pv.pen && pv.n ? cotMonHtml(pv.totS, pv.tot) : usd(pv.tot)}${pv.n < its.length ? `<small>${appN(pv.n)} de ${appN(its.length)}</small>` : ''}</td>`; }).join('')}</tr></tfoot>`;
   const K = cotCierre(s), cie = K.F.length ? (function(){ const pct = function(a, b){ return b ? (a / b * 100).toFixed(1) + ' %' : ''; }, gk = function(t){ return gdCorto(appImpNombre(t) || t) || t; };
     const ga = K.F.map(function(x){ return x.gan; }).filter(Boolean), arc = ga.length ? ga[0].p.archivo : '', fe = ga.length ? ga[0].p.fecha : '';
     const k = function(cls, t, v, sub){ return `<div class="${cls}"><small>${t}</small><b>${v}</b><span>${sub}</span></div>`; }, aA = K.ant - K.pagA;
+    // v649: si la OC y sus ofertas son en soles, se muestra en soles (con el TC de la OC) y el US$ en pequeño
+    const mx = function(v, x){ return K.pen ? cotMonHtml(v * x.tc, v) : usd(v); }, ma = function(v, x){ return K.pen ? 'S/ ' + cotN2(v * x.tc) : usd(v); };
+    const SN = function(f){ return K.F.reduce(function(a, x){ return a + f(x) * x.tc * (x.q || 0); }, 0); };
+    const antH = function(a){ const u = a.q ? a.m / a.q * (a.imp ? COT_NAC : 1) : null; return /S\//.test(String(a.mon || '')) && u != null ? cotMonHtml(u, a.pu) : usd(a.pu); };
     // v642: el ahorro de cada producto contra su referencia (mediana de la COT; con una sola oferta, mercado, compra anterior o su oferta)
     const fil = K.F.map(function(x){ const a = (x.ref - x.pu) * (x.q || 0);
-      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && !cabAltClave(x.it.desc) && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
-        <td class="c">${usd(x.ref)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` + (x.ant.fob != null ? `<small>importada: FOB ${usd(x.ant.fob)} × 1.2</small>` : '') : '—'}</td>
-        <td class="c ${a > 0.005 ? 'dn' : a < -0.005 ? 'up' : ''}">${a > 0.005 ? usd(a) : a < -0.005 ? '−' + usd(-a) + '<small>pagado sobre la referencia</small>' : '—'}</td></tr>`; }).join('');
+      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${mx(x.pu, x)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && !cabAltClave(x.it.desc) && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
+        <td class="c">${mx(x.ref, x)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? antH(x.ant) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` + (x.ant.fob != null ? `<small>importada: FOB ${usd(x.ant.fob)} × 1.2</small>` : '') : '—'}</td>
+        <td class="c ${a > 0.005 ? 'dn' : a < -0.005 ? 'up' : ''}">${a > 0.005 ? ma(a, x) : a < -0.005 ? '−' + ma(-a, x) + '<small>pagado sobre la referencia</small>' : '—'}</td></tr>`; }).join('');
     return `<div class="cot2-cie"><div class="cot2-cie-h"><span class="cot2-cie-ok">✓ ${K.F.length < K.nIts ? 'OC parcial' : 'Cerrada'}</span><b>OC ${e(K.ocs.map(function(o){ return o.replace(/^000\d-0*/, ''); }).join(', '))} · ${e(K.provs.join(', '))}</b>
         <small>Se cerró con la cotización de ${e(K.provs.join(', '))}${fe ? ' del ' + e(fmtDate(new Date(String(fe).slice(0, 10) + 'T12:00:00'))) : ''}${K.F.length < K.nIts ? ' · ' + appN(K.F.length) + ' de ' + appN(K.nIts) + ' productos' : ''}</small>${cotPdfA(arc, 'Ver la cotización')}</div>
-      <div class="cot2-k">${k('cot2-best', 'Monto de la OC', usd(K.pag), appN(K.F.length) + ' producto' + (K.F.length === 1 ? '' : 's') + (K.F.some(function(x){ return !x.enOc; }) ? ' · precio de la oferta donde la OC aún no llega' : ''))}
-        ${k(K.aho < -0.5 ? 'cot2-mas' : 'cot2-aho', 'Ahorro neto', (K.aho < -0.5 ? '−' : '') + usd(Math.abs(K.aho)), pct(Math.abs(K.aho), K.refT) + (K.aho < -0.5 ? ' más que ' : ' menos que ') + cotRefTxt(K) + ' · referencia ' + usd(K.refT))}</div>
+      <div class="cot2-k">${k('cot2-best', 'Monto de la OC', K.pen ? 'S/ ' + cotN2(SN(function(x){ return x.pu; })) : usd(K.pag), (K.pen ? usd(K.pag) + ' · ' : '') + appN(K.F.length) + ' producto' + (K.F.length === 1 ? '' : 's') + (K.F.some(function(x){ return !x.enOc; }) ? ' · precio de la oferta donde la OC aún no llega' : ''))}
+        ${k(K.aho < -0.5 ? 'cot2-mas' : 'cot2-aho', 'Ahorro neto', (K.aho < -0.5 ? '−' : '') + (K.pen ? 'S/ ' + cotN2(Math.abs(SN(function(x){ return x.ref - x.pu; }))) : usd(Math.abs(K.aho))), pct(Math.abs(K.aho), K.refT) + (K.aho < -0.5 ? ' más que ' : ' menos que ') + cotRefTxt(K) + ' · referencia ' + (K.pen ? 'S/ ' + cotN2(SN(function(x){ return x.ref; })) + ' · en US$: ' + (K.aho < -0.5 ? '−' : '') + usd(Math.abs(K.aho)) : usd(K.refT)))}</div>
       <small class="cot2-adh">Adicionales</small><div class="cot2-k cot2-adk">
         ${K.n2 ? (K.sob > 0.5 ? k('cot2-mas', 'Sobre la oferta más barata', usd(K.sob), 'se compró ' + appN(K.n2 - K.mejN) + ' de ' + appN(K.n2) + ' productos fuera de la mejor oferta') : k('cot2-aho', 'A la mejor oferta', 'Sí', appN(K.mejN) + ' de ' + appN(K.n2) + ' productos con varias ofertas')) : ''}
         ${K.nA ? k(aA >= 0 ? 'cot2-aho' : 'cot2-mas', 'Frente a la compra anterior', (aA >= 0 ? '' : '+') + usd(Math.abs(aA)), pct(Math.abs(aA), K.ant) + (aA >= 0 ? ' menos' : ' más') + ' · antes ' + usd(K.ant) + (K.nA < K.F.length ? ' (' + appN(K.nA) + ' productos)' : '') + ' · contexto, incluye el mercado') : ''}
@@ -21340,11 +21364,13 @@ function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|'
   const mismo = function(a, b){ const A = pal(a), B = pal(b); return A.length && B.length && A.filter(function(w){ return B.indexOf(w) !== -1; }).length >= Math.min(2, A.length, B.length); };
   const OC = new Map(); getReqRows().concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){ if(!r.codPedido || !r.idProducto || !r.codOrden || /anul/i.test(r.estadoOrden || '')) return;
     const k = c0(r.codPedido) + '|' + c0(r.idProducto); if(!OC.has(k)) OC.set(k, { oc:c0(r.codOrden), prov:r.proveedor || '' }); });
-  const G = new Map(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(!r.oc || !r.codigo || !(r.cantidad > 0)) return; const k = nk(r.oc) + '|' + c0(r.codigo), g = G.get(k) || { q:0, u:0, prov:r.proveedor || '' }; g.q += +r.cantidad; g.u += (r.montoPEN || 0) / TC; G.set(k, g); });
+  const G = new Map(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(!r.oc || !r.codigo || !(r.cantidad > 0)) return; const k = nk(r.oc) + '|' + c0(r.codigo), g = G.get(k) || { q:0, u:0, prov:r.proveedor || '', pen:true }, pen = /^S\//.test(String(r.moneda || ''));
+    g.q += +r.cantidad; g.u += pen ? (r.montoNativo || 0) / (tcOcDe(r.oc) || TC) : (r.montoPEN || 0) / TC; g.pen = g.pen && pen; G.set(k, g); });   // v649: lo de soles, con el TC de su OC
   const U = new Map(); COTD.pre.forEach(function(p){ if(p.cot !== s.cot) return; const k = c0(p.codigo) + '|' + String(p.ruc || p.proveedor || '').toUpperCase(), o = U.get(k); if(!o || String(p.fecha || '') >= String(o.fecha || '')) U.set(k, p); });
   const its = []; (s.items || []).forEach(function(it){ const k = c0(it.cod); if(!k) return; const x = its.find(function(y){ return y.cod === k; }); if(x) x.cant += +it.cant || 0; else its.push({ cod:k, desc:it.desc || k, cant:+it.cant || 0, ped:c0(it.ped), oc:c0(it.oc), um:it.um || '' }); });
   const F = []; its.forEach(function(it){ const o = OC.get(it.ped + '|' + it.cod) || (it.oc ? { oc:it.oc, prov:'' } : null); if(!o) return;
-    const l = [...U.values()].filter(function(p){ return c0(p.codigo) === it.cod && cotUsd(p) > 0; }).map(function(p){ const v = cotVerif(it.desc, p); return { p:p, v:cotUsd(p), alt:v.k === 'alt' || v.k === 'dif' }; });
+    const tcO = tcOcDe(o.oc) || tcHoy();   // v649: las ofertas en soles se pasan a US$ con el TC de la OC
+    const l = [...U.values()].filter(function(p){ return c0(p.codigo) === it.cod && cotUsd(p, tcO) > 0; }).map(function(p){ const v = cotVerif(it.desc, p); return { p:p, v:cotUsd(p, tcO), alt:v.k === 'alt' || v.k === 'dif' }; });
     const ex = l.filter(function(x){ return !x.alt; }), pool = ex.length ? ex : l; if(!pool.length) return;
     const g = G.get(nk(o.oc) + '|' + it.cod), prov = o.prov || (g && g.prov) || '', ocU = g && g.q ? g.u / g.q : null;
     let gan = prov ? l.find(function(x){ return mismo(x.p.proveedor, prov); }) : null;
@@ -21357,10 +21383,10 @@ function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|'
     const med = cotMed(vs), q = g && g.q ? g.q : (it.cant || 0); let ref = med, rt = 'med', rn = pool.length;
     if(pool.length < 2){ const mk = cotMercado(it); if(mk.n >= 2){ ref = mk.v; rt = 'mer'; rn = mk.n; } else if(ant){ ref = ant.pu; rt = 'ant'; rn = 1; } else { ref = gan ? gan.v : vs[0]; rt = 'ofe'; rn = 1; } }
     if(gan && gan.alt){ ref = pu; rt = 'alt'; rn = 1; }   // v644: se compró otra marca o una alternativa: no es el mismo producto, no cuenta como ahorro
-    F.push({ it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, med:med, q:q, ref:ref, rt:rt, rn:rn, ant:ant || null }); });
+    F.push({ it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, med:med, q:q, ref:ref, rt:rt, rn:rn, ant:ant || null, tc:tcO, pen:(g ? g.pen : !!(gan && cotPen(gan.p))) && pool.every(function(x){ return cotPen(x.p); }) }); });
   const S = function(f){ return F.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, FA = F.filter(function(x){ return x.ant; }), F2 = F.filter(function(x){ return x.n >= 2; });
   return { F:F, nIts:its.length, pag:S(function(x){ return x.pu; }), prom:S(function(x){ return x.avg; }), max:S(function(x){ return x.max; }), best:S(function(x){ return x.best; }),
-    aho:S(function(x){ return x.ref - x.pu; }), refT:S(function(x){ return x.ref; }), rt:F.reduce(function(o, x){ o[x.rt] = (o[x.rt] || 0) + 1; return o; }, {}),
+    aho:S(function(x){ return x.ref - x.pu; }), refT:S(function(x){ return x.ref; }), pen:F.length > 0 && F.every(function(x){ return x.pen; }), rt:F.reduce(function(o, x){ o[x.rt] = (o[x.rt] || 0) + 1; return o; }, {}),
     n2:F2.length, n3:F.filter(function(x){ return x.n >= 3; }).length, mejN:F2.filter(cotEsMejor).length, sob:F2.reduce(function(a, x){ return a + Math.max(0, x.pu - x.best) * (x.q || 0); }, 0),
     ant:FA.reduce(function(a, x){ return a + x.ant.pu * (x.q || 0); }, 0), pagA:FA.reduce(function(a, x){ return a + x.pu * (x.q || 0); }, 0), nA:FA.length, nOf:Math.max.apply(null, [0].concat(F.map(function(x){ return x.n; }))),
     ocs:[...new Set(F.map(function(x){ return x.oc; }))], provs:[...new Set(F.map(function(x){ return gdCorto(appImpNombre(x.prov) || x.prov) || x.prov; }).filter(Boolean))] }; }); }
