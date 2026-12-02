@@ -20106,8 +20106,10 @@ function appOCHtml(d){
   const dato = function(k, v, cls){ return v ? `<div class="ocx2-d${cls ? ' ' + cls : ''}"><small>${k}</small><b>${v}</b></div>` : ''; };
   const pago = d.cond || ocCondDe(cod), ag = APP_AG.m[cod];
   // Cotización de la OC (v653, 02.12.2026, Piero: "que al entrar en la OC te dé la opción de acceder a la cotización… en caso exista"): la COT de sus ítems.
-  if(!COTD.ok) cotCargar();
-  const cots = (function(){ try{ const o = COTD.sol.map(function(x){ return x.cot; }), l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))]; return l.sort(function(a, b){ return o.indexOf(a) - o.indexOf(b); }); }catch(err){ return []; } })();
+  const cotsDe = function(){ try{ const o = COTD.sol.map(function(x){ return x.cot; }), l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))]; return l.sort(function(a, b){ return o.indexOf(a) - o.indexOf(b); }); }catch(err){ return []; } }, cots = cotsDe();
+  // v654 (Piero: "¿dónde puedo ver la cotización?"): si las cotizaciones aún no estaban cargadas al abrir la OC, se cargan y el botón aparece apenas llegan.
+  if(!COTD.ok){ cotCargar(); let t = 0; const espera = setInterval(function(){ if(!COTD.ok && ++t < 40) return; clearInterval(espera); const l = cotsDe(), acc = document.querySelector('#appOC .ocx2-acc[data-oc="' + cod + '"]');
+    if(l.length && acc && !acc.querySelector('[data-occot]')) acc.insertAdjacentHTML('afterbegin', cotBtn(l)); }, 300); }
   // Quién pidió y para qué PRY / cliente (v598, 27.11.2026, Piero: "si tiene req debe salir el responsable en columna ahí mismo a la derecha y el pry-cliente").
   const AVC = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const av = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
@@ -20128,6 +20130,7 @@ function appOCHtml(d){
   const finNota = fin && OC_FIN[cod] && (OC_FIN[cod].motivo || OC_FIN[cod].por) ? `<div class="oc-nota">✔ ${e([OC_FIN[cod].motivo, OC_FIN[cod].por, OC_FIN[cod].f].filter(Boolean).join(' · '))}</div>` : '';
   const lado = (imp ? embOCHtml(cod) : '') + finNota;
   const ico2 = function(attr, t, svg){ return `<button type="button" class="ocx2-b" ${attr} title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg></button>`; };
+  const cotBtn = function(l){ return ico2(`data-occot="${e(l[0])}"`, 'Ver la cotización ' + l.join(', '), '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-4"/>'); };   // v653
   return `<div class="oc-cab"><button type="button" class="atras" data-occerrar="1" aria-label="Volver">‹</button>
       <div class="tx"><b>OC ${e(corto)}</b><span>${e(polarCorta(d.f0.proveedor || 'Sin proveedor', 40))}</span></div></div>
     <div class="oc-cuerpo ocv ocx ocx2">
@@ -20135,7 +20138,7 @@ function appOCHtml(d){
         <div class="ocx2-top"><span class="oc2-big"><b>${e(String(big[0]))}</b><small>${e(big[1])}</small></span>
           <div class="ocx2-id"><div class="oc2-l1"><span class="oc2-cods"><small>OC</small>${e(corto)}</span><em class="oc2-est">${e(atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0])}</em><em>${esImp ? 'Importación' : 'Nacional'}</em>${ag ? '<em class="ag">Por agencia</em>' : ''}</div>
             <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><small>${e(clis.slice(0, 3).join(' · '))}</small></div>
-          <div class="ocx2-acc">${cots.length ? ico2(`data-occot="${e(cots[0])}"`, 'Ver la cotización ' + cots.join(', '), '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-4"/>') : ''}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
+          <div class="ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
         <div class="ocx2-ds"><div class="ocx2-d ocx2-rec"><small>Recibido</small><b>${appN(rec)} de ${appN(n)} · ${pctV}%</b><i><em style="width:${pctV}%"></em></i></div>
           ${polarSinPrecios() ? '' : dato('Monto', e(d.montos)) + dato('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase()))}
           ${dato('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx2-comp')}${dato('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</div>
