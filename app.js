@@ -21245,16 +21245,17 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     const ex = cel.filter(function(c){ return c && !c.alt; }), pool = ex.length ? ex : cel.filter(Boolean);
     const best = pool.length ? pool.reduce(function(m, c){ return c.v < m.v ? c : m; }) : null; if(best && !best.alt) best.pv.gana++;
     const avg = pool.length ? pool.reduce(function(a, c){ return a + c.v; }, 0) / pool.length : null;   // promedio de las ofertas comparables (v567)
-    return { it:it, uc:uc, ucU:ucU, cel:cel, best:best, avg:avg }; });
+    const med = pool.length ? cotMed(pool.map(function(c){ return c.v; })) : null;   // v642: la mediana, para que una oferta disparada no infle el ahorro
+    return { it:it, uc:uc, ucU:ucU, cel:cel, best:best, avg:avg, med:med }; });
   const cub = F.filter(function(f){ return f.best; }), combo = cub.reduce(function(a, f){ return a + f.best.v * (f.it.cant || 0); }, 0);
   const comp = cub.filter(function(f){ return f.ucU; }), comboC = comp.reduce(function(a, f){ return a + f.best.v * (f.it.cant || 0); }, 0), ultC = comp.reduce(function(a, f){ return a + f.ucU * (f.it.cant || 0); }, 0);
   const RS = cotRespuestas(s), inv = String(s.cco || '').split(/[;,]/).filter(function(x){ return /@/.test(x); }).length;
   const dU = comp.length && ultC ? (comboC - ultC) / ultC * 100 : null;
   // Ahorro frente al promedio (v567, 26.11.2026, Piero: "que arriba salga también el ahorro que se estaría haciendo al realizar un promedio de precios"):
   // lo que cuesta cada producto al precio promedio de sus ofertas menos lo que cuesta a la mejor oferta.
-  const aho = cub.reduce(function(a, f){ return a + (f.avg - f.best.v) * (f.it.cant || 0); }, 0), ahoB = cub.reduce(function(a, f){ return a + f.avg * (f.it.cant || 0); }, 0);
+  const aho = cub.reduce(function(a, f){ return a + (f.med - f.best.v) * (f.it.cant || 0); }, 0), ahoB = cub.reduce(function(a, f){ return a + f.med * (f.it.cant || 0); }, 0);   // v642: frente a la mediana
   const kpis = `<div class="cot2-k"><div class="cot2-best"><small>Comprando lo más barato</small><b>${cub.length ? usd(combo) : '—'}</b><span>${cub.length ? (cub.length === its.length ? 'los ' + appN(its.length) + ' productos' : appN(cub.length) + ' de ' + appN(its.length) + ' productos') + (dU != null && Math.abs(dU) >= 0.1 ? ' · ' + Math.abs(dU).toFixed(1) + ' % ' + (dU < 0 ? 'menos' : 'más') + ' que la última compra' : '') : 'aún sin precios'}</span></div>
-    ${cub.length && aho > 0.005 ? `<div class="cot2-aho"><small>Ahorro frente al promedio</small><b>${usd(aho)}</b><span>${(aho / ahoB * 100).toFixed(1)} % menos que pagar el precio promedio ofertado</span></div>` : ''}
+    ${cub.length && aho > 0.005 ? `<div class="cot2-aho"><small>Ahorro frente a la mediana</small><b>${usd(aho)}</b><span>${(aho / ahoB * 100).toFixed(1)} % menos que pagar la mediana ofertada</span></div>` : ''}
     <div><small>Respondieron</small><b>${appN(RS.n)} de ${appN(Math.max(inv, RS.inv))}</b><span>${appN(P.length)} con precio</span></div></div>`;
   // Pocos avisos, en palabras
   const L = []; try{
@@ -21293,19 +21294,21 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
   const pie = `<tfoot><tr><td>Total</td><td></td><td></td>${P.map(function(pv){ return `<td class="c">${usd(pv.tot)}${pv.n < its.length ? `<small>${appN(pv.n)} de ${appN(its.length)}</small>` : ''}</td>`; }).join('')}</tr></tfoot>`;
   const K = cotCierre(s), cie = K.F.length ? (function(){ const pct = function(a, b){ return b ? (a / b * 100).toFixed(1) + ' %' : ''; }, gk = function(t){ return gdCorto(appImpNombre(t) || t) || t; };
     const ga = K.F.map(function(x){ return x.gan; }).filter(Boolean), arc = ga.length ? ga[0].p.archivo : '', fe = ga.length ? ga[0].p.fecha : '';
-    const k = function(cls, t, v, sub){ return `<div class="${cls}"><small>${t}</small><b>${v}</b><span>${sub}</span></div>`; }, aP = K.prom - K.pag, aM = K.max - K.pag, aA = K.ant - K.pagA, sob = K.pag - K.best;
-    const fil = K.F.map(function(x){ const a = (x.avg - x.pu) * (x.it.cant || 0), ac = x.ant ? (x.ant.pu - x.pu) * (x.it.cant || 0) : null;
-      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.it.cant)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}</small></td>
-        <td class="c">${x.n > 1 ? usd(x.avg) : '—'}<small>${x.n > 1 ? appN(x.n) + ' ofertas' : 'una oferta'}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` : '—'}</td>
-        <td class="c ${x.n > 1 ? (a > 0.005 ? 'dn' : a < -0.005 ? 'up' : '') : ac != null ? (ac >= 0 ? 'dn' : 'up') : ''}">${x.n > 1 ? (a > 0.005 ? usd(a) : a < -0.005 ? '+' + usd(-a) + '<small>sobre el promedio</small>' : '—') : (ac != null ? (ac >= 0 ? usd(ac) : '+' + usd(-ac)) + '<small>vs compra anterior</small>' : '—')}</td></tr>`; }).join('');
+    const k = function(cls, t, v, sub){ return `<div class="${cls}"><small>${t}</small><b>${v}</b><span>${sub}</span></div>`; }, aA = K.ant - K.pagA;
+    // v642: el ahorro de cada producto contra su referencia (mediana de la COT; con una sola oferta, mercado, compra anterior o su oferta)
+    const fil = K.F.map(function(x){ const a = (x.ref - x.pu) * (x.q || 0);
+      return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())} · ${e(gk(x.prov))}</small></td><td class="c">${usd(x.pu)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}</small></td>
+        <td class="c">${usd(x.ref)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? usd(x.ant.pu) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` : '—'}</td>
+        <td class="c ${a > 0.005 ? 'dn' : a < -0.005 ? 'up' : ''}">${a > 0.005 ? usd(a) : a < -0.005 ? '−' + usd(-a) + '<small>pagado sobre la referencia</small>' : '—'}</td></tr>`; }).join('');
     return `<div class="cot2-cie"><div class="cot2-cie-h"><span class="cot2-cie-ok">✓ ${K.F.length < K.nIts ? 'OC parcial' : 'Cerrada'}</span><b>OC ${e(K.ocs.map(function(o){ return o.replace(/^000\d-0*/, ''); }).join(', '))} · ${e(K.provs.join(', '))}</b>
         <small>Se cerró con la cotización de ${e(K.provs.join(', '))}${fe ? ' del ' + e(fmtDate(new Date(String(fe).slice(0, 10) + 'T12:00:00'))) : ''}${K.F.length < K.nIts ? ' · ' + appN(K.F.length) + ' de ' + appN(K.nIts) + ' productos' : ''}</small>${cotPdfA(arc, 'Ver la cotización')}</div>
       <div class="cot2-k">${k('cot2-best', 'Monto de la OC', usd(K.pag), appN(K.F.length) + ' producto' + (K.F.length === 1 ? '' : 's') + (K.F.some(function(x){ return !x.enOc; }) ? ' · precio de la oferta donde la OC aún no llega' : ''))}
-        ${K.nOf > 1 && aP > 0.005 ? k('cot2-aho', 'Ahorro vs el promedio ofertado', usd(aP), pct(aP, K.prom) + ' menos · promedio ' + usd(K.prom)) : ''}
-        ${K.nOf > 1 && aM > 0.005 ? k('cot2-aho', 'Ahorro vs la oferta más alta', usd(aM), pct(aM, K.max) + ' menos · más alta ' + usd(K.max)) : ''}
-        ${K.nA ? k(aA >= 0 ? 'cot2-aho' : 'cot2-mas', 'Frente a la compra anterior', (aA >= 0 ? '' : '+') + usd(Math.abs(aA)), pct(Math.abs(aA), K.ant) + (aA >= 0 ? ' menos' : ' más') + ' · antes ' + usd(K.ant) + (K.nA < K.F.length ? ' (' + appN(K.nA) + ' productos)' : '')) : ''}
-        ${sob > 0.5 ? k('cot2-mas', 'Sobre la oferta más barata', usd(sob), pct(sob, K.best) + ' más · la más barata sumaba ' + usd(K.best)) : ''}</div>
-      <div class="pm-dw"><table class="pm-dt cot2-cie-t"><thead><tr><th>Ahorro por producto</th><th class="c">Cerrado a</th><th class="c">Promedio ofertado</th><th class="c">Compra anterior</th><th class="c">Ahorro vs promedio</th></tr></thead><tbody>${fil}</tbody></table></div></div>`; })() : '';
+        ${k(K.aho < -0.5 ? 'cot2-mas' : 'cot2-aho', 'Ahorro neto', (K.aho < -0.5 ? '−' : '') + usd(Math.abs(K.aho)), pct(Math.abs(K.aho), K.refT) + (K.aho < -0.5 ? ' más que ' : ' menos que ') + cotRefTxt(K) + ' · referencia ' + usd(K.refT))}</div>
+      <small class="cot2-adh">Adicionales</small><div class="cot2-k cot2-adk">
+        ${K.n2 ? (K.sob > 0.5 ? k('cot2-mas', 'Sobre la oferta más barata', usd(K.sob), 'se compró ' + appN(K.n2 - K.mejN) + ' de ' + appN(K.n2) + ' productos fuera de la mejor oferta') : k('cot2-aho', 'A la mejor oferta', 'Sí', appN(K.mejN) + ' de ' + appN(K.n2) + ' productos con varias ofertas')) : ''}
+        ${K.nA ? k(aA >= 0 ? 'cot2-aho' : 'cot2-mas', 'Frente a la compra anterior', (aA >= 0 ? '' : '+') + usd(Math.abs(aA)), pct(Math.abs(aA), K.ant) + (aA >= 0 ? ' menos' : ' más') + ' · antes ' + usd(K.ant) + (K.nA < K.F.length ? ' (' + appN(K.nA) + ' productos)' : '') + ' · contexto, incluye el mercado') : ''}
+        ${k('', 'Competencia', appN(K.nOf) + (K.nOf === 1 ? ' oferta' : ' ofertas'), K.n3 ? appN(K.n3) + ' de ' + appN(K.F.length) + ' productos con 3 o más ofertas comparables' : 'menos de 3 ofertas comparables')}</div>
+      <div class="pm-dw"><table class="pm-dt cot2-cie-t"><thead><tr><th>Ahorro por producto</th><th class="c">Cerrado a</th><th class="c">Referencia</th><th class="c">Compra anterior</th><th class="c">Ahorro</th></tr></thead><tbody>${fil}</tbody></table></div></div>`; })() : '';
   appListaAbrir('Cotización · ' + e(s.cot), appN(its.length) + ' productos' + (s.creado ? ' · enviada el ' + e(fmtDate(new Date(s.creado))) : ''), `<div class="cot-an">${cie}${kpis}
     ${P.length ? `<div class="pm-dw"><table class="pm-dt cot-cmp cot2-t"><thead><tr><th>Producto</th><th class="c">Precio esperado</th><th class="c">Última compra</th>${th}</tr></thead><tbody>${filas}</tbody>${pie}</table></div>`
       : `<div class="cot-vacio">Aún no llega ningún precio para esta solicitud. Cuando los proveedores manden su cotización, aquí sale la comparativa.</div>`}</div>`);   // sin "Quién respondió" (v571, Piero: "quita esto"); arriba queda cuántos respondieron
@@ -21331,18 +21334,33 @@ function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|'
     if(!gan && ocU) gan = l.slice().sort(function(a, b){ return Math.abs(a.v - ocU) - Math.abs(b.v - ocU); })[0];
     const pu = ocU || (gan ? gan.v : null); if(pu == null) return;
     const vs = pool.map(function(x){ return x.v; }), ant = (cotPrecioRef(it.cod).C || []).find(function(c){ return nk(c.oc) !== nk(o.oc) && c.pu > 0; });
-    F.push({ it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, ant:ant || null }); });
-  const S = function(f){ return F.reduce(function(a, x){ return a + f(x) * (x.it.cant || 0); }, 0); }, FA = F.filter(function(x){ return x.ant; });
+    // Referencia del ahorro (v642, 02.12.2026, Piero: "aunque solo sea a 1 proveedor, igual de alguna forma se debería medir la oferta"): con 2 o más
+    // ofertas comparables, su mediana; con una sola, el precio de mercado (mediana de la última oferta de cada proveedor en las COT del año), si no
+    // la compra anterior y, si tampoco hay, su propia oferta (lo que se negoció por debajo de lo ofertado). La cantidad es la de la OC.
+    const med = cotMed(vs), q = g && g.q ? g.q : (it.cant || 0); let ref = med, rt = 'med', rn = pool.length;
+    if(pool.length < 2){ const mk = cotMercado(it); if(mk.n >= 2){ ref = mk.v; rt = 'mer'; rn = mk.n; } else if(ant){ ref = ant.pu; rt = 'ant'; rn = 1; } else { ref = gan ? gan.v : vs[0]; rt = 'ofe'; rn = 1; } }
+    F.push({ it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, med:med, q:q, ref:ref, rt:rt, rn:rn, ant:ant || null }); });
+  const S = function(f){ return F.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, FA = F.filter(function(x){ return x.ant; }), F2 = F.filter(function(x){ return x.n >= 2; });
   return { F:F, nIts:its.length, pag:S(function(x){ return x.pu; }), prom:S(function(x){ return x.avg; }), max:S(function(x){ return x.max; }), best:S(function(x){ return x.best; }),
-    ant:FA.reduce(function(a, x){ return a + x.ant.pu * (x.it.cant || 0); }, 0), pagA:FA.reduce(function(a, x){ return a + x.pu * (x.it.cant || 0); }, 0), nA:FA.length, nOf:Math.max.apply(null, [0].concat(F.map(function(x){ return x.n; }))),
+    aho:S(function(x){ return x.ref - x.pu; }), refT:S(function(x){ return x.ref; }), rt:F.reduce(function(o, x){ o[x.rt] = (o[x.rt] || 0) + 1; return o; }, {}),
+    n2:F2.length, n3:F.filter(function(x){ return x.n >= 3; }).length, mejN:F2.filter(cotEsMejor).length, sob:F2.reduce(function(a, x){ return a + Math.max(0, x.pu - x.best) * (x.q || 0); }, 0),
+    ant:FA.reduce(function(a, x){ return a + x.ant.pu * (x.q || 0); }, 0), pagA:FA.reduce(function(a, x){ return a + x.pu * (x.q || 0); }, 0), nA:FA.length, nOf:Math.max.apply(null, [0].concat(F.map(function(x){ return x.n; }))),
     ocs:[...new Set(F.map(function(x){ return x.oc; }))], provs:[...new Set(F.map(function(x){ return gdCorto(appImpNombre(x.prov) || x.prov) || x.prov; }).filter(Boolean))] }; }); }
-// El ahorro en una línea: contra el promedio si hubo varias ofertas; si no, contra la compra anterior
-function cotAhorroTxt(K){ const usd = function(v){ return 'US$ ' + Math.round(v).toLocaleString('es-PE'); }, a = K.prom - K.pag, b = K.ant - K.pagA;
-  if(K.nOf > 1 && a > 0.5) return ['ok', 'Ahorro ' + usd(a) + ' (' + (a / K.prom * 100).toFixed(1) + ' %) vs el promedio'];
-  if(K.nOf > 1 && a < -0.5) return ['up', usd(-a) + ' (' + (-a / K.prom * 100).toFixed(1) + ' %) más que el promedio'];
-  if(K.nA && b > 0.5) return ['ok', 'Ahorro ' + usd(b) + ' (' + (b / K.ant * 100).toFixed(1) + ' %) vs la compra anterior'];
-  if(K.nA && b < -0.5) return ['up', usd(-b) + ' (' + (-b / K.ant * 100).toFixed(1) + ' %) más que la compra anterior'];
-  return K.nOf <= 1 ? ['neu', 'Una sola oferta'] : null; }
+// El ahorro en una línea (v642): el ahorro neto contra la referencia de cada producto (ver cotCierre)
+const COT_REF = { med:'la mediana de las ofertas', mer:'el precio de mercado', ant:'la compra anterior', ofe:'su oferta' };
+function cotRefTxt(K){ const t = Object.keys(K.rt || {}); return t.length === 1 ? COT_REF[t[0]] : 'la referencia'; }
+function cotRefEtq(x){ return x.rt === 'med' ? 'mediana de ' + x.rn + ' ofertas' : x.rt === 'mer' ? 'mercado · ' + x.rn + ' proveedores' : x.rt === 'ant' ? 'compra anterior' : 'su oferta (única)'; }
+function cotEsMejor(x){ return x.pu <= x.best * 1.005 + 0.005; }
+function cotMed(l){ if(!l || !l.length) return null; const s = l.slice().sort(function(a, b){ return a - b; }), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }
+// Precio de mercado de un código: la última oferta comparable (mismo producto, sin alternativas) de cada proveedor en las COT del último año.
+function cotMercado(it){ const ci = cotIdx().C.get(it.cod), U = new Map(), lim = isoDay(new Date(Date.now() - 365 * 864e5));
+  ((ci && ci.pre) || []).forEach(function(p){ const v = cotUsd(p), k = String(p.ruc || p.proveedor || '').toUpperCase(); if(!(v > 0) || String(p.fecha || '9') < lim) return;
+    const w = cotVerif(it.desc, p).k; if(w === 'alt' || w === 'dif') return; const o = U.get(k); if(!o || String(p.fecha || '') >= String(o.fecha || '')) U.set(k, p); });
+  const V = [...U.values()].map(cotUsd); return { v:cotMed(V), n:V.length }; }
+function cotAhorroTxt(K){ const usd = function(v){ return 'US$ ' + Math.round(v).toLocaleString('es-PE'); }, a = K.aho, p = K.refT ? Math.abs(a) / K.refT * 100 : 0, r = cotRefTxt(K);
+  if(a > 0.5) return ['ok', 'Ahorro ' + usd(a) + ' (' + p.toFixed(1) + ' %) vs ' + r];
+  if(a < -0.5) return ['up', usd(-a) + ' (' + p.toFixed(1) + ' %) más que ' + r];
+  return ['neu', r === COT_REF.ofe ? 'Pagó lo ofertado' : 'Sin ahorro vs ' + r]; }
 // Registro de cotizaciones (v573, 26.11.2026, Piero: "un módulo para consultar estas cotizaciones… que tenga el registro"): cada solicitud COT
 // enviada, la más reciente primero, con sus productos, el pedido, cuántos proveedores respondieron, la mejor oferta y si ya tiene OC (y a quién).
 // Tocar una fila abre su comparativa. Lo que aún no tiene OC sigue en la pestaña Pendiente.
@@ -24779,10 +24797,10 @@ function appCmpRep(cod, desde, hasta){
     const emi = E.filter(function(o){ return o.fp; }).map(function(o){ return Math.max(0, busdayCount(o.fp, o.fOrden) || 0); });
     const gasto = new Map(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(!r.oc || !O.has(r.oc) || !(r.montoNativo > 0)) return;
       const g = gasto.get(r.oc) || { mon:monedaLabel(r.moneda), v:0, pen:0 }; g.v += r.montoNativo; g.pen += r.montoPEN || 0; gasto.set(r.oc, g); });
-    const m = { s:0, d:0, sPen:0, dPen:0 };
+    const m = { s:0, d:0, sPen:0, dPen:0, uSin:0 };
     E.forEach(function(o){ const g = gasto.get(o.co), mon = g ? g.mon : o.mon, v = g ? g.v : o.sum, igv = o.imp ? 1 : CMP_IGV;
       const pen = g && g.v ? g.pen / g.v * v : (mon === 'S/' ? v : v * TIPO_CAMBIO.USD);
-      if(mon === 'S/'){ m.s += v * igv; m.sPen += pen * igv; } else { m.d += v * igv; m.dPen += pen * igv; } });
+      if(mon === 'S/'){ m.s += v * igv; m.sPen += pen * igv; } else { m.d += v * igv; m.dPen += pen * igv; } m.uSin += pen / ((TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75); });   // v642: US$ sin IGV, para la cobertura del ahorro
     const cc = CMP_COND.map(function(){ return 0; }); E.forEach(function(o){ cc[cmpCond(cond.get(o.co))]++; });
     // 2) Recepciones del período de sus OC (hoja Ingresos del Reporte Almacén: guía, sede y fecha).
     const docs = { LIM:new Set(), TRU:new Set(), ICA:new Set() }, ocsRec = new Set(), lurin = new Map();
@@ -24802,7 +24820,7 @@ function appCmpRep(cod, desde, hasta){
     const hv = hasta >= '2100' ? isoDay(appIndCorte()) : hasta;   // en las hojas se muestra hasta el corte, no el 2100 del filtro abierto
     return { cod:cod, nom:PD_PERSONAS[cod] || cod, P:{ desde:desde, hasta:hv }, eje:[hv], corte:corte,
       oc:E.length, sku:E.reduce(function(a, o){ return a + o.sku.size; }, 0), emi:prom(emi), nac:E.filter(function(o){ return !o.imp; }).length, imp:E.filter(function(o){ return o.imp; }).length,
-      monto:m, cond:cc,
+      monto:m, cond:cc, ocs:E.map(function(o){ return String(o.co).trim(); }),
       rec:{ docs:docs, nDocs:docs.LIM.size + docs.TRU.size + docs.ICA.size, ocs:ocsRec.size, lurin:lurin.size, desdeEmi:prom(desdeEmi), sem:sem, impL:impL },
       semL:semL, sin:{ l:sin, sku:sin.length, ped:new Set(sin.map(function(x){ return x.cp; })).size, cli:cuenta('pry'), fam:cuenta('fa') } };
   });
@@ -24919,11 +24937,11 @@ function cmpHojaTiempos(R, st){
 }
 // Resumen del comprador en imágenes desde Compras → Seguimiento (13.11.2026, Piero: "habilita la opción para descargar reportes de
 // compras, los que ya estaban antes… lo de las 3 imágenes"): se elige la cara del comprador y el período, y se generan las hojas.
-function appPcResumen(){ let cod = pdPersona(APP_PC.persona || ''); const e = escapeHtml;
+function appPcResumen(){ let cod = pdPersona(APP_PC.persona || ''); const e = escapeHtml; cotCargar();   // v642: la hoja de ahorro usa las cotizaciones
   if(APP_DAILY_COMPRAS.indexOf(cod) === -1) cod = '';   // sin caras (18.11.2026): el comprador se elige aquí
   const st = APP_F.indicadores, P = [['semana', 'Semana actual'], ['semanaAnt', 'Semana pasada'], ['mes', 'Mes actual'], ['mesAnt', 'Mes pasado'], ['anio', 'Año'], ['custom', 'Personalizado']];
   let per = P.some(function(x){ return x[0] === st.per; }) ? st.per : 'semanaAnt';
-  const f = rsvModal(`<header><div><small>Resumen del comprador</small><h3 id="pcrNom">${cod ? e(PD_PERSONAS[cod] || cod) : 'Elige al comprador'}</h3><p>Reporte de compras · nivel de aviso de entrega · pedidos sin OC (en imágenes)</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+  const f = rsvModal(`<header><div><small>Resumen del comprador</small><h3 id="pcrNom">${cod ? e(PD_PERSONAS[cod] || cod) : 'Elige al comprador'}</h3><p>Reporte de compras · ahorro en compras · nivel de aviso de entrega · pedidos sin OC (en imágenes)</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
     <div class="pcr-per pcr-quien">${APP_DAILY_COMPRAS.map(function(c){ return `<button type="button" data-pcrquien="${c}" class="${c === cod ? 'on' : ''}">${e(String(PD_PERSONAS[c] || c).split(' ')[0])}</button>`; }).join('')}</div>
     <div class="pcr-per">${P.map(function(x){ return `<button type="button" data-pcrper="${x[0]}" class="${x[0] === per ? 'on' : ''}">${x[1]}</button>`; }).join('')}</div>
     <div class="pcr-cus"${per === 'custom' ? '' : ' hidden'}><label class="rsv-lbl">Desde<input type="date" id="pcrDesde" value="${e(st.desde || '')}"></label><label class="rsv-lbl">Hasta<input type="date" id="pcrHasta" value="${e(st.hasta || '')}"></label></div>
@@ -24935,11 +24953,45 @@ function appPcResumen(){ let cod = pdPersona(APP_PC.persona || ''); const e = es
   f.querySelector('#pcrOk').addEventListener('click', function(){ if(!cod) return appToast('Elige al comprador.'); st.per = per;
     if(per === 'custom'){ st.desde = f.querySelector('#pcrDesde').value; st.hasta = f.querySelector('#pcrHasta').value; if(!st.desde && !st.hasta) return appToast('Pon al menos una fecha.'); }
     rsvCerrar(); appCmpImagenes(cod); }); }
-function appCmpImagenes(cod){
+// Ahorro por cotización del comprador (v642, 02.12.2026, Piero: "qué sería lo correcto como indicador respecto al ahorro total de la oc… que salga también
+// en las fotos de resumen por semana de cada comprador"): las líneas de sus OC emitidas en el período que pasaron por una COT (la más reciente, una vez cada
+// OC + código). Ahorro neto = (referencia − precio de la OC) × cantidad de la OC, en US$ sin IGV; lo pagado de más se resta. Adicionales: OC cotizadas,
+// cobertura (% del monto con 3 o más ofertas), compra a la mejor oferta y, como contexto, frente a la compra anterior.
+function cmpAhorro(R){ return appMemo('cmpAho:' + R.cod + R.P.desde + R.P.hasta + '|' + COTD.firma, function(){
+  const EO = new Set(R.ocs || []), vis = new Set(), L = [];
+  COTD.sol.filter(function(s){ return s.estado !== 'anulada'; }).sort(function(a, b){ return String(b.creado || '').localeCompare(String(a.creado || '')); }).forEach(function(s){
+    cotCierre(s).F.forEach(function(x){ const oc = String(x.oc || '').trim(), k = oc + '|' + x.it.cod; if(!EO.has(oc) || vis.has(k)) return; vis.add(k); L.push(x); }); });
+  const S = function(l, f){ return l.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, M2 = L.filter(function(x){ return x.n >= 2; }), A = L.filter(function(x){ return x.ant; }), rt = {};
+  L.forEach(function(x){ rt[x.rt] = (rt[x.rt] || 0) + 1; });
+  return { n:L.length, ocs:new Set(L.map(function(x){ return String(x.oc).trim(); })).size, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }), pag:S(L, function(x){ return x.pu; }), rt:rt,
+    n3U:S(L.filter(function(x){ return x.n >= 3; }), function(x){ return x.pu; }), n2:M2.length, mejN:M2.filter(cotEsMejor).length, sob:S(M2, function(x){ return Math.max(0, x.pu - x.best); }),
+    ant:S(A, function(x){ return x.ant.pu - x.pu; }), antT:S(A, function(x){ return x.ant.pu; }), nA:A.length,
+    top:L.map(function(x){ return { x:x, a:(x.ref - x.pu) * (x.q || 0) }; }).filter(function(y){ return Math.abs(y.a) >= 0.5; }).sort(function(a, b){ return Math.abs(b.a) - Math.abs(a.a); }).slice(0, 5) }; }); }
+function cmpHojaAhorro(R, A){
+  const e = escapeHtml, per = cpxPer(R.P.desde, R.P.hasta), usd = function(v){ return 'US$ ' + Math.round(Math.abs(v || 0)).toLocaleString('en-US'); }, pc = function(a, b){ return b ? (a / b * 100).toFixed(1).replace(/\.0$/, '') + '%' : '—'; };
+  const cab = `<div class="cpx-card cpx-cab">${cpxLogo()}<div class="cpx-cab-t"><h1>Ahorro en compras</h1><div class="cpx-cab-p"><span class="cpx-pill">${CPX_ICO.persona('#fff', 26)}${e(R.cod)}</span><span class="cpx-fecha">${CPX_ICO.cal(CPX_C.blue, 26)}${per}</span></div></div></div>`;
+  const info = `<div class="cpx-card cpx-info"><i>${CPX_ICO.info(40)}</i><p>Ahorro neto = (referencia − precio de la OC) × cantidad de la OC, en US$ sin IGV; lo pagado de más se resta.<br>Referencia: mediana de las ofertas comparables de la COT; con una sola oferta, el precio de mercado (mediana de proveedores), la compra anterior o su propia oferta. Las alternativas no entran.<br>Cuenta para quien emitió la OC, en la semana en que la emitió.</p></div>`;
+  if(!COTD.ok) return `<div class="cpx-hoja">${cab}<div class="cpx-card"><p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p></div>${info}</div>`;
+  if(!A.n) return `<div class="cpx-hoja">${cab}<div class="cpx-card cpx-big"><i class="cpx-tile b">${CPX_ICO.doc('#fff', 84, '#5f9de2')}</i><div><h3>OC cotizadas</h3><p>ninguna de sus OC del período pasó por una COT</p><b>0<small>de ${appN(R.oc)}</small></b><p>OC emitidas en el período</p></div></div>${info}</div>`;
+  const neg = A.aho < -0.5, col = neg ? '#cf5a5a' : '#1a9c86';
+  const tipos = [['med', 'mediana de ofertas'], ['mer', 'precio de mercado'], ['ant', 'compra anterior'], ['ofe', 'su oferta']].filter(function(t){ return A.rt[t[0]]; }).map(function(t){ return t[1] + ' (' + A.rt[t[0]] + ')'; }).join(' · ');
+  const tile = function(v, u, t){ return `<div><div class="cpx-act-v"><b>${v}</b>${u ? `<small>${u}</small>` : ''}</div><span>${t}</span></div>`; };
+  const antC = A.ant >= 0 ? '#1a9c86' : '#cf5a5a';
+  return `<div class="cpx-hoja">${cab}
+      <div class="cpx-card"><h2>Ahorro neto por cotización</h2><div class="cpx-aho-v"><b style="color:${col}">${neg ? '−' : ''}${usd(A.aho)}</b><span style="color:${col}">${pc(Math.abs(A.aho), A.refT)} ${neg ? 'más que' : 'menos que'} la referencia</span></div>
+        <p class="cpx-aho-s">${appN(A.n)} producto${A.n === 1 ? '' : 's'} en ${appN(A.ocs)} OC · pagado ${usd(A.pag)} · referencia ${usd(A.refT)}</p><p class="cpx-aho-s">Referencia usada: ${e(tipos)}</p></div>
+      <div class="cpx-card"><h2>Adicionales</h2><div class="cpx-act">${tile(appN(A.ocs), 'de ' + appN(R.oc), 'OC cotizadas')}${tile(pc(A.n3U, R.monto.uSin), '', 'del monto con 3 o más ofertas')}${tile(A.n2 ? pc(A.mejN, A.n2) : '—', '', 'a la mejor oferta' + (A.sob > 0.5 ? ' · +' + usd(A.sob) : ''))}</div>
+        ${A.nA ? `<div class="cpx-aho-ant"><b style="color:${antC}">${A.ant >= 0 ? '' : '+'}${usd(A.ant)}</b><span>${pc(Math.abs(A.ant), A.antT)} ${A.ant >= 0 ? 'menos' : 'más'} que la compra anterior (${appN(A.nA)} producto${A.nA === 1 ? '' : 's'})<small>Contexto: incluye lo que movió el mercado (cobre, tipo de cambio); no se suma al ahorro.</small></span></div>` : ''}</div>
+      ${A.top.length ? `<div class="cpx-card"><h2>Mayores diferencias</h2>${A.top.map(function(y){ const x = y.x;
+        return `<div class="cpx-cli cpx-aho-l"><span>${e(polarCorta(x.it.desc, 42))}<small>OC ${e(String(x.oc).replace(/^000\d-0*/, ''))} · ${e(gdCorto(appImpNombre(x.prov) || x.prov) || x.prov || '')} · vs ${e(cotRefEtq(x))}</small></span><b style="color:${y.a < 0 ? '#cf5a5a' : '#1a9c86'}">${y.a < 0 ? '−' : ''}${usd(y.a)}</b></div>`; }).join('')}</div>` : ''}
+      ${info}</div>`; }
+async function appCmpImagenes(cod){
+  if(!COTD.ok){ cotCargar(); for(let i = 0; i < 40 && !COTD.ok && COTD.cargando; i++) await new Promise(function(ok){ setTimeout(ok, 200); }); }   // v642: las cotizaciones, para la hoja de ahorro
   const st = APP_F.indicadores, r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
-  const R = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Nivel de aviso de entrega', 'Pedidos sin OC', 'Tiempos del comprador'];
+  const R = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Ahorro en compras', 'Nivel de aviso de entrega', 'Pedidos sin OC', 'Tiempos del comprador'];
   const stP = Object.assign({}, st, { persona:appFPersonas().find(function(v){ return pdPersona(v) === cod; }) || st.persona });
-  return appGenerarImagenes(cmpHojas(R).concat([cmpHojaTiempos(R, stP)]), { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
+  const H = cmpHojas(R); H.splice(1, 0, cmpHojaAhorro(R, cmpAhorro(R)));
+  return appGenerarImagenes(H.concat([cmpHojaTiempos(R, stP)]), { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
     titulo:'Resumen de ' + R.nom, sub:almPerTxt(R), sec:function(el, i){ return tit[i] || ''; } });
 }
 // ---------- Comex · Camila Mora en Indicadores (12.10.2026, Piero: "a ella se le debe medir en base al Excel de
