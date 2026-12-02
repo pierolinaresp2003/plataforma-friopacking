@@ -24834,7 +24834,7 @@ function appCmpRep(cod, desde, hasta){
     const en = function(d){ return d && d >= desde && d <= hasta; }, O = new Map(), duenio = new Map(), cond = new Map();
     polarLineasOC().forEach(function(r){ if(r.codOrden && r.condiciones && !cond.has(r.codOrden)) cond.set(r.codOrden, r.condiciones); });
     appDailyFilas().forEach(function(r){
-      if(!r.codOrden || !r.usuarioCompras || /anul/i.test(r.estadoOrden || '')) return;
+      if(!r.codOrden || !r.usuarioCompras || /anul/i.test(r.estadoOrden || '') || pdEstadoOC(r) === 'Sin aprobar') return;   // v652: solo OC aprobadas (Piero: "no consideres las OC que aún no han sido aprobadas")
       const c = pdPersona(r.usuarioCompras); duenio.set(r.codOrden, c); if(c !== cod) return;
       const o = O.get(r.codOrden) || { co:r.codOrden, prov:r.proveedor || '', fo:isoDay(r.fOrden), fOrden:r.fOrden, fp:null, imp:r.origen === 'importado' || /^0002-/.test(r.codOrden), fx:r.fCompromiso, sku:new Set(), mon:monedaLabel(r.moneda), sum:0 };
       if(r.fPedido && (!o.fp || r.fPedido < o.fp)) o.fp = r.fPedido;
