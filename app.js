@@ -1532,7 +1532,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const q = addBusinessDays(new Date(f + 'T12:00:00Z'), OTIF_META), qd = q ? isoDay(q) : f; if(!reqOC.has(r.co) || qd < reqOC.get(r.co)) reqOC.set(r.co, qd); });
   const comex = EM.map(function(e){ const ocs = e.oc || [], os = ocs.map(function(c){ return OC.get(c); }).filter(Boolean), es = estCx(e.es);
     const rec = ocs.length > 0 && os.length === ocs.length && os.every(function(o){ return o.rec && !o.sinRec; });
-    return { ref:e.rf || '', desc:e.ds || '', mat:e.mt || null, oc:ocs, ag:e.ag || null, est:es, etd:dia(e.et), eta:dia(e.ea), lur:/LURIN/.test(sinTilde(es)) ? dia(e.fe) : null,
+    return { ref:e.rf || '', desc:e.ds || '', mat:e.mt || null, oc:ocs, ag:e.ag || null, est:es, etd:dia(e.et), eta:dia(e.ea), lur:dia(e.lu) || (/LURIN/.test(sinTilde(es)) ? dia(e.fe) : null),
       dt:e.dt || null, nav:e.nv || null, nave:e.nave || null, obs:e.ob || null, av:e.av != null ? e.av : null, proj:ocs.map(ocPry).filter(Boolean)[0] || SIN,
       merch:ocs.length ? r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)) : null, recibido:rec, recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,
       req:ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null, hoja:e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo' }; });
@@ -1715,7 +1715,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=673';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=674';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -20063,7 +20063,7 @@ function processEmbarques(wb, filename){
         const busca = function(re){ return r.findIndex(function(c){ return re.test(n(c)); }); };
         H = { rf:busca(/referencia/), ds:busca(/pais|proveedor/), mt:busca(/^material/), oc:r.findIndex(function(c){ return /^n.?\s*oc$/.test(n(c).replace(/[°º.]/g, '').trim()); }),
           ag:busca(/agencia/), es:r.findIndex(function(c){ return n(c) === 'estado'; }), fe:busca(/fecha estado/), al:busca(/alerta/), et:busca(/^etd/), ea:busca(/^eta/),
-          ob:busca(/observ/), bl:busca(/documental|\bbl\b/), av:busca(/avance/), nv:busca(/^naviera/), bk:busca(/booking/), nave:busca(/nombre de la nave|^nave$|buque|vessel/), imo:busca(/^imo/), dt:busca(/dias (de )?transito/), da:busca(/despacho/), sc:busca(/sobrecosto|almacenaje|sobrestad|demurrage/) };   // naviera, booking y nave (18.11.2026)
+          ob:busca(/observ/), bl:busca(/documental|\bbl\b/), av:busca(/avance/), nv:busca(/^naviera/), bk:busca(/booking/), nave:busca(/nombre de la nave|^nave$|buque|vessel/), imo:busca(/^imo/), dt:busca(/dias (de )?transito/), lu:busca(/llegada.*lurin/), da:busca(/despacho/), sc:busca(/sobrecosto|almacenaje|sobrestad|demurrage/) };   // naviera, booking y nave (18.11.2026)
         continue;
       }
       if(!H) continue;
@@ -20074,6 +20074,7 @@ function processEmbarques(wb, filename){
       const d = function(k){ return isoDay(parseExcelDate(g(k))); };
       const av = g('av'), pct = typeof av === 'number' ? Math.round((av <= 1 ? av * 100 : av)) : (parseFloat(s(av)) || null);
       out.push({ rf:s(g('rf')), ds:ds, mt:s(g('mt')), oc:ocs, ot:ocTxt, ag:s(g('ag')), es:es, fe:d('fe'), al:s(g('al')), et:d('et'), ea:d('ea'),
+        lu:d('lu'),   // v674: LLEGADA ALM. LURÍN (fecha real de llegada al almacén)
         ob:s(g('ob')), bl:s(g('bl')), av:pct, h:/frioteam/i.test(hoja) ? 'FRIOTEAM' : '', nv:s(g('nv')), bk:/^pend/i.test(s(g('bk'))) ? '' : s(g('bk')), nave:s(g('nave')), imo:s(g('imo')).replace(/\D/g, ''), dt:parseInt(s(g('dt')), 10) || null,
         da:sinAcentos(s(g('da'))).toUpperCase(), sc:(function(v){ if(v == null || v === '') return null; const x = typeof v === 'number' ? v : parseFloat(s(v).replace(/[^\d.\-]/g, '')); return isNaN(x) ? null : x; })(g('sc')) });
     }
