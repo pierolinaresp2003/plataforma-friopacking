@@ -25154,8 +25154,8 @@ function cpxSemaforo(){ return `<svg width="160" height="400" viewBox="0 0 160 4
     <circle cx="80" cy="185" r="44" fill="#0f0f10"/><circle cx="80" cy="185" r="37" fill="#f7a823"/><circle cx="68" cy="172" r="11" fill="#fff" opacity=".35"/>
     <circle cx="80" cy="275" r="44" fill="#0f0f10"/><circle cx="80" cy="275" r="37" fill="#e5262c"/><circle cx="68" cy="262" r="11" fill="#fff" opacity=".35"/>
     <rect x="66" y="340" width="28" height="26" fill="#2b2b2b"/><rect x="30" y="364" width="100" height="22" rx="8" fill="#2b2b2b"/></svg>`; }
-function cpxLogo(){ const ico = (document.querySelector('link[rel="icon"]') || {}).href || '';
-  return `<div class="cpx-logo">${ico ? `<img src="${ico}">` : ''}<span>Grupo<br>Friopacking</span></div>`; }
+function cpxLogo(){   // v684 (04.12.2026, Piero: "ponle como logo en lugar de grupo friopacking el logo de logística"): el de Logística y Almacén
+  return `<div class="cpx-logo"><img class="cpx-logo-area" src="${LOGO_AREA_B64}" alt="Logística y Almacén"></div>`; }
 function cpxPer(desde, hasta){ const m = function(k){ return MESES_CORTOS[+k.slice(5, 7) - 1].toUpperCase(); };
   return desde.slice(8) + (desde.slice(5, 7) !== hasta.slice(5, 7) ? ' ' + m(desde) : '') + ' - ' + hasta.slice(8) + ' ' + m(hasta) + ' ' + hasta.slice(0, 4); }
 function cpxFam(nom){ const t = sinAcentos(String(nom || '')).toUpperCase();
@@ -25195,8 +25195,8 @@ function cmpHojas(R){
   const cot3 = A.cots.slice(0, AHO_SINCOT ? 3 : 6), CA = A.aho, NB = (B.l || []).slice(0, 3);
   const ahorro2 = !COTD.ok ? '<p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p>'
     : `<div class="cpx-h">${tile(CPX_ICO.globoD('#1a9c86', 44), '#e1f3ee')}<h3 class="cpx-t" style="margin:0">Ahorro en compras</h3></div>
-      <div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre' : ' bajo') + ' el mercado' : 'sin compras para comparar'}</span></div>
-      <div class="cpx-sub"><span>Con cotización · ${n(A.cots.length)} COT</span>${AHO_SINCOT ? `<b style="color:${colDe(CA)}">${sig(CA)}${usd(CA)}</b>` : ''}</div>
+      ${!A.n && !B.n ? `<div class="cpx-aho-v"><b style="color:#8b98a4">—</b><span style="color:#8b98a4">aún no registra compras con el nuevo proceso RFQ</span></div>` : `<div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre' : ' bajo') + ' el mercado' : 'sin compras para comparar'}</span></div>`}   
+      <div class="cpx-sub"${!A.n && !B.n ? ' hidden' : ''}><span>Con cotización · ${n(A.cots.length)} COT</span>${AHO_SINCOT ? `<b style="color:${colDe(CA)}">${sig(CA)}${usd(CA)}</b>` : ''}</div>
       ${cot3.map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(String(c.cot).replace(/^COT-\d{4}-0*/, 'COT '))}${t ? ' · ' + e(polarCorta(t, 26)) : ''}</span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}</b></div>`; }).join('')}
       ${A.cots.length > cot3.length ? `<p class="cpx-nota">+${A.cots.length - cot3.length} cotizaciones más</p>` : ''}${AHO_SINCOT ? `
       <div class="cpx-sub"><span>Sin cotización · vs. última compra · ${n(B.n)} ítem${B.n === 1 ? '' : 's'}</span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}</b></div>
