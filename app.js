@@ -26827,8 +26827,9 @@ GD_TABS.gdalm.ctl = ['shield', 'Control de inventario', function(P){ const e = e
 const GD_PUCHO_DIAS = 3;   // v660 (Piero: "30 días me parece mucho tiempo, que sean 3 días porque lo pueden pedir ahí mismo")
 function gdHistMeses(y){ const c = appIndCorte(), l = []; for(let a = 2024; a <= c.getUTCFullYear(); a++) for(let m = 0; m < 12; m++){ if(Date.UTC(a, m, 1) > c.getTime()) break; if(!y || +y === a) l.push(gdRango(a, m)); } return l; }
 function gdEsPry(id){ return /^PR[YD]\s?\d{4}/i.test(String(id || '').trim()); }
-// v664 (04.12.2026, Piero: "pero no te dije solo desde 2024?"): solo proyectos de 2024 en adelante (PRY/PRD 2024, 2025, 2026…); los de 2022–2023 no entran.
-function gdPry24(id){ const m = /^PR[YD]\s?(\d{4})/i.exec(String(id || '').trim()); return !!m && +m[1] >= 2024; }
+// v664 dejaba fuera los proyectos de 2022–2023; v666 (04.12.2026, Piero: "ok a ver si tuvieron movimientos en 2024 está ok"): entra todo proyecto
+// (PRY/PRD de cualquier año) con movimiento desde 2024; lo que se filtra es la fecha del movimiento, no el año del proyecto.
+function gdPry24(id){ return gdEsPry(id); }
 // v663 (04.12.2026, Piero: "y ese quien es?" — devoluciones de un cliente "—"): 95 proyectos (los de 2022–2023 sobre todo) no traen NombrePry en
 // Reporte Maestro y no tienen ficha (pryInfo); el cliente sale entonces de NombreCliente de sus requerimientos (el más frecuente), con el código sin espacios.
 function gdCliMapa(){ const R = getReqRows(); return appMemo('gdCliMapa|' + R.length, function(){ const M = new Map();
@@ -26928,7 +26929,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
   const cardTxt = function(t, v, s){ return `<div class="gd-holo gd-big3"><small>${t}</small><b>${v}</b><span>${s || ''}</span></div>`; };
   const colsY = function(a, f){ return YS.map(function(y){ const v = sA(a, y); return v ? f(v) : '<span style="color:var(--gd-ink3)">—</span>'; }); };
   const cabY = YS.map(function(y){ return String(y) + (y === CY ? '*' : ''); }), num = function(desde, n){ return Array.from({ length:n }, function(_, k){ return desde + k; }); };
-  const nota = '<div style="font-size:12px;color:var(--gd-ink3);margin:8px 2px 0;">* ' + e(anioTxt) + '. Solo proyectos de 2024 en adelante (PRY/PRD 2024, 2025 y 2026). Las tarjetas comparan los mismos meses de cada año (' + per + ').</div>';
+  const nota = '<div style="font-size:12px;color:var(--gd-ink3);margin:8px 2px 0;">* ' + e(anioTxt) + '. Proyectos de cualquier año con movimiento desde 2024. Las tarjetas comparan los mismos meses de cada año (' + per + ').</div>';
   const tabs = [['req', 'Requerimientos por producto'], ['com', 'Compras por proyecto'], ['pul', 'Pedidos “pulga”'], ['pan', 'Cambios en paneles'], ['dev', 'Devoluciones por cliente']];
   const antes = `<div class="gd-subt">${tabs.map(function(t){ return `<button type="button" class="${t[0] === sub ? 'on' : ''}" data-gd="fvt|gdcom_pry|${t[0]}">${t[1]}</button>`; }).join('')}</div>`;
   if(!M.length || !getReqRows().length) return { antes:antes, h1:'Sin datos', cards:'', cuerpo:'<div class="gd-vacio">Carga Reporte Maestro.xlsx y Consulta.xlsx para ver este análisis.</div>' };
@@ -26951,7 +26952,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
     // En síntesis (v662, Piero: "Cuantas veces piden cosas 'pulga'… quiero ver esto bien en síntesis… cuánto representa en monto")
     const n = fn(CY), u = fu(CY), p = fpct(CY), pu = pctU(CY), cx = CL[0], px = PY[0], kx = SK[0], sx = SO[0];
     const sint = `<ul style="margin:4px 0 0 18px;padding:0;line-height:1.65;font-size:14px;">
-      <li><b>Cómo se detecta:</b> un pedido es “pulga” cuando <b>el mismo proyecto vuelve a pedir el mismo SKU en otro requerimiento dentro de ${GD_PUCHO_DIAS} días</b> del pedido anterior: se pudo pedir junto. El primer pedido no cuenta; solo las repeticiones. Solo proyectos de clientes de 2024 en adelante (lo de almacén no cuenta).</li>
+      <li><b>Cómo se detecta:</b> un pedido es “pulga” cuando <b>el mismo proyecto vuelve a pedir el mismo SKU en otro requerimiento dentro de ${GD_PUCHO_DIAS} días</b> del pedido anterior: se pudo pedir junto. El primer pedido no cuenta; solo las repeticiones. Solo proyectos de clientes (lo de almacén no cuenta).</li>
       <li><b>${CY} (${per}):</b> se pidió por puchitos <b>${appN(n)} veces</b>${p != null ? ' (' + appN(p, 1) + '% de las líneas de requerimiento de los proyectos)' : ''}, por <b>${usd(u)}</b>${pu != null ? ' (' + appN(pu, 1) + '% del monto pedido)' : ''}${n ? '; cada pedido “pulga” vale en promedio ' + usd(u / n) : ''}.</li>
       ${YS.length > 1 ? `<li><b>Frente a los años anteriores (mismos meses):</b> veces ${vsT(fn, appN) || 'sin dato'}; monto ${vsT(fu, usd) || 'sin dato'}.</li>` : ''}
       <li><b>Dónde se concentra (2024 a hoy):</b> ${cx ? 'el cliente <b>' + e(cx.k) + '</b> (' + appN(cx.n) + ' veces · ' + usd(cx.usd) + ')' : '—'}${px ? '; el proyecto <b>' + e(px.k) + '</b> (' + appN(px.n) + ' veces)' : ''}${kx ? '; el SKU más repetido es <b>' + e(polarCorta(kx.d, 40)) + '</b> (' + appN(kx.n) + ' veces en ' + appN(kx.py.size) + ' proyectos)' : ''}${sx ? '; quien más lo hace, <b>' + e(sx.k) + '</b> (' + appN(sx.n) + ' veces, ' + appN(sx.n / sx.tot * 100, 0) + '% de sus líneas)' : ''}.</li>
@@ -27002,7 +27003,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
   return { antes:antes, h1:'Requerimientos (' + per + '): ' + frase(fr, appN),
     cards:card('Requerimientos', fr, appN) + card('Productos distintos pedidos', fdp, appN) + cardTxt('Cliente con más requerimientos · 2024 a hoy', CLs[0] ? e(polarCorta(CLs[0].k, 28)) : '—', CLs[0] ? appN(CLs[0].t) + ' requerimientos · ' + appN(CLs[0].P.size) + ' productos · el más pedido: ' + (L[0] ? e(polarCorta(L[0].d, 26)) : '—') : ''),
     cuerpo:`${gdPan('Requerimientos mes a mes · 2024, 2025 y 2026', 'Una barra por año en cada mes', rptCombo('gdpry1', W12, Object.assign({ alt:'Requerimientos por mes y año', bars:barsY(Q.reqs) }, CH)), 'ancho')}
-      ${gdPan('Requerimientos por cliente', 'Requerimientos por año de los proyectos de cada cliente (2024 en adelante) y los productos que más pide · número entre paréntesis = veces pedido', gdTabla(['Cliente'].concat(cabY, ['Total', 'Lo que más pide', 'Evolución']), CLs.map(fC), num(1, YS.length + 1)) + nota, 'ancho')}
+      ${gdPan('Requerimientos por cliente', 'Requerimientos por año de los proyectos de cada cliente y los productos que más pide · número entre paréntesis = veces pedido', gdTabla(['Cliente'].concat(cabY, ['Total', 'Lo que más pide', 'Evolución']), CLs.map(fC), num(1, YS.length + 1)) + nota, 'ancho')}
       ${gdPan('Productos que pide cada cliente', 'Toca un cliente para ver cuántas veces pidió cada producto por año', porCli || '<div class="gd-vacio">Sin datos.</div>', 'ancho')}
       ${gdPan('Los productos más pedidos · por año', '“Veces” = requerimientos en que aparece el producto (incluye almacén) · columnas por año', gdTabla(cab, L.slice(0, 40).map(fila), num(1, YS.length + 4)), 'ancho')}
       ${gdAcordeon('Todos los productos pedidos desde 2024 (' + appN(L.length) + ')', gdTabla(cab, L.slice(0, 400).map(fila), num(1, YS.length + 4)))}` }; }];
