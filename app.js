@@ -26846,10 +26846,13 @@ function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && AL
     R.forEach(function(r){ const rq = String(r.codRequerimiento || '').trim(), c = String(r.idProducto || '').trim(); if(!rq || !c || !r.fReq) return; const kl = rq + '|' + c; if(vL.has(kl)) return; vL.add(kl);
       LN.push({ f:isoDay(r.fReq), rq:rq, c:c, d:r.producto || c, fa:r.familia || '', um:r.unidad || '', q:+r.cantidad || 0, id:String(r.idProyecto || '').trim(), cli:r.proyecto || '', sol:r.responsable || '' }); });
     // 1) Requerimientos por producto
-    const RQ = { reqs:z(), lin:z(), prods:M.map(function(){ return new Set(); }), P:new Map() }, vR = new Set();
+    const RQ = { reqs:z(), lin:z(), prods:M.map(function(){ return new Set(); }), P:new Map(), C:new Map() }, vR = new Set(), vRC = new Set();   // C: por cliente (v665)
     LN.forEach(function(x){ const i = mi(x.f); if(i < 0 || (gdEsPry(x.id) && !gdPry24(x.id))) return; if(!vR.has(x.rq)){ vR.add(x.rq); RQ.reqs[i]++; } RQ.lin[i]++; RQ.prods[i].add(x.c);
-      let p = RQ.P.get(x.c); if(!p){ p = { c:x.c, d:x.d, fa:x.fa, um:x.um, n:0, q:0, py:new Set(), m:z(), ult:'' }; RQ.P.set(x.c, p); }
-      p.n++; p.q += x.q; p.m[i]++; if(gdPry24(x.id)) p.py.add(x.id); if(x.f > p.ult) p.ult = x.f; });
+      let p = RQ.P.get(x.c); if(!p){ p = { c:x.c, d:x.d, fa:x.fa, um:x.um, n:0, q:0, py:new Set(), cl:new Set(), m:z(), ult:'' }; RQ.P.set(x.c, p); }
+      p.n++; p.q += x.q; p.m[i]++; if(x.f > p.ult) p.ult = x.f;
+      // v665 (Piero: "quiero ver la cantidad de requerimientos por producto por favor clasificado igual por clientes"): requerimientos y productos de cada cliente
+      if(gdPry24(x.id)){ p.py.add(x.id); const cli = gdCliDe(x.id, x.cli); p.cl.add(cli); let c = RQ.C.get(cli); if(!c){ c = { k:cli, m:z(), ml:z(), py:new Set(), P:new Map() }; RQ.C.set(cli, c); }
+        if(!vRC.has(x.rq)){ vRC.add(x.rq); c.m[i]++; } c.ml[i]++; c.py.add(x.id); let q = c.P.get(x.c); if(!q){ q = { c:x.c, d:x.d, um:x.um, n:0, q:0, m:z() }; c.P.set(x.c, q); } q.n++; q.q += x.q; q.m[i]++; } });
     RQ.np = RQ.prods.map(function(s){ return s.size; });
     // 2) Compras por proyecto
     const CP = { usdP:z(), usdA:z(), P:new Map() }, vC = new Set();
@@ -26989,15 +26992,20 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
       cuerpo:`<div class="gd-g2 par">${gdPan('Costo devuelto mes a mes', 'US$ al costo de la salida · una barra por año', rptCombo('gdpry5', W12, { w:520, h:250, alt:'Costo devuelto por mes y año', usd:1, bars:barsY(V.usd) }))}
         ${gdPan('Devoluciones mes a mes', 'Número de devoluciones (documentos) · una línea por año', rptCombo('gdpry5b', W12, { w:520, h:250, alt:'Devoluciones por mes y año', lines:YS.map(function(y){ return { k:'y' + y, n:String(y), c:col(y), v:ser(V.n, y) }; }) }))}</div>
         ${gdPan('Devoluciones por cliente y año', 'Costo devuelto en US$, número de devoluciones y % de lo comprado para los proyectos de ese cliente ese año', gdTabla(['Cliente'].concat(cabY, ['Total', '% de lo comprado', 'Evolución']), C.map(fila), num(1, YS.length + 2)) + nota, 'ancho')}` }; }
-  // Requerimientos por producto
+  // Requerimientos por producto (y por cliente, v665)
   const Q = H.RQ, L = [...Q.P.values()].sort(function(a, b){ return b.n - a.n || b.q - a.q; });
   const fr = function(y){ return sP(Q.reqs, y); }, fdp = function(y){ const S = new Set(); M.forEach(function(x, i){ if(x.y === y && x.m <= uM) Q.prods[i].forEach(function(c){ S.add(c); }); }); return S.size; };
-  const cab = ['Producto'].concat(cabY, ['Total', 'Proyectos', 'Cantidad', 'Último', 'Evolución']), fila = function(p){ return [`<b>${e(polarCorta(p.d, 60))}</b><small>${e(p.c)}${p.fa ? ' · ' + e(p.fa) : ''}</small>`].concat(colsY(p.m, appN), [appN(p.n), appN(p.py.size), appN(p.q, 1) + ' ' + e(String(p.um).toLowerCase()), fch(p.ult), sp(p.m)]); };
+  const cab = ['Producto'].concat(cabY, ['Total', 'Clientes', 'Proyectos', 'Cantidad', 'Último', 'Evolución']), fila = function(p){ return [`<b>${e(polarCorta(p.d, 60))}</b><small>${e(p.c)}${p.fa ? ' · ' + e(p.fa) : ''}</small>`].concat(colsY(p.m, appN), [appN(p.n), appN(p.cl.size), appN(p.py.size), appN(p.q, 1) + ' ' + e(String(p.um).toLowerCase()), fch(p.ult), sp(p.m)]); };
+  const CLs = [...Q.C.values()].map(function(c){ c.t = tot(c.m); c.lt = tot(c.ml); return c; }).sort(function(a, b){ return b.t - a.t; }), topP = function(c, n){ return [...c.P.values()].sort(function(a, b){ return b.n - a.n || b.q - a.q; }).slice(0, n); };
+  const fC = function(c){ return [`<b>${e(c.k)}</b><small>${appN(c.py.size)} ${c.py.size === 1 ? 'proyecto' : 'proyectos'} · ${appN(c.P.size)} productos distintos</small>`].concat(colsY(c.m, appN), [appN(c.t) + `<small>${appN(c.lt)} líneas</small>`, topP(c, 3).map(function(q){ return e(polarCorta(q.d, 34)) + ' <b>(' + appN(q.n) + ')</b>'; }).join('<br>'), sp(c.m)]); };
+  const porCli = CLs.map(function(c){ return gdAcordeon(e(c.k) + ' · ' + appN(c.t) + ' requerimientos · ' + appN(c.P.size) + ' productos', gdTabla(['Producto'].concat(cabY, ['Total', 'Cantidad', 'Evolución']), topP(c, 40).map(function(q){ return [`<b>${e(polarCorta(q.d, 60))}</b><small>${e(q.c)}</small>`].concat(colsY(q.m, appN), [appN(q.n), appN(q.q, 1) + ' ' + e(String(q.um).toLowerCase()), sp(q.m)]); }), num(1, YS.length + 1)) + (c.P.size > 40 ? '<div style="font-size:12px;color:var(--gd-ink3);margin:6px 2px 0;">Se muestran los 40 productos que más pide.</div>' : '')); }).join('');
   return { antes:antes, h1:'Requerimientos (' + per + '): ' + frase(fr, appN),
-    cards:card('Requerimientos', fr, appN) + card('Productos distintos pedidos', fdp, appN) + cardTxt('El más pedido · 2024 a hoy', L[0] ? e(polarCorta(L[0].d, 28)) : '—', L[0] ? appN(L[0].n) + ' requerimientos · ' + appN(L[0].py.size) + ' proyectos' : ''),
+    cards:card('Requerimientos', fr, appN) + card('Productos distintos pedidos', fdp, appN) + cardTxt('Cliente con más requerimientos · 2024 a hoy', CLs[0] ? e(polarCorta(CLs[0].k, 28)) : '—', CLs[0] ? appN(CLs[0].t) + ' requerimientos · ' + appN(CLs[0].P.size) + ' productos · el más pedido: ' + (L[0] ? e(polarCorta(L[0].d, 26)) : '—') : ''),
     cuerpo:`${gdPan('Requerimientos mes a mes · 2024, 2025 y 2026', 'Una barra por año en cada mes', rptCombo('gdpry1', W12, Object.assign({ alt:'Requerimientos por mes y año', bars:barsY(Q.reqs) }, CH)), 'ancho')}
-      ${gdPan('Los productos más pedidos · por año', '“Veces” = requerimientos en que aparece el producto · columnas por año', gdTabla(cab, L.slice(0, 40).map(fila), num(1, YS.length + 2)) + nota, 'ancho')}
-      ${gdAcordeon('Todos los productos pedidos desde 2024 (' + appN(L.length) + ')', gdTabla(cab, L.slice(0, 400).map(fila), num(1, YS.length + 2)))}` }; }];
+      ${gdPan('Requerimientos por cliente', 'Requerimientos por año de los proyectos de cada cliente (2024 en adelante) y los productos que más pide · número entre paréntesis = veces pedido', gdTabla(['Cliente'].concat(cabY, ['Total', 'Lo que más pide', 'Evolución']), CLs.map(fC), num(1, YS.length + 1)) + nota, 'ancho')}
+      ${gdPan('Productos que pide cada cliente', 'Toca un cliente para ver cuántas veces pidió cada producto por año', porCli || '<div class="gd-vacio">Sin datos.</div>', 'ancho')}
+      ${gdPan('Los productos más pedidos · por año', '“Veces” = requerimientos en que aparece el producto (incluye almacén) · columnas por año', gdTabla(cab, L.slice(0, 40).map(fila), num(1, YS.length + 4)), 'ancho')}
+      ${gdAcordeon('Todos los productos pedidos desde 2024 (' + appN(L.length) + ')', gdTabla(cab, L.slice(0, 400).map(fila), num(1, YS.length + 4)))}` }; }];
 // En el Directorio (Gerencial → Compras → 5 Proyectos y pedidos, v658, 04.12.2026, Piero: "donde esta lo que hiciste?"): el Directorio pide el
 // análisis a la plataforma; va con los estilos del Gerencial (reglas .gd-/.rpt- y las variables de :root), que el marco no tiene.
 let GD_PROY_CSS = null;
