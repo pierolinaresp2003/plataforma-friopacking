@@ -25172,25 +25172,47 @@ function cmpHojas(R){
     : A.n || B.n ? `<div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre el' : ' por debajo del') + ' precio de mercado' : ''}</span></div>
       ${A.cots.slice(0, 6).map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(c.cot)}${t ? ' · ' + e(polarCorta(t, 40)) : ''}<small>OC ${e(c.ocs.join(', '))}${c.provs.length ? ' · ' + e(c.provs.join(', ')) : ''}${c.marcas.length ? ' · marca ' + e(c.marcas.join(', ')) : ''}</small></span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}<small>${c.refT ? pc(Math.abs(c.aho), c.refT) : ''}</small></b></div>`; }).join('')}${A.cots.length > 6 ? `<p class="cpx-nota">+${A.cots.length - 6} cotizaciones más</p>` : ''}${B.n ? `<div class="cpx-cli cpx-aho-l"><span>Compras sin cotización<small>${B.n} ítem${B.n === 1 ? '' : 's'} · frente a la última OC</small></span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}<small>${B.refT ? pc(Math.abs(B.aho), B.refT) : ''}</small></b></div>` : ''}`
     : '<div class="cpx-aho-v"><b style="color:#2f5f95">US$ 0</b><span style="color:#2f5f95">sin compras para comparar en el período</span></div>';
-  const h1 = `<div class="cpx-hoja cpx-fit">${cab('Gestión de compras', per)}
-      <div class="cpx-card"><h3 class="cpx-t">Ahorro en compras</h3>${ahorro}</div>
-      <div class="cpx-dos2"><div class="cpx-card cpx-kv"><h3 class="cpx-t">OC a tiempo en Lurín</h3><b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC a tiempo' + (tl - s[0] ? ' · tarde: ' + [s[1] ? s[1] + ' leve' : '', s[2] ? s[2] + ' media' : '', s[3] ? s[3] + ' crítica' : ''].filter(Boolean).join(', ') : '') : 'sin recepciones en Lurín'}</p></div>
-        <div class="cpx-card cpx-kv"><h3 class="cpx-t">Tiempo de cotización</h3><b>${T.prom == null ? '—' : T.prom.toFixed(1)}<small>d.h.</small></b><p>${T.np ? 'del pedido al correo · ' + n(T.n) + ' cotizaci' + (T.n === 1 ? 'ón' : 'ones') : 'sin cotizaciones enviadas'}</p></div></div></div>`;
+  // v675 (04.12.2026, Piero: "hay mucho número mucho texto y las imágenes no son del mismo tamaño; añade como antes las formas y figuras"):
+  // las 3 hojas miden lo mismo (768 × 1152) y vuelven los íconos de antes (bandera, globo, semáforo, documento, cubo, reloj, personas); menos texto.
+  const tile = function(ic, bg){ return `<i class="cpx-tile" style="background:${bg || '#eef1f5'}">${ic}</i>`; };
+  const cot3 = A.cots.slice(0, 3);
+  const ahorro2 = !COTD.ok ? '<p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p>'
+    : `<div class="cpx-h">${tile(CPX_ICO.globoD('#1a9c86', 44), '#e1f3ee')}<h3 class="cpx-t" style="margin:0">Ahorro en compras</h3></div>
+      <div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre' : ' bajo') + ' el mercado' : 'sin compras para comparar'}</span></div>
+      ${cot3.map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(String(c.cot).replace(/^COT-\d{4}-0*/, 'COT '))}${t ? ' · ' + e(polarCorta(t, 26)) : ''}</span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}</b></div>`; }).join('')}
+      ${A.cots.length > 3 ? `<p class="cpx-nota">+${A.cots.length - 3} cotizaciones más</p>` : ''}`;
+  const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
+  const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
+      <div class="cpx-card cpx-crece">${ahorro2}</div>
+      <div class="cpx-card cpx-semf"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3>
+        <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}</p>
+        <div class="cpx-lvs">${lev('#33d14b', s[1], 'leve')}${lev('#f7a823', s[2], 'media')}${lev('#e5262c', s[3], 'crítica')}</div></div></div>
+      <div class="cpx-card cpx-big2">${tile(CPX_ICO.reloj('#5f9de2', 50))}<div><h3 class="cpx-t">Tiempo de cotización</h3><b>${T.prom == null ? '—' : T.prom.toFixed(1)}<small>d.h.</small></b><p>${T.np ? n(T.n) + ' cotizaci' + (T.n === 1 ? 'ón enviada' : 'ones enviadas') : 'sin cotizaciones enviadas'}</p></div></div></div>`;
   // 2) Reporte de compras
-  const mon = [R.monto.s > 0 ? ['Soles', 'S/ ' + n(R.monto.s)] : null, R.monto.d > 0 ? ['Dólares', 'US$ ' + n(R.monto.d)] : null].filter(Boolean);
+  const tPen = R.monto.sPen + R.monto.dPen;
   const cond = CMP_COND.map(function(c, i){ return [c, R.cond[i]]; }).filter(function(x){ return x[1]; });
-  const h2 = `<div class="cpx-hoja cpx-fit">${cab('Reporte de compras', per)}
-      <div class="cpx-dos2"><div class="cpx-card cpx-kv"><h3 class="cpx-t">OC generadas</h3><b>${n(R.oc)}</b></div><div class="cpx-card cpx-kv"><h3 class="cpx-t">SKU generados</h3><b>${n(R.sku)}</b></div></div>
-      <div class="cpx-card"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-mon">${mon.length ? mon.map(function(x){ return `<div><span>${x[0]}</span><b>${x[1]}</b></div>`; }).join('') : '<div><b>—</b></div>'}</div></div>
-      <div class="cpx-card"><h3 class="cpx-t">Origen de las compras</h3>${barras(R.paises || [], R.oc, ['#5f9de2', '#f2b632', '#8fd3b0', '#8166d9', '#8b98a4'])}</div>
+  const h2 = `<div class="cpx-hoja cpx-fija">${cab('Reporte de compras', per)}
+      <div class="cpx-card"><div class="cpx-act">
+        <div><div class="cpx-act-v"><i>${CPX_ICO.doc(CPX_C.teal, 44)}</i><b>${n(R.oc)}</b></div><span>OC generadas</span></div>
+        <div><div class="cpx-act-v"><i>${CPX_ICO.cubo(CPX_C.teal, 44)}</i><b>${n(R.sku)}</b></div><span>SKU</span></div>
+        <div><div class="cpx-act-v"><i>${CPX_ICO.reloj(CPX_C.teal, 42)}</i><b>${R.emi == null ? '—' : R.emi.toFixed(1)}</b><small>d.h.</small></div><span>Emisión promedio</span></div></div></div>
+      <div class="cpx-card"><h3 class="cpx-t">Origen</h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Nacional</span><b>${pc(R.nac, R.oc)}</b><small>${n(R.nac)} OC</small></div></div>
+        <div><i>${CPX_ICO.globo(CPX_C.blue, 78)}</i><div><span>Importado</span><b>${pc(R.imp, R.oc)}</b><small>${n(R.imp)} OC</small></div></div></div></div>
+      <div class="cpx-card"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Soles</span><b class="m">S/ ${n(R.monto.s)}</b><small>${pc(R.monto.sPen, tPen)}</small></div></div>
+        <div><i>${CPX_ICO.globoD(CPX_C.blue, 78)}</i><div><span>Dólares</span><b class="m">US$ ${n(R.monto.d)}</b><small>${pc(R.monto.dPen, tPen)}</small></div></div></div></div>
       <div class="cpx-card"><h3 class="cpx-t">Condición de pago</h3>${barras(cond, R.oc, colores)}</div>
-      ${(R.clientes || []).length ? `<div class="cpx-card"><h3 class="cpx-t">Clientes con OC</h3>${R.clientes.slice(0, 10).map(function(c){ return `<div class="cpx-cli cpx-aho-l"><span>${e(polarCorta(c.cl, 44))}${c.pry.size ? `<small>${e([...c.pry].sort().join(' · '))}</small>` : ''}</span><b>${c.oc.size} OC</b></div>`; }).join('')}${R.clientes.length > 10 ? `<p class="cpx-nota">+${R.clientes.length - 10} clientes más</p>` : ''}</div>` : ''}</div>`;
-  // 3) Pedidos pendientes sin OC, con el detalle
+      <div class="cpx-card cpx-crece"><div class="cpx-h">${tile(CPX_ICO.gente(CPX_C.ink, 40))}<h3 class="cpx-t" style="margin:0">Clientes</h3></div>
+        ${(R.clientes || []).slice(0, 4).map(function(c){ return `<div class="cpx-cli"><span>${e(polarCorta(c.cl, 30))}</span><b>${c.oc.size} OC</b></div>`; }).join('') || '<p class="cpx-nota">Sin OC con cliente.</p>'}
+        ${(R.clientes || []).length > 4 ? `<p class="cpx-nota">+${R.clientes.length - 4} clientes más</p>` : ''}</div></div>`;
+  // 3) Pedidos pendientes sin OC
   const z = R.sin, corte = R.corte.slice(8) + ' ' + MESES_CORTOS[+R.corte.slice(5, 7) - 1].toUpperCase() + ' ' + R.corte.slice(0, 4);
-  const L = z.l.slice().sort(function(a, b){ return (b.d || 0) - (a.d || 0); }), MX = 16;
-  const h3 = `<div class="cpx-hoja cpx-fit">${cab('Pedidos pendientes<br>sin orden de compra', 'AL ' + corte, 'm')}
-      <div class="cpx-dos2 tres"><div class="cpx-card cpx-kv"><h3 class="cpx-t">SKU</h3><b>${n(z.sku)}</b></div><div class="cpx-card cpx-kv"><h3 class="cpx-t">Pedidos</h3><b>${n(z.ped)}</b></div><div class="cpx-card cpx-kv"><h3 class="cpx-t">Clientes</h3><b>${n(z.cli.length)}</b></div></div>
-      ${L.length ? `<div class="cpx-card"><table class="cpx-pt"><colgroup><col style="width:68px"><col><col style="width:160px"><col style="width:72px"></colgroup><thead><tr><th>Pedido</th><th>Producto</th><th>Cliente</th><th class="n">Días</th></tr></thead><tbody>${L.slice(0, MX).map(function(x){ return `<tr><td>${e(String(x.cp || '').replace(/^000\d-0*/, ''))}</td><td>${e(polarCorta(x.pr, 46))}${x.q ? `<small>${appN(x.q, 2)} ${e(String(x.um || '').toLowerCase())}</small>` : ''}</td><td>${e(polarCorta(SUP_CLI_UNIR[appImpNombre(x.pry || '') || x.pry] || appImpNombre(x.pry || '') || x.pry || '—', 26))}</td><td class="n">${x.d != null ? x.d + ' d.h.' : '—'}</td></tr>`; }).join('')}</tbody></table>${L.length > MX ? `<p class="cpx-nota">+${L.length - MX} SKU más</p>` : ''}</div>` : '<div class="cpx-card"><p class="cpx-nota">Sin pedidos pendientes al corte.</p></div>'}</div>`;
+  const L = z.l.slice().sort(function(a, b){ return (b.d || 0) - (a.d || 0); }), MX = 6;
+  const h3 = `<div class="cpx-hoja cpx-fija">${cab('Pedidos pendientes<br>sin orden de compra', 'AL ' + corte, 'm')}
+      <div class="cpx-card cpx-big"><i class="cpx-tile b">${CPX_ICO.doc('#fff', 80, '#5f9de2')}</i><div><h3>Pendientes al corte</h3><b>${n(z.sku)}<small>SKU</small></b><p>sin orden de compra</p></div></div>
+      <div class="cpx-tres"><div class="cpx-card"><i>${CPX_ICO.doc(CPX_C.blue, 46)}</i><div><b>${n(z.ped)}</b><span>Pedidos</span></div></div>
+        <div class="cpx-card"><i>${CPX_ICO.gente(CPX_C.ink, 50)}</i><div><b>${n(z.cli.length)}</b><span>Clientes</span></div></div>
+        <div class="cpx-card"><i>${CPX_ICO.cubo('#55c3ab', 46)}</i><div><b>${n(z.fam.length)}</b><span>Familias</span></div></div></div>
+      <div class="cpx-card cpx-crece">${L.length ? `<h3 class="cpx-t">Los más antiguos</h3>${L.slice(0, MX).map(function(x){ return `<div class="cpx-pd"><span>${e(polarCorta(x.pr, 34))}<small>${e(polarCorta(appImpNombre(x.pry || '') || x.pry || '—', 24))}</small></span><b>${x.d != null ? x.d : '—'}<small>d.h.</small></b></div>`; }).join('')}${L.length > MX ? `<p class="cpx-nota">+${L.length - MX} SKU más en la plataforma</p>` : ''}` : '<p class="cpx-nota">Sin pedidos pendientes al corte.</p>'}</div></div>`;
   return [h1, h2, h3];
 }
 // 4.ª imagen: tiempos del comprador (19.10.2026, Piero: "que salga al descargar el reporte como una cuarta foto siguiendo
