@@ -21570,7 +21570,9 @@ function gastoPorOc(){ const R = (GASTO_DATA && GASTO_DATA.rows) || []; return a
   return M; }); }
 function cotPrecioRefM(c){ return appMemo('cotPR|' + c + '|' + ((GASTO_DATA && GASTO_DATA.rows) || []).length, function(){ return cotPrecioRef(c); }); }
 // Una línea sin COT: pu en US$ sin IGV, f = fecha de la OC
-function ahoSinCot(oc, c, pu, f){ if(!(pu > 0)) return null; const PR = cotPrecioRefM(c), k = cotNk(oc), cur = /^0002-/.test(String(oc || '').trim()); f = f || Date.now();
+// v680 (04.12.2026, Piero: "eso del ahorro en base al último precio de compra da unos números medio raros, por ahora mejor no lo coloques"): apagado
+const AHO_SINCOT = false;
+function ahoSinCot(oc, c, pu, f){ if(!AHO_SINCOT || !(pu > 0)) return null; const PR = cotPrecioRefM(c), k = cotNk(oc), cur = /^0002-/.test(String(oc || '').trim()); f = f || Date.now();
   // v678 (04.12.2026, Piero: "las importadas se comparan con importadas y las nacionales con nacionales"): la compra anterior del mismo origen, sin el × 1.2
   const a0 = (PR.C || []).find(function(x){ return cotNk(x.oc) !== k && x.pu > 0 && x.f <= f && !!x.imp === cur; }); if(!a0 || f - a0.f > 3 * 365 * 864e5) return null;   // una compra de hace más de 3 años ya no es referencia
   const pa = a0.pu, esp = pa * Math.pow(1 + (PR.tasa || 0), Math.max(0, (f - a0.f) / (365 * 864e5))), z = pu / esp;
@@ -25183,17 +25185,17 @@ function cmpHojas(R){
   // v675 (04.12.2026, Piero: "hay mucho número mucho texto y las imágenes no son del mismo tamaño; añade como antes las formas y figuras"):
   // las 3 hojas miden lo mismo (768 × 1152) y vuelven los íconos de antes (bandera, globo, semáforo, documento, cubo, reloj, personas); menos texto.
   const tile = function(ic, bg){ return `<i class="cpx-tile" style="background:${bg || '#eef1f5'}">${ic}</i>`; };
-  const cot3 = A.cots.slice(0, 3), CA = A.aho, NB = (B.l || []).slice(0, 3);
+  const cot3 = A.cots.slice(0, AHO_SINCOT ? 3 : 6), CA = A.aho, NB = (B.l || []).slice(0, 3);
   const ahorro2 = !COTD.ok ? '<p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p>'
     : `<div class="cpx-h">${tile(CPX_ICO.globoD('#1a9c86', 44), '#e1f3ee')}<h3 class="cpx-t" style="margin:0">Ahorro en compras</h3></div>
       <div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre' : ' bajo') + ' el mercado' : 'sin compras para comparar'}</span></div>
-      <div class="cpx-sub"><span>Con cotización · ${n(A.cots.length)} COT</span><b style="color:${colDe(CA)}">${sig(CA)}${usd(CA)}</b></div>
+      <div class="cpx-sub"><span>Con cotización · ${n(A.cots.length)} COT</span>${AHO_SINCOT ? `<b style="color:${colDe(CA)}">${sig(CA)}${usd(CA)}</b>` : ''}</div>
       ${cot3.map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(String(c.cot).replace(/^COT-\d{4}-0*/, 'COT '))}${t ? ' · ' + e(polarCorta(t, 26)) : ''}</span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}</b></div>`; }).join('')}
-      ${A.cots.length > 3 ? `<p class="cpx-nota">+${A.cots.length - 3} cotizaciones más</p>` : ''}
+      ${A.cots.length > cot3.length ? `<p class="cpx-nota">+${A.cots.length - cot3.length} cotizaciones más</p>` : ''}${AHO_SINCOT ? `
       <div class="cpx-sub"><span>Sin cotización · vs. última compra · ${n(B.n)} ítem${B.n === 1 ? '' : 's'}</span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}</b></div>
       ${NB.map(function(x){ return `<div class="cpx-cli cpx-aho-l"><span>${e(polarCorta(x.pr, 30))}<small>OC ${e(x.oc)}${x.pct != null ? ' · ' + (x.pct > 0 ? '+' : '') + x.pct.toFixed(0) + '% vs. última compra' : ''}</small></span><b style="color:${colDe(x.aho)}">${sig(x.aho)}${usd(x.aho)}</b></div>`; }).join('')}
       ${B.n > 3 ? `<p class="cpx-nota">+${B.n - 3} ítems más</p>` : ''}
-      ${B.n ? '' : '<p class="cpx-nota">Sin compras sin cotización con una compra anterior del mismo origen.</p>'}`;   // v677: se ve aparte lo ahorrado sin COT
+      ${B.n ? '' : '<p class="cpx-nota">Sin compras sin cotización con una compra anterior del mismo origen.</p>'}` : ''}`;   // v677: se ve aparte lo ahorrado sin COT · v680: apagado (AHO_SINCOT)
   const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
       <div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>
@@ -25348,9 +25350,9 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
     body = !COTD.ok ? '<p class="cres-vac">Cargando las cotizaciones…</p>'
       : `<h4>Con cotización · ${n(A.cots.length)} COT · ${usd(A.aho)}</h4>` + tab(['COT', 'Tipo', 'OC', 'Proveedor', 'Marca', '#Ahorro', '#%'], A.cots.map(function(c){
         return `<tr><td><b>${e(c.cot)}</b></td><td>${e(tipo(c.cot) || '—')}</td><td>${e(c.ocs.join(', '))}</td><td>${e(c.provs.join(', ') || '—')}</td><td>${e(c.marcas.join(', ') || '—')}</td><td class="n">${usd(c.aho)}</td><td class="n">${c.refT ? (c.aho / c.refT * 100).toFixed(1) + '%' : '—'}</td></tr>`; }))
-      + `<h4>Sin cotización · frente a la última compra del mismo origen · ${n(B.n)} ítem${B.n === 1 ? '' : 's'} · ${usd(B.aho)}</h4>` + tab(['Producto', 'OC', '#Cant.', '#Precio US$', 'Última compra', '#Precio anterior', '#Esperado hoy', '#Var.', '#Ahorro'], (B.l || []).map(function(x){
+      + (AHO_SINCOT ? `<h4>Sin cotización · frente a la última compra del mismo origen · ${n(B.n)} ítem${B.n === 1 ? '' : 's'} · ${usd(B.aho)}</h4>` + tab(['Producto', 'OC', '#Cant.', '#Precio US$', 'Última compra', '#Precio anterior', '#Esperado hoy', '#Var.', '#Ahorro'], (B.l || []).map(function(x){
         return `<tr><td><b>${e(x.pr)}</b><br><small>${e(x.cod)}</small></td><td>${e(x.oc)}</td><td class="n">${n2(x.q)}</td><td class="n">${n2(x.pu)}</td><td>${x.aOc ? 'OC ' + e(x.aOc) + ' · ' : ''}${F(x.aF)}</td><td class="n">${n2(x.aPu)}</td><td class="n">${n2(x.ref)}</td><td class="n">${x.pct == null ? '—' : (x.pct > 0 ? '+' : '') + x.pct.toFixed(1) + '%'}</td><td class="n">${usd(x.aho)}</td></tr>`; }))
-      + '<p class="cres-nota">Esperado hoy = precio de la última compra del mismo origen (nacional con nacional, importado con importado), actualizado por la variación anual del producto. Ahorro = (esperado − pagado) × cantidad.</p>';
+      + '<p class="cres-nota">Esperado hoy = precio de la última compra del mismo origen (nacional con nacional, importado con importado), actualizado por la variación anual del producto. Ahorro = (esperado − pagado) × cantidad.</p>' : '');
   } else if(k === 'sem'){
     const NV = [['A tiempo', '#2f9a5c'], ['Leve', '#33a14b'], ['Media', '#c98a12'], ['Crítica', '#e5262c']], L = [];
     (R.semL || []).forEach(function(l, i){ l.forEach(function(x){ L.push(Object.assign({ k:i }, x)); }); });
