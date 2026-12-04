@@ -26827,7 +26827,12 @@ GD_TABS.gdalm.ctl = ['shield', 'Control de inventario', function(P){ const e = e
 const GD_PUCHO_DIAS = 3;   // v660 (Piero: "30 días me parece mucho tiempo, que sean 3 días porque lo pueden pedir ahí mismo")
 function gdHistMeses(y){ const c = appIndCorte(), l = []; for(let a = 2024; a <= c.getUTCFullYear(); a++) for(let m = 0; m < 12; m++){ if(Date.UTC(a, m, 1) > c.getTime()) break; if(!y || +y === a) l.push(gdRango(a, m)); } return l; }
 function gdEsPry(id){ return /^PR[YD]\s?\d{4}/i.test(String(id || '').trim()); }
-function gdCliDe(id, alt){ const x = pryInfo(id) || {}, b = x.cl || alt || '', c = appImpNombre(b) || b; return SUP_CLI_UNIR[c] || c || '—'; }
+// v663 (04.12.2026, Piero: "y ese quien es?" — devoluciones de un cliente "—"): 95 proyectos (los de 2022–2023 sobre todo) no traen NombrePry en
+// Reporte Maestro y no tienen ficha (pryInfo); el cliente sale entonces de NombreCliente de sus requerimientos (el más frecuente), con el código sin espacios.
+function gdCliMapa(){ const R = getReqRows(); return appMemo('gdCliMapa|' + R.length, function(){ const M = new Map();
+  R.forEach(function(r){ const k = String(r.idProyecto || '').replace(/\s+/g, '').toUpperCase(), c = String(r.proyecto || '').trim(); if(!k || !c || /^sin proyecto/i.test(c)) return; const o = M.get(k) || M.set(k, new Map()).get(k); o.set(c, (o.get(c) || 0) + 1); });
+  const F = new Map(); M.forEach(function(o, k){ F.set(k, [...o.entries()].sort(function(a, b){ return b[1] - a[1]; })[0][0]); }); return F; }); }
+function gdCliDe(id, alt){ const k = String(id || '').replace(/\s+/g, '').toUpperCase(), x = pryInfo(id) || pryInfo(k) || {}, b = x.cl || alt || gdCliMapa().get(k) || '', c = appImpNombre(b) || b; return SUP_CLI_UNIR[c] || c || 'Sin cliente identificado'; }
 function gdUsdDe(m, mon, oc){ const t = String(mon || '').toUpperCase(), TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75; if(!m) return 0;
   if(/^S/.test(t) || /PEN|SOL/.test(t)) return m / (tcOcDe(oc) || TC); if(t.indexOf('€') !== -1 || /^EU/.test(t)) return m * ((TIPO_CAMBIO && TIPO_CAMBIO['€']) || 3.9) / TC; return m; }
 function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && ALMACEN_DATA.devol) || [], PS = PEDIDO_SIN_REQ_ROWS || [];
@@ -26975,7 +26980,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
   if(sub === 'dev'){ const V = H.DV, C = [...V.C.values()].sort(function(a, b){ return b.usd - a.usd; });
     const fd = function(y){ return sP(V.n, y); }, fu = function(y){ return sP(V.usd, y); };
     const comp = new Map(); H.CP.P.forEach(function(p){ let c = comp.get(p.cli); if(!c){ c = new Array(M.length).fill(0); comp.set(p.cli, c); } p.m.forEach(function(v, i){ c[i] += v; }); });
-    const fila = function(c){ const cm = comp.get(c.cli), ct = cm ? tot(cm) : 0; return [`<b>${e(c.cli)}</b><small>${appN(c.py.size)} ${c.py.size === 1 ? 'proyecto' : 'proyectos'} · última ${fch(c.ult)}</small>`].concat(YS.map(function(y){ const u = sA(c.m, y), k = sA(c.mn, y); return u || k ? usd(u) + `<small>${appN(k)} dev.${cm && sA(cm, y) ? ' · ' + appN(u / sA(cm, y) * 100, 1) + '% de lo comprado' : ''}</small>` : '<span style="color:var(--gd-ink3)">—</span>'; }), [usd(c.usd) + `<small>${appN(c.n)} devoluciones · ${appN(c.it)} ítems</small>`, ct ? appN(c.usd / ct * 100, 1) + '%' : '—', sp(c.m, 'var(--gd-bad)')]); };
+    const fila = function(c){ const cm = comp.get(c.cli), ct = cm ? tot(cm) : 0; return [`<b>${e(c.cli)}</b><small>${appN(c.py.size)} ${c.py.size === 1 ? 'proyecto' : 'proyectos'} · última ${fch(c.ult)}</small>`].concat(YS.map(function(y){ const u = sA(c.m, y), k = sA(c.mn, y); return u || k ? usd(u) + `<small>${appN(k)} dev.${cm && sA(cm, y) && u <= sA(cm, y) ? ' · ' + appN(u / sA(cm, y) * 100, 1) + '% de lo comprado' : ''}</small>` : '<span style="color:var(--gd-ink3)">—</span>'; }), [usd(c.usd) + `<small>${appN(c.n)} devoluciones · ${appN(c.it)} ítems</small>`, !ct ? '—' : c.usd > ct ? 'más de 100%<small>se devolvió más de lo comprado desde 2024 (material comprado antes)</small>' : appN(c.usd / ct * 100, 1) + '%', sp(c.m, 'var(--gd-bad)')]); };
     return { antes:antes, h1:'Costo devuelto (' + per + '): ' + frase(fu, usd),
       cards:card('Devoluciones', fd, appN, { malo:true }) + card('Costo devuelto', fu, usd, { malo:true })
         + cardTxt('Cliente con más devoluciones · 2024 a hoy', C[0] ? e(polarCorta(C[0].cli, 26)) : '—', C[0] ? usd(C[0].usd) + ' · ' + appN(C[0].n) + ' devoluciones' : ''),
