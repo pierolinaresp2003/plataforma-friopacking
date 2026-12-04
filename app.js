@@ -25061,6 +25061,12 @@ function cmpCond(t){ const b = creditoBucketFor(t); if(/ANTICIPO|ADELANTO|%/i.te
   return { 'Contado':0, 'Crédito 0-30 días':1, 'Crédito 30-60 días':2, 'Crédito 60+ días':3 }[b] != null ? { 'Contado':0, 'Crédito 0-30 días':1, 'Crédito 30-60 días':2, 'Crédito 60+ días':3 }[b] : 5; }
 const CMP_MARGEN_DH = 5;   // v679: la semana extra de tolerancia sobre la fecha pactada (5 días hábiles)
 function cmpCliNom(p){ const c = appImpNombre(p || '') || p || ''; if(/^SIN PROYECTO/i.test(c) || /^SIN PROYECTO/i.test(p || '')) return 'ALMACEN GENERAL'; return SUP_CLI_UNIR[c] || c; }   // v679
+// v682 (04.12.2026, Piero: "estás dejando de contar los que en observación tienen REGULARIZACION, no? recuerdas eso?"): las OC de regularización
+// no cuentan en el semáforo de entrega: la columna "¿Es regularización?" (como el Indicador 4) o "REGULARIZ" en la Observación REQ de alguna línea.
+function cmpRegOC(){ return appMemo('cmpRegOC', function(){ const S = new Set();
+  getProcesoRows().forEach(function(r){ if(r.esRegularizacion && r.codOrden) S.add(r.codOrden); });
+  getReqRows().forEach(function(r){ if(r.codOrden && /REGULARIZ/i.test(r.obs || '')) S.add(r.codOrden); });
+  return S; }); }
 function appCmpRep(cod, desde, hasta){
   return appMemo('cmpRep:' + cod + desde + hasta, function(){
     const en = function(d){ return d && d >= desde && d <= hasta; }, O = new Map(), duenio = new Map(), cond = new Map();
@@ -25092,8 +25098,9 @@ function appCmpRep(cod, desde, hasta){
       if(docs[x.s]) docs[x.s].add(x.d); ocsRec.add(x.oc);
       // Indicador de entrega: solo OC nacionales recibidas en Lurín (12.10.2026, Piero: las importadas no se consideran).
       if(x.s === 'LIM' && !(O.get(x.oc) || {}).imp && !ocPorAgencia(x.oc) && (!lurin.has(x.oc) || x.f < lurin.get(x.oc))) lurin.set(x.oc, x.f); });   // sin las enviadas por agencia (17.11.2026)
-    const sem = [0, 0, 0, 0], semL = [[], [], [], []], desdeEmi = []; let impL = 0;
+    const sem = [0, 0, 0, 0], semL = [[], [], [], []], desdeEmi = [], RG = cmpRegOC(), regL = []; let impL = 0;
     lurin.forEach(function(f, co){ const o = O.get(co); if(!o) return; const fr = new Date(f + 'T00:00:00Z');
+      if(RG.has(co)){ regL.push({ co:co, prov:o.prov, f:f }); return; }   // v682: regularización, fuera del semáforo
       if(o.fOrden) desdeEmi.push(Math.max(0, busdayCount(o.fOrden, fr) || 0)); if(o.imp) impL++;
       // v679 (Piero: "considera la semana extra que damos como consideración para la entrega de las oc pactadas"): el atraso se mide desde la fecha pactada + 1 semana
       const fv = ocFechaVale(co, o.fx), t0 = fv ? busdayCount(fv, fr) || 0 : 0, t = Math.max(0, t0 - CMP_MARGEN_DH);
@@ -25113,7 +25120,7 @@ function appCmpRep(cod, desde, hasta){
         return [...P.entries()].sort(function(a, b){ return b[1] - a[1]; }); })(),   // v651: origen por país
       clientes:(function(){ const C = new Map(); E.forEach(function(o){ (o.cl || new Map()).forEach(function(st, cl){ const x = C.get(cl) || C.set(cl, { cl:cl, pry:new Set(), oc:new Set() }).get(cl); st.forEach(function(y){ x.pry.add(y); }); x.oc.add(o.co); }); });
         return [...C.values()].sort(function(a, b){ return b.oc.size - a.oc.size; }); })(),
-      rec:{ docs:docs, nDocs:docs.LIM.size + docs.TRU.size + docs.ICA.size, ocs:ocsRec.size, lurin:lurin.size, desdeEmi:prom(desdeEmi), sem:sem, impL:impL },
+      rec:{ docs:docs, nDocs:docs.LIM.size + docs.TRU.size + docs.ICA.size, ocs:ocsRec.size, lurin:lurin.size, desdeEmi:prom(desdeEmi), sem:sem, impL:impL, reg:regL.length, regL:regL },
       semL:semL, sin:{ l:sin, sku:sin.length, ped:new Set(sin.map(function(x){ return x.cp; })).size, cli:cuenta(function(x){ return cmpCliNom(x.pry); }), fam:cuenta('fa') } };
   });
 }
@@ -25200,7 +25207,7 @@ function cmpHojas(R){
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
       <div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>
       <div class="cpx-card cpx-semf" data-cres="sem"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3>
-        <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}</p>
+        <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}${R.rec.reg ? ' · sin ' + n(R.rec.reg) + ' de regularización' : ''}</p>
         <div class="cpx-lvs">${lev('#33d14b', s[1], 'leve')}${lev('#f7a823', s[2], 'media')}${lev('#e5262c', s[3], 'crítica')}</div></div></div></div>`;
   // 2) Reporte de compras
   const tPen = R.monto.sPen + R.monto.dPen;
@@ -25358,7 +25365,8 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
     tit = 'OC a tiempo en Lurín · ' + (tl ? Math.round(s[0] / tl * 100) + '% (' + n(s[0]) + ' de ' + n(tl) + ')' : 'sin recepciones');
     body = tab(['OC', 'Proveedor', 'Fecha pactada', 'Límite (+1 semana)', 'Llegó a Lurín', '#Atraso', 'Nivel'], L.map(function(x){
       return `<tr><td><b>${e(oc(x.co))}</b></td><td>${e(x.prov)}</td><td>${F(x.fx)}</td><td>${x.fx ? '+' + CMP_MARGEN_DH + ' d.h.' : '—'}</td><td>${F(x.f)}</td><td class="n">${x.t ? x.t + ' d.h.' : '—'}</td><td><b style="color:${NV[x.k][1]}">${NV[x.k][0]}</b></td></tr>`; }))
-      + '<p class="cres-nota">Solo OC nacionales recibidas en Lurín (sin las enviadas por agencia). El atraso se cuenta después de la semana de tolerancia sobre la fecha pactada: leve 1–2 d.h., media 3–5 d.h., crítica más de 5 d.h.</p>';
+      + (R.rec.regL && R.rec.regL.length ? `<h4>No cuentan · regularización · ${n(R.rec.regL.length)} OC</h4>` + tab(['OC', 'Proveedor', 'Llegó a Lurín'], R.rec.regL.map(function(x){ return `<tr><td><b>${e(oc(x.co))}</b></td><td>${e(x.prov)}</td><td>${F(x.f)}</td></tr>`; })) : '')
+      + '<p class="cres-nota">Solo OC nacionales recibidas en Lurín (sin las enviadas por agencia ni las de regularización: columna «¿Es regularización?» o «REGULARIZACION» en la observación del requerimiento). El atraso se cuenta después de la semana de tolerancia sobre la fecha pactada: leve 1–2 d.h., media 3–5 d.h., crítica más de 5 d.h.</p>';
   } else if(k === 'pen'){
     const z = R.sin, G = new Map(); (z.l || []).forEach(function(x){ const c = cmpCliNom(x.pry) || 'Sin dato'; (G.get(c) || G.set(c, []).get(c)).push(x); });
     const GL = [...G.entries()].sort(function(a, b){ return b[1].length - a[1].length; });
