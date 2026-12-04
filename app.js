@@ -24520,6 +24520,7 @@ async function appGenerarImagenes(hojas, cfg){
   APP_IMP_IMGS.forEach(function(x){ URL.revokeObjectURL(x.url); }); APP_IMP_IMGS = [];
   try{
     const els = caja.querySelectorAll(cfg.hoja), n = els.length;
+    cpxIgualar(caja);   // v685: las hojas fijas miden lo que la más llena, sin blancos de sobra
     for(let i = 0; i < n; i++){
       if(n > 1) appToast('Preparando las imágenes… ' + (i + 1) + ' de ' + n);
       const W = cfg.ancho, H = Math.ceil(els[i].getBoundingClientRect().height);
@@ -25154,6 +25155,20 @@ function cpxSemaforo(){ return `<svg width="160" height="400" viewBox="0 0 160 4
     <circle cx="80" cy="185" r="44" fill="#0f0f10"/><circle cx="80" cy="185" r="37" fill="#f7a823"/><circle cx="68" cy="172" r="11" fill="#fff" opacity=".35"/>
     <circle cx="80" cy="275" r="44" fill="#0f0f10"/><circle cx="80" cy="275" r="37" fill="#e5262c"/><circle cx="68" cy="262" r="11" fill="#fff" opacity=".35"/>
     <rect x="66" y="340" width="28" height="26" fill="#2b2b2b"/><rect x="30" y="364" width="100" height="22" rx="8" fill="#2b2b2b"/></svg>`; }
+// v685 (04.12.2026, Piero: "hay mucho espacio en blanco… cuando pones año los números se salen"): las 3 hojas miden lo mismo, pero lo que
+// mide la más llena (no un alto fijo); el sobrante se reparte entre las tarjetas. En pantalla, el marco escalado sigue a la hoja.
+function cpxIgualar(root){ const L = [...root.querySelectorAll('.cpx-hoja.cpx-fija')]; if(!L.length) return;
+  L.forEach(function(e){ e.style.height = 'auto'; e.style.minHeight = '0'; });
+  const mx = Math.max(700, ...L.map(function(e){ return Math.ceil(e.getBoundingClientRect().height / (cpxEsc(e) || 1)); }));
+  L.forEach(function(e){ e.style.height = mx + 'px'; e.style.minHeight = mx + 'px'; const m = e.closest('.cres-h'); if(m) m.style.height = (mx * (cpxEsc(e) || 1)) + 'px'; }); }
+function cpxEsc(e){ const m = e.closest('.cres'); if(!m) return 1; const v = parseFloat(getComputedStyle(m).getPropertyValue('--cz')); return v > 0 ? v : 1; }
+// Achica la letra de un número largo para que no se salga de su casilla (Año: montos de 7 cifras)
+function cpxFit(txt, base, maxCh){ const l = String(txt).length; return l > maxCh ? Math.max(Math.floor(base * maxCh / l), Math.round(base * 0.5)) : base; }
+// v685 (04.12.2026, Piero: "el % de oc a tiempo en lurín que sea el % del mes pasado… que salga que es el último mes registrado"): el semáforo
+// se mide sobre el último mes completo antes del corte de los datos, sea cual sea el período elegido.
+function cmpMesSem(R){ const c = String(R.corte || isoDay(appIndCorte())), y0 = +c.slice(0, 4), m0 = +c.slice(5, 7) - 1, d = new Date(Date.UTC(y0, m0, 0));
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), desde = y + '-' + String(m + 1).padStart(2, '0') + '-01', hasta = isoDay(d);
+  const Rm = appCmpRep(R.cod, desde, hasta); return { R:Rm, lbl:POLAR_MESES[m].charAt(0).toUpperCase() + POLAR_MESES[m].slice(1) + ' ' + y }; }
 function cpxLogo(){   // v684 (04.12.2026, Piero: "ponle como logo en lugar de grupo friopacking el logo de logística"): el de Logística y Almacén
   return `<div class="cpx-logo"><img class="cpx-logo-area" src="${LOGO_AREA_B64}" alt="Logística y Almacén"></div>`; }
 function cpxPer(desde, hasta){ const m = function(k){ return MESES_CORTOS[+k.slice(5, 7) - 1].toUpperCase(); };
@@ -25181,7 +25196,7 @@ function cmpHojas(R){
   const barras = function(l, tot, col){ return l.map(function(x, i){ return `<div class="cpx-cp"><span>${e(x[0])}</span><i><em style="width:${(tot ? x[1] / tot * 100 : 0).toFixed(1)}%;background:${col[i % col.length]}"></em></i><b>${pc(x[1], tot)} <small>(${x[1]} OC)</small></b></div>`; }).join(''); };
   const colores = ['#8fd3b0', '#5f9de2', '#f2b632', '#8b98a4', '#8166d9', '#c7d0d9'];
   // 1) Gestión de compras
-  const A = cmpAhorro(R), s = R.rec.sem, tl = s[0] + s[1] + s[2] + s[3], pT = tl ? Math.round(s[0] / tl * 100) : null;
+  const MS = cmpMesSem(R), RS = MS.R, A = cmpAhorro(R), s = RS.rec.sem, tl = s[0] + s[1] + s[2] + s[3], pT = tl ? Math.round(s[0] / tl * 100) : null;
   const colDe = function(v){ return v < -0.5 ? '#cf5a5a' : '#1a9c86'; }, sig = function(v){ return v < -0.5 ? '−' : ''; };
   const tipo = function(cot){ const y = cotRegFilas().find(function(z){ return z.s.cot === cot; }); return y ? String(y.tipo || '').replace(/^[^·|]*·\s*/, '') : ''; };
   const B = A.sc || { n:0, aho:0, refT:0 }, AT = A.aho + B.aho, RT = A.refT + B.refT;   // v655: con lo comprado sin cotización
@@ -25207,21 +25222,21 @@ function cmpHojas(R){
   const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
       <div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>
-      <div class="cpx-card cpx-semf" data-cres="sem"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3>
-        <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}${R.rec.reg ? ' · sin ' + n(R.rec.reg) + ' de regularización' : ''}</p>
+      <div class="cpx-card cpx-semf" data-cres="sem"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3><div class="cpx-mes">${e(MS.lbl.toUpperCase())} · último mes registrado</div>
+        <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}${RS.rec.reg ? ' · sin ' + n(RS.rec.reg) + ' de regularización' : ''}</p>
         <div class="cpx-lvs">${lev('#33d14b', s[1], 'leve')}${lev('#f7a823', s[2], 'media')}${lev('#e5262c', s[3], 'crítica')}</div></div></div></div>`;
   // 2) Reporte de compras
   const tPen = R.monto.sPen + R.monto.dPen;
   const cond = CMP_COND.map(function(c, i){ return [c, R.cond[i]]; }).filter(function(x){ return x[1]; });
   const h2 = `<div class="cpx-hoja cpx-fija cpx-rep">${cab('Reporte de compras', per)}
       <div class="cpx-card" data-cres="ocs"><div class="cpx-act">
-        <div><div class="cpx-act-v"><i>${CPX_ICO.doc(CPX_C.teal, 44)}</i><b>${n(R.oc)}</b></div><span>OC generadas</span></div>
-        <div><div class="cpx-act-v"><i>${CPX_ICO.cubo(CPX_C.teal, 44)}</i><b>${n(R.sku)}</b></div><span>SKU</span></div>
+        <div><div class="cpx-act-v"><i>${CPX_ICO.doc(CPX_C.teal, 44)}</i><b style="font-size:${cpxFit(n(R.oc), 62, 4)}px">${n(R.oc)}</b></div><span>OC generadas</span></div>
+        <div><div class="cpx-act-v"><i>${CPX_ICO.cubo(CPX_C.teal, 44)}</i><b style="font-size:${cpxFit(n(R.sku), 62, 4)}px">${n(R.sku)}</b></div><span>SKU</span></div>
         <div><div class="cpx-act-v"><i>${CPX_ICO.reloj(CPX_C.teal, 42)}</i><b>${R.emi == null ? '—' : R.emi.toFixed(1)}</b><small>d.h.</small></div><span>Emisión promedio</span></div></div></div>
       <div class="cpx-card" data-cres="ori"><h3 class="cpx-t">Origen</h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Nacional</span><b>${pc(R.nac, R.oc)}</b><small>${n(R.nac)} OC</small></div></div>
         <div><i>${CPX_ICO.globo(CPX_C.blue, 78)}</i><div><span>Importado</span><b>${pc(R.imp, R.oc)}</b><small>${n(R.imp)} OC</small></div></div></div></div>
-      <div class="cpx-card" data-cres="mon"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Soles</span><b class="m">S/ ${n(R.monto.s)}</b><small>${pc(R.monto.sPen, tPen)}</small></div></div>
-        <div><i>${CPX_ICO.globoD(CPX_C.blue, 78)}</i><div><span>Dólares</span><b class="m">US$ ${n(R.monto.d)}</b><small>${pc(R.monto.dPen, tPen)}</small></div></div></div></div>
+      <div class="cpx-card" data-cres="mon"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Soles</span><b class="m" style="font-size:${cpxFit('S/ ' + n(R.monto.s), 44, 10)}px">S/ ${n(R.monto.s)}</b><small>${pc(R.monto.sPen, tPen)}</small></div></div>
+        <div><i>${CPX_ICO.globoD(CPX_C.blue, 78)}</i><div><span>Dólares</span><b class="m" style="font-size:${cpxFit('US$ ' + n(R.monto.d), 44, 10)}px">US$ ${n(R.monto.d)}</b><small>${pc(R.monto.dPen, tPen)}</small></div></div></div></div>
       <div class="cpx-card" data-cres="cond"><h3 class="cpx-t">Condición de pago</h3>${barras(cond, R.oc, colores)}</div></div>`;   // v681 (04.12.2026, Piero: "para melissa se corta, mejor esto de clientes no lo coloques"): sin la tarjeta Clientes; las 4 tarjetas se reparten la hoja
   // 3) Pedidos pendientes sin OC
   const z = R.sin, corte = R.corte.slice(8) + ' ' + MESES_CORTOS[+R.corte.slice(5, 7) - 1].toUpperCase() + ' ' + R.corte.slice(0, 4);
@@ -25328,10 +25343,11 @@ function cresHtml(){ const e = escapeHtml, st = APP_F.indicadores;
   APP_CRES.R = R; let H = [];
   try{ H = cmpHojas(R); }catch(err){ console.error(err); return `<div class="cres">${barra}<div class="ini-vacio">No se pudo armar el resumen: ${e(err.message || String(err))}</div></div>`; }
   const tit = ['Reporte de compras', 'Gestión de compras', 'Pedidos pendientes'];
+  setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cpxIgualar(t); }, 0);   // v685
   return `<div class="cres">${barra}<p class="cres-tip"><b>${e(R.nom)}</b> · ${e(almPerTxt(R))} · toca una tarjeta para ver su detalle.</p>
     <div class="cres-hojas">${H.map(function(h, i){ return `<div class="cres-col"><span class="cres-ht">${tit[i]}</span><div class="cres-h"><div class="cres-esc">${h}</div></div></div>`; }).join('')}</div>
     <div id="cresDet">${APP_CRES.det ? cresDet(R, APP_CRES.det) : ''}</div></div>`; }
-function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); } }
+function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); cpxIgualar(t); } }
 function cresMarcar(){ document.querySelectorAll('.cres [data-cres]').forEach(function(y){ y.classList.toggle('cres-on', !!APP_CRES.det && y.dataset.cres === APP_CRES.det); }); }
 function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round(v || 0).toLocaleString('en-US'); }, n2 = function(v){ return v == null ? '—' : (+v).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 }); };
   const oc = function(x){ return String(x || '').trim().replace(/^000\d-0*/, ''); }, F = cresF;
@@ -25359,11 +25375,12 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
         return `<tr><td><b>${e(x.pr)}</b><br><small>${e(x.cod)}</small></td><td>${e(x.oc)}</td><td class="n">${n2(x.q)}</td><td class="n">${n2(x.pu)}</td><td>${x.aOc ? 'OC ' + e(x.aOc) + ' · ' : ''}${F(x.aF)}</td><td class="n">${n2(x.aPu)}</td><td class="n">${n2(x.ref)}</td><td class="n">${x.pct == null ? '—' : (x.pct > 0 ? '+' : '') + x.pct.toFixed(1) + '%'}</td><td class="n">${usd(x.aho)}</td></tr>`; }))
       + '<p class="cres-nota">Esperado hoy = precio de la última compra del mismo origen (nacional con nacional, importado con importado), actualizado por la variación anual del producto. Ahorro = (esperado − pagado) × cantidad.</p>' : '');
   } else if(k === 'sem'){
+    const MS = cmpMesSem(R); R = MS.R;   // v685: el último mes completo
     const NV = [['A tiempo', '#2f9a5c'], ['Leve', '#33a14b'], ['Media', '#c98a12'], ['Crítica', '#e5262c']], L = [];
     (R.semL || []).forEach(function(l, i){ l.forEach(function(x){ L.push(Object.assign({ k:i }, x)); }); });
     L.sort(function(a, b){ return b.t - a.t || b.k - a.k; });
     const s = R.rec.sem, tl = s[0] + s[1] + s[2] + s[3];
-    tit = 'OC a tiempo en Lurín · ' + (tl ? Math.round(s[0] / tl * 100) + '% (' + n(s[0]) + ' de ' + n(tl) + ')' : 'sin recepciones');
+    tit = 'OC a tiempo en Lurín · ' + MS.lbl + ' (último mes registrado) · ' + (tl ? Math.round(s[0] / tl * 100) + '% (' + n(s[0]) + ' de ' + n(tl) + ')' : 'sin recepciones');
     body = tab(['OC', 'Proveedor', 'Fecha pactada', 'Límite (+1 semana)', 'Llegó a Lurín', '#Atraso', 'Nivel'], L.map(function(x){
       return `<tr><td><b>${e(oc(x.co))}</b></td><td>${e(x.prov)}</td><td>${F(x.fx)}</td><td>${x.fx ? '+' + CMP_MARGEN_DH + ' d.h.' : '—'}</td><td>${F(x.f)}</td><td class="n">${x.t ? x.t + ' d.h.' : '—'}</td><td><b style="color:${NV[x.k][1]}">${NV[x.k][0]}</b></td></tr>`; }))
       + (R.rec.regL && R.rec.regL.length ? `<h4>No cuentan · regularización · ${n(R.rec.regL.length)} OC</h4>` + tab(['OC', 'Proveedor', 'Llegó a Lurín'], R.rec.regL.map(function(x){ return `<tr><td><b>${e(oc(x.co))}</b></td><td>${e(x.prov)}</td><td>${F(x.f)}</td></tr>`; })) : '')
