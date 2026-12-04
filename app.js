@@ -25113,7 +25113,7 @@ function appCmpRep(cod, desde, hasta){
     const hv = hasta >= '2100' ? isoDay(appIndCorte()) : hasta;   // en las hojas se muestra hasta el corte, no el 2100 del filtro abierto
     return { cod:cod, nom:PD_PERSONAS[cod] || cod, P:{ desde:desde, hasta:hv }, eje:[hv], corte:corte,
       oc:E.length, sku:E.reduce(function(a, o){ return a + o.sku.size; }, 0), emi:prom(emi), nac:E.filter(function(o){ return !o.imp; }).length, imp:E.filter(function(o){ return o.imp; }).length,
-      lista:E.map(function(o){ return { co:o.co, prov:o.prov, fo:o.fo, fb:o.fb ? isoDay(o.fb) : '', imp:o.imp, mon:o.mv || o.mon, v:o.vt || 0, cond:cmpCond(cond.get(o.co)), sku:o.sku.size, cl:[...(o.cl || new Map()).keys()] }; }),   // v679: el detalle en pantalla
+      lista:E.map(function(o){ return { fp:o.fp ? isoDay(o.fp) : '', emi:o.fp ? Math.max(0, busdayCount(o.fp, o.fOrden) || 0) : null, co:o.co, prov:o.prov, fo:o.fo, fb:o.fb ? isoDay(o.fb) : '', imp:o.imp, mon:o.mv || o.mon, v:o.vt || 0, cond:cmpCond(cond.get(o.co)), sku:o.sku.size, cl:[...(o.cl || new Map()).keys()] }; }),   // v679: el detalle en pantalla
       monto:m, cond:cc, ocs:E.map(function(o){ return String(o.co).trim(); }),
       // v676 (04.12.2026, Piero: "lo del ahorro lo puedes considerar no de cuando se generó la oc sino de cuando se aprobó?"): OC aprobadas en el período
       ocsAp:[...O.values()].filter(function(o){ return en(o.fb ? isoDay(o.fb) : o.fo); }).map(function(o){ return String(o.co).trim(); }),
@@ -25359,8 +25359,10 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
     L.sort(k === 'ori' ? function(a, b){ return (a.imp - b.imp) || String(b.fo).localeCompare(String(a.fo)); } : k === 'mon' ? function(a, b){ return usdV(b) - usdV(a); }
       : k === 'cond' ? function(a, b){ return (a.cond - b.cond) || String(b.fo).localeCompare(String(a.fo)); } : function(a, b){ return String(b.fo).localeCompare(String(a.fo)); });
     tit = { ocs:'OC generadas', ori:'Origen de las OC', mon:'Monto comprado (con IGV)', cond:'Condición de pago' }[k] + ' · ' + n(L.length) + ' OC';
-    body = tab(['OC', 'Proveedor', 'Emitida', 'Aprobada', 'Origen', '#Monto (con IGV)', 'Condición', '#SKU', 'Cliente'], L.map(function(o){
-      return `<tr><td><b>${e(oc(o.co))}</b></td><td>${e(o.prov)}</td><td>${F(o.fo)}</td><td>${F(o.fb)}</td><td>${o.imp ? 'Importado' : 'Nacional'}</td><td class="n">${e(o.mon || '')} ${n(o.v)}</td><td>${e(CMP_COND[o.cond] || '')}</td><td class="n">${o.sku}</td><td>${e(o.cl.join(', ') || '—')}</td></tr>`; }));
+    const LE = L.filter(function(o){ return o.emi != null; }), pe = LE.length ? LE.reduce(function(a, o){ return a + o.emi; }, 0) / LE.length : null;   // v686: para corroborar la emisión promedio
+    body = tab(['OC', 'Proveedor', 'Pedido', 'Emitida', '#Emisión (d.h.)', 'Aprobada', 'Origen', '#Monto (con IGV)', 'Condición', '#SKU', 'Cliente'], L.map(function(o){
+      return `<tr><td><b>${e(oc(o.co))}</b></td><td>${e(o.prov)}</td><td>${F(o.fp)}</td><td>${F(o.fo)}</td><td class="n">${o.emi == null ? '—' : o.emi}</td><td>${F(o.fb)}</td><td>${o.imp ? 'Importado' : 'Nacional'}</td><td class="n">${e(o.mon || '')} ${n(o.v)}</td><td>${e(CMP_COND[o.cond] || '')}</td><td class="n">${o.sku}</td><td>${e(o.cl.join(', ') || '—')}</td></tr>`; }))
+      + `<p class="cres-nota">Emisión = días hábiles del pedido a la OC. Promedio: <b>${pe == null ? '—' : pe.toFixed(1) + ' d.h.'}</b> (${n(LE.length)} OC con pedido) · SKU: <b>${n(L.reduce(function(a, o){ return a + o.sku; }, 0))}</b> · Monto: <b>S/ ${n(L.filter(function(o){ return o.mon === 'S/'; }).reduce(function(a, o){ return a + o.v; }, 0))}</b> y <b>US$ ${n(L.filter(function(o){ return o.mon !== 'S/'; }).reduce(function(a, o){ return a + o.v; }, 0))}</b> con IGV.</p>`;
   } else if(k === 'cli'){
     const C = R.clientes || []; tit = 'Clientes · ' + n(C.length);
     body = tab(['Cliente', '#OC', 'OC', 'PRY'], C.map(function(c){ return `<tr><td><b>${e(c.cl)}</b></td><td class="n">${c.oc.size}</td><td>${e([...c.oc].map(oc).join(', '))}</td><td>${e([...c.pry].join(', ') || '—')}</td></tr>`; }));
