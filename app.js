@@ -25066,6 +25066,7 @@ function appCmpRep(cod, desde, hasta){
       const o = O.get(r.codOrden) || { co:r.codOrden, prov:r.proveedor || '', fo:isoDay(r.fOrden), fOrden:r.fOrden, fp:null, imp:r.origen === 'importado' || /^0002-/.test(r.codOrden), fx:r.fCompromiso, sku:new Set(), mon:monedaLabel(r.moneda), sum:0 };
       if(r.fPedido && (!o.fp || r.fPedido < o.fp)) o.fp = r.fPedido;
       if(!o.fx && r.fCompromiso) o.fx = r.fCompromiso;
+      if(r.fAprob && (!o.fb || r.fAprob > o.fb)) o.fb = r.fAprob;   // v676: fecha de aprobación de la OC (para el ahorro)
       o.sku.add(r.idProducto || r.producto || ''); if(r.cantOrden != null && r.precioUnit != null) o.sum += r.cantOrden * r.precioUnit;
       const cl0 = appImpNombre(r.proyecto || '') || r.proyecto || '', cl = SUP_CLI_UNIR[cl0] || cl0;   // v651: clientes con OC y su PRY
       if(cl){ if(!o.cl) o.cl = new Map(); const st = o.cl.get(cl) || o.cl.set(cl, new Set()).get(cl); if(r.idProyecto && /\d/.test(r.idProyecto) && !/^SIN/i.test(r.idProyecto)) st.add(r.idProyecto); }
@@ -25099,6 +25100,8 @@ function appCmpRep(cod, desde, hasta){
     return { cod:cod, nom:PD_PERSONAS[cod] || cod, P:{ desde:desde, hasta:hv }, eje:[hv], corte:corte,
       oc:E.length, sku:E.reduce(function(a, o){ return a + o.sku.size; }, 0), emi:prom(emi), nac:E.filter(function(o){ return !o.imp; }).length, imp:E.filter(function(o){ return o.imp; }).length,
       monto:m, cond:cc, ocs:E.map(function(o){ return String(o.co).trim(); }),
+      // v676 (04.12.2026, Piero: "lo del ahorro lo puedes considerar no de cuando se generó la oc sino de cuando se aprobó?"): OC aprobadas en el período
+      ocsAp:[...O.values()].filter(function(o){ return en(o.fb ? isoDay(o.fb) : o.fo); }).map(function(o){ return String(o.co).trim(); }),
       paises:(function(){ const P = new Map(); E.forEach(function(o){ const iso = pmPais(o.prov, o.co), nom = iso ? (PM_PAIS_NOM[iso] || iso.toUpperCase()) : o.imp ? 'Exterior (sin país)' : 'Perú'; P.set(nom, (P.get(nom) || 0) + 1); });
         return [...P.entries()].sort(function(a, b){ return b[1] - a[1]; }); })(),   // v651: origen por país
       clientes:(function(){ const C = new Map(); E.forEach(function(o){ (o.cl || new Map()).forEach(function(st, cl){ const x = C.get(cl) || C.set(cl, { cl:cl, pry:new Set(), oc:new Set() }).get(cl); st.forEach(function(y){ x.pry.add(y); }); x.oc.add(o.co); }); });
@@ -25258,7 +25261,7 @@ function appPcResumen(){ let cod = pdPersona(APP_PC.persona || ''); const e = es
 // OC + código). Ahorro neto = (referencia − precio de la OC) × cantidad de la OC, en US$ sin IGV; lo pagado de más se resta. Adicionales: OC cotizadas,
 // cobertura (% del monto con 3 o más ofertas), compra a la mejor oferta y, como contexto, frente a la compra anterior.
 function cmpAhorro(R){ return appMemo('cmpAho:' + R.cod + R.P.desde + R.P.hasta + '|' + COTD.firma, function(){
-  const EO = new Set(R.ocs || []), vis = new Set(), L = [], C = new Map();
+  const EO = new Set(R.ocsAp || R.ocs || []), vis = new Set(), L = [], C = new Map();   // v676: por fecha de aprobación
   COTD.sol.filter(function(s){ return s.estado !== 'anulada'; }).sort(function(a, b){ return String(b.creado || '').localeCompare(String(a.creado || '')); }).forEach(function(s){
     cotCierre(s).F.forEach(function(x){ const oc = String(x.oc || '').trim(), k = oc + '|' + x.it.cod; if(!EO.has(oc) || vis.has(k)) return; vis.add(k); L.push(x);
       (C.get(s.cot) || C.set(s.cot, []).get(s.cot)).push(x); }); });   // v646: también por cotización
