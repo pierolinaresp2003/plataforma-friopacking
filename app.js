@@ -1437,6 +1437,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const fr = dia(r.fr) || dia(r.fp), fo = dia(r.fo); if(fr && fo && fo >= fr) o.cyc.push(dif(fr, fo));
     const cd = /(\d+)\s*D[IÍ]AS/i.exec(r.cd || ''); if(cd) o.cd.set(+cd[1], (o.cd.get(+cd[1]) || 0) + 1); else if(/CONTADO|CONTRA ENTREGA/i.test(r.cd || '')) o.cd.set(0, (o.cd.get(0) || 0) + 1);
     const fc = dia(r.fc); if(fc){ if(!o.rec || fc > o.rec) o.rec = fc; } else if(!/anul|cerrad|atendid/i.test(r.eo || '')) o.sinRec = true;
+    const fx = dia(r.fx); if(fx && (!o.fx || fx > o.fx)) o.fx = fx;   // v689: fecha comprometida de la OC
     OC.set(r.co, o); });
   const top = function(m){ let k = null, n = -1; m.forEach(function(v, x){ if(v > n){ n = v; k = x; } }); return k; };
   const ocPry = function(oc){ const o = oc && OC.get(oc); return (o && top(o.py)) || null; };
@@ -1535,7 +1536,9 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     return { ref:e.rf || '', desc:e.ds || '', mat:e.mt || null, oc:ocs, ag:e.ag || null, est:es, etd:dia(e.et), eta:dia(e.ea), lur:dia(e.lu) || (/LURIN/.test(sinTilde(es)) ? dia(e.fe) : null),
       dt:e.dt || null, nav:e.nv || null, nave:e.nave || null, obs:e.ob || null, av:e.av != null ? e.av : null, proj:ocs.map(ocPry).filter(Boolean)[0] || SIN,
       merch:ocs.length ? r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)) : null, recibido:rec, recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,
-      req:ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null, hoja:e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo' }; });
+      // v689 (04.12.2026, Piero: "Disponibilidad oportuna 0%: una importación nunca llega en 15 días"): la llegada se mide contra la fecha comprometida
+      // de sus OC (o la ETA) + 1 semana de margen, como el resto de entregas a tiempo; sin ninguna de las dos, contra el requerimiento como antes.
+      req:(function(){ const fx = os.map(function(o){ return o.fx; }).filter(Boolean).sort().pop() || dia(e.ea); if(fx){ const d = new Date(fx + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return isoDay(d); } return ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null; })(), hoja:e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo' }; });
   // ---- requerimientos: despachos, desempeño por sector y materiales ----
   const pySede = new Map();
   RQ.forEach(function(r){ if(r.ipy && r.so){ const m = pySede.get(r.ipy) || new Map(); m.set(r.so, (m.get(r.so) || 0) + 1); pySede.set(r.ipy, m); } });
