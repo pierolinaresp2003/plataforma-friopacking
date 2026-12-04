@@ -26827,6 +26827,8 @@ GD_TABS.gdalm.ctl = ['shield', 'Control de inventario', function(P){ const e = e
 const GD_PUCHO_DIAS = 3;   // v660 (Piero: "30 días me parece mucho tiempo, que sean 3 días porque lo pueden pedir ahí mismo")
 function gdHistMeses(y){ const c = appIndCorte(), l = []; for(let a = 2024; a <= c.getUTCFullYear(); a++) for(let m = 0; m < 12; m++){ if(Date.UTC(a, m, 1) > c.getTime()) break; if(!y || +y === a) l.push(gdRango(a, m)); } return l; }
 function gdEsPry(id){ return /^PR[YD]\s?\d{4}/i.test(String(id || '').trim()); }
+// v664 (04.12.2026, Piero: "pero no te dije solo desde 2024?"): solo proyectos de 2024 en adelante (PRY/PRD 2024, 2025, 2026…); los de 2022–2023 no entran.
+function gdPry24(id){ const m = /^PR[YD]\s?(\d{4})/i.exec(String(id || '').trim()); return !!m && +m[1] >= 2024; }
 // v663 (04.12.2026, Piero: "y ese quien es?" — devoluciones de un cliente "—"): 95 proyectos (los de 2022–2023 sobre todo) no traen NombrePry en
 // Reporte Maestro y no tienen ficha (pryInfo); el cliente sale entonces de NombreCliente de sus requerimientos (el más frecuente), con el código sin espacios.
 function gdCliMapa(){ const R = getReqRows(); return appMemo('gdCliMapa|' + R.length, function(){ const M = new Map();
@@ -26845,13 +26847,13 @@ function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && AL
       LN.push({ f:isoDay(r.fReq), rq:rq, c:c, d:r.producto || c, fa:r.familia || '', um:r.unidad || '', q:+r.cantidad || 0, id:String(r.idProyecto || '').trim(), cli:r.proyecto || '', sol:r.responsable || '' }); });
     // 1) Requerimientos por producto
     const RQ = { reqs:z(), lin:z(), prods:M.map(function(){ return new Set(); }), P:new Map() }, vR = new Set();
-    LN.forEach(function(x){ const i = mi(x.f); if(i < 0) return; if(!vR.has(x.rq)){ vR.add(x.rq); RQ.reqs[i]++; } RQ.lin[i]++; RQ.prods[i].add(x.c);
+    LN.forEach(function(x){ const i = mi(x.f); if(i < 0 || (gdEsPry(x.id) && !gdPry24(x.id))) return; if(!vR.has(x.rq)){ vR.add(x.rq); RQ.reqs[i]++; } RQ.lin[i]++; RQ.prods[i].add(x.c);
       let p = RQ.P.get(x.c); if(!p){ p = { c:x.c, d:x.d, fa:x.fa, um:x.um, n:0, q:0, py:new Set(), m:z(), ult:'' }; RQ.P.set(x.c, p); }
-      p.n++; p.q += x.q; p.m[i]++; if(gdEsPry(x.id)) p.py.add(x.id); if(x.f > p.ult) p.ult = x.f; });
+      p.n++; p.q += x.q; p.m[i]++; if(gdPry24(x.id)) p.py.add(x.id); if(x.f > p.ult) p.ult = x.f; });
     RQ.np = RQ.prods.map(function(s){ return s.size; });
     // 2) Compras por proyecto
     const CP = { usdP:z(), usdA:z(), P:new Map() }, vC = new Set();
-    const addC = function(id, cli, oc, prov, f, usd){ const i = mi(f); if(i < 0 || !(usd > 0)) return; if(!gdEsPry(id)){ CP.usdA[i] += usd; return; } CP.usdP[i] += usd;
+    const addC = function(id, cli, oc, prov, f, usd){ const i = mi(f); if(i < 0 || !(usd > 0)) return; if(!gdEsPry(id)){ CP.usdA[i] += usd; return; } if(!gdPry24(id)) return; CP.usdP[i] += usd;
       let p = CP.P.get(id); if(!p){ p = { id:id, cli:gdCliDe(id, cli), usd:0, m:z(), ocs:new Set(), prov:new Set() }; CP.P.set(id, p); }
       p.usd += usd; p.m[i] += usd; p.ocs.add(cotNk(oc)); if(prov) p.prov.add(gdNorm(prov)); };
     R.forEach(function(r){ if(!r.codOrden || r.cantOrden == null || r.precioUnit == null || /anul/i.test(r.estadoOrden || '')) return;
@@ -26865,7 +26867,7 @@ function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && AL
     const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75, PRC = new Map(), UC = new Map();
     R.forEach(function(r){ if(!r.codOrden || !(r.precioUnit > 0) || /anul/i.test(r.estadoOrden || '')) return; const k = String(r.codRequerimiento || '').trim() + '|' + String(r.idProducto || '').trim(); if(!PRC.has(k)) PRC.set(k, gdUsdDe(r.precioUnit, r.moneda, r.codOrden)); });
     const puDe = function(x){ const k = x.rq + '|' + x.c; if(PRC.has(k)) return PRC.get(k); if(!UC.has(x.c)){ let v = null; try{ const u = skuUltCompra(x.c); if(u && u.pu != null) v = u.mon === 'S/' ? u.pu / (tcOcDe(u.oc) || TC) : +u.pu; }catch(err){} UC.set(x.c, v); } return UC.get(x.c); };
-    const LS = new Map(); LN.forEach(function(x){ if(!gdEsPry(x.id)) return; const k = x.id + '|' + x.c; (LS.get(k) || LS.set(k, []).get(k)).push(x); });
+    const LS = new Map(); LN.forEach(function(x){ if(!gdPry24(x.id)) return; const k = x.id + '|' + x.c; (LS.get(k) || LS.set(k, []).get(k)).push(x); });
     const PU = { n:z(), tot:z(), usd:z(), usdT:z(), sinP:0, PY:new Map(), CL:new Map(), SO:new Map(), SK:new Map(), combos:0, L:[] }, dd = function(a, b){ return (Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5; };
     LS.forEach(function(l){ l.sort(function(a, b){ return a.f.localeCompare(b.f) || a.rq.localeCompare(b.rq); }); let frag = false;
       l.forEach(function(x, j){ const i = mi(x.f); if(i < 0) return; const es = j > 0 && dd(l[j - 1].f, x.f) <= GD_PUCHO_DIAS, pu = puDe(x), u = pu != null ? pu * x.q : 0, cli = gdCliDe(x.id, x.cli);
@@ -26877,7 +26879,7 @@ function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && AL
       if(frag) PU.combos++; });
     // 4) Cambios en el pedido de paneles (familia PANEL)
     const PNP = new Map();
-    R.forEach(function(r){ if(!/^PANEL$/i.test(String(r.familia || '').trim()) || !gdEsPry(r.idProyecto) || !r.codPedido) return; const id = String(r.idProyecto).trim();
+    R.forEach(function(r){ if(!/^PANEL$/i.test(String(r.familia || '').trim()) || !gdPry24(r.idProyecto) || !r.codPedido) return; const id = String(r.idProyecto).trim();
       let p = PNP.get(id); if(!p){ p = { id:id, cli:gdCliDe(id, r.proyecto), ped:new Map(), um:new Map(), q:0, vl:new Set() }; PNP.set(id, p); }
       const kp = String(r.codPedido).trim(), f = r.fPedido ? isoDay(r.fPedido) : r.fReq ? isoDay(r.fReq) : ''; let x = p.ped.get(kp); if(!x){ x = { cp:kp, f:f, lin:0, arch:0, q:0 }; p.ped.set(kp, x); } if(f && (!x.f || f < x.f)) x.f = f;
       const kl = kp + '|' + r.idProducto + '|' + r.codRequerimiento; if(p.vl.has(kl)) return; p.vl.add(kl); x.lin++; if(/archiv/i.test(r.estadoPedido || '')) x.arch++;
@@ -26890,7 +26892,7 @@ function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && AL
     PN.L.sort(function(a, b){ return b.cam - a.cam || b.n - a.n || String(b.fin).localeCompare(String(a.fin)); });
     // 5) Devoluciones por cliente
     const DV = { usd:z(), n:z(), it:z(), C:new Map() }, vD = new Set();
-    D.forEach(function(d){ const i = mi(d[4]); if(i < 0) return; const u = pmDevUsd(d), kd = d[0] + '|' + d[5], cli = gdCliDe(d[0]), nuevo = !vD.has(kd); if(nuevo) vD.add(kd);
+    D.forEach(function(d){ const i = mi(d[4]); if(i < 0 || !gdPry24(d[0])) return; const u = pmDevUsd(d), kd = d[0] + '|' + d[5], cli = gdCliDe(d[0]), nuevo = !vD.has(kd); if(nuevo) vD.add(kd);
       DV.usd[i] += u; DV.it[i]++; if(nuevo) DV.n[i]++;
       let c = DV.C.get(cli); if(!c){ c = { cli:cli, n:0, it:0, usd:0, py:new Set(), m:z(), mn:z(), ult:'' }; DV.C.set(cli, c); } c.it++; c.usd += u; c.m[i] += u; c.py.add(d[0]); if(nuevo){ c.n++; c.mn[i]++; } if(d[4] > c.ult) c.ult = d[4]; });
     const compCli = new Map(); CP.P.forEach(function(p){ compCli.set(p.cli, (compCli.get(p.cli) || 0) + p.usd); });
@@ -26923,7 +26925,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
   const cardTxt = function(t, v, s){ return `<div class="gd-holo gd-big3"><small>${t}</small><b>${v}</b><span>${s || ''}</span></div>`; };
   const colsY = function(a, f){ return YS.map(function(y){ const v = sA(a, y); return v ? f(v) : '<span style="color:var(--gd-ink3)">—</span>'; }); };
   const cabY = YS.map(function(y){ return String(y) + (y === CY ? '*' : ''); }), num = function(desde, n){ return Array.from({ length:n }, function(_, k){ return desde + k; }); };
-  const nota = '<div style="font-size:12px;color:var(--gd-ink3);margin:8px 2px 0;">* ' + e(anioTxt) + '. Las tarjetas comparan los mismos meses de cada año (' + per + ').</div>';
+  const nota = '<div style="font-size:12px;color:var(--gd-ink3);margin:8px 2px 0;">* ' + e(anioTxt) + '. Solo proyectos de 2024 en adelante (PRY/PRD 2024, 2025 y 2026). Las tarjetas comparan los mismos meses de cada año (' + per + ').</div>';
   const tabs = [['req', 'Requerimientos por producto'], ['com', 'Compras por proyecto'], ['pul', 'Pedidos “pulga”'], ['pan', 'Cambios en paneles'], ['dev', 'Devoluciones por cliente']];
   const antes = `<div class="gd-subt">${tabs.map(function(t){ return `<button type="button" class="${t[0] === sub ? 'on' : ''}" data-gd="fvt|gdcom_pry|${t[0]}">${t[1]}</button>`; }).join('')}</div>`;
   if(!M.length || !getReqRows().length) return { antes:antes, h1:'Sin datos', cards:'', cuerpo:'<div class="gd-vacio">Carga Reporte Maestro.xlsx y Consulta.xlsx para ver este análisis.</div>' };
@@ -26946,7 +26948,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
     // En síntesis (v662, Piero: "Cuantas veces piden cosas 'pulga'… quiero ver esto bien en síntesis… cuánto representa en monto")
     const n = fn(CY), u = fu(CY), p = fpct(CY), pu = pctU(CY), cx = CL[0], px = PY[0], kx = SK[0], sx = SO[0];
     const sint = `<ul style="margin:4px 0 0 18px;padding:0;line-height:1.65;font-size:14px;">
-      <li><b>Cómo se detecta:</b> un pedido es “pulga” cuando <b>el mismo proyecto vuelve a pedir el mismo SKU en otro requerimiento dentro de ${GD_PUCHO_DIAS} días</b> del pedido anterior: se pudo pedir junto. El primer pedido no cuenta; solo las repeticiones. Solo proyectos de clientes (lo de almacén no cuenta).</li>
+      <li><b>Cómo se detecta:</b> un pedido es “pulga” cuando <b>el mismo proyecto vuelve a pedir el mismo SKU en otro requerimiento dentro de ${GD_PUCHO_DIAS} días</b> del pedido anterior: se pudo pedir junto. El primer pedido no cuenta; solo las repeticiones. Solo proyectos de clientes de 2024 en adelante (lo de almacén no cuenta).</li>
       <li><b>${CY} (${per}):</b> se pidió por puchitos <b>${appN(n)} veces</b>${p != null ? ' (' + appN(p, 1) + '% de las líneas de requerimiento de los proyectos)' : ''}, por <b>${usd(u)}</b>${pu != null ? ' (' + appN(pu, 1) + '% del monto pedido)' : ''}${n ? '; cada pedido “pulga” vale en promedio ' + usd(u / n) : ''}.</li>
       ${YS.length > 1 ? `<li><b>Frente a los años anteriores (mismos meses):</b> veces ${vsT(fn, appN) || 'sin dato'}; monto ${vsT(fu, usd) || 'sin dato'}.</li>` : ''}
       <li><b>Dónde se concentra (2024 a hoy):</b> ${cx ? 'el cliente <b>' + e(cx.k) + '</b> (' + appN(cx.n) + ' veces · ' + usd(cx.usd) + ')' : '—'}${px ? '; el proyecto <b>' + e(px.k) + '</b> (' + appN(px.n) + ' veces)' : ''}${kx ? '; el SKU más repetido es <b>' + e(polarCorta(kx.d, 40)) + '</b> (' + appN(kx.n) + ' veces en ' + appN(kx.py.size) + ' proyectos)' : ''}${sx ? '; quien más lo hace, <b>' + e(sx.k) + '</b> (' + appN(sx.n) + ' veces, ' + appN(sx.n / sx.tot * 100, 0) + '% de sus líneas)' : ''}.</li>
@@ -26980,7 +26982,7 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
   if(sub === 'dev'){ const V = H.DV, C = [...V.C.values()].sort(function(a, b){ return b.usd - a.usd; });
     const fd = function(y){ return sP(V.n, y); }, fu = function(y){ return sP(V.usd, y); };
     const comp = new Map(); H.CP.P.forEach(function(p){ let c = comp.get(p.cli); if(!c){ c = new Array(M.length).fill(0); comp.set(p.cli, c); } p.m.forEach(function(v, i){ c[i] += v; }); });
-    const fila = function(c){ const cm = comp.get(c.cli), ct = cm ? tot(cm) : 0; return [`<b>${e(c.cli)}</b><small>${appN(c.py.size)} ${c.py.size === 1 ? 'proyecto' : 'proyectos'} · última ${fch(c.ult)}</small>`].concat(YS.map(function(y){ const u = sA(c.m, y), k = sA(c.mn, y); return u || k ? usd(u) + `<small>${appN(k)} dev.${cm && sA(cm, y) && u <= sA(cm, y) ? ' · ' + appN(u / sA(cm, y) * 100, 1) + '% de lo comprado' : ''}</small>` : '<span style="color:var(--gd-ink3)">—</span>'; }), [usd(c.usd) + `<small>${appN(c.n)} devoluciones · ${appN(c.it)} ítems</small>`, !ct ? '—' : c.usd > ct ? 'más de 100%<small>se devolvió más de lo comprado desde 2024 (material comprado antes)</small>' : appN(c.usd / ct * 100, 1) + '%', sp(c.m, 'var(--gd-bad)')]); };
+    const fila = function(c){ const cm = comp.get(c.cli), ct = cm ? tot(cm) : 0; return [`<b>${e(c.cli)}</b><small>${appN(c.py.size)} ${c.py.size === 1 ? 'proyecto' : 'proyectos'} · última ${fch(c.ult)}</small>`].concat(YS.map(function(y){ const u = sA(c.m, y), k = sA(c.mn, y); return u || k ? usd(u) + `<small>${appN(k)} dev.${cm && sA(cm, y) && u <= sA(cm, y) ? ' · ' + appN(u / sA(cm, y) * 100, 1) + '% de lo comprado' : ''}</small>` : '<span style="color:var(--gd-ink3)">—</span>'; }), [usd(c.usd) + `<small>${appN(c.n)} devoluciones · ${appN(c.it)} ítems</small>`, !ct ? '—' : c.usd > ct ? 'más de 100%<small>se devolvió más de lo que se le compró (incluye material que salió de stock)</small>' : appN(c.usd / ct * 100, 1) + '%', sp(c.m, 'var(--gd-bad)')]); };
     return { antes:antes, h1:'Costo devuelto (' + per + '): ' + frase(fu, usd),
       cards:card('Devoluciones', fd, appN, { malo:true }) + card('Costo devuelto', fu, usd, { malo:true })
         + cardTxt('Cliente con más devoluciones · 2024 a hoy', C[0] ? e(polarCorta(C[0].cli, 26)) : '—', C[0] ? usd(C[0].usd) + ' · ' + appN(C[0].n) + ' devoluciones' : ''),
