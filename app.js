@@ -25183,7 +25183,8 @@ function cmpHojas(R){
     : `<div class="cpx-h">${tile(CPX_ICO.globoD('#1a9c86', 44), '#e1f3ee')}<h3 class="cpx-t" style="margin:0">Ahorro en compras</h3></div>
       <div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre' : ' bajo') + ' el mercado' : 'sin compras para comparar'}</span></div>
       ${cot3.map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(String(c.cot).replace(/^COT-\d{4}-0*/, 'COT '))}${t ? ' · ' + e(polarCorta(t, 26)) : ''}</span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}</b></div>`; }).join('')}
-      ${A.cots.length > 3 ? `<p class="cpx-nota">+${A.cots.length - 3} cotizaciones más</p>` : ''}`;
+      ${B.n ? `<div class="cpx-cli cpx-aho-l"><span>Sin cotización · vs. última compra<small>${n(B.n)} ítem${B.n === 1 ? '' : 's'}</small></span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}</b></div>` : ''}
+      ${A.cots.length > 3 ? `<p class="cpx-nota">+${A.cots.length - 3} cotizaciones más</p>` : ''}`;   // v677: se ve aparte lo ahorrado sin COT
   const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
       <div class="cpx-card cpx-crece">${ahorro2}</div>
