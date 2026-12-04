@@ -25202,7 +25202,8 @@ function cmpHojas(R){
       <div class="cpx-sub"><span>Sin cotización · vs. última compra · ${n(B.n)} ítem${B.n === 1 ? '' : 's'}</span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}</b></div>
       ${NB.map(function(x){ return `<div class="cpx-cli cpx-aho-l"><span>${e(polarCorta(x.pr, 30))}<small>OC ${e(x.oc)}${x.pct != null ? ' · ' + (x.pct > 0 ? '+' : '') + x.pct.toFixed(0) + '% vs. última compra' : ''}</small></span><b style="color:${colDe(x.aho)}">${sig(x.aho)}${usd(x.aho)}</b></div>`; }).join('')}
       ${B.n > 3 ? `<p class="cpx-nota">+${B.n - 3} ítems más</p>` : ''}
-      ${B.n ? '' : '<p class="cpx-nota">Sin compras sin cotización con una compra anterior del mismo origen.</p>'}` : ''}`;   // v677: se ve aparte lo ahorrado sin COT · v680: apagado (AHO_SINCOT)
+      ${B.n ? '' : '<p class="cpx-nota">Sin compras sin cotización con una compra anterior del mismo origen.</p>'}` : ''}
+      <div class="cpx-rfq">${CPX_ICO.info(26)}<span>Ahorro registrado con el <b>nuevo proceso de cotización RFQ</b>, en funcionamiento oficial desde el lunes 07/12/2026.</span></div>`;   // v677: se ve aparte lo ahorrado sin COT · v680: apagado (AHO_SINCOT)
   const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
       <div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>
@@ -25352,7 +25353,7 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
     const tipo = function(cot){ const y = cotRegFilas().find(function(z){ return z.s.cot === cot; }); return y ? String(y.tipo || '').replace(/^[^·|]*·\s*/, '') : ''; };
     tit = 'Ahorro en compras · ' + (A.aho + B.aho < -0.5 ? '−' : '') + 'US$ ' + n(Math.abs(A.aho + B.aho)) + ' <small>(sin IGV)</small>';
     body = !COTD.ok ? '<p class="cres-vac">Cargando las cotizaciones…</p>'
-      : `<h4>Con cotización · ${n(A.cots.length)} COT · ${usd(A.aho)}</h4>` + tab(['COT', 'Tipo', 'OC', 'Proveedor', 'Marca', '#Ahorro', '#%'], A.cots.map(function(c){
+      : '<p class="cres-nota">Ahorro registrado con el nuevo proceso de cotización RFQ, en funcionamiento oficial desde el lunes 07/12/2026.</p>' + `<h4>Con cotización · ${n(A.cots.length)} COT · ${usd(A.aho)}</h4>` + tab(['COT', 'Tipo', 'OC', 'Proveedor', 'Marca', '#Ahorro', '#%'], A.cots.map(function(c){
         return `<tr><td><b>${e(c.cot)}</b></td><td>${e(tipo(c.cot) || '—')}</td><td>${e(c.ocs.join(', '))}</td><td>${e(c.provs.join(', ') || '—')}</td><td>${e(c.marcas.join(', ') || '—')}</td><td class="n">${usd(c.aho)}</td><td class="n">${c.refT ? (c.aho / c.refT * 100).toFixed(1) + '%' : '—'}</td></tr>`; }))
       + (AHO_SINCOT ? `<h4>Sin cotización · frente a la última compra del mismo origen · ${n(B.n)} ítem${B.n === 1 ? '' : 's'} · ${usd(B.aho)}</h4>` + tab(['Producto', 'OC', '#Cant.', '#Precio US$', 'Última compra', '#Precio anterior', '#Esperado hoy', '#Var.', '#Ahorro'], (B.l || []).map(function(x){
         return `<tr><td><b>${e(x.pr)}</b><br><small>${e(x.cod)}</small></td><td>${e(x.oc)}</td><td class="n">${n2(x.q)}</td><td class="n">${n2(x.pu)}</td><td>${x.aOc ? 'OC ' + e(x.aOc) + ' · ' : ''}${F(x.aF)}</td><td class="n">${n2(x.aPu)}</td><td class="n">${n2(x.ref)}</td><td class="n">${x.pct == null ? '—' : (x.pct > 0 ? '+' : '') + x.pct.toFixed(1) + '%'}</td><td class="n">${usd(x.aho)}</td></tr>`; }))
