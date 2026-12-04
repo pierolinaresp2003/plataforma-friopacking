@@ -25205,7 +25205,7 @@ function cmpHojas(R){
   // 2) Reporte de compras
   const tPen = R.monto.sPen + R.monto.dPen;
   const cond = CMP_COND.map(function(c, i){ return [c, R.cond[i]]; }).filter(function(x){ return x[1]; });
-  const h2 = `<div class="cpx-hoja cpx-fija">${cab('Reporte de compras', per)}
+  const h2 = `<div class="cpx-hoja cpx-fija cpx-rep">${cab('Reporte de compras', per)}
       <div class="cpx-card" data-cres="ocs"><div class="cpx-act">
         <div><div class="cpx-act-v"><i>${CPX_ICO.doc(CPX_C.teal, 44)}</i><b>${n(R.oc)}</b></div><span>OC generadas</span></div>
         <div><div class="cpx-act-v"><i>${CPX_ICO.cubo(CPX_C.teal, 44)}</i><b>${n(R.sku)}</b></div><span>SKU</span></div>
@@ -25214,10 +25214,7 @@ function cmpHojas(R){
         <div><i>${CPX_ICO.globo(CPX_C.blue, 78)}</i><div><span>Importado</span><b>${pc(R.imp, R.oc)}</b><small>${n(R.imp)} OC</small></div></div></div></div>
       <div class="cpx-card" data-cres="mon"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Soles</span><b class="m">S/ ${n(R.monto.s)}</b><small>${pc(R.monto.sPen, tPen)}</small></div></div>
         <div><i>${CPX_ICO.globoD(CPX_C.blue, 78)}</i><div><span>Dólares</span><b class="m">US$ ${n(R.monto.d)}</b><small>${pc(R.monto.dPen, tPen)}</small></div></div></div></div>
-      <div class="cpx-card" data-cres="cond"><h3 class="cpx-t">Condición de pago</h3>${barras(cond, R.oc, colores)}</div>
-      <div class="cpx-card cpx-crece" data-cres="cli"><div class="cpx-h">${tile(CPX_ICO.gente(CPX_C.ink, 40))}<h3 class="cpx-t" style="margin:0">Clientes</h3></div>
-        ${(R.clientes || []).slice(0, 4).map(function(c){ return `<div class="cpx-cli"><span>${e(polarCorta(c.cl, 30))}</span><b>${c.oc.size} OC</b></div>`; }).join('') || '<p class="cpx-nota">Sin OC con cliente.</p>'}
-        ${(R.clientes || []).length > 4 ? `<p class="cpx-nota">+${R.clientes.length - 4} clientes más</p>` : ''}</div></div>`;
+      <div class="cpx-card" data-cres="cond"><h3 class="cpx-t">Condición de pago</h3>${barras(cond, R.oc, colores)}</div></div>`;   // v681 (04.12.2026, Piero: "para melissa se corta, mejor esto de clientes no lo coloques"): sin la tarjeta Clientes; las 4 tarjetas se reparten la hoja
   // 3) Pedidos pendientes sin OC
   const z = R.sin, corte = R.corte.slice(8) + ' ' + MESES_CORTOS[+R.corte.slice(5, 7) - 1].toUpperCase() + ' ' + R.corte.slice(0, 4);
   const MX = 8;
