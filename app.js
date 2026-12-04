@@ -26914,19 +26914,26 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = esc
   const sp = function(a, c){ return rptSpark(a, c || 'var(--gd-b)'); }, tot = function(a){ return a.reduce(function(s, v){ return s + (v || 0); }, 0); };
   const hasta = MESES_CORTOS[uM].toLowerCase() + ' ' + CY, anioTxt = '2026 hasta ' + fch(isoDay(P.corte));
   // Tarjeta con los 3 años (mismos meses) y la síntesis: si el año actual sube o baja frente a cada año anterior y si eso es bueno o malo
-  const card = function(t, fv, f, o){ o = o || {}; const V = YS.map(function(y){ return { y:y, v:fv(y) }; }), v = V[V.length - 1].v;
+  // Tarjetas propias, claras y con estilos en línea (v667, 04.12.2026, Piero: "los colores de eso están mal, no se ve ni entiende nada"): fondo blanco,
+  // los 3 años lado a lado con su color, la síntesis en una línea y la variación contra cada año en texto normal.
+  const CS = 'background:#fff;border:1px solid #dbe4ee;border-radius:16px;padding:14px 16px 13px;box-shadow:0 1px 3px rgba(18,48,74,.06);color:#12304a;min-width:0;';
+  const TS = 'font:700 11.5px/1.3 Poppins,Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#587187;margin:0 0 10px;';
+  const HEX = { 2024:'#94a9c9', 2025:'#16b8b0', 2026:'#245fe5' }, hx = function(y){ return HEX[y] || '#8a5300'; };
+  const usdK = function(v){ return v >= 1e6 ? 'US$ ' + appN(v / 1e6, 2) + ' M' : v >= 1e4 ? 'US$ ' + appN(v / 1e3, 0) + ' mil' : v >= 1e3 ? 'US$ ' + appN(v / 1e3, 1) + ' mil' : usd(v); };   // corto, para que entre en la tarjeta
+  const card = function(t, fv, f0, o){ o = o || {}; const f = f0 === usd ? usdK : f0, V = YS.map(function(y){ return { y:y, v:fv(y) }; }), v = V[V.length - 1].v;
     const prev = V.slice(0, -1).filter(function(x){ return v != null && x.v != null && (o.pp || x.v); }).reverse();
-    const dif = function(x){ return o.pp ? v - x.v : (v - x.v) / x.v * 100; }, colD = function(d){ return o.malo == null || Math.abs(d) < 0.05 ? 'var(--gd-ink)' : (d > 0) === o.malo ? 'var(--gd-bad)' : 'var(--gd-ok)'; };
+    const dif = function(x){ return o.pp ? v - x.v : (v - x.v) / x.v * 100; }, colD = function(d){ return o.malo == null || Math.abs(d) < 0.05 ? '#12304a' : (d > 0) === o.malo ? '#be123c' : '#15803d'; };
     let sint = '';
     if(prev.length){ const up = prev.filter(function(x){ return dif(x) >= 0.05; }).map(function(x){ return x.y; }), dn = prev.filter(function(x){ return dif(x) <= -0.05; }).map(function(x){ return x.y; }), j = function(l){ return l.join(' y '); };
       const todoUp = up.length === prev.length, todoDn = dn.length === prev.length;
       let s = todoUp ? '▲ ' + CY + ' sube frente a ' + j(up) : todoDn ? '▼ ' + CY + ' baja frente a ' + j(dn) : CY + ': ' + [up.length ? '▲ sube frente a ' + j(up) : '', dn.length ? '▼ baja frente a ' + j(dn) : '', prev.length - up.length - dn.length ? 'igual que ' + j(prev.filter(function(x){ return up.indexOf(x.y) < 0 && dn.indexOf(x.y) < 0; }).map(function(x){ return x.y; })) : ''].filter(Boolean).join(', ');
       if(o.malo != null && (todoUp || todoDn)) s += todoUp === o.malo ? ' · empeora' : ' · mejora';
-      const sc = o.malo == null || !(todoUp || todoDn) ? 'var(--gd-ink)' : todoUp === o.malo ? 'var(--gd-bad)' : 'var(--gd-ok)';
-      sint = `<b style="display:block;color:${sc};font-size:12.5px;margin:0 0 2px;">${e(s)}</b>` + prev.map(function(x){ const d = dif(x); return `${CY} vs ${x.y}: <b style="color:${colD(d)}">${d >= 0 ? '+' : '−'}${appN(Math.abs(d), 1)}${o.pp ? ' p.p.' : '%'}</b>`; }).join(' · '); }
-    return `<div class="gd-holo gd-big3"><small>${t} · ${per} de cada año</small><div style="display:grid;grid-template-columns:repeat(${YS.length},minmax(0,1fr));gap:8px;margin:8px 0 8px;">${V.map(function(x){ return `<div style="border-left:3px solid ${col(x.y)};padding-left:8px;min-width:0;"><span style="display:block;font-size:11.5px;font-weight:700;color:var(--gd-ink3);margin:0;">${x.y}</span><b style="display:block;font-size:19px;line-height:1.25;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${x.v == null ? '—' : f(x.v)}</b></div>`; }).join('')}</div><span>${sint}</span></div>`; };
+      const sc = o.malo == null || !(todoUp || todoDn) ? '#12304a' : todoUp === o.malo ? '#be123c' : '#15803d', sb = sc === '#be123c' ? '#fdecef' : sc === '#15803d' ? '#e9f5ed' : '#eef2f7';
+      sint = `<div style="display:inline-block;background:${sb};color:${sc};font:700 12.5px/1.35 Poppins,Inter,sans-serif;border-radius:8px;padding:4px 9px;margin:0 0 6px;">${e(s)}</div>`
+        + `<div style="font:500 12.5px/1.5 Poppins,Inter,sans-serif;color:#3e5a73;">` + prev.map(function(x){ const d = dif(x); return `${CY} vs ${x.y}: <span style="font-weight:700;color:${colD(d)}">${d >= 0 ? '+' : '−'}${appN(Math.abs(d), 1)}${o.pp ? ' p.p.' : '%'}</span>`; }).join(' &nbsp;·&nbsp; ') + '</div>'; }
+    return `<div style="${CS}"><div style="${TS}">${t} · ${per} de cada año</div><div style="display:grid;grid-template-columns:repeat(${YS.length},minmax(0,1fr));gap:10px;margin:0 0 10px;">${V.map(function(x){ return `<div style="border-left:4px solid ${hx(x.y)};padding:1px 0 1px 9px;min-width:0;"><div style="font:700 12px/1.2 Poppins,Inter,sans-serif;color:#587187;">${x.y}${x.y === CY ? '' : ''}</div><div style="font:800 18px/1.25 Poppins,Inter,sans-serif;color:#12304a;letter-spacing:-.01em;">${x.v == null ? '—' : f(x.v)}</div></div>`; }).join('')}</div>${sint}</div>`; };
   const frase = function(fv, f){ return YS.map(function(y){ return y + ': ' + f(fv(y)); }).join(' · '); };
-  const cardTxt = function(t, v, s){ return `<div class="gd-holo gd-big3"><small>${t}</small><b>${v}</b><span>${s || ''}</span></div>`; };
+  const cardTxt = function(t, v, s){ return `<div style="${CS}"><div style="${TS}">${t}</div><div style="font:800 20px/1.25 Poppins,Inter,sans-serif;color:#12304a;margin:0 0 6px;">${v}</div><div style="font:500 12.5px/1.5 Poppins,Inter,sans-serif;color:#3e5a73;">${s || ''}</div></div>`; };
   const colsY = function(a, f){ return YS.map(function(y){ const v = sA(a, y); return v ? f(v) : '<span style="color:var(--gd-ink3)">—</span>'; }); };
   const cabY = YS.map(function(y){ return String(y) + (y === CY ? '*' : ''); }), num = function(desde, n){ return Array.from({ length:n }, function(_, k){ return desde + k; }); };
   const nota = '<div style="font-size:12px;color:var(--gd-ink3);margin:8px 2px 0;">* ' + e(anioTxt) + '. Proyectos de cualquier año con movimiento desde 2024. Las tarjetas comparan los mismos meses de cada año (' + per + ').</div>';
