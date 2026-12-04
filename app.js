@@ -1679,6 +1679,11 @@ function dirArmar(){
   try{ d.objetivosGerenciales = dirObjetivos(Y); }catch(e){ console.warn('directorio objetivos', e); d.objetivosGerenciales = []; }
   const E = new Map(); d.embarques.forEach(function(e){ if(!e.etd) return; const k = e.etd.slice(0, 7), x = E.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0 }; x.n += e.orders || 0; E.set(k, x); });
   d.ordenesConEtd = [...E.values()]; d.sinCostoImportacion = true;
+  // Estrategia → Dónde estamos (v670, 04.12.2026, Piero: "aqui el primero debería ser desde el req hasta que se le da salida"): el Tiempo de
+  // atención del Gerencial (gdAten: días hábiles del requerimiento a la última salida a obra de cada ítem, de stock o comprado), por mes de salida.
+  try{ const hoyA = isoDay(appIndCorte()), A = []; for(let y = Y - 1; y <= Y; y++) for(let m = 0; m < 12; m++){ const r = gdRango(y, m); if(r.desde > hoyA) break;
+      const dd = gdAten(r.desde, r.hasta).dias; A.push({ y:y, m:m + 1, sum:dd.reduce(function(a, b){ return a + b; }, 0), n:dd.length }); }
+    d.atencionDias = A; }catch(e){ console.warn('directorio atención', e); d.atencionDias = []; }
   try{ dirAbastecimiento(d, otL || []); }catch(e){ console.warn('directorio abastecimiento', e); d.inventario = d.inventario || []; d.atencionMensual = d.atencionMensual || []; d.pendientesAlm = d.pendientesAlm || []; }
   // Cliente de cada proyecto (v668): el mismo de Proyectos y pedidos; y los proyectos que solo aparecen en lo pendiente, con su nombre.
   const PYS = new Map(d.proyectos.map(function(p){ return [p.id, p]; }));
@@ -1701,7 +1706,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=669';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=670';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
