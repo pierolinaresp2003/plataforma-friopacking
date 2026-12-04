@@ -1462,9 +1462,15 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const esPry = function(py){ return /^PR[YD]\d/i.test(String(py || '').trim()); };
   const PDI = new Map(); PD.forEach(function(r){ const k = r.co + '|' + r.ip; if(r.co && r.ip && !PDI.has(k)) PDI.set(k, { f:dia(r.fp) || dia(r.fo), py:String(r.ipy || '').trim() }); });
   const rotacion = function(ip, f){ const d0 = masDias(f, -365), v = new Set(); (RQC.get(ip) || []).forEach(function(x){ if(x.f >= d0 && x.f <= f) v.add(x.n); }); return v.size; };
+  // v672 (Piero: "por qué sale vacío?" en "Proyecto por identificar"): también la primera salida del almacén de ese código a un proyecto
+  // (kardex del Reporte Almacén, DOCORDENPRODUCCION "PRY 2026-0000021") después del pedido: es a dónde fue de verdad.
+  const KST = (S.almacen && S.almacen.kst) || [], SAL = new Map();
+  AL.forEach(function(r){ (r.kmv || []).forEach(function(m){ if(!(m[1] < 0) || !m[9]) return; const t = String(KST[m[9] - 1] || '').replace(/\s+/g, '').toUpperCase(); if(!/^PR[YD]\d{4}-\d+$/.test(t)) return;
+    const f = String(m[0]).slice(0, 10); [r.c].concat(r.cs || []).forEach(function(c){ if(c) (SAL.get(c) || SAL.set(c, []).get(c)).push({ f:f, py:t }); }); }); });
+  const salidaPry = function(ip, f){ let b = null; (SAL.get(ip) || []).forEach(function(x){ if(x.f >= f && (!b || x.f < b.f)) b = x; }); return b ? b.py : null; };
   const pryDespues = function(ip, f){ const d1 = masDias(f, 365); let b = null; (RQC.get(ip) || []).forEach(function(x){ if(x.f >= f && x.f <= d1 && esPry(x.py) && (!b || x.f < b.f)) b = x; }); return b ? b.py : null; };
   const DSTK = new Map(), destinoPD = function(k, ic, f0){ if(DSTK.has(k)) return DSTK.get(k);
-    const pi = PDI.get(k) || {}, f = pi.f || f0, py = rotacion(ic, f) <= DIR_ROT_MAX ? ((esPry(pi.py) && pi.py) || pryDespues(ic, f) || ocPry(k.split('|')[0]) || DIR_PXI) : null;
+    const pi = PDI.get(k) || {}, f = pi.f || f0, py = rotacion(ic, f) <= DIR_ROT_MAX ? ((esPry(pi.py) && pi.py) || salidaPry(ic, f) || pryDespues(ic, f) || ocPry(k.split('|')[0]) || DIR_PXI) : null;
     DSTK.set(k, py); return py; };   // null = para stock
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
     const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
@@ -1548,7 +1554,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
         receipt:dia(r.fc), dispatch:fs, impact:fs ? (late ? 'Entregado tarde' : 'Entregado a tiempo') : (late ? 'Atrasado' : 'En plazo') }); } });
   // Pedido a tiempo: requerimiento → pedido en la meta del indicador 1 (días hábiles ya calculados en Reporte Maestro).
   if(otif) otif.forEach(function(o){ if(!enRango(o.f)) return; const x = de(o.f, secDe(o.py, o.so)); x.deliv++; if(o.ok) x.delivOk++; });   // v631: mismo OTIF que Gerencial
-  const metaD1 = 1; PR.forEach(function(r){ const f = dia(r.fr); if(!f || !enRango(f) || r.d1 == null) return; const x = de(f, secDe(r.ipy, null)); x.req++; if(r.d1 <= metaD1) x.reqOk++; });
+  const metaD1 = 2; PR.forEach(function(r){ const f = dia(r.fr); if(!f || !enRango(f) || r.d1 == null) return; const x = de(f, secDe(r.ipy, null)); x.req++; if(r.d1 <= metaD1) x.reqOk++; });
   const despachos = [...DS.values()].map(function(d){ return { y:d.y, m:d.m, proj:d.proj, n:d.g.size }; });
   const desempenoSector = [...DE.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m || (a.sector < b.sector ? -1 : 1); });
   // ---- stock sin movimiento (Reporte Almacén: kardex por sucursal desde Ene 2025) ----
@@ -1587,7 +1593,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
       'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto, de códigos con rotación: más de ' + DIR_ROT_MAX + ' requerimientos en los 12 meses antes del pedido) y lo que no está ligado a un proyecto.',
-      'Pedido directo de poca rotación (' + DIR_ROT_MAX + ' requerimientos o menos en 12 meses, p. ej. evaporadores, enfriadores, compresores): es para proyecto; va al proyecto del pedido, o al primero que pidió ese código en los 12 meses siguientes, o al de la OC; si no hay, a "' + DIR_PXI + '".',
+      'Pedido directo de poca rotación (' + DIR_ROT_MAX + ' requerimientos o menos en 12 meses, p. ej. evaporadores, enfriadores, compresores): es para proyecto; va al proyecto del pedido, o al primero al que salió del almacén, o al primero que pidió ese código en los 12 meses siguientes, o al de la OC; si no hay, a "' + DIR_PXI + '".',
+      'desempenoSector: req/reqOk = generación de pedido (requerimiento → pedido) en 2 días hábiles o menos.',
       'Categorías: las familias de Nisira agrupadas en ' + DIR_CATS.length + ' categorías de compra.',
       'cicloOrdenes: una fila por OC; días hábiles del pedido a la OC emitida (indicador 2, meta menos de 3 días hábiles), con requerimiento (b = r) o de pedido directo (b = p).',
       'precios: precio unitario en USD por código, 1 ene al día de corte de cada año (Consulta).',
@@ -1707,7 +1714,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=671';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=672';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
