@@ -25177,19 +25177,24 @@ function cmpMesSem(R){ const c = String(R.corte || isoDay(appIndCorte())), y0 = 
 const CMP_ZN = { NORTE:['Norte', '#2f7de1'], CENTRO:['Centro', '#e08a1e'], SUR:['Sur', '#8e44ad'], SIN:['Sin zona', '#8b98a4'] };
 function cmpZonaDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'CENTRO'; const pi = pryInfo(l.pry); let z = pi && pi.dep ? pmZona(pi.dep) : '';
   if(!z || z === 'OTRAS') z = rqZonaCli().get(l.cl) || ''; return z === 'NORTE' || z === 'CENTRO' || z === 'SUR' ? z : 'SIN'; }
-function cmpZonaFam(E){ const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, Z = {}, F = new Map(); let tot = 0;
+function cmpDepDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'LIMA'; const pi = pryInfo(l.pry), k = pi && pi.dep ? pmDepK(pi.dep) : ''; return k && PM_PERU.dep[k] ? k : ''; }   // v688
+function cmpZonaFam(E){ const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, Z = {}, F = new Map(), D = {}; let tot = 0;
   Object.keys(CMP_ZN).forEach(function(k){ Z[k] = { v:0, cl:new Map(), oc:new Set() }; });
-  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), f = dirCat(l.fam); tot += u;
+  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), f = dirCat(l.fam), dk = cmpDepDe(l); tot += u; if(dk) D[dk] = (D[dk] || 0) + u;
     Z[z].v += u; Z[z].oc.add(o.co); const c = Z[z].cl.get(l.cl || 'Sin cliente') || { v:0, oc:new Set() }; c.v += u; c.oc.add(o.co); Z[z].cl.set(l.cl || 'Sin cliente', c);
     const x = F.get(f) || { v:0, oc:new Set(), fam:new Map() }; x.v += u; x.oc.add(o.co); x.fam.set(l.fam || 'Sin familia', (x.fam.get(l.fam || 'Sin familia') || 0) + u); F.set(f, x); }); });
-  return { tot:tot, Z:Z, F:[...F.entries()].map(function(e){ return { f:e[0], v:e[1].v, oc:e[1].oc.size, fam:[...e[1].fam.entries()].sort(function(a, b){ return b[1] - a[1]; }) }; }).sort(function(a, b){ return b.v - a.v; }) }; }
-function cmpMapa(ZF, alto){ const P = PM_PERU, mx = Math.max(1e-9, ...['NORTE', 'CENTRO', 'SUR'].map(function(k){ return ZF.Z[k].v; })), cen = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] };
-  const deps = Object.keys(P.dep).map(function(k){ const z = pmZona(k), zz = CMP_ZN[z] ? z : 'SIN', v = ZF.Z[zz] ? ZF.Z[zz].v : 0, op = zz === 'SIN' ? 0.18 : 0.18 + 0.72 * v / mx;
-    if(cen[z] && P.dep[k].c){ cen[z][0] += P.dep[k].c[0]; cen[z][1] += P.dep[k].c[1]; cen[z][2]++; }
-    return `<path d="${P.dep[k].d}" fill="${CMP_ZN[zz][1]}" fill-opacity="${op.toFixed(2)}" stroke="#fff" stroke-width="2"/>`; }).join('');
-  const tags = ['NORTE', 'CENTRO', 'SUR'].map(function(z){ const c = cen[z]; if(!c[2]) return ''; const x = c[0] / c[2], y = c[1] / c[2], p = ZF.tot ? Math.round(ZF.Z[z].v / ZF.tot * 100) : 0;
-    return `<g><circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="54" fill="#fff" stroke="${CMP_ZN[z][1]}" stroke-width="7"/><text x="${x.toFixed(0)}" y="${(y + 15).toFixed(0)}" text-anchor="middle" font-size="44" font-weight="900" fill="${CMP_ZN[z][1]}">${p}%</text></g>`; }).join('');
-  return `<svg viewBox="0 0 ${P.w} ${P.h}" height="${alto}" width="${Math.round(alto * P.w / P.h)}" xmlns="http://www.w3.org/2000/svg">${deps}${tags}</svg>`; }
+  return { tot:tot, Z:Z, D:D, F:[...F.entries()].map(function(e){ return { f:e[0], v:e[1].v, oc:e[1].oc.size, fam:[...e[1].fam.entries()].sort(function(a, b){ return b[1] - a[1]; }) }; }).sort(function(a, b){ return b.v - a.v; }) }; }
+function cmpMapa(ZF, alto){   // v688 (Piero: "pinta solo las zonas donde compramos, no todo el Perú"): solo los departamentos con compras, en el color de su zona
+  const P = PM_PERU, D = ZF.D || {}, mx = Math.max(1e-9, ...Object.keys(D).map(function(k){ return D[k]; })), cen = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] }, todo = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] };
+  const deps = Object.keys(P.dep).map(function(k){ const z = pmZona(k), v = D[k] || 0, c = P.dep[k].c;
+    if(c && todo[z]){ todo[z][0] += c[0]; todo[z][1] += c[1]; todo[z][2]++; if(v > 0){ cen[z][0] += c[0]; cen[z][1] += c[1]; cen[z][2]++; } }
+    return v > 0 && CMP_ZN[z] ? `<path d="${P.dep[k].d}" fill="${CMP_ZN[z][1]}" fill-opacity="${(0.45 + 0.55 * v / mx).toFixed(2)}" stroke="#fff" stroke-width="2.5"/>`
+      : `<path d="${P.dep[k].d}" fill="#e7ecf2" stroke="#fff" stroke-width="2"/>`; }).join('');
+  const tags = ['NORTE', 'CENTRO', 'SUR'].map(function(z){ if(!(ZF.Z[z] && ZF.Z[z].v > 0.5)) return ''; const c = cen[z][2] ? cen[z] : todo[z]; if(!c[2]) return '';
+    const x = c[0] / c[2], y = c[1] / c[2], p = ZF.tot ? Math.round(ZF.Z[z].v / ZF.tot * 100) : 0;
+    const lx = Math.max(48, x - 130);   // la etiqueta va hacia el mar, para no tapar el departamento pintado
+    return `<g><line x1="${x.toFixed(0)}" y1="${y.toFixed(0)}" x2="${lx.toFixed(0)}" y2="${y.toFixed(0)}" stroke="${CMP_ZN[z][1]}" stroke-width="4"/><circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="8" fill="${CMP_ZN[z][1]}"/><circle cx="${lx.toFixed(0)}" cy="${y.toFixed(0)}" r="44" fill="#fff" stroke="${CMP_ZN[z][1]}" stroke-width="6"/><text x="${lx.toFixed(0)}" y="${(y + 12).toFixed(0)}" text-anchor="middle" font-size="34" font-weight="900" fill="${CMP_ZN[z][1]}">${p}%</text></g>`; }).join('');
+  return `<svg viewBox="-40 0 ${P.w + 40} ${P.h}" height="${alto}" width="${Math.round(alto * (P.w + 40) / P.h)}" xmlns="http://www.w3.org/2000/svg">${deps}${tags}</svg>`; }
 function cmpHojaZona(R, cab, per){ const e = escapeHtml, ZF = R.zf || { tot:0, Z:{}, F:[] }, n = function(v){ return Math.round(v || 0).toLocaleString('en-US'); }, pc = function(v){ return ZF.tot ? (v / ZF.tot * 100).toFixed(1).replace(/\.0$/, '') + '%' : '0%'; };
   const col = ['#1a9c86', '#5f9de2', '#f2b632', '#8166d9', '#e07a5f', '#55c3ab', '#8b98a4', '#2f5f95', '#c7d0d9'];
   const zonas = ['NORTE', 'CENTRO', 'SUR', 'SIN'].filter(function(z){ return z !== 'SIN' || (ZF.Z.SIN && ZF.Z.SIN.v > 0.5); }).map(function(z){ const Z = ZF.Z[z] || { v:0, cl:new Map() }, L = [...Z.cl.entries()].sort(function(a, b){ return b[1].v - a[1].v; });
