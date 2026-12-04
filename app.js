@@ -1390,6 +1390,17 @@ async function appMantenerAnteriores(snapshot){
 // (listas por fila en USD: compras, embarques, despachos, desempeño por sector, materiales y stock sin movimiento) y además trae
 // "resumen" con las cifras oficiales del Gerencial. Se arma del mismo snapshot que se publica. Lo que la plataforma no tiene
 // (fletes, presupuestos, notas de crédito, documentos) va vacío o en 0 y se explica en "notas".
+// v668 (04.12.2026, Piero: "https://directorio-logistica.vercel.app/ Replica esto en el link gerencial con los datos que corresponda por favor con
+// MIS DATOS MI LOGICA"): el Directorio nuevo agrupa las familias de Nisira en 9 categorías de compra (las mismas de esa versión), por las
+// palabras de la familia. Lo que no calza va a "Otros materiales".
+const DIR_CATS = ['Estructuras y ferretería', 'Paneles y puertas', 'Eléctrico y control', 'Seguridad e insumos', 'Equipos de refrigeración', 'Tubería y válvulas', 'Otros materiales', 'Aislamiento', 'Servicios asociados'];
+const DIR_CAT_REGLAS = [['Aislamiento', /AISLAMIENTO/], ['Servicios asociados', /^INSTALACIONES SANITARIAS$|^INSTALACION DE EQUIPO$/],
+  ['Paneles y puertas', /PANEL|PUERTA|CORTINA|\bLONA\b|VENTANA|SELLO HERMETICO/], ['Tubería y válvulas', /TUBERIA|VALVULA|BOMBA|TANQUE/],
+  ['Equipos de refrigeración', /COMPRESOR|CONDENSA|ENFRIADOR|EVAPORADOR|VENTILADOR/], ['Eléctrico y control', /^CABLE$|CONTROLADOR|ELECTRICA|TABLERO/],
+  ['Estructuras y ferretería', /FERRETERI|ESTRUCTURA|^FABRICACION$|CONSTRUCCION CIVIL/],
+  ['Seguridad e insumos', /SEGURIDAD|EMERGENCIA|^EQUIPO DE PROTECCION PERSONAL$|LIMPIEZA|^INSUMO$|UNIFORME|UTILES DE OFICINA/]];
+function dirCat(fam){ const t = sinAcentos(String(fam || '')).toUpperCase().replace(/\s+/g, ' ').trim(); const x = DIR_CAT_REGLAS.find(function(c){ return c[1].test(t); }); return x ? x[0] : 'Otros materiales'; }
+function dirMon(mn){ const t = String(mn || '').toUpperCase(); return /€|EU/.test(t) ? '€' : /^S|SOL|PEN/.test(t) || !t ? 'S/' : 'US'; }
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375;
   const dia = function(s){ return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null; };
@@ -1399,6 +1410,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const corte = dia(S.corte) || new Date().toISOString().slice(0, 10), Y = +corte.slice(0, 4), M = +corte.slice(5, 7);
   const ini = (Y - 2) + '-01-01', enRango = function(f){ return f && f >= ini && f <= corte; };
   const finMes = new Date(Date.UTC(Y, M, 0)).toISOString().slice(0, 10), cerrado = corte === finMes ? M : M - 1;
+  const mdC = M * 100 + +corte.slice(8, 10);   // v668: mismo periodo de cada año (1 ene → día de corte)
   const P = S.proceso || {}, PR = P.rows || [], RQ = P.req || [], PD = P.pedidoDirecto || [];
   const G = (S.gasto && S.gasto.rows) || [], AL = (S.almacen && S.almacen.rows) || [], EM = (S.embarques && S.embarques.rows) || [], PY = S.proyectos || {};
   const SIN = 'STOCK';
@@ -1429,6 +1441,10 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   // ---- compras (Consulta.xlsx: OC aprobadas y atendidas, en USD al tipo de cambio de la plataforma) ----
   const CB = { 'Contado':0, 'Crédito 0-30 días':30, 'Crédito 30-60 días':60, 'Crédito 60+ días':90 };
   const CO = new Map(), ocV = new Map(), pyAmt = new Map();
+  // v668: unidad de cada código (Reporte Maestro, PedidoSinReq y Reporte Almacén) para el precio unitario; compras por día y familia (CF),
+  // precio por código y año (PC) y la fecha y el origen de cada OC (OCI).
+  const UM = new Map(); AL.forEach(function(r){ if(r.c && r.u) UM.set(r.c, r.u); }); RQ.forEach(function(r){ if(r.ip && r.u && !UM.has(r.ip)) UM.set(r.ip, r.u); }); PR.concat(PD).forEach(function(r){ if(r.ip && r.um && !UM.has(r.ip)) UM.set(r.ip, r.um); });
+  const CF = new Map(), PC = new Map(), OCI = new Map();
   // Para stock (v639, 01.12.2026, Piero: "que salga de esa compra cuánto es la cantidad para stock en monto; para stock es lo que tiene pedido
   // directo, lo que nace de un req no es para stock"): línea de OC (OC + código) que viene de un pedido directo y de ningún requerimiento.
   // v640 (Piero: "considera para stock lo que luego no tuvo un requerimiento; también se hacen compras directas anticipándose a que se genere
@@ -1437,8 +1453,17 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const DIRK = new Set(), REQK = new Set(), STK = new Map(); PD.forEach(function(r){ if(r.co && !(r.ipy && PYREQ.has(r.ipy + '|' + r.ip))) DIRK.add(r.co + '|' + r.ip); }); PR.forEach(function(r){ if(r.co) REQK.add(r.co + '|' + r.ip); });
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
     const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
-    const amt = (r.mo || 0) / TC, cat = r.fa || 'Sin familia', py = ocPry(r.oc) || SIN;
-    if(r.oc && DIRK.has(r.oc + '|' + r.ic) && !REQK.has(r.oc + '|' + r.ic)){ const ks = r.a + '|' + r.m; STK.set(ks, (STK.get(ks) || 0) + amt); }   // v639
+    // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
+    // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
+    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', cat = dirCat(fam);
+    const stk = !!(r.oc && DIRK.has(r.oc + '|' + r.ic) && !REQK.has(r.oc + '|' + r.ic)), py = stk ? SIN : (ocPry(r.oc) || SIN), o = og === 'exterior' ? 'x' : 'l';
+    if(stk){ const ks = r.a + '|' + r.m; STK.set(ks, (STK.get(ks) || 0) + amt); }   // v639
+    const md = r.m * 100 + (r.d || 1), kf = [r.a, md, fam, p.id, o].join('|'), cf = CF.get(kf) || { y:r.a, md:md, fam:fam, cat:cat, sup:p.id, o:o, amt:0, ocs:new Set() };
+    cf.amt += amt; cf.ocs.add(r.oc || ('L' + f + p.id)); CF.set(kf, cf);
+    if(r.oc){ const oi = OCI.get(r.oc); if(!oi || r.a * 1e4 + md < oi.y * 1e4 + oi.md) OCI.set(r.oc, { y:r.a, m:r.m, md:md, o:o }); }
+    if(r.ic && (r.a === Y || r.a === Y - 1) && md <= mdC && r.q > 0 && amt > 0){ const kp = r.ic + '|' + r.a, u = amt / r.q;
+      const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:fam, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
+      x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
     p.cats.set(cat, (p.cats.get(cat) || 0) + amt); p.mes.set(f.slice(0, 7), (p.mes.get(f.slice(0, 7)) || 0) + amt);
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
     if(r.oc) ocV.set(r.oc, (ocV.get(r.oc) || 0) + amt);
@@ -1448,6 +1473,16 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const compras = [...CO.values()].map(function(c){ const d = [];
     c.ocs.forEach(function(oc){ if(cic){ const v = cic.get(oc); if(v != null) d.push(v); return; } const o = OC.get(oc); if(o && o.cyc.length) d.push(o.cyc.reduce(function(a, b){ return a + b; }, 0) / o.cyc.length); });
     return { y:c.y, m:c.m, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:c.ocs.size, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null, cycN:d.length }; });
+  const r4 = function(x){ return Math.round((+x || 0) * 10000) / 10000; };
+  const comprasFam = [...CF.values()].map(function(c){ return { y:c.y, md:c.md, fam:c.fam, cat:c.cat, sup:c.sup, o:c.o, amt:r2(c.amt), n:c.ocs.size }; });
+  const precios = [...PC.values()].map(function(x){ return { c:x.c, y:x.y, d:x.d, fam:x.fam, um:[...x.um], mon:[...x.mon], usd:r2(x.usd), q:r4(x.q), n:x.ocs.size, min:r4(x.min), max:r4(x.max) }; });
+  // Tiempo de compra por OC (v668): con requerimiento (Reporte Maestro) = días hábiles req → OC aprobada (indicadores 1 + 2 + 3); pedido directo
+  // (PedidoSinReq) = pedido → OC aprobada (2 + 3), el mismo ciclo del Gerencial. Sin los indicadores, días calendario como antes.
+  const PRK = new Set(), PDK = new Set(); PR.forEach(function(r){ if(r.co && r.cr) PRK.add(r.co); }); PD.forEach(function(r){ if(r.co) PDK.add(r.co); });
+  const cicR = cic && cic.req, cicloOrdenes = [...OCI.entries()].map(function(e){ const oc = e[0], x = e[1], b = PRK.has(oc) ? 'r' : PDK.has(oc) ? 'p' : null; let c = null;
+    if(b && cic){ const v = b === 'r' ? (cicR ? cicR.get(oc) : null) : cic.get(oc); if(v != null) c = v; }
+    else if(b){ const o = OC.get(oc); if(o && o.cyc.length) c = Math.round(o.cyc.reduce(function(a, z){ return a + z; }, 0) / o.cyc.length); }
+    return { y:x.y, m:x.m, o:x.o, c:c, b:b }; });
   // ---- costos: solo lo que se compra como servicio de transporte o peaje (la plataforma no tiene presupuesto por rubro) ----
   const CS = new Map();
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-01'; if(!enRango(f)) return;
@@ -1466,6 +1501,18 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     embarques.push({ id:e.rf || ocs.join(' ') || ('EMB-' + embarques.length), sup:p ? p.id : null, etd:dia(e.et), planned:planned, actual:actual,
       status:actual ? 'Recibido' : ESTADO(e.es), merch:r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)), freight:0, freightBud:0,
       other:r2(e.sc || 0), orders:ocs.length, proj:ocs.map(ocPry).filter(Boolean)[0] || SIN }); });
+  // ---- comex (v668): el Seguimiento de contenedores fila por fila, con el estado como lo escribe Comex; "req" = la fecha en que obra necesita
+  // el material (requerimiento + 15 días hábiles, la meta OTIF) del primer requerimiento de esas OC; recibido = todas sus OC con recepción ----
+  const ESTCX = ['EN ALMACÉN LURÍN', 'LLEGADA A PUERTO', 'ARRIBO', 'EN TRÁNSITO', 'POR EMBARCAR', 'EN ORIGEN', 'EN COTIZACIÓN', 'PENDIENTE BOOKING'];
+  const estCx = function(es){ const t = sinTilde(es); return ESTCX.find(function(x){ return sinTilde(x) === t; }) || t; };
+  const reqOC = new Map(); RQ.forEach(function(r){ const f = dia(r.f); if(!r.co || !f || /archiv|anul/i.test(r.e || '')) return;
+    const q = addBusinessDays(new Date(f + 'T12:00:00Z'), OTIF_META), qd = q ? isoDay(q) : f; if(!reqOC.has(r.co) || qd < reqOC.get(r.co)) reqOC.set(r.co, qd); });
+  const comex = EM.map(function(e){ const ocs = e.oc || [], os = ocs.map(function(c){ return OC.get(c); }).filter(Boolean), es = estCx(e.es);
+    const rec = ocs.length > 0 && os.length === ocs.length && os.every(function(o){ return o.rec && !o.sinRec; });
+    return { ref:e.rf || '', desc:e.ds || '', mat:e.mt || null, oc:ocs, ag:e.ag || null, est:es, etd:dia(e.et), eta:dia(e.ea), lur:/LURIN/.test(sinTilde(es)) ? dia(e.fe) : null,
+      dt:e.dt || null, nav:e.nv || null, nave:e.nave || null, obs:e.ob || null, av:e.av != null ? e.av : null, proj:ocs.map(ocPry).filter(Boolean)[0] || SIN,
+      merch:ocs.length ? r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)) : null, recibido:rec, recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,
+      req:ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null, hoja:e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo' }; });
   // ---- requerimientos: despachos, desempeño por sector y materiales ----
   const pySede = new Map();
   RQ.forEach(function(r){ if(r.ipy && r.so){ const m = pySede.get(r.ipy) || new Map(); m.set(r.so, (m.get(r.so) || 0) + 1); pySede.set(r.ipy, m); } });
@@ -1481,7 +1528,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       if(dias != null && dias <= OTIF_META && qs != null && r.q != null && qs >= r.q - 1e-9) x.delivOk++; }
     if(f >= lim && (r.co || !fs)){ let id = (r.n || 'REQ') + '-' + (r.ip || materiales.length); const n = idsMat.get(id) || 0; idsMat.set(id, n + 1); if(n) id += '-' + (n + 1);
       const req = addBusinessDays(new Date(f + 'T12:00:00Z'), OTIF_META), rq = req ? isoDay(req) : f, p = r.pv ? prov(r.pv, '', null) : null, late = (fs || hoy) > rq;
-      materiales.push({ id:id, proj:py, material:r.pr || r.ip || '', required:rq, committed:dia(r.fx), reqId:r.n || null, reqDate:f, poId:r.co || null, poDate:dia(r.fo), sup:p ? p.id : null,
+      materiales.push({ id:id, proj:py, material:r.pr || r.ip || '', required:rq, committed:dia(r.fx), reqId:r.n || null, reqDate:f, poId:r.co || 'Sin OC', poDate:dia(r.fo), sup:p ? p.id : null,
         receipt:dia(r.fc), dispatch:fs, impact:fs ? (late ? 'Entregado tarde' : 'Entregado a tiempo') : (late ? 'Atrasado' : 'En plazo') }); } });
   // Pedido a tiempo: requerimiento → pedido en la meta del indicador 1 (días hábiles ya calculados en Reporte Maestro).
   if(otif) otif.forEach(function(o){ if(!enRango(o.f)) return; const x = de(o.f, secDe(o.py, o.so)); x.deliv++; if(o.ok) x.delivOk++; });   // v631: mismo OTIF que Gerencial
@@ -1506,9 +1553,9 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const cred = cdRuc.get(p.id) ? top(cdRuc.get(p.id)) : top(p.cred);
     return { id:p.id, name:name, origin:ex ? 'exterior' : 'local', country:iso ? impPaisNom(iso) : ex ? 'Sin país' : 'Perú', creditDays:cred,
       cats:[...p.cats.entries()].sort(function(a, b){ return b[1] - a[1]; }).map(function(x){ return x[0]; }), base:r2(base) }; });
-  const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
+  const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales, comex].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
   const proyectos = [...usados].map(function(id){ const p = PY[id] || {};
-    return { id:id, name:id === SIN ? 'Stock y compras sin proyecto' : (p.n || id), sector:id === SIN ? 'Centro' : secDe(id, null), weight:r2(pyAmt.get(id) || 0) }; });
+    return { id:id, name:id === SIN ? 'Stock (compras sin proyecto)' : (p.n || id), sector:id === SIN ? 'Centro' : secDe(id, null), client:id === SIN ? null : (p.cl || null), weight:r2(pyAmt.get(id) || 0) }; });
   // Lo facturado por mes (v634): valor de venta de los proyectos de Tabla_R.PRY por la fecha del proyecto; soles al mismo tipo de cambio.
   const VP = (S.ventaPry && S.ventaPry.m) || {}, facturado = Object.keys(VP).filter(function(k){ return enRango(k + '-01'); })
     .map(function(k){ return { y:+k.slice(0, 4), m:+k.slice(5, 7), amt:r2(VP[k][0] + VP[k][1] / TC) }; });
@@ -1516,12 +1563,18 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const anios = [Y - 2, Y - 1, Y].filter(function(y){ return compras.some(function(c){ return c.y === y; }) || y === Y; });
   return { version:Date.parse(ver) || Date.now(), generadoEn:new Date().toISOString(),
     meta:{ currentYear:Y, years:anios, maxCut:M, defaultCut:Math.max(1, cerrado), asOf:corte },
-    categorias:[...new Set(compras.map(function(c){ return c.cat; }))].sort(),
+    categorias:DIR_CATS.filter(function(c){ return compras.some(function(x){ return x.cat === c; }); }),
     proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, stock:[...STK.entries()].map(function(x){ const k = x[0].split('|'); return { y:+k[0], m:+k[1], amt:r2(x[1]) }; }), notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
     desempenoSector:desempenoSector, materiales:materiales, stockSinMovimiento:stockSinMovimiento,
+    cicloOrdenes:cicloOrdenes, precios:precios, comprasFam:comprasFam, comex:comex, comexMeta:{ actualizado:corte, hojas:[...new Set(comex.map(function(x){ return x.hoja; }))], filas:comex.length },
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
-      'Proyecto "' + SIN + '": compras y salidas que no están ligadas a un proyecto.',
+      'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto) y lo que no está ligado a un proyecto.',
+      'Categorías: las familias de Nisira agrupadas en ' + DIR_CATS.length + ' categorías de compra.',
+      'cicloOrdenes: una fila por OC; con requerimiento = días hábiles del requerimiento a la OC aprobada (indicadores 1 + 2 + 3), pedido directo = del pedido a la OC aprobada (2 + 3).',
+      'precios: precio unitario en USD por código, 1 ene al día de corte de cada año (Consulta).',
+      'atencionMensual y pendientesAlm: OTIF de la plataforma (salida a obra en 15 días hábiles o menos y completa) por mes del requerimiento; pendientes = lo que no salió completo, con su estado en Requerimientos.',
+      'inventario: stock por sede y costo unitario del Reporte Almacén (módulo Inventario).',
       'Sector: por la sede de salida (Trujillo = Norte, Lima = Centro, Ica = Sur) o por el departamento del proyecto.',
       'embarques: la plataforma no tiene el flete ni su presupuesto (van en 0); "merch" es el valor de las OC y "other" el sobrecosto del seguimiento de Comex.',
       'costos: solo servicios de transporte y peajes comprados con OC; no hay presupuesto por rubro (bud = null).',
@@ -1553,9 +1606,10 @@ function gerencialResumen(){
 // del módulo (OTIF, ciclo de compra, cumplimiento de proveedores, despacho a tiempo e importaciones en plazo). Lo que la plataforma no
 // tiene (flete, notas de crédito, presupuesto por rubro) el Directorio lo muestra "Sin datos".
 let GD_SNAP = null, DIR_DATOS = null;
-function dirCicOC(d, h){ const M = new Map();   // mismo criterio que gdCiclo: por OC, el mayor d2 + d3 (días hábiles pedido → OC aprobada)
+function dirCicOC(d, h){ const M = new Map(), R = new Map(); M.req = R;   // mismo criterio que gdCiclo: por OC, el mayor d2 + d3 (días hábiles pedido → OC aprobada)
   const filas = indConFiltros({ desde:d, hasta:h }, function(){ return rowsForIndicator(gdInd('d2')).filter(function(r){ return r.camino === 'compra' && r.d2 != null && r.d3 != null; }); });
-  if(Array.isArray(filas)) filas.forEach(function(r){ const v = r.d2 + r.d3; if(!r.codOrden || !(v >= 0)) return; const x = M.get(r.codOrden); if(x == null || v > x) M.set(r.codOrden, v); });
+  if(Array.isArray(filas)) filas.forEach(function(r){ const v = r.d2 + r.d3; if(!r.codOrden || !(v >= 0)) return; const x = M.get(r.codOrden); if(x == null || v > x) M.set(r.codOrden, v);
+    if(r.codRequerimiento && r.d1 != null && r.d1 >= 0){ const w = r.d1 + v, z = R.get(r.codOrden); if(z == null || w > z) R.set(r.codOrden, w); } });   // v668: + d1 (req → OC aprobada)
   return M; }
 function dirObjetivos(Y){
   const P = gdPer(), hoy = appIndCorte(), suma = function(l){ return l.reduce(function(a, b){ return a + b; }, 0); };
@@ -1575,16 +1629,43 @@ function dirObjetivos(Y){
     const base = r2(gdVal(o[1], B));
     return { id:o[0], n:i + 1, kpi:K.n, unit:o[2], higherIsBetter:!K.bajo, target:gdMeta(o[1]), baseline:base != null && base < 0 ? null : base, result:r2(gdVal(o[1], P.M)),
       lastClosedMonth:P.M.m + 1, mensual:mensual }; }); }
+// Abastecimiento del Directorio (v668) con la lógica de la plataforma: el inventario por sede del módulo Inventario (Reporte Almacén, costo
+// unitario en USD), la atención por mes con el mismo OTIF (salida a obra en ≤ 15 días hábiles y completa; lo que sigue en plazo no cuenta)
+// y lo pendiente y ya vencido de cada requerimiento con su estado en Requerimientos y la causa que se desprende de ese estado.
+const DIR_PEND_EST = { 'En Revisión':'En revisión de almacén', 'Pedido pendiente':'En Compras, sin OC', 'Enviado a pedido — cuenta con OC':'Comprado, en camino',
+  'Recibido en Almacén':'En almacén, por despachar', 'Enviado a Obra':'Salió a obra (parcial)', 'Recibido en Obra':'Recibido en obra (parcial)' };
+const DIR_PEND_CAUSA = { 'En Revisión':'Pendiente de revisión de Almacén', 'Pedido pendiente':'Compra solicitada (sin OC)', 'Enviado a pedido — cuenta con OC':'Material aún no recibido',
+  'Recibido en Almacén':'Recibido; pendiente de despacho', 'Enviado a Obra':'Despacho parcial', 'Recibido en Obra':'Despacho parcial' };
+function dirAbastecimiento(d, otL){
+  const Y = d.meta.currentYear, r2 = function(x){ return Math.round((+x || 0) * 100) / 100; };
+  let inv = []; try{ inv = appInvIndice().items; }catch(e){ console.warn('directorio inventario', e); }
+  d.inventario = inv.filter(function(x){ return x.tot > 0; }).map(function(x){ const r = x.r;
+    return { c:r.codigo, d:r.descripcion || '', u:r.unidad || 'UND', f:x.famU || x.fam || null, ica:r2(r.ica), lima:r2(r.lima), tru:r2(r.trujillo), cost:r.costoUnit > 0 ? Math.round(r.costoUnit * 10000) / 10000 : null }; });
+  const A = new Map(), PEN = [];
+  otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
+    const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0 };
+    a.n++; if(!x.tipo) a.ok++; else if(x.tipo === 'tarde') a.tarde++; else a.inc++; A.set(k, a);
+    if(!x.inf && +f.slice(0, 4) >= Y - 1 && !rqItemListo(x.r)) PEN.push(x); });
+  d.atencionMensual = [...A.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m; });
+  d.pendientesAlm = PEN.map(function(x){ const r = x.r, e = r.estadoCalc || '', py = r.idProyecto || 'STOCK', q = r.cantidad != null ? Math.max(0, r.cantidad - (x.qs || 0)) : null;
+    return { p:py, c:py === 'STOCK' ? null : gdCliDe(py, r.proyecto || ''), m:r.producto || r.idProducto || '', u:r.unidad || '', q:q == null ? null : r2(q), r:isoDay(r.fReq), w:r.responsable || '',
+      e:DIR_PEND_EST[e] || e || '—', k:r.partido ? 'Material aún no recibido' : (DIR_PEND_CAUSA[e] || 'Sin causa identificada') }; });
+}
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
   let cic = null; try{ cic = dirCicOC('2000-01-01', isoDay(appIndCorte())); }catch(e){ console.warn('directorio ciclo', e); }
-  let ot = null; try{ const c = appIndCorte(); ot = appOtifDatos({ per:'custom', desde:(c.getUTCFullYear() - 2) + '-01-01', hasta:isoDay(c), pry:'', persona:'' }).l
-    .map(function(x){ return { f:isoDay(x.r.fReq), py:x.r.idProyecto, so:x.r.sedeSalida, ok:!x.tipo }; }); }catch(e){ console.warn('directorio otif', e); }
+  let ot = null, otL = null; try{ const c = appIndCorte(); otL = appOtifDatos({ per:'custom', desde:(c.getUTCFullYear() - 2) + '-01-01', hasta:isoDay(c), pry:'', persona:'' }).l;
+    ot = otL.map(function(x){ return { f:isoDay(x.r.fReq), py:x.r.idProyecto, so:x.r.sedeSalida, ok:!x.tipo }; }); }catch(e){ console.warn('directorio otif', e); }
   const d = dirDataset(S, new Date().toISOString(), cic && cic.size ? cic : null, ot && ot.length ? ot : null), Y = d.meta.currentYear, P = gdPer();
   d.meta.lastClosedMonth = P.M.y === Y ? P.M.m + 1 : null;
   try{ d.objetivosGerenciales = dirObjetivos(Y); }catch(e){ console.warn('directorio objetivos', e); d.objetivosGerenciales = []; }
   const E = new Map(); d.embarques.forEach(function(e){ if(!e.etd) return; const k = e.etd.slice(0, 7), x = E.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0 }; x.n += e.orders || 0; E.set(k, x); });
   d.ordenesConEtd = [...E.values()]; d.sinCostoImportacion = true;
+  try{ dirAbastecimiento(d, otL || []); }catch(e){ console.warn('directorio abastecimiento', e); d.inventario = d.inventario || []; d.atencionMensual = d.atencionMensual || []; d.pendientesAlm = d.pendientesAlm || []; }
+  // Cliente de cada proyecto (v668): el mismo de Proyectos y pedidos; y los proyectos que solo aparecen en lo pendiente, con su nombre.
+  const PYS = new Map(d.proyectos.map(function(p){ return [p.id, p]; }));
+  (d.pendientesAlm || []).forEach(function(x){ if(x.p && !PYS.has(x.p)) PYS.set(x.p, { id:x.p, name:pryNombre(x.p) || x.p, sector:'Sin datos', client:null, weight:0 }); });
+  d.proyectos = [...PYS.values()]; d.proyectos.forEach(function(p){ if(p.id !== 'STOCK') try{ p.client = gdCliDe(p.id, p.client || ''); }catch(e){} });
   d.fuente = 'Plataforma Integrada de Logística'; d.notaFuente = d.notas.join(' ');
   return d; }
 // El Directorio (en su marco) pide los datos: se esperan los datos publicados y se arman una sola vez.
@@ -1602,7 +1683,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=658';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=668';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
