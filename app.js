@@ -21571,8 +21571,9 @@ function gastoPorOc(){ const R = (GASTO_DATA && GASTO_DATA.rows) || []; return a
 function cotPrecioRefM(c){ return appMemo('cotPR|' + c + '|' + ((GASTO_DATA && GASTO_DATA.rows) || []).length, function(){ return cotPrecioRef(c); }); }
 // Una línea sin COT: pu en US$ sin IGV, f = fecha de la OC
 function ahoSinCot(oc, c, pu, f){ if(!(pu > 0)) return null; const PR = cotPrecioRefM(c), k = cotNk(oc), cur = /^0002-/.test(String(oc || '').trim()); f = f || Date.now();
-  const a0 = (PR.C || []).find(function(x){ return cotNk(x.oc) !== k && x.pu > 0 && x.f <= f; }); if(!a0 || f - a0.f > 3 * 365 * 864e5) return null;   // una compra de hace más de 3 años ya no es referencia
-  const pa = a0.pu * cotFactor(a0.imp, cur), esp = pa * Math.pow(1 + (PR.tasa || 0), Math.max(0, (f - a0.f) / (365 * 864e5))), z = pu / esp;
+  // v678 (04.12.2026, Piero: "las importadas se comparan con importadas y las nacionales con nacionales"): la compra anterior del mismo origen, sin el × 1.2
+  const a0 = (PR.C || []).find(function(x){ return cotNk(x.oc) !== k && x.pu > 0 && x.f <= f && !!x.imp === cur; }); if(!a0 || f - a0.f > 3 * 365 * 864e5) return null;   // una compra de hace más de 3 años ya no es referencia
+  const pa = a0.pu, esp = pa * Math.pow(1 + (PR.tasa || 0), Math.max(0, (f - a0.f) / (365 * 864e5))), z = pu / esp;
   if(!(z > 1 / 3 && z < 3)) return null;
   return { pu:pu, ref:esp, rt:'ant', rn:1, ant:Object.assign({}, a0, { pu:pa, esp:esp, tasa:PR.tasa, fob:a0.imp && !cur ? a0.pu : null, nac:!a0.imp && cur ? a0.pu : null }) }; }
 function ocAhorro(d){ const cod = d.cod, k0 = cotNk(cod), M = new Map(), TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, TE = (TIPO_CAMBIO && (TIPO_CAMBIO['€'] || TIPO_CAMBIO.EUR)) || 3.9, tc = tcOcDe(cod) || tcHoy();
