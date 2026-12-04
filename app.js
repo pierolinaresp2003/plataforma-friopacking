@@ -1392,11 +1392,12 @@ async function appMantenerAnteriores(snapshot){
 // (fletes, presupuestos, notas de crédito, documentos) va vacío o en 0 y se explica en "notas".
 // v668 (04.12.2026, Piero: "https://directorio-logistica.vercel.app/ Replica esto en el link gerencial con los datos que corresponda por favor con
 // MIS DATOS MI LOGICA"): el Directorio nuevo agrupa las familias de Nisira en 9 categorías de compra (las mismas de esa versión), por las
-// palabras de la familia. Lo que no calza va a "Otros materiales".
+// palabras de la familia. Lo que no calza va a "Otros materiales". v673: también las familias compactadas de la plataforma
+// ("SERVICIOS DE INSTALACIÓN Y FABRICACIÓN" → Servicios asociados, "EQUIPOS ESPECIALES DE FRÍO" → Equipos de refrigeración).
 const DIR_CATS = ['Estructuras y ferretería', 'Paneles y puertas', 'Eléctrico y control', 'Seguridad e insumos', 'Equipos de refrigeración', 'Tubería y válvulas', 'Otros materiales', 'Aislamiento', 'Servicios asociados'];
-const DIR_CAT_REGLAS = [['Aislamiento', /AISLAMIENTO/], ['Servicios asociados', /^INSTALACIONES SANITARIAS$|^INSTALACION DE EQUIPO$/],
+const DIR_CAT_REGLAS = [['Aislamiento', /AISLAMIENTO/], ['Servicios asociados', /^INSTALACIONES SANITARIAS$|^INSTALACION DE EQUIPO$|^SERVICIOS DE INSTALACION Y FABRICACION$/],
   ['Paneles y puertas', /PANEL|PUERTA|CORTINA|\bLONA\b|VENTANA|SELLO HERMETICO/], ['Tubería y válvulas', /TUBERIA|VALVULA|BOMBA|TANQUE/],
-  ['Equipos de refrigeración', /COMPRESOR|CONDENSA|ENFRIADOR|EVAPORADOR|VENTILADOR/], ['Eléctrico y control', /^CABLE$|CONTROLADOR|ELECTRICA|TABLERO/],
+  ['Equipos de refrigeración', /COMPRESOR|CONDENSA|ENFRIADOR|EVAPORADOR|VENTILADOR|EQUIPOS ESPECIALES DE FRIO/], ['Eléctrico y control', /^CABLE$|CONTROLADOR|ELECTRICA|TABLERO/],
   ['Estructuras y ferretería', /FERRETERI|ESTRUCTURA|^FABRICACION$|CONSTRUCCION CIVIL/],
   ['Seguridad e insumos', /SEGURIDAD|EMERGENCIA|^EQUIPO DE PROTECCION PERSONAL$|LIMPIEZA|^INSUMO$|UNIFORME|UTILES DE OFICINA/]];
 function dirCat(fam){ const t = sinAcentos(String(fam || '')).toUpperCase().replace(/\s+/g, ' ').trim(); const x = DIR_CAT_REGLAS.find(function(c){ return c[1].test(t); }); return x ? x[0] : 'Otros materiales'; }
@@ -1714,7 +1715,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=672';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=673';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
