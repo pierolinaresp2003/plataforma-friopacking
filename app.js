@@ -1602,7 +1602,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=639';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=658';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -26939,6 +26939,19 @@ GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const H = gdH
     cuerpo:`${gdPan('Requerimientos mes a mes · ' + desde, 'Barras: requerimientos · línea: productos distintos pedidos en el mes', rptCombo('gdpry1', W, Object.assign({ alt:'Requerimientos por mes', bars:[{ k:'r', n:'Requerimientos', c:'var(--gd-b)', v:Q.reqs }], lines:[{ k:'p', n:'Productos distintos', c:'var(--gd-t)', v:Q.np }] }, CH)), 'ancho')}
       ${gdPan('Los productos más pedidos · desde 2024', '“Veces” = requerimientos en que aparece · evolución = veces por mes desde enero 2024', gdTabla(['Producto', 'Veces', 'Por mes', 'Proyectos', 'Cantidad', 'Último', 'Evolución'], L.slice(0, 40).map(fila), [1, 2, 3, 4]), 'ancho')}
       ${gdAcordeon('Todos los productos pedidos desde 2024 (' + appN(L.length) + ')', gdTabla(['Producto', 'Veces', 'Por mes', 'Proyectos', 'Cantidad', 'Último', 'Evolución'], L.slice(0, 400).map(fila), [1, 2, 3, 4]))}` }; }];
+// En el Directorio (Gerencial → Compras → 5 Proyectos y pedidos, v658, 04.12.2026, Piero: "donde esta lo que hiciste?"): el Directorio pide el
+// análisis a la plataforma; va con los estilos del Gerencial (reglas .gd-/.rpt- y las variables de :root), que el marco no tiene.
+let GD_PROY_CSS = null;
+function gdProyCss(){ if(GD_PROY_CSS != null) return GD_PROY_CSS; const L = [];
+  try{ [...document.styleSheets].forEach(function(sh){ let R = null; try{ R = sh.cssRules; }catch(e){ return; }
+    [...(R || [])].forEach(function(r){ const t = r.cssText || ''; if((r.selectorText && /^:root/.test(r.selectorText) && /--/.test(t)) || /\.(gd|rpt)-|\.gd[\s{.,:]/.test(t)) L.push(t); }); }); }catch(e){}
+  GD_PROY_CSS = L.join('\n'); return GD_PROY_CSS; }
+function gdProyHtml(sub){ if(sub) GD.fvt = Object.assign({}, GD.fvt, { gdcom_pry:sub }); const D = GD_TABS.gdcom.pry[2](gdPer());
+  return `<style>${gdProyCss()}
+    .pp{font-family:Poppins,Inter,sans-serif;color:var(--gd-ink);padding:2px 2px 18px;} .pp .pp-h1{font:700 19px/1.35 Poppins,Inter,sans-serif;margin:4px 0 14px;color:var(--gd-ink);} .pp .pp-h1 em{font-style:normal;color:var(--gd-b);}
+    .pp .pp-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:0 0 16px;} .pp .gd-pan{margin-bottom:14px;}</style>
+    <div class="gd pp">${(D.antes || '').replace(/data-gd="fvt\|gdcom_pry\|/g, 'data-pp="')}<h2 class="pp-h1">${D.h1}</h2><div class="pp-k">${D.cards}</div>${D.cuerpo}</div>`; }
+window.gdProyHtml = gdProyHtml;
 function gdTabHtml(fr, fv){ const F = GD_FRENTES[fr], T = GD_TABS[fr][fv], P = gdPer(), D = T[2](P), pills = gdPills('fv|' + fr, fv, [['res', '▦', 'Resumen']].concat(F.vistas));
   return `<div class="gd">${gdHead(F.ey, F.ico, D.h1, '', pills, gdFoto(F.foto, 'gd-lado'))}${gdBarra(P, [[F.n, 'fv|' + fr + '|res'], [T[1]]])}${D.antes || ''}<div class="gd-kpis ${D.k8 ? 'gd-k8' : 'k3'}">${D.cards}</div>${D.cuerpo}</div>`; }
 // ---- Detalle de un indicador (como la ficha de la referencia): resultado, meta, brecha, variación, base y acumulado; su
