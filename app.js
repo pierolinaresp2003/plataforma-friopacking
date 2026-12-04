@@ -20991,7 +20991,7 @@ function ncPerFiltro(I){ const e = escapeHtml, per = APP_NC.per || '', n = new M
   return `<div class="pmm-ley-w ncm-perw"><button type="button" class="pmm-ley-b ncm-perb${per ? ' sel' : ''}" data-pmley="1" title="${per ? 'Pendientes de ' + e(nom(per)) + ' · toca para cambiar' : 'Filtrar por persona'}" aria-label="Filtrar por persona">${per ? ncAv(per) : ncSvg(NC_ICO.gente)}</button>
     <aside class="pmm-ley ncm-perl"><b>Pendientes de</b>${fila('', `<span class="skt-av sin">${ncSvg(NC_ICO.gente)}</span>`, 'Todo el equipo', tot)}${ks.map(function(k){ return fila(k, ncAv(k), nom(k), n.get(k)); }).join('')}
       <small>OC abiertas nacionales de cada comprador</small></aside></div>`; }
-function ncVista(D, lista){ if(APP_NC.vista === 'lista' || APP_NC.vista === 'opd') return copVista(D);   // Lista y OPD (v579)
+function ncVista(D, lista){ if(APP_NC.vista === 'lista' || APP_NC.vista === 'opd' || APP_NC.vista === 'res') return copVista(D);   // Lista y OPD (v579)
   const I = ncItems(D), e = escapeHtml; NCM.I = I; copCargar(false);
   const Z = function(k, t, p){ return `<button type="button" data-nczoom="${k}" title="${t}" aria-label="${t}">${p.charAt(0) === '<' ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>` : `<span class="ncm-zt">${p}</span>`}</button>`; };
   const con = APP_NC.d || APP_NC.est || APP_PC.q || APP_NC.foco;
@@ -21805,7 +21805,7 @@ const COP_OPD_EST = ['Solicitada', 'Aprobada', 'OPD recibida', 'Enviada', 'Entre
 const COP_RUC_FP = '20494691524';
 const APP_COP = { v:0, est:'ab', opdEst:'ab', opd:[], meta:{}, t:0, cargando:false, ok:false, firma:'', m:null };
 try{ APP_NC.vista = localStorage.getItem('fp-cop-vista') || 'mapa'; }catch(err){ APP_NC.vista = 'mapa'; }
-if(['mapa', 'lista', 'opd'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'mapa';
+if(['mapa', 'lista', 'opd', 'res'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'mapa';
 async function copCargar(forzar){ if(!sbSesion() || APP_COP.cargando || (!forzar && Date.now() - APP_COP.t < 60000)) return; APP_COP.cargando = true; let cambio = false;
   try{ const a = await sbFetch('/rest/v1/fp_opd?select=*&order=created_at.desc&limit=3000'), b = await sbFetch('/rest/v1/fp_oc_meta?select=*&limit=50000');
     const opd = a.ok ? await a.json() : [], met = b.ok ? await b.json() : []; APP_COP.ok = a.ok;
@@ -21813,7 +21813,7 @@ async function copCargar(forzar){ if(!sbSesion() || APP_COP.cargando || (!forzar
     if(f !== APP_COP.firma){ APP_COP.firma = f; APP_COP.opd = opd; APP_COP.meta = {}; met.forEach(function(m){ APP_COP.meta[m.oc] = m; }); APP_COP.v++; cambio = true; }
   }catch(err){} finally{ APP_COP.t = Date.now(); APP_COP.cargando = false; }
   if(cambio) copRefrescar(); }
-function copRefrescar(){ const t = document.getElementById('copTabla'); if(!t) return; t.innerHTML = APP_NC.vista === 'opd' ? copOpdHtml() : copListaHtml(appPendComprasHtml('datos', true));
+function copRefrescar(){ const t = document.getElementById('copTabla'); if(!t) return; t.innerHTML = APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : copListaHtml(appPendComprasHtml('datos', true));
   const s = document.querySelector('.cop-vis [data-copvis="opd"] b'); if(s) s.textContent = appN(copOpdAbiertas().length); }
 function copYo(){ return (APP.usuario && APP.usuario.correo) || crtCorreoYo() || ''; }
 function copHoy(){ return isoDay(new Date(Date.now() - 5 * 36e5)); }
@@ -22300,12 +22300,12 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k 
     + (L.length || fk ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb">${th}${cuerpo}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(total)}${total > tope ? ` · <button type="button" class="ini-link" data-copmas="1">Ver más (${appN(total - tope)} restantes) ›</button>` : ''}</div></div></div>`
       : `<div class="ini-vacio">${q ? 'No hay OC con "' + e(q) + '".' : '✅ Nada en este estado.'}${copEstOff().length ? ' <button type="button" class="ini-link" data-copestv="">Quitar el filtro de estado</button>' : ''}</div>`); }
 function copVisSeg(){ const v = APP_NC.vista || 'mapa', b = function(k, t, extra){ return `<button type="button" data-copvis="${k}" class="${v === k ? 'on' : ''}">${t}${extra || ''}</button>`; };
-  return `<div class="rsvm-seg cop-vis">${b('mapa', '🗺 Mapa')}${b('lista', '☰ Lista')}${b('opd', '📄 OPD', ' <b>' + appN(copOpdAbiertas().length) + '</b>')}</div>`; }
+  return `<div class="rsvm-seg cop-vis">${b('mapa', '🗺 Mapa')}${b('lista', '☰ Lista')}${b('opd', '📄 OPD', ' <b>' + appN(copOpdAbiertas().length) + '</b>')}${b('res', '📊 Resumen')}</div>`; }
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
-  return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${copVisSeg()}<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>
+  return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${copVisSeg()}${APP_NC.vista === 'res' ? '' : `<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
       ${APP_NC.vista === 'lista' ? ncPerFiltro(I) + `<button type="button" class="imx-ib" data-pcres="1" title="Resumen del comprador en imágenes: reporte de compras, aviso de entrega y pedidos sin OC" aria-label="Resumen del comprador en imágenes">${ncSvg(NC_ICO.res)}</button>` : ''}<span class="cop-ico">${APP_NC.vista === 'lista' ? INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar el status general en Excel') : ''}${copOps(true)}</span></div></div>
-    <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : copListaHtml(D)}</div></div>`; }
+    <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : copListaHtml(D)}</div></div>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copvis],[data-copmarca],[data-copconf],[data-copssoma],[data-copeml],[data-copmas],[data-copestf],[data-copestv],[data-copest],[data-copopdf],[data-copmail],[data-coppago],[data-copurg],[data-copurgok],[data-copmod],[data-copcopiar],[data-copenviar],[data-coppagoenv],[data-copopdnueva],[data-copopdsave],[data-copopdrec],[data-coprecsave],[data-copopdenv],[data-copopdpago],[data-copdoc],[data-copfeb]');
   if(!b) return; const d = b.dataset;
   if(d.copvis){ APP_NC.vista = d.copvis; try{ localStorage.setItem('fp-cop-vista', d.copvis); }catch(err){} APP_NC.d = ''; APP_NC.foco = ''; if(d.copvis !== 'mapa') APP_NC.est = ''; return appRenderInicio(); }
@@ -25057,6 +25057,8 @@ const CMP_COND = ['Contado', 'Crédito 1–30 días', 'Crédito 31–60 días', 
 const CMP_IGV = 1.18;   // el monto se muestra con IGV (lo nacional; la importación no lleva IGV)
 function cmpCond(t){ const b = creditoBucketFor(t); if(/ANTICIPO|ADELANTO|%/i.test(t || '')) return 4;
   return { 'Contado':0, 'Crédito 0-30 días':1, 'Crédito 30-60 días':2, 'Crédito 60+ días':3 }[b] != null ? { 'Contado':0, 'Crédito 0-30 días':1, 'Crédito 30-60 días':2, 'Crédito 60+ días':3 }[b] : 5; }
+const CMP_MARGEN_DH = 5;   // v679: la semana extra de tolerancia sobre la fecha pactada (5 días hábiles)
+function cmpCliNom(p){ const c = appImpNombre(p || '') || p || ''; if(/^SIN PROYECTO/i.test(c) || /^SIN PROYECTO/i.test(p || '')) return 'ALMACEN GENERAL'; return SUP_CLI_UNIR[c] || c; }   // v679
 function appCmpRep(cod, desde, hasta){
   return appMemo('cmpRep:' + cod + desde + hasta, function(){
     const en = function(d){ return d && d >= desde && d <= hasta; }, O = new Map(), duenio = new Map(), cond = new Map();
@@ -25069,7 +25071,7 @@ function appCmpRep(cod, desde, hasta){
       if(!o.fx && r.fCompromiso) o.fx = r.fCompromiso;
       if(r.fAprob && (!o.fb || r.fAprob > o.fb)) o.fb = r.fAprob;   // v676: fecha de aprobación de la OC (para el ahorro)
       o.sku.add(r.idProducto || r.producto || ''); if(r.cantOrden != null && r.precioUnit != null) o.sum += r.cantOrden * r.precioUnit;
-      const cl0 = appImpNombre(r.proyecto || '') || r.proyecto || '', cl = SUP_CLI_UNIR[cl0] || cl0;   // v651: clientes con OC y su PRY
+      const cl = cmpCliNom(r.proyecto);   // v651: clientes con OC y su PRY · v679: "sin proyecto" = ALMACEN GENERAL
       if(cl){ if(!o.cl) o.cl = new Map(); const st = o.cl.get(cl) || o.cl.set(cl, new Set()).get(cl); if(r.idProyecto && /\d/.test(r.idProyecto) && !/^SIN/i.test(r.idProyecto)) st.add(r.idProyecto); }
       O.set(r.codOrden, o); });
     // 1) OC emitidas en el período.
@@ -25080,7 +25082,7 @@ function appCmpRep(cod, desde, hasta){
     const m = { s:0, d:0, sPen:0, dPen:0, uSin:0 };
     E.forEach(function(o){ const g = gasto.get(o.co), mon = g ? g.mon : o.mon, v = g ? g.v : o.sum, igv = o.imp ? 1 : CMP_IGV;
       const pen = g && g.v ? g.pen / g.v * v : (mon === 'S/' ? v : v * TIPO_CAMBIO.USD);
-      if(mon === 'S/'){ m.s += v * igv; m.sPen += pen * igv; } else { m.d += v * igv; m.dPen += pen * igv; } m.uSin += pen / ((TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75); });   // v642: US$ sin IGV, para la cobertura del ahorro
+      o.vt = v * igv; o.mv = mon; if(mon === 'S/'){ m.s += v * igv; m.sPen += pen * igv; } else { m.d += v * igv; m.dPen += pen * igv; } m.uSin += pen / ((TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75); });   // v642: US$ sin IGV, para la cobertura del ahorro
     const cc = CMP_COND.map(function(){ return 0; }); E.forEach(function(o){ cc[cmpCond(cond.get(o.co))]++; });
     // 2) Recepciones del período de sus OC (hoja Ingresos del Reporte Almacén: guía, sede y fecha).
     const docs = { LIM:new Set(), TRU:new Set(), ICA:new Set() }, ocsRec = new Set(), lurin = new Map();
@@ -25091,15 +25093,17 @@ function appCmpRep(cod, desde, hasta){
     const sem = [0, 0, 0, 0], semL = [[], [], [], []], desdeEmi = []; let impL = 0;
     lurin.forEach(function(f, co){ const o = O.get(co); if(!o) return; const fr = new Date(f + 'T00:00:00Z');
       if(o.fOrden) desdeEmi.push(Math.max(0, busdayCount(o.fOrden, fr) || 0)); if(o.imp) impL++;
-      const fv = ocFechaVale(co, o.fx), t = fv ? busdayCount(fv, fr) || 0 : 0;
-      const k = t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3; sem[k]++; semL[k].push({ co:co, prov:o.prov, f:f, t:t }); });
+      // v679 (Piero: "considera la semana extra que damos como consideración para la entrega de las oc pactadas"): el atraso se mide desde la fecha pactada + 1 semana
+      const fv = ocFechaVale(co, o.fx), t0 = fv ? busdayCount(fv, fr) || 0 : 0, t = Math.max(0, t0 - CMP_MARGEN_DH);
+      const k = t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3; sem[k]++; semL[k].push({ co:co, prov:o.prov, f:f, t:t, t0:t0, fx:fv }); });
     // 3) Pedidos sin OC al corte (lo mismo que el Daily muestra como "SKU sin OC al cierre").
     const corte = hasta > appDailyUltimo() ? appDailyUltimo() : hasta, yo = appDailyDatos(corte).todos.get(cod), sin = yo ? yo.sinOC : [];
-    const cuenta = function(k){ const mp = new Map(); sin.forEach(function(x){ const v = x[k] || 'Sin dato'; mp.set(v, (mp.get(v) || 0) + 1); }); return [...mp.entries()].sort(function(a, b){ return b[1] - a[1]; }); };
+    const cuenta = function(k){ const mp = new Map(); sin.forEach(function(x){ const v = (typeof k === 'function' ? k(x) : x[k]) || 'Sin dato'; mp.set(v, (mp.get(v) || 0) + 1); }); return [...mp.entries()].sort(function(a, b){ return b[1] - a[1]; }); };
     const prom = function(l){ return l.length ? l.reduce(function(a, b){ return a + b; }, 0) / l.length : null; };
     const hv = hasta >= '2100' ? isoDay(appIndCorte()) : hasta;   // en las hojas se muestra hasta el corte, no el 2100 del filtro abierto
     return { cod:cod, nom:PD_PERSONAS[cod] || cod, P:{ desde:desde, hasta:hv }, eje:[hv], corte:corte,
       oc:E.length, sku:E.reduce(function(a, o){ return a + o.sku.size; }, 0), emi:prom(emi), nac:E.filter(function(o){ return !o.imp; }).length, imp:E.filter(function(o){ return o.imp; }).length,
+      lista:E.map(function(o){ return { co:o.co, prov:o.prov, fo:o.fo, fb:o.fb ? isoDay(o.fb) : '', imp:o.imp, mon:o.mv || o.mon, v:o.vt || 0, cond:cmpCond(cond.get(o.co)), sku:o.sku.size, cl:[...(o.cl || new Map()).keys()] }; }),   // v679: el detalle en pantalla
       monto:m, cond:cc, ocs:E.map(function(o){ return String(o.co).trim(); }),
       // v676 (04.12.2026, Piero: "lo del ahorro lo puedes considerar no de cuando se generó la oc sino de cuando se aprobó?"): OC aprobadas en el período
       ocsAp:[...O.values()].filter(function(o){ return en(o.fb ? isoDay(o.fb) : o.fo); }).map(function(o){ return String(o.co).trim(); }),
@@ -25108,7 +25112,7 @@ function appCmpRep(cod, desde, hasta){
       clientes:(function(){ const C = new Map(); E.forEach(function(o){ (o.cl || new Map()).forEach(function(st, cl){ const x = C.get(cl) || C.set(cl, { cl:cl, pry:new Set(), oc:new Set() }).get(cl); st.forEach(function(y){ x.pry.add(y); }); x.oc.add(o.co); }); });
         return [...C.values()].sort(function(a, b){ return b.oc.size - a.oc.size; }); })(),
       rec:{ docs:docs, nDocs:docs.LIM.size + docs.TRU.size + docs.ICA.size, ocs:ocsRec.size, lurin:lurin.size, desdeEmi:prom(desdeEmi), sem:sem, impL:impL },
-      semL:semL, sin:{ l:sin, sku:sin.length, ped:new Set(sin.map(function(x){ return x.cp; })).size, cli:cuenta('pry'), fam:cuenta('fa') } };
+      semL:semL, sin:{ l:sin, sku:sin.length, ped:new Set(sin.map(function(x){ return x.cp; })).size, cli:cuenta(function(x){ return cmpCliNom(x.pry); }), fam:cuenta('fa') } };
   });
 }
 function cmpDh(v){ return v == null ? '—' : v.toFixed(1) + ' d.h.'; }
@@ -25168,7 +25172,7 @@ function cmpHojas(R){
   const barras = function(l, tot, col){ return l.map(function(x, i){ return `<div class="cpx-cp"><span>${e(x[0])}</span><i><em style="width:${(tot ? x[1] / tot * 100 : 0).toFixed(1)}%;background:${col[i % col.length]}"></em></i><b>${pc(x[1], tot)} <small>(${x[1]} OC)</small></b></div>`; }).join(''); };
   const colores = ['#8fd3b0', '#5f9de2', '#f2b632', '#8b98a4', '#8166d9', '#c7d0d9'];
   // 1) Gestión de compras
-  const A = cmpAhorro(R), T = cmpTiempoCot(R.cod, R.P.desde, R.P.hasta), s = R.rec.sem, tl = s[0] + s[1] + s[2] + s[3], pT = tl ? Math.round(s[0] / tl * 100) : null;
+  const A = cmpAhorro(R), s = R.rec.sem, tl = s[0] + s[1] + s[2] + s[3], pT = tl ? Math.round(s[0] / tl * 100) : null;
   const colDe = function(v){ return v < -0.5 ? '#cf5a5a' : '#1a9c86'; }, sig = function(v){ return v < -0.5 ? '−' : ''; };
   const tipo = function(cot){ const y = cotRegFilas().find(function(z){ return z.s.cot === cot; }); return y ? String(y.tipo || '').replace(/^[^·|]*·\s*/, '') : ''; };
   const B = A.sc || { n:0, aho:0, refT:0 }, AT = A.aho + B.aho, RT = A.refT + B.refT;   // v655: con lo comprado sin cotización
@@ -25179,46 +25183,49 @@ function cmpHojas(R){
   // v675 (04.12.2026, Piero: "hay mucho número mucho texto y las imágenes no son del mismo tamaño; añade como antes las formas y figuras"):
   // las 3 hojas miden lo mismo (768 × 1152) y vuelven los íconos de antes (bandera, globo, semáforo, documento, cubo, reloj, personas); menos texto.
   const tile = function(ic, bg){ return `<i class="cpx-tile" style="background:${bg || '#eef1f5'}">${ic}</i>`; };
-  const cot3 = A.cots.slice(0, 3);
+  const cot3 = A.cots.slice(0, 3), CA = A.aho, NB = (B.l || []).slice(0, 3);
   const ahorro2 = !COTD.ok ? '<p class="cpx-nota">No se pudieron leer las cotizaciones: entra con tu sesión y vuelve a generar.</p>'
     : `<div class="cpx-h">${tile(CPX_ICO.globoD('#1a9c86', 44), '#e1f3ee')}<h3 class="cpx-t" style="margin:0">Ahorro en compras</h3></div>
       <div class="cpx-aho-v"><b style="color:${colDe(AT)}">${sig(AT)}${usd(AT)}</b><span style="color:${colDe(AT)}">${RT ? pc(Math.abs(AT), RT) + (AT < -0.5 ? ' sobre' : ' bajo') + ' el mercado' : 'sin compras para comparar'}</span></div>
+      <div class="cpx-sub"><span>Con cotización · ${n(A.cots.length)} COT</span><b style="color:${colDe(CA)}">${sig(CA)}${usd(CA)}</b></div>
       ${cot3.map(function(c){ const t = tipo(c.cot); return `<div class="cpx-cli cpx-aho-l"><span>${e(String(c.cot).replace(/^COT-\d{4}-0*/, 'COT '))}${t ? ' · ' + e(polarCorta(t, 26)) : ''}</span><b style="color:${colDe(c.aho)}">${sig(c.aho)}${usd(c.aho)}</b></div>`; }).join('')}
-      ${B.n ? `<div class="cpx-cli cpx-aho-l"><span>Sin cotización · vs. última compra<small>${n(B.n)} ítem${B.n === 1 ? '' : 's'}</small></span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}</b></div>` : ''}
-      ${A.cots.length > 3 ? `<p class="cpx-nota">+${A.cots.length - 3} cotizaciones más</p>` : ''}`;   // v677: se ve aparte lo ahorrado sin COT
+      ${A.cots.length > 3 ? `<p class="cpx-nota">+${A.cots.length - 3} cotizaciones más</p>` : ''}
+      <div class="cpx-sub"><span>Sin cotización · vs. última compra · ${n(B.n)} ítem${B.n === 1 ? '' : 's'}</span><b style="color:${colDe(B.aho)}">${sig(B.aho)}${usd(B.aho)}</b></div>
+      ${NB.map(function(x){ return `<div class="cpx-cli cpx-aho-l"><span>${e(polarCorta(x.pr, 30))}<small>OC ${e(x.oc)}${x.pct != null ? ' · ' + (x.pct > 0 ? '+' : '') + x.pct.toFixed(0) + '% vs. última compra' : ''}</small></span><b style="color:${colDe(x.aho)}">${sig(x.aho)}${usd(x.aho)}</b></div>`; }).join('')}
+      ${B.n > 3 ? `<p class="cpx-nota">+${B.n - 3} ítems más</p>` : ''}
+      ${B.n ? '' : '<p class="cpx-nota">Sin compras sin cotización con una compra anterior del mismo origen.</p>'}`;   // v677: se ve aparte lo ahorrado sin COT
   const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
-      <div class="cpx-card cpx-crece">${ahorro2}</div>
-      <div class="cpx-card cpx-semf"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3>
+      <div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>
+      <div class="cpx-card cpx-semf" data-cres="sem"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3>
         <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}</p>
-        <div class="cpx-lvs">${lev('#33d14b', s[1], 'leve')}${lev('#f7a823', s[2], 'media')}${lev('#e5262c', s[3], 'crítica')}</div></div></div>
-      <div class="cpx-card cpx-big2">${tile(CPX_ICO.reloj('#5f9de2', 50))}<div><h3 class="cpx-t">Tiempo de cotización</h3><b>${T.prom == null ? '—' : T.prom.toFixed(1)}<small>d.h.</small></b><p>${T.np ? n(T.n) + ' cotizaci' + (T.n === 1 ? 'ón enviada' : 'ones enviadas') : 'sin cotizaciones enviadas'}</p></div></div></div>`;
+        <div class="cpx-lvs">${lev('#33d14b', s[1], 'leve')}${lev('#f7a823', s[2], 'media')}${lev('#e5262c', s[3], 'crítica')}</div></div></div></div>`;
   // 2) Reporte de compras
   const tPen = R.monto.sPen + R.monto.dPen;
   const cond = CMP_COND.map(function(c, i){ return [c, R.cond[i]]; }).filter(function(x){ return x[1]; });
   const h2 = `<div class="cpx-hoja cpx-fija">${cab('Reporte de compras', per)}
-      <div class="cpx-card"><div class="cpx-act">
+      <div class="cpx-card" data-cres="ocs"><div class="cpx-act">
         <div><div class="cpx-act-v"><i>${CPX_ICO.doc(CPX_C.teal, 44)}</i><b>${n(R.oc)}</b></div><span>OC generadas</span></div>
         <div><div class="cpx-act-v"><i>${CPX_ICO.cubo(CPX_C.teal, 44)}</i><b>${n(R.sku)}</b></div><span>SKU</span></div>
         <div><div class="cpx-act-v"><i>${CPX_ICO.reloj(CPX_C.teal, 42)}</i><b>${R.emi == null ? '—' : R.emi.toFixed(1)}</b><small>d.h.</small></div><span>Emisión promedio</span></div></div></div>
-      <div class="cpx-card"><h3 class="cpx-t">Origen</h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Nacional</span><b>${pc(R.nac, R.oc)}</b><small>${n(R.nac)} OC</small></div></div>
+      <div class="cpx-card" data-cres="ori"><h3 class="cpx-t">Origen</h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Nacional</span><b>${pc(R.nac, R.oc)}</b><small>${n(R.nac)} OC</small></div></div>
         <div><i>${CPX_ICO.globo(CPX_C.blue, 78)}</i><div><span>Importado</span><b>${pc(R.imp, R.oc)}</b><small>${n(R.imp)} OC</small></div></div></div></div>
-      <div class="cpx-card"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Soles</span><b class="m">S/ ${n(R.monto.s)}</b><small>${pc(R.monto.sPen, tPen)}</small></div></div>
+      <div class="cpx-card" data-cres="mon"><h3 class="cpx-t">Monto comprado <em>(con IGV)</em></h3><div class="cpx-dos"><div><i>${cpxBandera(86)}</i><div><span>Soles</span><b class="m">S/ ${n(R.monto.s)}</b><small>${pc(R.monto.sPen, tPen)}</small></div></div>
         <div><i>${CPX_ICO.globoD(CPX_C.blue, 78)}</i><div><span>Dólares</span><b class="m">US$ ${n(R.monto.d)}</b><small>${pc(R.monto.dPen, tPen)}</small></div></div></div></div>
-      <div class="cpx-card"><h3 class="cpx-t">Condición de pago</h3>${barras(cond, R.oc, colores)}</div>
-      <div class="cpx-card cpx-crece"><div class="cpx-h">${tile(CPX_ICO.gente(CPX_C.ink, 40))}<h3 class="cpx-t" style="margin:0">Clientes</h3></div>
+      <div class="cpx-card" data-cres="cond"><h3 class="cpx-t">Condición de pago</h3>${barras(cond, R.oc, colores)}</div>
+      <div class="cpx-card cpx-crece" data-cres="cli"><div class="cpx-h">${tile(CPX_ICO.gente(CPX_C.ink, 40))}<h3 class="cpx-t" style="margin:0">Clientes</h3></div>
         ${(R.clientes || []).slice(0, 4).map(function(c){ return `<div class="cpx-cli"><span>${e(polarCorta(c.cl, 30))}</span><b>${c.oc.size} OC</b></div>`; }).join('') || '<p class="cpx-nota">Sin OC con cliente.</p>'}
         ${(R.clientes || []).length > 4 ? `<p class="cpx-nota">+${R.clientes.length - 4} clientes más</p>` : ''}</div></div>`;
   // 3) Pedidos pendientes sin OC
   const z = R.sin, corte = R.corte.slice(8) + ' ' + MESES_CORTOS[+R.corte.slice(5, 7) - 1].toUpperCase() + ' ' + R.corte.slice(0, 4);
-  const L = z.l.slice().sort(function(a, b){ return (b.d || 0) - (a.d || 0); }), MX = 6;
+  const MX = 8;
   const h3 = `<div class="cpx-hoja cpx-fija">${cab('Pedidos pendientes<br>sin orden de compra', 'AL ' + corte, 'm')}
-      <div class="cpx-card cpx-big"><i class="cpx-tile b">${CPX_ICO.doc('#fff', 80, '#5f9de2')}</i><div><h3>Pendientes al corte</h3><b>${n(z.sku)}<small>SKU</small></b><p>sin orden de compra</p></div></div>
-      <div class="cpx-tres"><div class="cpx-card"><i>${CPX_ICO.doc(CPX_C.blue, 46)}</i><div><b>${n(z.ped)}</b><span>Pedidos</span></div></div>
+      <div class="cpx-card cpx-big" data-cres="pen"><i class="cpx-tile b">${CPX_ICO.doc('#fff', 80, '#5f9de2')}</i><div><h3>Pendientes al corte</h3><b>${n(z.sku)}<small>SKU</small></b><p>sin orden de compra</p></div></div>
+      <div class="cpx-tres" data-cres="pen"><div class="cpx-card"><i>${CPX_ICO.doc(CPX_C.blue, 46)}</i><div><b>${n(z.ped)}</b><span>Pedidos</span></div></div>
         <div class="cpx-card"><i>${CPX_ICO.gente(CPX_C.ink, 50)}</i><div><b>${n(z.cli.length)}</b><span>Clientes</span></div></div>
         <div class="cpx-card"><i>${CPX_ICO.cubo('#55c3ab', 46)}</i><div><b>${n(z.fam.length)}</b><span>Familias</span></div></div></div>
-      <div class="cpx-card cpx-crece">${L.length ? `<h3 class="cpx-t">Los más antiguos</h3>${L.slice(0, MX).map(function(x){ return `<div class="cpx-pd"><span>${e(polarCorta(x.pr, 34))}<small>${e(polarCorta(appImpNombre(x.pry || '') || x.pry || '—', 24))}</small></span><b>${x.d != null ? x.d : '—'}<small>d.h.</small></b></div>`; }).join('')}${L.length > MX ? `<p class="cpx-nota">+${L.length - MX} SKU más en la plataforma</p>` : ''}` : '<p class="cpx-nota">Sin pedidos pendientes al corte.</p>'}</div></div>`;
-  return [h1, h2, h3];
+      <div class="cpx-card cpx-crece" data-cres="pen">${z.cli.length ? `<div class="cpx-h">${tile(CPX_ICO.gente(CPX_C.ink, 40))}<h3 class="cpx-t" style="margin:0">Por cliente</h3></div>${z.cli.slice(0, MX).map(function(c){ return `<div class="cpx-cli"><span>${e(polarCorta(c[0], 30))}</span><b>${n(c[1])} SKU</b></div>`; }).join('')}${z.cli.length > MX ? `<p class="cpx-nota">+${z.cli.length - MX} clientes más</p>` : ''}` : '<p class="cpx-nota">Sin pedidos pendientes al corte.</p>'}</div></div>`;   // v679 (Piero: "como antes por cliente y la cantidad de sku")
+  return [h2, h1, h3];   // v679: 1) Reporte, 2) Gestión, 3) Pendientes
 }
 // 4.ª imagen: tiempos del comprador (19.10.2026, Piero: "que salga al descargar el reporte como una cuarta foto siguiendo
 // el mismo formato"): emisión, aprobación y entrega en Lurín, con su % a tiempo, demora promedio y el avance por mes.
@@ -25271,7 +25278,10 @@ function cmpAhorro(R){ return appMemo('cmpAho:' + R.cod + R.P.desde + R.P.hasta 
   // v655 (Piero: "¿añadiste lo de los ahorros previos que no tienen esto de cotización?"): lo comprado sin COT, frente al precio esperado según la última OC
   const vk = new Set([...vis].map(function(k){ const p = k.split('|'); return cotNk(p[0]) + '|' + p[1]; })), GO = gastoPorOc(), B = [];
   EO.forEach(function(oc){ const m = GO.get(cotNk(oc)); if(m) m.forEach(function(g, c){ if(vk.has(cotNk(oc) + '|' + c) || !(g.q > 0)) return; const x = ahoSinCot(oc, c, g.u / g.q, g.f); if(x) B.push(Object.assign(x, { q:g.q, oc:oc, cod:c })); }); });
-  return { sc:{ n:B.length, aho:S(B, function(x){ return x.ref - x.pu; }), refT:S(B, function(x){ return x.ref; }) }, n:L.length, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }),
+  // v679 (Piero: "donde están las compras sin la cotización y solo con el último precio y análisis?"): el detalle de esas líneas para la hoja
+  const BL = B.map(function(x){ const g = (gastoPorCod().get(x.cod) || [])[0] || {}; return { cod:x.cod, oc:String(x.oc).trim().replace(/^000\d-0*/, ''), pr:g.producto || x.cod, aho:(x.ref - x.pu) * (x.q || 0), pct:x.ref ? (x.pu / x.ref - 1) * 100 : null, pu:x.pu, ref:x.ref, q:x.q, aOc:x.ant ? String(x.ant.oc || '').trim().replace(/^000\d-0*/, '') : '', aF:x.ant ? x.ant.f : null, aPu:x.ant ? x.ant.pu : null }; })
+    .sort(function(a, b){ return Math.abs(b.aho) - Math.abs(a.aho); });
+  return { sc:{ n:B.length, aho:S(B, function(x){ return x.ref - x.pu; }), refT:S(B, function(x){ return x.ref; }), l:BL }, n:L.length, aho:S(L, function(x){ return x.ref - x.pu; }), refT:S(L, function(x){ return x.ref; }),
     n2:M2.length, mejN:M2.filter(cotEsMejor).length, sob:S(M2, function(x){ return Math.max(0, x.pu - x.best); }),
     ant:S(A, function(x){ return x.ant.esp - x.pu; }), antT:S(A, function(x){ return x.ant.esp; }), nA:A.length,
     cots:[...C.entries()].map(function(c){ const l = c[1]; return { cot:c[0], aho:S(l, function(x){ return x.ref - x.pu; }), refT:S(l, function(x){ return x.ref; }),
@@ -25281,13 +25291,90 @@ function cmpAhorro(R){ return appMemo('cmpAho:' + R.cod + R.P.desde + R.P.hasta 
 async function appCmpImagenes(cod){
   if(!COTD.ok){ cotCargar(); for(let i = 0; i < 40 && !COTD.ok && COTD.cargando; i++) await new Promise(function(ok){ setTimeout(ok, 200); }); }   // v642: las cotizaciones, para la hoja de ahorro
   const st = APP_F.indicadores, r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
-  const R0 = appCmpRep(cod, desde, hasta), tit = ['Gestión de compras', 'Reporte de compras', 'Pedidos sin OC'];   // v651: 3 imágenes
+  const R0 = appCmpRep(cod, desde, hasta), tit = ['Reporte de compras', 'Gestión de compras', 'Pedidos sin OC'];   // v651: 3 imágenes
   // v645 (Piero: "le puse del 23/11 al 2/12 y sale como al 1/12"): si el "hasta" elegido pasa el corte de los datos, la hoja muestra el elegido.
   const R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;   // v643: sin la hoja Tiempos del comprador (02.12.2026, Piero: "esa foto ya no la coloques en el resumen")
   const H = cmpHojas(R);
   return appGenerarImagenes(H, { caja:'arh-caja', hoja:'.cpx-hoja', ancho:768, nombre:'Resumen ' + R.nom + ' ' + R.P.desde + ' al ' + R.P.hasta,
     titulo:'Resumen de ' + R.nom, sub:almPerTxt(R), sec:function(el, i){ return tit[i] || ''; } });
 }
+// ---------- Módulo "Resumen" en Compras → Seguimiento (v679, 04.12.2026, Piero: "cuando se le dé click a resumen por comprador podrías mostrar
+// en la pantalla todo así resumido? como en las fotos y que al dar click muestre el detalle de todo… así como lista o mapa abrir otro módulo visual") ----------
+// Las 3 hojas del comprador en pantalla (las mismas de las imágenes); cada tarjeta abre su detalle debajo.
+const APP_CRES = { cod:'', det:'', R:null, esp:0 };
+const CRES_PER = [['semana', 'Semana actual'], ['semanaAnt', 'Semana pasada'], ['mes', 'Mes actual'], ['mesAnt', 'Mes pasado'], ['anio', 'Año'], ['custom', 'Personalizado']];
+function cresF(d){ if(!d) return '—'; let s = ''; try{ s = typeof d === 'string' ? d.slice(0, 10) : isoDay(d instanceof Date ? d : new Date(d)); }catch(err){ return '—'; }
+  return s && s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—'; }
+function cresHtml(){ const e = escapeHtml, st = APP_F.indicadores;
+  let cod = APP_CRES.cod || pdPersona(APP_NC.per || APP_PC.persona || '');
+  if(APP_DAILY_COMPRAS.indexOf(cod) === -1) cod = APP_DAILY_COMPRAS[0] || ''; APP_CRES.cod = cod;
+  if(!CRES_PER.some(function(x){ return x[0] === st.per; })) st.per = 'semanaAnt';
+  if(!COTD.ok){ cotCargar(); if(!APP_CRES.esp){ APP_CRES.esp = 1; (async function(){ for(let i = 0; i < 60 && !COTD.ok; i++) await new Promise(function(ok){ setTimeout(ok, 250); });
+    APP_CRES.esp = 0; if(COTD.ok && APP_NC.vista === 'res') cresRefrescar(); })(); } }
+  const barra = `<div class="cres-bar"><div class="pcr-per pcr-quien">${APP_DAILY_COMPRAS.map(function(c){ return `<button type="button" data-cresq="${e(c)}" class="${c === cod ? 'on' : ''}">${e(String(PD_PERSONAS[c] || c).split(' ')[0])}</button>`; }).join('')}</div>
+    <div class="pcr-per">${CRES_PER.map(function(x){ return `<button type="button" data-cresp="${x[0]}" class="${x[0] === st.per ? 'on' : ''}">${x[1]}</button>`; }).join('')}</div>
+    ${st.per === 'custom' ? `<div class="cres-cus"><label>Desde <input type="date" id="cresDesde" value="${e(st.desde || '')}"></label><label>Hasta <input type="date" id="cresHasta" value="${e(st.hasta || '')}"></label></div>` : ''}
+    <button type="button" class="rsv-b ok cres-img" data-cresimg="1">🖼️ Descargar imágenes</button></div>`;
+  if(!cod) return `<div class="cres">${barra}<div class="ini-vacio">No hay compradores configurados.</div></div>`;
+  const r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
+  const R0 = appCmpRep(cod, desde, hasta), R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;
+  APP_CRES.R = R; let H = [];
+  try{ H = cmpHojas(R); }catch(err){ console.error(err); return `<div class="cres">${barra}<div class="ini-vacio">No se pudo armar el resumen: ${e(err.message || String(err))}</div></div>`; }
+  const tit = ['Reporte de compras', 'Gestión de compras', 'Pedidos pendientes'];
+  return `<div class="cres">${barra}<p class="cres-tip"><b>${e(R.nom)}</b> · ${e(almPerTxt(R))} · toca una tarjeta para ver su detalle.</p>
+    <div class="cres-hojas">${H.map(function(h, i){ return `<div class="cres-col"><span class="cres-ht">${tit[i]}</span><div class="cres-h"><div class="cres-esc">${h}</div></div></div>`; }).join('')}</div>
+    <div id="cresDet">${APP_CRES.det ? cresDet(R, APP_CRES.det) : ''}</div></div>`; }
+function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); } }
+function cresMarcar(){ document.querySelectorAll('.cres [data-cres]').forEach(function(y){ y.classList.toggle('cres-on', !!APP_CRES.det && y.dataset.cres === APP_CRES.det); }); }
+function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round(v || 0).toLocaleString('en-US'); }, n2 = function(v){ return v == null ? '—' : (+v).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 }); };
+  const oc = function(x){ return String(x || '').trim().replace(/^000\d-0*/, ''); }, F = cresF;
+  const usd = function(v){ return `<span style="color:${v < -0.5 ? '#cf5a5a' : '#1a9c86'};font-weight:700">${v < -0.5 ? '−' : ''}US$ ${n(Math.abs(v))}</span>`; };
+  const tab = function(th, rows){ return rows.length ? `<div class="cres-tw"><table class="cres-t"><thead><tr>${th.map(function(t){ return `<th${t[0] === '#' ? ' class="n"' : ''}>${t.replace(/^#/, '')}</th>`; }).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="cres-vac">Sin datos en el período.</p>'; };
+  let tit = '', body = '';
+  if(['ocs', 'ori', 'mon', 'cond'].indexOf(k) > -1){
+    const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75, L = (R.lista || []).slice(), usdV = function(o){ return o.mon === 'S/' ? o.v / TC : o.v; };
+    L.sort(k === 'ori' ? function(a, b){ return (a.imp - b.imp) || String(b.fo).localeCompare(String(a.fo)); } : k === 'mon' ? function(a, b){ return usdV(b) - usdV(a); }
+      : k === 'cond' ? function(a, b){ return (a.cond - b.cond) || String(b.fo).localeCompare(String(a.fo)); } : function(a, b){ return String(b.fo).localeCompare(String(a.fo)); });
+    tit = { ocs:'OC generadas', ori:'Origen de las OC', mon:'Monto comprado (con IGV)', cond:'Condición de pago' }[k] + ' · ' + n(L.length) + ' OC';
+    body = tab(['OC', 'Proveedor', 'Emitida', 'Aprobada', 'Origen', '#Monto (con IGV)', 'Condición', '#SKU', 'Cliente'], L.map(function(o){
+      return `<tr><td><b>${e(oc(o.co))}</b></td><td>${e(o.prov)}</td><td>${F(o.fo)}</td><td>${F(o.fb)}</td><td>${o.imp ? 'Importado' : 'Nacional'}</td><td class="n">${e(o.mon || '')} ${n(o.v)}</td><td>${e(CMP_COND[o.cond] || '')}</td><td class="n">${o.sku}</td><td>${e(o.cl.join(', ') || '—')}</td></tr>`; }));
+  } else if(k === 'cli'){
+    const C = R.clientes || []; tit = 'Clientes · ' + n(C.length);
+    body = tab(['Cliente', '#OC', 'OC', 'PRY'], C.map(function(c){ return `<tr><td><b>${e(c.cl)}</b></td><td class="n">${c.oc.size}</td><td>${e([...c.oc].map(oc).join(', '))}</td><td>${e([...c.pry].join(', ') || '—')}</td></tr>`; }));
+  } else if(k === 'aho'){
+    const A = cmpAhorro(R), B = A.sc || { n:0, aho:0, l:[] };
+    const tipo = function(cot){ const y = cotRegFilas().find(function(z){ return z.s.cot === cot; }); return y ? String(y.tipo || '').replace(/^[^·|]*·\s*/, '') : ''; };
+    tit = 'Ahorro en compras · ' + (A.aho + B.aho < -0.5 ? '−' : '') + 'US$ ' + n(Math.abs(A.aho + B.aho)) + ' <small>(sin IGV)</small>';
+    body = !COTD.ok ? '<p class="cres-vac">Cargando las cotizaciones…</p>'
+      : `<h4>Con cotización · ${n(A.cots.length)} COT · ${usd(A.aho)}</h4>` + tab(['COT', 'Tipo', 'OC', 'Proveedor', 'Marca', '#Ahorro', '#%'], A.cots.map(function(c){
+        return `<tr><td><b>${e(c.cot)}</b></td><td>${e(tipo(c.cot) || '—')}</td><td>${e(c.ocs.join(', '))}</td><td>${e(c.provs.join(', ') || '—')}</td><td>${e(c.marcas.join(', ') || '—')}</td><td class="n">${usd(c.aho)}</td><td class="n">${c.refT ? (c.aho / c.refT * 100).toFixed(1) + '%' : '—'}</td></tr>`; }))
+      + `<h4>Sin cotización · frente a la última compra del mismo origen · ${n(B.n)} ítem${B.n === 1 ? '' : 's'} · ${usd(B.aho)}</h4>` + tab(['Producto', 'OC', '#Cant.', '#Precio US$', 'Última compra', '#Precio anterior', '#Esperado hoy', '#Var.', '#Ahorro'], (B.l || []).map(function(x){
+        return `<tr><td><b>${e(x.pr)}</b><br><small>${e(x.cod)}</small></td><td>${e(x.oc)}</td><td class="n">${n2(x.q)}</td><td class="n">${n2(x.pu)}</td><td>${x.aOc ? 'OC ' + e(x.aOc) + ' · ' : ''}${F(x.aF)}</td><td class="n">${n2(x.aPu)}</td><td class="n">${n2(x.ref)}</td><td class="n">${x.pct == null ? '—' : (x.pct > 0 ? '+' : '') + x.pct.toFixed(1) + '%'}</td><td class="n">${usd(x.aho)}</td></tr>`; }))
+      + '<p class="cres-nota">Esperado hoy = precio de la última compra del mismo origen (nacional con nacional, importado con importado), actualizado por la variación anual del producto. Ahorro = (esperado − pagado) × cantidad.</p>';
+  } else if(k === 'sem'){
+    const NV = [['A tiempo', '#2f9a5c'], ['Leve', '#33a14b'], ['Media', '#c98a12'], ['Crítica', '#e5262c']], L = [];
+    (R.semL || []).forEach(function(l, i){ l.forEach(function(x){ L.push(Object.assign({ k:i }, x)); }); });
+    L.sort(function(a, b){ return b.t - a.t || b.k - a.k; });
+    const s = R.rec.sem, tl = s[0] + s[1] + s[2] + s[3];
+    tit = 'OC a tiempo en Lurín · ' + (tl ? Math.round(s[0] / tl * 100) + '% (' + n(s[0]) + ' de ' + n(tl) + ')' : 'sin recepciones');
+    body = tab(['OC', 'Proveedor', 'Fecha pactada', 'Límite (+1 semana)', 'Llegó a Lurín', '#Atraso', 'Nivel'], L.map(function(x){
+      return `<tr><td><b>${e(oc(x.co))}</b></td><td>${e(x.prov)}</td><td>${F(x.fx)}</td><td>${x.fx ? '+' + CMP_MARGEN_DH + ' d.h.' : '—'}</td><td>${F(x.f)}</td><td class="n">${x.t ? x.t + ' d.h.' : '—'}</td><td><b style="color:${NV[x.k][1]}">${NV[x.k][0]}</b></td></tr>`; }))
+      + '<p class="cres-nota">Solo OC nacionales recibidas en Lurín (sin las enviadas por agencia). El atraso se cuenta después de la semana de tolerancia sobre la fecha pactada: leve 1–2 d.h., media 3–5 d.h., crítica más de 5 d.h.</p>';
+  } else if(k === 'pen'){
+    const z = R.sin, G = new Map(); (z.l || []).forEach(function(x){ const c = cmpCliNom(x.pry) || 'Sin dato'; (G.get(c) || G.set(c, []).get(c)).push(x); });
+    const GL = [...G.entries()].sort(function(a, b){ return b[1].length - a[1].length; });
+    tit = 'Pedidos pendientes sin OC al ' + cresF(R.corte) + ' · ' + n(z.sku) + ' SKU · ' + n(GL.length) + ' clientes';
+    body = GL.length ? GL.map(function(g){ return `<h4>${e(g[0])} · ${n(g[1].length)} SKU</h4>` + tab(['Pedido', 'Producto', 'PRY', '#Cant.', 'Familia', 'Fecha pedido', '#Espera'], g[1].slice().sort(function(a, b){ return (b.d || 0) - (a.d || 0); }).map(function(x){
+      return `<tr><td><b>${e(x.cp)}</b></td><td>${e(x.pr)}</td><td>${e(x.pry || '—')}</td><td class="n">${n2(x.q)} ${e(x.um || '')}</td><td>${e(x.fa || '—')}</td><td>${F(x.fp)}</td><td class="n">${x.d != null ? x.d + ' d.h.' : '—'}</td></tr>`; })); }).join('') : '<p class="cres-vac">Sin pedidos pendientes al corte.</p>';
+  }
+  return `<div class="cres-det"><header><h3>${tit}</h3><button type="button" data-cresdet="" aria-label="Cerrar detalle">×</button></header>${body}</div>`; }
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-cresq],[data-cresp],[data-cresimg],[data-cresdet],.cres [data-cres]'); if(!b) return; const d = b.dataset;
+  if(d.cresq){ APP_CRES.cod = d.cresq; APP_CRES.det = ''; return cresRefrescar(); }
+  if(d.cresp){ APP_F.indicadores.per = d.cresp; APP_CRES.det = ''; return cresRefrescar(); }
+  if(d.cresimg){ return appCmpImagenes(APP_CRES.cod); }
+  if('cresdet' in d){ APP_CRES.det = ''; const x = document.getElementById('cresDet'); if(x) x.innerHTML = ''; return cresMarcar(); }
+  if(d.cres && APP_CRES.R){ APP_CRES.det = d.cres; const x = document.getElementById('cresDet'); if(x){ x.innerHTML = cresDet(APP_CRES.R, d.cres); x.scrollIntoView({ behavior:'smooth', block:'start' }); } cresMarcar(); } });
+document.addEventListener('change', function(ev){ const t = ev.target; if(!t || (t.id !== 'cresDesde' && t.id !== 'cresHasta')) return; APP_F.indicadores[t.id === 'cresDesde' ? 'desde' : 'hasta'] = t.value; APP_CRES.det = ''; cresRefrescar(); });
 // ---------- Comex · Camila Mora en Indicadores (12.10.2026, Piero: "a ella se le debe medir en base al Excel de
 // importaciones que se carga aparte") ----------
 // Del seguimiento de contenedores (EMB_DATA): estado de los embarques al corte, cobertura (OC de importación
@@ -27647,7 +27734,7 @@ function appClickInicio(e){
   if(b.dataset.gpsub){ APP_GP.sub = b.dataset.gpsub; return appRenderInicio(); }
   if(b.dataset.pcsub){ APP_PC.sub = b.dataset.pcsub; return appRenderInicio(); }
   if(b.dataset.pcimg){ appPcImagenes(); return; }
-  if(b.dataset.pcres){ appPcResumen(); return; }
+  if(b.dataset.pcres){ APP_NC.vista = 'res'; try{ localStorage.setItem('fp-cop-vista', 'res'); }catch(err){} appRenderInicio(); return; }   // v679: abre el módulo Resumen
   if(b.dataset.supsel){ const p = b.dataset.supsel.split('|'); if(p[0] === 'cli'){ APP_SUP.cli = p[1]; APP_SUP.pry = ''; } else { APP_SUP.pry = p[1]; const g = supGrupos().l.find(function(x){ return x.id === p[1]; }); if(g && !APP_SUP.cli) APP_SUP.cli = g.cli; } return appRenderInicio(); }
   // Excel con el estado de todos los productos de lo filtrado (03.11.2026, Piero: "en la vista supervisor también descargar en
   // excel para ver el estado general de los productos… que sea como lo que se genera en pendientes de compras, dinámico y visual").
