@@ -1492,13 +1492,13 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const r4 = function(x){ return Math.round((+x || 0) * 10000) / 10000; };
   const comprasFam = [...CF.values()].map(function(c){ return { y:c.y, md:c.md, fam:c.fam, cat:c.cat, sup:c.sup, o:c.o, amt:r2(c.amt), n:c.ocs.size }; });
   const precios = [...PC.values()].map(function(x){ return { c:x.c, y:x.y, d:x.d, fam:x.fam, um:[...x.um], mon:[...x.mon], usd:r2(x.usd), q:r4(x.q), n:x.ocs.size, min:r4(x.min), max:r4(x.max) }; });
-  // Tiempo de compra por OC (v668): con requerimiento (Reporte Maestro) = días hábiles req → OC aprobada (indicadores 1 + 2 + 3); pedido directo
-  // (PedidoSinReq) = pedido → OC aprobada (2 + 3), el mismo ciclo del Gerencial. Sin los indicadores, días calendario como antes.
-  const PRK = new Set(), PDK = new Set(); PR.forEach(function(r){ if(r.co && r.cr) PRK.add(r.co); }); PD.forEach(function(r){ if(r.co) PDK.add(r.co); });
-  const cicR = cic && cic.req, cicloOrdenes = [...OCI.entries()].map(function(e){ const oc = e[0], x = e[1], b = PRK.has(oc) ? 'r' : PDK.has(oc) ? 'p' : null; let c = null;
-    if(b && cic){ const v = b === 'r' ? (cicR ? cicR.get(oc) : null) : cic.get(oc); if(v != null) c = v; }
-    else if(b){ const o = OC.get(oc); if(o && o.cyc.length) c = Math.round(o.cyc.reduce(function(a, z){ return a + z; }, 0) / o.cyc.length); }
-    return { y:x.y, m:x.m, o:x.o, c:c, b:b }; });
+  // Tiempo de compra por OC (v671, 04.12.2026, Piero: "como estamos en compras debe ser desde que hay pedido hasta que se genera la oc … menor a
+  // 3 días"): el indicador 2 de la plataforma (Tiempo de Emisión de OC, días hábiles del pedido a la OC emitida; por OC, el mayor de sus líneas),
+  // con requerimiento (b = 'r', Reporte Maestro) o de pedido directo (b = 'p', PedidoSinReq). Sin los indicadores, el d2 de los datos publicados.
+  const PRK = new Set(), PDK = new Set(), D2 = new Map(); PR.forEach(function(r){ if(r.co && r.cr) PRK.add(r.co); }); PD.forEach(function(r){ if(r.co) PDK.add(r.co); });
+  PR.concat(PD).forEach(function(r){ if(r.co && r.d2 != null && (!D2.has(r.co) || r.d2 > D2.get(r.co))) D2.set(r.co, r.d2); });
+  const EMI = (cic && cic.emi && cic.emi.size) ? cic.emi : D2, cicloOrdenes = [...OCI.entries()].map(function(e){ const oc = e[0], x = e[1], b = PRK.has(oc) ? 'r' : PDK.has(oc) ? 'p' : null;
+    const v = b ? EMI.get(oc) : null; return { y:x.y, m:x.m, o:x.o, c:v != null && v >= 0 ? v : null, b:b }; });
   // ---- costos: solo lo que se compra como servicio de transporte o peaje (la plataforma no tiene presupuesto por rubro) ----
   const CS = new Map();
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-01'; if(!enRango(f)) return;
@@ -1589,7 +1589,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto, de códigos con rotación: más de ' + DIR_ROT_MAX + ' requerimientos en los 12 meses antes del pedido) y lo que no está ligado a un proyecto.',
       'Pedido directo de poca rotación (' + DIR_ROT_MAX + ' requerimientos o menos en 12 meses, p. ej. evaporadores, enfriadores, compresores): es para proyecto; va al proyecto del pedido, o al primero que pidió ese código en los 12 meses siguientes, o al de la OC; si no hay, a "' + DIR_PXI + '".',
       'Categorías: las familias de Nisira agrupadas en ' + DIR_CATS.length + ' categorías de compra.',
-      'cicloOrdenes: una fila por OC; con requerimiento = días hábiles del requerimiento a la OC aprobada (indicadores 1 + 2 + 3), pedido directo = del pedido a la OC aprobada (2 + 3).',
+      'cicloOrdenes: una fila por OC; días hábiles del pedido a la OC emitida (indicador 2, meta menos de 3 días hábiles), con requerimiento (b = r) o de pedido directo (b = p).',
       'precios: precio unitario en USD por código, 1 ene al día de corte de cada año (Consulta).',
       'atencionMensual y pendientesAlm: OTIF de la plataforma (salida a obra en 15 días hábiles o menos y completa) por mes del requerimiento; pendientes = lo que no salió completo, con su estado en Requerimientos.',
       'inventario: stock por sede y costo unitario del Reporte Almacén (módulo Inventario).',
@@ -1624,9 +1624,10 @@ function gerencialResumen(){
 // del módulo (OTIF, ciclo de compra, cumplimiento de proveedores, despacho a tiempo e importaciones en plazo). Lo que la plataforma no
 // tiene (flete, notas de crédito, presupuesto por rubro) el Directorio lo muestra "Sin datos".
 let GD_SNAP = null, DIR_DATOS = null;
-function dirCicOC(d, h){ const M = new Map(), R = new Map(); M.req = R;   // mismo criterio que gdCiclo: por OC, el mayor d2 + d3 (días hábiles pedido → OC aprobada)
-  const filas = indConFiltros({ desde:d, hasta:h }, function(){ return rowsForIndicator(gdInd('d2')).filter(function(r){ return r.camino === 'compra' && r.d2 != null && r.d3 != null; }); });
-  if(Array.isArray(filas)) filas.forEach(function(r){ const v = r.d2 + r.d3; if(!r.codOrden || !(v >= 0)) return; const x = M.get(r.codOrden); if(x == null || v > x) M.set(r.codOrden, v);
+function dirCicOC(d, h){ const M = new Map(), R = new Map(), E = new Map(); M.req = R; M.emi = E;   // mismo criterio que gdCiclo: por OC, el mayor d2 + d3 (días hábiles pedido → OC aprobada)
+  const filas = indConFiltros({ desde:d, hasta:h }, function(){ return rowsForIndicator(gdInd('d2')).filter(function(r){ return r.camino === 'compra' && r.d2 != null; }); });
+  if(Array.isArray(filas)) filas.forEach(function(r){ if(!r.codOrden) return; const e = E.get(r.codOrden); if(e == null || r.d2 > e) E.set(r.codOrden, r.d2);   // v671: indicador 2 por OC (pedido → OC emitida)
+    if(r.d3 == null) return; const v = r.d2 + r.d3; if(!(v >= 0)) return; const x = M.get(r.codOrden); if(x == null || v > x) M.set(r.codOrden, v);
     if(r.codRequerimiento && r.d1 != null && r.d1 >= 0){ const w = r.d1 + v, z = R.get(r.codOrden); if(z == null || w > z) R.set(r.codOrden, w); } });   // v668: + d1 (req → OC aprobada)
   return M; }
 function dirObjetivos(Y){
@@ -1706,7 +1707,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=670';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=671';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
