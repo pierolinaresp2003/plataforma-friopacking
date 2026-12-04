@@ -1400,6 +1400,7 @@ const DIR_CAT_REGLAS = [['Aislamiento', /AISLAMIENTO/], ['Servicios asociados', 
   ['Estructuras y ferretería', /FERRETERI|ESTRUCTURA|^FABRICACION$|CONSTRUCCION CIVIL/],
   ['Seguridad e insumos', /SEGURIDAD|EMERGENCIA|^EQUIPO DE PROTECCION PERSONAL$|LIMPIEZA|^INSUMO$|UNIFORME|UTILES DE OFICINA/]];
 function dirCat(fam){ const t = sinAcentos(String(fam || '')).toUpperCase().replace(/\s+/g, ' ').trim(); const x = DIR_CAT_REGLAS.find(function(c){ return c[1].test(t); }); return x ? x[0] : 'Otros materiales'; }
+const DIR_ROT_MAX = 2, DIR_PXI = 'PRY-POR-IDENTIFICAR';   // v669: poca rotación = 2 requerimientos o menos en 12 meses; proyecto aún sin PRY
 function dirMon(mn){ const t = String(mn || '').toUpperCase(); return /€|EU/.test(t) ? '€' : /^S|SOL|PEN/.test(t) || !t ? 'S/' : 'US'; }
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375;
@@ -1451,12 +1452,27 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   // requerimiento"): el pedido directo que tiene proyecto y luego ese proyecto pidió el mismo código en un requerimiento no es para stock.
   const PYREQ = new Set(); RQ.forEach(function(r){ if(r.ipy && r.ip) PYREQ.add(r.ipy + '|' + r.ip); });
   const DIRK = new Set(), REQK = new Set(), STK = new Map(); PD.forEach(function(r){ if(r.co && !(r.ipy && PYREQ.has(r.ipy + '|' + r.ip))) DIRK.add(r.co + '|' + r.ip); }); PR.forEach(function(r){ if(r.co) REQK.add(r.co + '|' + r.ip); });
+  // v669 (04.12.2026, Piero: "hay pedidos que se hacen antes de que exista un requerimiento y este tipo de compras no deberían considerarse para
+  // stock… pedidos grandes como de evaporadores, enfriadores, etc… puedes considerar esos igual para pry… son casi siempre productos con muy poca
+  // rotacion"): el pedido directo de un código de poca rotación (pedido en DIR_ROT_MAX requerimientos o menos en los 12 meses antes del pedido)
+  // es para proyecto, no para stock. Proyecto: el del pedido directo; si no tiene, el primer proyecto que pidió ese código en los 12 meses
+  // siguientes al pedido; si no, el de la OC; si todavía no hay, "Proyectos por identificar".
+  const RQC = new Map(); RQ.forEach(function(r){ const fr = dia(r.f); if(!r.ip || !fr || /archiv|anul/i.test(r.e || '')) return; (RQC.get(r.ip) || RQC.set(r.ip, []).get(r.ip)).push({ f:fr, n:r.n || fr, py:String(r.ipy || '').trim() }); });
+  const masDias = function(f, n){ const x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const esPry = function(py){ return /^PR[YD]\d/i.test(String(py || '').trim()); };
+  const PDI = new Map(); PD.forEach(function(r){ const k = r.co + '|' + r.ip; if(r.co && r.ip && !PDI.has(k)) PDI.set(k, { f:dia(r.fp) || dia(r.fo), py:String(r.ipy || '').trim() }); });
+  const rotacion = function(ip, f){ const d0 = masDias(f, -365), v = new Set(); (RQC.get(ip) || []).forEach(function(x){ if(x.f >= d0 && x.f <= f) v.add(x.n); }); return v.size; };
+  const pryDespues = function(ip, f){ const d1 = masDias(f, 365); let b = null; (RQC.get(ip) || []).forEach(function(x){ if(x.f >= f && x.f <= d1 && esPry(x.py) && (!b || x.f < b.f)) b = x; }); return b ? b.py : null; };
+  const DSTK = new Map(), destinoPD = function(k, ic, f0){ if(DSTK.has(k)) return DSTK.get(k);
+    const pi = PDI.get(k) || {}, f = pi.f || f0, py = rotacion(ic, f) <= DIR_ROT_MAX ? ((esPry(pi.py) && pi.py) || pryDespues(ic, f) || ocPry(k.split('|')[0]) || DIR_PXI) : null;
+    DSTK.set(k, py); return py; };   // null = para stock
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
     const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
     const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', cat = dirCat(fam);
-    const stk = !!(r.oc && DIRK.has(r.oc + '|' + r.ic) && !REQK.has(r.oc + '|' + r.ic)), py = stk ? SIN : (ocPry(r.oc) || SIN), o = og === 'exterior' ? 'x' : 'l';
+    const kd = r.oc + '|' + r.ic, pdk = !!(r.oc && DIRK.has(kd) && !REQK.has(kd)), pyD = pdk ? destinoPD(kd, r.ic, f) : null, stk = pdk && !pyD;   // v669: poca rotación → proyecto
+    const py = stk ? SIN : (pyD || ocPry(r.oc) || SIN), o = og === 'exterior' ? 'x' : 'l';
     if(stk){ const ks = r.a + '|' + r.m; STK.set(ks, (STK.get(ks) || 0) + amt); }   // v639
     const md = r.m * 100 + (r.d || 1), kf = [r.a, md, fam, p.id, o].join('|'), cf = CF.get(kf) || { y:r.a, md:md, fam:fam, cat:cat, sup:p.id, o:o, amt:0, ocs:new Set() };
     cf.amt += amt; cf.ocs.add(r.oc || ('L' + f + p.id)); CF.set(kf, cf);
@@ -1555,6 +1571,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       cats:[...p.cats.entries()].sort(function(a, b){ return b[1] - a[1]; }).map(function(x){ return x[0]; }), base:r2(base) }; });
   const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales, comex].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
   const proyectos = [...usados].map(function(id){ const p = PY[id] || {};
+    if(id === DIR_PXI) return { id:id, name:'Proyectos por identificar', sector:'Sin datos', client:'Proyecto por identificar', weight:r2(pyAmt.get(id) || 0) };   // v669
     return { id:id, name:id === SIN ? 'Stock (compras sin proyecto)' : (p.n || id), sector:id === SIN ? 'Centro' : secDe(id, null), client:id === SIN ? null : (p.cl || null), weight:r2(pyAmt.get(id) || 0) }; });
   // Lo facturado por mes (v634): valor de venta de los proyectos de Tabla_R.PRY por la fecha del proyecto; soles al mismo tipo de cambio.
   const VP = (S.ventaPry && S.ventaPry.m) || {}, facturado = Object.keys(VP).filter(function(k){ return enRango(k + '-01'); })
@@ -1569,7 +1586,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     cicloOrdenes:cicloOrdenes, precios:precios, comprasFam:comprasFam, comex:comex, comexMeta:{ actualizado:corte, hojas:[...new Set(comex.map(function(x){ return x.hoja; }))], filas:comex.length },
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
-      'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto) y lo que no está ligado a un proyecto.',
+      'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto, de códigos con rotación: más de ' + DIR_ROT_MAX + ' requerimientos en los 12 meses antes del pedido) y lo que no está ligado a un proyecto.',
+      'Pedido directo de poca rotación (' + DIR_ROT_MAX + ' requerimientos o menos en 12 meses, p. ej. evaporadores, enfriadores, compresores): es para proyecto; va al proyecto del pedido, o al primero que pidió ese código en los 12 meses siguientes, o al de la OC; si no hay, a "' + DIR_PXI + '".',
       'Categorías: las familias de Nisira agrupadas en ' + DIR_CATS.length + ' categorías de compra.',
       'cicloOrdenes: una fila por OC; con requerimiento = días hábiles del requerimiento a la OC aprobada (indicadores 1 + 2 + 3), pedido directo = del pedido a la OC aprobada (2 + 3).',
       'precios: precio unitario en USD por código, 1 ene al día de corte de cada año (Consulta).',
@@ -1665,7 +1683,7 @@ function dirArmar(){
   // Cliente de cada proyecto (v668): el mismo de Proyectos y pedidos; y los proyectos que solo aparecen en lo pendiente, con su nombre.
   const PYS = new Map(d.proyectos.map(function(p){ return [p.id, p]; }));
   (d.pendientesAlm || []).forEach(function(x){ if(x.p && !PYS.has(x.p)) PYS.set(x.p, { id:x.p, name:pryNombre(x.p) || x.p, sector:'Sin datos', client:null, weight:0 }); });
-  d.proyectos = [...PYS.values()]; d.proyectos.forEach(function(p){ if(p.id !== 'STOCK') try{ p.client = gdCliDe(p.id, p.client || ''); }catch(e){} });
+  d.proyectos = [...PYS.values()]; d.proyectos.forEach(function(p){ if(p.id !== 'STOCK' && p.id !== DIR_PXI) try{ p.client = gdCliDe(p.id, p.client || ''); }catch(e){} });
   d.fuente = 'Plataforma Integrada de Logística'; d.notaFuente = d.notas.join(' ');
   return d; }
 // El Directorio (en su marco) pide los datos: se esperan los datos publicados y se arman una sola vez.
@@ -1683,7 +1701,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=668';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=669';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
