@@ -3469,8 +3469,10 @@ function processProveedores(wb, filename){
   try{ if(hojaData && wb.Sheets[hojaData]){ const rows = XLSX.utils.sheet_to_json(wb.Sheets[hojaData], {header:1, raw:true, defval:null}); let h = -1;
     for(let i=0; i<Math.min(8, rows.length); i++){ if((rows[i]||[]).some(c=>s(c).toUpperCase()==='IDPAISEMISOR')){ h = i; break; } }
     if(h !== -1){ const iN = findCol(rows[h], ["PROVEEDOR"]), iC = findCol(rows[h], ["NOMBRE_COMERCIAL"]), iP = findCol(rows[h], ["IDPAISEMISOR"]), n = {};
-      for(let r=h+1; r<rows.length; r++){ const row = rows[r]; if(!row) continue; const p = s(row[iP]).padStart(3, '0'); if(!/^\d{3}$/.test(p) || p === '604') continue;
-        [s(row[iN]), iC!==-1 ? s(row[iC]) : ''].forEach(function(x){ if(x){ n[gdNorm(gdCorto(x))] = p; n[gdNorm(x)] = p; } }); }
+      // v716 (07.12.2026, Piero actualizó DB Proveedores): también los de Perú (604). Antes se saltaban y una OC 0002 de un proveedor local
+      // (ALFA LAVAL S A, GRUNDFOS DE PERU) salía "sin país"; ahora sale Perú. De los peruanos se guarda solo la clave corta (que no pese el snapshot).
+      for(let r=h+1; r<rows.length; r++){ const row = rows[r]; if(!row) continue; const p = s(row[iP]).padStart(3, '0'); if(!/^\d{3}$/.test(p)) continue;
+        [s(row[iN]), iC!==-1 ? s(row[iC]) : ''].forEach(function(x){ if(!x) return; const k = gdNorm(gdCorto(x)); if(p === '604'){ if(!n[k]) n[k] = p; return; } n[k] = p; n[gdNorm(x)] = p; }); }
       PROVEEDOR_PAIS = Object.keys(n).length ? { n:n } : null; } } }catch(err){ console.error(err); }
   try{ if(hojaData && wb.Sheets[hojaData]){ const rows = XLSX.utils.sheet_to_json(wb.Sheets[hojaData], {header:1, raw:true, defval:null}); let h = -1;
     for(let i=0; i<Math.min(8, rows.length); i++){ if((rows[i]||[]).some(c=>s(c).toUpperCase()==='DISTRITO')){ h = i; break; } }
