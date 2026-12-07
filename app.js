@@ -1773,6 +1773,30 @@ function dirProyDatos(d){ const H = gdHist(''), CY = appIndCorte().getUTCFullYea
   d.devoluciones = { years:YS, mensual:meses(function(i){ return { n:DV.n[i] || 0, cost:r2(DV.usd[i]) }; }).filter(function(x){ return x.n || x.cost; }),
     clientes:[...DV.C.values()].map(function(c){ const cp = CC.get(c.cli) || []; return { name:c.cli, proy:c.py.size, items:c.it, ultima:c.ult || '', anio:YS.map(function(y, j){ return { n:anio(c.mn, y), cost:r2(anio(c.m, y)), compra:r2(cp[j] || 0) }; }), total:c.n, totalCost:r2(c.usd), serie:ser(c.mn) }; })
       .sort(function(a, b){ return b.totalCost - a.totalCost; }) }; }   // v711 (Piero: "¿fueron 40?"): sin el tope de 40 clientes, "Ver los N" muestra el total real
+// v729 (07.12.2026, Piero: "importamos equipos que no van para stock… ingresa como stock y luego se le da la salida en 1 o 2 días y no se ve
+// representado el tiempo de importación total para ese pedido"): líneas del OTIF del año atendidas desde stock (sin OC 0002 propia) cuyo mismo
+// código y proyecto se importó antes con una OC 0002 (Reporte Maestro o pedido sin requerimiento). Inicio real = requerimiento de compra
+// original (o pedido / emisión de la OC si no hubo requerimiento); se parte en compras (inicio → OC), comex (OC → llegada a Lurín) y almacén
+// (llegada → salida). Solo diagnóstico: no cambia el OTIF publicado.
+function dirImpCaso(S, otL, Y){
+  const P = S.proceso || {}, PR = P.rows || [], PD = P.pedidoDirecto || [], IMP = new Map(), es2 = function(c){ return /^0002-/.test(String(c || '').trim()); };
+  const add = function(ip, py, o){ ip = String(ip || '').trim(); py = String(py || '').trim(); if(!ip || !/^PR[YD]/i.test(py)) return; const k = ip + '|' + py; (IMP.get(k) || IMP.set(k, []).get(k)).push(o); };
+  PR.forEach(function(r){ if(es2(r.co)) add(r.ip, r.ipy, { co:String(r.co).trim(), src:'Requerimiento de compra', cr:r.cr || '', ini:r.fr || r.fp || r.fo, fo:r.fo, fc:r.fc, fx:r.fx, pv:r.pv || '' }); });
+  PD.forEach(function(r){ if(es2(r.co)) add(r.ip, r.ipy, { co:String(r.co).trim(), src:'Pedido sin requerimiento', cr:'', ini:r.fp || r.fo, fo:r.fo, fc:r.fc, fx:r.fx, pv:r.pv || '' }); });
+  const D = function(s){ return s ? fromIsoDay(s) : null; }, bd = function(a, b){ return a && b ? busdayCount(D(a), D(b)) : null; };
+  const L = []; let nY = 0, okY = 0;
+  otL.forEach(function(x){ const r = x.r, f = isoDay(r.fReq); if(!f || +f.slice(0, 4) !== Y) return; nY++; if(!x.tipo) okY++;
+    if(es2(r.codOrden)) return;   // ya tiene su propia OC de importación: se mide desde su requerimiento
+    const C = IMP.get(String(r.idProducto || '').trim() + '|' + String(r.idProyecto || '').trim()); if(!C) return;
+    const fs = isoDay(r.fSalida || r.fObra), ok = C.filter(function(o){ return o.fo && o.fo <= f && o.ini && (!fs || !o.fc || o.fc <= fs); }); if(!ok.length) return;
+    const b = ok.reduce(function(a, o){ return o.fo > a.fo ? o : a; }), dT = bd(b.ini, fs), ot2 = dT != null && dT <= OTIF_META;
+    L.push({ rq:r.codRequerimiento || '', pr:r.producto || r.idProducto || '', cp:r.idProducto || '', py:r.idProyecto || '', pn:r.proyecto || '', fr:f, fs:fs || '',
+      dReq:x.dias, t0:x.tipo || 'ok', co:b.co, src:b.src, cr:b.cr, pv:b.pv, ini:b.ini, fo:b.fo, fc:b.fc || '', fx:b.fx || '',
+      dTot:dT, dCom:bd(b.ini, b.fo), dImp:bd(b.fo, b.fc), dAlm:bd(b.fc, fs), cal:b.ini && fs ? Math.round((Date.parse(fs) - Date.parse(b.ini)) / 864e5) : null,
+      t1:x.inf ? (ot2 ? 'ok' : 'tarde') : (ot2 ? 'incompleta' : 'ambas') }); });
+  const okC = L.filter(function(x){ return x.t0 === 'ok'; }).length, okN = L.filter(function(x){ return x.t1 === 'ok'; }).length;
+  return { y:Y, meta:OTIF_META, nOtif:nY, okOtif:okY, n:L.length, okAntes:okC, okDespues:okN, lineas:L.sort(function(a, b){ return (b.dTot || 0) - (a.dTot || 0); }) };
+}
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
   let cic = null; try{ cic = dirCicOC('2000-01-01', isoDay(appIndCorte())); }catch(e){ console.warn('directorio ciclo', e); }
@@ -1788,6 +1812,7 @@ function dirArmar(){
   try{ const hoyA = isoDay(appIndCorte()), A = []; for(let y = Y - 1; y <= Y; y++) for(let m = 0; m < 12; m++){ const r = gdRango(y, m); if(r.desde > hoyA) break;
       const dd = gdAten(r.desde, r.hasta).dias; A.push({ y:y, m:m + 1, sum:dd.reduce(function(a, b){ return a + b; }, 0), n:dd.length }); }
     d.atencionDias = A; }catch(e){ console.warn('directorio atención', e); d.atencionDias = []; }
+  try{ d.otifImp = dirImpCaso(S, otL || [], Y); }catch(e){ console.warn('directorio importación desde stock', e); d.otifImp = null; }
   try{ dirAbastecimiento(d, otL || []); }catch(e){ console.warn('directorio abastecimiento', e); d.inventario = d.inventario || []; d.atencionMensual = d.atencionMensual || []; d.pendientesAlm = d.pendientesAlm || []; }
   // Cliente de cada proyecto (v668): el mismo de Proyectos y pedidos; y los proyectos que solo aparecen en lo pendiente, con su nombre.
   const PYS = new Map(d.proyectos.map(function(p){ return [p.id, p]; }));
@@ -1811,7 +1836,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=728';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=729';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
