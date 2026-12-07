@@ -1498,7 +1498,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     if(r.ic && (r.a === Y || r.a === Y - 1) && md <= mdC && r.q > 0 && amt > 0){ const kp = r.ic + '|' + r.a, u = amt / r.q;
       const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:nf, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
       x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
-    if(r.a === Y && md <= mdC){ RXL.push({ p:p.id, o:o, a:amt, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN, x:py === DIR_PXI,
+    if(r.a === Y && r.m <= cerrado){ RXL.push({   // v718: enero → último mes cerrado, igual que el Panorama (antes llegaba al día de corte e incluía diciembre)
+      p:p.id, o:o, a:amt, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN, x:py === DIR_PXI,
       t:(function(){ const q = sinTilde([r.fa, r.sf, r.pr].join(' ')); return /PEAJE/.test(q) ? 'Peajes' : /FLETE|TRANSPORTE DE CARGA|SERVICIO DE TRANSPORTE|TRASLADO DE/.test(q) ? 'Fletes y transporte' : ''; })() }); if(r.oc && !OCP.has(r.oc)) OCP.set(r.oc, p.id); }   // v714
     p.cats.set(cat, (p.cats.get(cat) || 0) + amt); p.mes.set(f.slice(0, 7), (p.mes.get(f.slice(0, 7)) || 0) + amt);
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
@@ -1618,7 +1619,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       if(/CHINA|INDIA|JAPON|COREA|TAIWAN|TAILANDIA|VIETNAM|MALASIA|SINGAPUR|INDONESIA|TURQUIA|ISRAEL|EMIRATOS|HONG KONG/.test(t)) return 'Asia';
       if(/ALEMANIA|ITALIA|ESPANA|DINAMARCA|SUECIA|HOLANDA|PAISES BAJOS|BELGICA|FRANCIA|HUNGRIA|AUSTRIA|SUIZA|REINO UNIDO|POLONIA|CHEC|PORTUGAL|ESLOVAQUIA|FINLANDIA|NORUEGA|ESLOVENIA|RUMANIA|IRLANDA|GRECIA|CROACIA|LITUANIA|ESTONIA|LETONIA|BULGARIA|SERBIA/.test(t)) return 'Europa';
       return 'América'; };
-    const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || x.md > mdC || !(PRK.has(oc) || PDK.has(oc))) return; const v = EMI.get(oc); if(v == null || v < 0) return;
+    const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || x.m > cerrado || !(PRK.has(oc) || PDK.has(oc))) return; const v = EMI.get(oc); if(v == null || v < 0) return;
       const k = x.o === 'l' ? 'Nacional' : CONT(pais({ p:OCP.get(oc) })), z = DC.get(k) || { k:k, s:0, n:0 }; z.s += v; z.n++; DC.set(k, z); });
     return { y:Y, corte:corte, total:tot(RXL), nacional:{ amt:tot(Lc), usd:usd(Lc), pen:pen(Lc) }, internacional:{ amt:tot(X), paises:sumBy(X, pais).slice(0, 10) },
       monedas:sumBy(RXL, function(x){ return monK(x.m); }),
