@@ -1692,8 +1692,8 @@ function dirAbastecimiento(d, otL){
       z:(function(){ const q = invZonaDe(x.famU || 'OTROS'); return q ? q.t : null; })() }; });   // v706: zona del almacén 3D de Lurín (Iniciativa futura del Directorio)
   const A = new Map(), PEN = [];
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
-    const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0 };
-    a.n++; if(!x.tipo) a.ok++; else if(x.tipo === 'tarde') a.tarde++; else a.inc++; A.set(k, a);
+    const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0, incOt:0, amb:0 };
+    a.n++; if(!x.tipo) a.ok++; else if(x.tipo === 'tarde') a.tarde++; else a.inc++; if(x.tipo === 'incompleta') a.incOt++; else if(x.tipo === 'ambas') a.amb++; A.set(k, a);   // v713: OTIF en 4 partes (Andrés, reunión pre-directorio)
   });
   // v710 (07.12.2026, Piero: "solo algo está vencido cuando el req no pasó a pedido… igual a como vemos los requerimientos en el módulo Almacén"):
   // vencido = ítem que sigue En revisión (no pasó a pedido) y pasó el límite del módulo Almacén (PM_ALERTA[0]: meta 1 d.h. + 2 de tolerancia, el
@@ -1772,7 +1772,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=712';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=713';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
