@@ -1595,7 +1595,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const PN = S.provPais && S.provPais.n;
   const cdRuc = new Map(); OC.forEach(function(o){ if(o.rc && o.cd.size){ const m = cdRuc.get(o.rc) || new Map(); o.cd.forEach(function(v, k){ m.set(k, (m.get(k) || 0) + v); }); cdRuc.set(o.rc, m); } });
   const proveedores = [...PV.values()].map(function(p){ const name = top(p.nombres) || p.id, ex = p.og.exterior > p.og.local;
-    const cod = PN && (PN[gdNorm(gdCorto(name))] || PN[gdNorm(name)]), iso = cod && PM_ISO[cod];
+    const cod = provPaisCod(PN, name), iso = (cod && PM_ISO[cod]) || (ex ? pmPais(name, '') : null);   // v717
     const ult = [...p.mes.keys()].sort().slice(-12), base = ult.length ? ult.reduce(function(a, k){ return a + p.mes.get(k); }, 0) / ult.length : 0;
     const cred = cdRuc.get(p.id) ? top(cdRuc.get(p.id)) : top(p.cred);
     return { id:p.id, name:name, origin:ex ? 'exterior' : 'local', country:iso ? impPaisNom(iso) : ex ? 'Sin país' : 'Perú', creditDays:cred,
@@ -3469,10 +3469,8 @@ function processProveedores(wb, filename){
   try{ if(hojaData && wb.Sheets[hojaData]){ const rows = XLSX.utils.sheet_to_json(wb.Sheets[hojaData], {header:1, raw:true, defval:null}); let h = -1;
     for(let i=0; i<Math.min(8, rows.length); i++){ if((rows[i]||[]).some(c=>s(c).toUpperCase()==='IDPAISEMISOR')){ h = i; break; } }
     if(h !== -1){ const iN = findCol(rows[h], ["PROVEEDOR"]), iC = findCol(rows[h], ["NOMBRE_COMERCIAL"]), iP = findCol(rows[h], ["IDPAISEMISOR"]), n = {};
-      // v716 (07.12.2026, Piero actualizó DB Proveedores): también los de Perú (604). Antes se saltaban y una OC 0002 de un proveedor local
-      // (ALFA LAVAL S A, GRUNDFOS DE PERU) salía "sin país"; ahora sale Perú. De los peruanos se guarda solo la clave corta (que no pese el snapshot).
-      for(let r=h+1; r<rows.length; r++){ const row = rows[r]; if(!row) continue; const p = s(row[iP]).padStart(3, '0'); if(!/^\d{3}$/.test(p)) continue;
-        [s(row[iN]), iC!==-1 ? s(row[iC]) : ''].forEach(function(x){ if(!x) return; const k = gdNorm(gdCorto(x)); if(p === '604'){ if(!n[k]) n[k] = p; return; } n[k] = p; n[gdNorm(x)] = p; }); }
+      for(let r=h+1; r<rows.length; r++){ const row = rows[r]; if(!row) continue; const p = s(row[iP]).padStart(3, '0'); if(!/^\d{3}$/.test(p) || p === '604') continue;
+        [s(row[iN]), iC!==-1 ? s(row[iC]) : ''].forEach(function(x){ if(x){ n[gdNorm(gdCorto(x))] = p; n[gdNorm(x)] = p; } }); }
       PROVEEDOR_PAIS = Object.keys(n).length ? { n:n } : null; } } }catch(err){ console.error(err); }
   try{ if(hojaData && wb.Sheets[hojaData]){ const rows = XLSX.utils.sheet_to_json(wb.Sheets[hojaData], {header:1, raw:true, defval:null}); let h = -1;
     for(let i=0; i<Math.min(8, rows.length); i++){ if((rows[i]||[]).some(c=>s(c).toUpperCase()==='DISTRITO')){ h = i; break; } }
@@ -16800,11 +16798,16 @@ const PM_ISO = { '604':'pe', '156':'cn', '840':'us', '276':'de', '208':'dk', '15
 const PM_PAIS_NOM = { pe:'Perú', cn:'China', us:'Estados Unidos', de:'Alemania', dk:'Dinamarca', cl:'Chile', br:'Brasil', ar:'Argentina', mx:'México', co:'Colombia', it:'Italia', es:'España', fr:'Francia',
   gb:'Reino Unido', jp:'Japón', kr:'Corea del Sur', in:'India', tr:'Turquía', be:'Bélgica', nl:'Países Bajos', ch:'Suiza', at:'Austria', se:'Suecia', fi:'Finlandia', no:'Noruega', cz:'Chequia', pl:'Polonia',
   ca:'Canadá', tw:'Taiwán', th:'Tailandia', vn:'Vietnam', my:'Malasia', id:'Indonesia', uy:'Uruguay', ec:'Ecuador', do:'Rep. Dominicana', hn:'Honduras', pt:'Portugal', il:'Israel', ae:'Emiratos Árabes', za:'Sudáfrica' };
-function pmPais(prov, oc){ const P = PROVEEDOR_PAIS || {}, k = gdNorm(gdCorto(prov || '')), iso = (P.n && (P.n[k] || P.n[gdNorm(prov || '')])) || null;
+// v717 (07.12.2026, Piero: "las OC 0002 son solo de importación"): el nombre de la OC se cruza también sin la forma legal suelta ("ALFA LAVAL S A" → "ALFA LAVAL",
+// que en DB Proveedores es Suecia) ni "DE PERU" (filial local que factura la importación: "GRUNDFOS DE PERU S.A.C." → "GRUNDFOS").
+function provPaisCod(n, prov){ if(!n || !prov) return null; const a = gdNorm(prov), b = gdNorm(gdCorto(prov)), c = b.replace(/\s+(S\.? ?A\.?( ?C\.?)?|S\.? ?R\.? ?L\.?)$/, '').trim(), d = c.replace(/\s+(DE|DEL)?\s*PERU$/, '').trim();
+  return n[a] || n[b] || n[c] || n[d] || null; }
+function pmPais(prov, oc){ const P = PROVEEDOR_PAIS || {}, iso = provPaisCod(P.n, prov || '');
   if(iso && PM_ISO[iso]) return PM_ISO[iso];
   if(/^0001-/.test(oc || '')) return 'pe';
   // Proveedores del exterior que no están en DB Proveedores: por el nombre (provincias chinas, país en el nombre, GmbH, A/S).
   const n = sinAcentos(String(prov || '').toUpperCase());
+  if(/\bGRUNDFOS\b/.test(n)) return 'dk'; if(/\bALFA ?LAVAL\b/.test(n)) return 'se';   // v717: marcas del exterior con filial en Perú
   return /\b(CHINA|ZHEJIANG|SHANGHAI|GUANGZHOU|GUANGDONG|SHENZHEN|NINGBO|JIANGSU|WEIFANG|HENGCHANG|FUJIAN|QINGDAO|TAIZHOU|HANGZHOU|BEIJING|TIANJIN|SHANDONG|HEBEI|HENAN|XIAMEN|SUZHOU|WUXI|FOSHAN|DONGGUAN|YANTAI|CHANGZHOU)\b/.test(n) ? 'cn'
     : /\bCOLOMBIA\b/.test(n) ? 'co' : /\bMEXICO\b/.test(n) ? 'mx' : /\bCHILE\b/.test(n) ? 'cl' : /\bBRASIL|BRAZIL\b/.test(n) ? 'br' : /\bARGENTINA\b/.test(n) ? 'ar' : /\bESPANA|SPAIN\b/.test(n) ? 'es'
     : /\bITALIA|ITALY\b/.test(n) ? 'it' : /\bGMBH\b/.test(n) ? 'de' : /\bA\/S\b/.test(n) ? 'dk' : /\b(USA|U\.S\.A)\b/.test(n) ? 'us' : null; }
