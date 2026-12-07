@@ -1497,7 +1497,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     if(r.ic && (r.a === Y || r.a === Y - 1) && md <= mdC && r.q > 0 && amt > 0){ const kp = r.ic + '|' + r.a, u = amt / r.q;
       const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:nf, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
       x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
-    if(r.a === Y && md <= mdC){ RXL.push({ p:p.id, o:o, a:amt, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN }); if(r.oc && !OCP.has(r.oc)) OCP.set(r.oc, p.id); }   // v714
+    if(r.a === Y && md <= mdC){ RXL.push({ p:p.id, o:o, a:amt, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN, x:py === DIR_PXI,
+      t:(function(){ const q = sinTilde([r.fa, r.sf, r.pr].join(' ')); return /PEAJE/.test(q) ? 'Peajes' : /FLETE|TRANSPORTE DE CARGA|SERVICIO DE TRANSPORTE|TRASLADO DE/.test(q) ? 'Fletes y transporte' : ''; })() }); if(r.oc && !OCP.has(r.oc)) OCP.set(r.oc, p.id); }   // v714
     p.cats.set(cat, (p.cats.get(cat) || 0) + amt); p.mes.set(f.slice(0, 7), (p.mes.get(f.slice(0, 7)) || 0) + amt);
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
     if(r.oc) ocV.set(r.oc, (ocV.get(r.oc) || 0) + amt);
@@ -1622,6 +1623,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       monedas:sumBy(RXL, function(x){ return monK(x.m); }),
       paisMoneda:sumBy(RXL, function(x){ return x.o === 'l' ? 'Perú ' + (monK(x.m) === 'PEN' ? 'S/' : 'US$') : pais(x); }).slice(0, 12),
       equipos:{ x:bloque(X.filter(eq)), l:bloque(Lc.filter(eq)) }, noEquipos:{ x:bloque(X.filter(neq)), l:bloque(Lc.filter(neq)) },
+      transporte:(function(){ const T = RXL.filter(function(x){ return x.t; }); return { amt:tot(T), rubros:sumBy(T, function(x){ return x.t; }), provs:sumBy(T, nom).slice(0, 10), nProv:new Set(T.map(function(x){ return x.p; })).size, l:tot(T.filter(function(x){ return x.o === 'l'; })), x:tot(T.filter(function(x){ return x.o === 'x'; })) }; })(),
+      porClasificar:{ l:tot(Lc.filter(function(x){ return x.x; })), x:tot(X.filter(function(x){ return x.x; })) },
       destino:{ proyectos:{ l:tot(Lc.filter(function(x){ return !x.s; })), x:tot(X.filter(function(x){ return !x.s; })) }, stock:{ l:tot(Lc.filter(function(x){ return x.s; })), x:tot(X.filter(function(x){ return x.s; })) } },
       ocContinente:[...DC.values()].map(function(z){ return { k:z.k, prom:Math.round(z.s / z.n * 10) / 10, n:z.n }; }).sort(function(a, b){ return b.n - a.n; }) }; }catch(e){ console.warn('resumenExtra', e); return null; } })();
   const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales, comex].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
@@ -1799,7 +1802,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=714';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=715';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
