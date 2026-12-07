@@ -25518,7 +25518,10 @@ function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t &&
 // disponible (4 por fila en la PC; 2 o 1 en pantallas angostas) y se recalcula al cambiar el tamaño de la ventana.
 function cresAjustar(t){ const c = t && t.querySelector('.cres'), h = c && c.querySelector('.cres-hojas'); if(!h){ if(t) cpxIgualar(t); return; }
   const w = h.clientWidth, n = w >= 1400 ? 5 : w >= 1000 ? 3 : w >= 520 ? 2 : 1;   // v695: 5 hojas
-  if(w > 0) c.style.setProperty('--cz', Math.max(0.2, (w - 18 * (n - 1)) / (n * 768) - 0.0005).toFixed(4)); cpxIgualar(t); }
+  if(w > 0){ h._w = w; c.style.setProperty('--cz', Math.max(0.2, (w - 18 * (n - 1) - 2) / (n * 768)).toFixed(4)); } cpxIgualar(t);
+  // v699 (07.12.2026, Piero: "que las 5 fotos se vean en la misma línea horizontal… hay una que está abajo por el espacio"): se medía una sola vez,
+  // a veces con el contenedor todavía angosto; ahora se vuelve a medir cada vez que cambia su ancho (carga, barra de desplazamiento, ventana).
+  if(window.ResizeObserver && !h._ro){ h._ro = new ResizeObserver(function(){ if(h.clientWidth && h.clientWidth !== h._w){ cancelAnimationFrame(h._raf); h._raf = requestAnimationFrame(function(){ if(document.body.contains(h)) cresAjustar(t); }); } }); h._ro.observe(h); } }
 window.addEventListener('resize', function(){ clearTimeout(cresAjustar._t); cresAjustar._t = setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cresAjustar(t); }, 150); });
 function cresMarcar(){ document.querySelectorAll('.cres [data-cres]').forEach(function(y){ y.classList.toggle('cres-on', !!APP_CRES.det && y.dataset.cres === APP_CRES.det); }); }
 function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round(v || 0).toLocaleString('en-US'); }, n2 = function(v){ return v == null ? '—' : (+v).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 }); };
