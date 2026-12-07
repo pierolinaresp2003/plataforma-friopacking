@@ -1609,7 +1609,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const resumenExtra = (function(){ try{ const PC2 = new Map(proveedores.map(function(x){ return [x.id, x]; }));
     const monK = function(m){ const t = String(m).toUpperCase(); return /CNY|YUAN|RMB|¥/.test(t) ? 'CNY' : /€|EUR/.test(t) ? 'EUR' : /^S|SOL|PEN/.test(t) || !t ? 'PEN' : 'USD'; };
     const tot = function(L){ return r2(L.reduce(function(a, x){ return a + x.a; }, 0)); };
-    const sumBy = function(L, kf){ const T = new Map(); L.forEach(function(x){ const k = kf(x); T.set(k, (T.get(k) || 0) + x.a); }); return [...T.entries()].map(function(e){ return { k:e[0], amt:r2(e[1]) }; }).sort(function(a, b){ return b.amt - a.amt; }); };
+    const sumBy = function(L, kf){ const T = new Map(), MO = new Map(); L.forEach(function(x){ const k = kf(x); T.set(k, (T.get(k) || 0) + x.a); const mm = MO.get(k) || MO.set(k, {}).get(k), c = monK(x.m); mm[c] = (mm[c] || 0) + x.a; }); return [...T.entries()].map(function(e){ const mm = MO.get(e[0]); return { k:e[0], amt:r2(e[1]), mon:Object.keys(mm).map(function(c){ return [c, r2(mm[c])]; }).sort(function(a, b){ return b[1] - a[1]; }) }; }).sort(function(a, b){ return b.amt - a.amt; }); };   // v723: moneda en que se compró
     const pais = function(x){ const q = PC2.get(x.p); return q ? q.country : 'Sin país'; }, nom = function(x){ const q = PC2.get(x.p); return q ? q.name : x.p; };
     const usd = function(L){ return tot(L.filter(function(x){ return monK(x.m) !== 'PEN'; })); }, pen = function(L){ return tot(L.filter(function(x){ return monK(x.m) === 'PEN'; })); };
     const bloque = function(L){ return { amt:tot(L), usd:usd(L), pen:pen(L), paises:sumBy(L, pais).slice(0, 10), provs:sumBy(L, nom).slice(0, 10), top:sumBy(L, function(x){ return x.d; }).slice(0, 10) }; };
@@ -1806,7 +1806,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=722';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=723';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
