@@ -1545,10 +1545,17 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     return { ref:e.rf || '', desc:e.ds || '', mat:e.mt || null, oc:ocs, ag:e.ag || null, est:es, etd:dia(e.et), eta:dia(e.ea), lur:dia(e.lu) || (/LURIN/.test(sinTilde(es)) ? dia(e.fe) : null),
       dt:e.dt || null, nav:e.nv || null, nave:e.nave || null, obs:e.ob || null, av:e.av != null ? e.av : null, proj:ocs.map(ocPry).filter(Boolean)[0] || SIN,
       merch:ocs.length ? r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)) : null, recibido:rec,
-      ocf:os.map(function(o){ return o.fo; }).filter(Boolean).sort()[0] || null,   // v700 (Directorio nuevo de Karen): emisión de la primera OC del embarque, para "Emisión OC → llegada" recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,
+      ocf:os.map(function(o){ return o.fo; }).filter(Boolean).sort()[0] || null,   // v700 (Directorio nuevo de Karen): emisión de la primera OC del embarque, para "Emisión OC → llegada"
+      recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,   // v709: estaba dentro del comentario de arriba y no llegaba al Directorio
       // v689 (04.12.2026, Piero: "Disponibilidad oportuna 0%: una importación nunca llega en 15 días"): la llegada se mide contra la fecha comprometida
       // de sus OC (o la ETA) + 1 semana de margen, como el resto de entregas a tiempo; sin ninguna de las dos, contra el requerimiento como antes.
-      req:(function(){ const fx = os.map(function(o){ return o.fx; }).filter(Boolean).sort().pop() || dia(e.ea); if(fx){ const d = new Date(fx + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return isoDay(d); } return ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null; })(), hoja:e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo' }; });
+      req:(function(){ const fx = os.map(function(o){ return o.fx; }).filter(Boolean).sort().pop() || dia(e.ea); if(fx){ const d = new Date(fx + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return isoDay(d); } return ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null; })(), hoja:e.hj || (e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo') }; });
+  // v709 (07.12.2026, Piero: "replica la parte de comercio exterior tal como lo hace este link"): comexCostos como el resumen de Karen: incoterm
+  // (de la descripción: "… - EXW") y FOB = valor de las OC del embarque; el sobrecosto sale del Seguimiento de contenedores; lo demás, por registrar.
+  const INCO = /\b(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP)\b/;
+  const comexCostos = EM.map(function(e, i){ const m = String(e.ds || '').toUpperCase().match(INCO), c = comex[i];
+    return { ref:c.ref, inc:m ? m[1] : null, fob:c.merch, flete:null, seguro:null, agente:null, derechos:null, portuarios:null, almacenaje:null, transporte:null, otros:null,
+      sobre:e.sc != null ? r2(e.sc) : null, motivo:null, ppto:null, estado:null, estim:false }; });
   // ---- requerimientos: despachos, desempeño por sector y materiales ----
   const pySede = new Map();
   RQ.forEach(function(r){ if(r.ipy && r.so){ const m = pySede.get(r.ipy) || new Map(); m.set(r.so, (m.get(r.so) || 0) + 1); pySede.set(r.ipy, m); } });
@@ -1578,7 +1585,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     SEDES.forEach(function(s){ const q = r[s[0]] || 0; if(!(q > 0)) return; let ult = null, pri = null, des30 = 0;
       mv.forEach(function(m){ if(m[2] !== s[0]) return; const f = String(m[0]).slice(0, 10); if(!pri || f < pri) pri = f; if(m[1] < 0 && (!ult || f > ult)) ult = f; if(f > hace30) des30 += m[1] || 0; });
       const dd = dif(ult || pri || '2025-01-01', corte); if(dd < 90) return;
-      stockSinMovimiento.push({ item:(r.d || r.c) + ' (' + r.c + ')', sector:s[2], value:r2(q * r.cu), prevValue:r2(Math.max(0, q - des30) * r.cu), days:dd }); }); });
+      stockSinMovimiento.push({ item:(r.d || r.c) + ' (' + r.c + ')', sector:s[2], value:r2(q * r.cu), prevValue:r2(Math.max(0, q - des30) * r.cu), days:dd,
+        code:r.c, fam:dirNisFam(r.c, null) || null, q:r2(q), u:r.u || 'UND', ultMov:ult, sinMov:!ult, lima:s[0] === 'l' ? q : 0, ica:s[0] === 'i' ? q : 0, tru:s[0] === 't' ? q : 0, sede:s[0] }); }); });   // v710: campos del resumen de Karen (familia de Nisira, sede, saldo y última salida)
   stockSinMovimiento.sort(function(a, b){ return b.value - a.value; });
   // ---- proveedores y proyectos usados en las listas ----
   const PN = S.provPais && S.provPais.n;
@@ -1603,7 +1611,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     categorias:DIR_CATS.filter(function(c){ return compras.some(function(x){ return x.cat === c; }); }),
     proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, stock:[...STK.entries()].map(function(x){ const k = x[0].split('|'); return { y:+k[0], m:+k[1], amt:r2(x[1]) }; }), notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
     desempenoSector:desempenoSector, materiales:materiales, stockSinMovimiento:stockSinMovimiento,
-    cicloOrdenes:cicloOrdenes, precios:precios, comprasFam:comprasFam, comprasSub:comprasSub, comex:comex, comexMeta:{ actualizado:corte, hojas:[...new Set(comex.map(function(x){ return x.hoja; }))], filas:comex.length },
+    cicloOrdenes:cicloOrdenes, precios:precios, comprasFam:comprasFam, comprasSub:comprasSub, comex:comex, comexCostos:comexCostos, comexMeta:{ actualizado:corte, hojas:[...new Set(comex.map(function(x){ return x.hoja; }))], filas:comex.length },
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
       'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto, de códigos con rotación: más de ' + DIR_ROT_MAX + ' requerimientos en los 12 meses antes del pedido) y lo que no está ligado a un proyecto.',
@@ -1686,10 +1694,18 @@ function dirAbastecimiento(d, otL){
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
     const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0 };
     a.n++; if(!x.tipo) a.ok++; else if(x.tipo === 'tarde') a.tarde++; else a.inc++; A.set(k, a);
-    if(!x.inf && +f.slice(0, 4) >= Y - 1 && !rqItemListo(x.r)) PEN.push(x); });
+  });
+  // v710 (07.12.2026, Piero: "solo algo está vencido cuando el req no pasó a pedido… igual a como vemos los requerimientos en el módulo Almacén"):
+  // vencido = ítem que sigue En revisión (no pasó a pedido) y pasó el límite del módulo Almacén (PM_ALERTA[0]: meta 1 d.h. + 2 de tolerancia, el
+  // círculo rojo "Pasó el límite"); en riesgo = el ámbar "Cerca del límite". Lo que ya pasó a pedido no está vencido para Almacén.
+  const corteD = appIndCorte(), PR0 = PM_ALERTA[0], limD = PR0.meta + PR0.tol; let enRiesgo = 0;
+  try{ rqPreparar(); }catch(e){}
+  (RQ.filas || []).forEach(function(r){ if(!r.fReq || r.estadoCalc !== 'En Revisión' || rqItemListo(r) || +String(isoDay(r.fReq)).slice(0, 4) < Y - 1) return;
+    const dh = busdayCount(r.fReq, corteD) || 0; if(dh > limD) PEN.push({ r:r, qs:0 }); else if(dh > PR0.meta) enRiesgo++; });
+  d.pendientesRiesgo = enRiesgo;
   d.atencionMensual = [...A.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m; });
   d.pendientesAlm = PEN.map(function(x){ const r = x.r, e = r.estadoCalc || '', py = r.idProyecto || 'STOCK', q = r.cantidad != null ? Math.max(0, r.cantidad - (x.qs || 0)) : null;
-    return { p:py, c:py === 'STOCK' ? null : gdCliDe(py, r.proyecto || ''), m:r.producto || r.idProducto || '', u:r.unidad || '', q:q == null ? null : r2(q), r:isoDay(r.fReq), v:isoDay(addBusinessDays(r.fReq, OTIF_META)) || null, w:r.responsable || '',   /* v705: v = día en que venció (15 d.h.) */
+    return { p:py, c:py === 'STOCK' ? null : gdCliDe(py, r.proyecto || ''), m:r.producto || r.idProducto || '', u:r.unidad || '', q:q == null ? null : r2(q), r:isoDay(r.fReq), v:isoDay(addBusinessDays(r.fReq, limD)) || null, w:r.responsable || '',   /* v710: v = día en que venció (límite de revisión de Almacén) */
       e:DIR_PEND_EST[e] || e || '—', k:r.partido ? 'Material aún no recibido' : (DIR_PEND_CAUSA[e] || 'Sin causa identificada') }; });
 }
 // Compras → Proyectos y pedidos del Directorio nuevo de Karen (v698, 07.12.2026, Piero: "ha cambiado el directorio, mira los cambios y replícalo"):
@@ -20116,7 +20132,8 @@ function processEmbarques(wb, filename){
       const av = g('av'), pct = typeof av === 'number' ? Math.round((av <= 1 ? av * 100 : av)) : (parseFloat(s(av)) || null);
       out.push({ rf:s(g('rf')), ds:ds, mt:s(g('mt')), oc:ocs, ot:ocTxt, ag:s(g('ag')), es:es, fe:d('fe'), al:s(g('al')), et:d('et'), ea:d('ea'),
         lu:d('lu'),   // v674: LLEGADA ALM. LURÍN (fecha real de llegada al almacén)
-        ob:s(g('ob')), bl:s(g('bl')), av:pct, h:/frioteam/i.test(hoja) ? 'FRIOTEAM' : '', nv:s(g('nv')), bk:/^pend/i.test(s(g('bk'))) ? '' : s(g('bk')), nave:s(g('nave')), imo:s(g('imo')).replace(/\D/g, ''), dt:parseInt(s(g('dt')), 10) || null,
+        ob:s(g('ob')), bl:s(g('bl')), av:pct, h:/frioteam/i.test(hoja) ? 'FRIOTEAM' : '', hj:hoja.trim(),   // v709: nombre de la hoja (Directorio)
+        nv:s(g('nv')), bk:/^pend/i.test(s(g('bk'))) ? '' : s(g('bk')), nave:s(g('nave')), imo:s(g('imo')).replace(/\D/g, ''), dt:parseInt(s(g('dt')), 10) || null,
         da:sinAcentos(s(g('da'))).toUpperCase(), sc:(function(v){ if(v == null || v === '') return null; const x = typeof v === 'number' ? v : parseFloat(s(v).replace(/[^\d.\-]/g, '')); return isNaN(x) ? null : x; })(g('sc')) });
     }
   });
