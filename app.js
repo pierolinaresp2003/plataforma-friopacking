@@ -1618,7 +1618,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const CONT = function(c){ const t = sinAcentos(String(c || '')).toUpperCase();
       if(!t || /SIN PAIS/.test(t)) return 'Sin país';
       if(/CHINA|INDIA|JAPON|COREA|TAIWAN|TAILANDIA|VIETNAM|MALASIA|SINGAPUR|INDONESIA|TURQUIA|ISRAEL|EMIRATOS|HONG KONG/.test(t)) return 'Asia';
-      if(/ALEMANIA|ITALIA|ESPANA|DINAMARCA|SUECIA|HOLANDA|PAISES BAJOS|BELGICA|FRANCIA|HUNGRIA|AUSTRIA|SUIZA|REINO UNIDO|POLONIA|CHEC|PORTUGAL|ESLOVAQUIA|FINLANDIA|NORUEGA|ESLOVENIA|RUMANIA|IRLANDA|GRECIA|CROACIA|LITUANIA|ESTONIA|LETONIA|BULGARIA|SERBIA/.test(t)) return 'Europa';
+      if(/ALEMANIA|ITALIA|ESPANA|DINAMARCA|SUECIA|HOLANDA|PAISES BAJOS|BELGICA|FRANCIA|HUNGRIA|AUSTRIA|SUIZA|REINO UNIDO|POLONIA|CHEC|PORTUGAL|ESLOVAQUIA|FINLANDIA|NORUEGA|ESLOVENIA|RUMANIA|IRLANDA|GRECIA|CROACIA|LITUANIA|ESTONIA|LETONIA|BULGARIA|SERBIA|CHIPRE/.test(t)) return 'Europa';
+      if(/MARRUECOS|SUDAFRICA|EGIPTO|NIGERIA|KENIA|ARGELIA|TUNEZ/.test(t)) return 'África';   // v721
       return 'América'; };
     const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || x.m > cerrado || !(PRK.has(oc) || PDK.has(oc))) return; const v = EMI.get(oc); if(v == null || v < 0) return;
       const k = x.o === 'l' ? 'Nacional' : CONT(pais({ p:OCP.get(oc) })), z = DC.get(k) || { k:k, s:0, n:0 }; z.s += v; z.n++; DC.set(k, z); });
@@ -16798,10 +16799,10 @@ function pmDona(pct, t, grosor, sub){ const v = Math.max(0, Math.min(100, Math.r
 const PM_ISO = { '604':'pe', '156':'cn', '840':'us', '276':'de', '208':'dk', '152':'cl', '076':'br', '032':'ar', '484':'mx', '170':'co', '380':'it', '724':'es', '250':'fr', '826':'gb', '392':'jp',
   '410':'kr', '356':'in', '792':'tr', '056':'be', '528':'nl', '756':'ch', '040':'at', '752':'se', '246':'fi', '578':'no', '203':'cz', '616':'pl', '124':'ca', '158':'tw', '764':'th', '704':'vn',
   '458':'my', '360':'id', '858':'uy', '218':'ec', '214':'do', '340':'hn', '600':'py', '068':'bo', '862':'ve', '188':'cr', '591':'pa', '320':'gt', '222':'sv', '558':'ni', '620':'pt', '300':'gr',
-  '372':'ie', '344':'hk', '702':'sg', '036':'au', '554':'nz', '376':'il', '784':'ae', '710':'za', '643':'ru', '348':'hu', '642':'ro', '705':'si', '703':'sk', '191':'hr', '608':'ph' };
+  '372':'ie', '044':'bs', '196':'cy', '428':'lv', '504':'ma', '344':'hk', '702':'sg', '036':'au', '554':'nz', '376':'il', '784':'ae', '710':'za', '643':'ru', '348':'hu', '642':'ro', '705':'si', '703':'sk', '191':'hr', '608':'ph' };
 const PM_PAIS_NOM = { pe:'Perú', cn:'China', us:'Estados Unidos', de:'Alemania', dk:'Dinamarca', cl:'Chile', br:'Brasil', ar:'Argentina', mx:'México', co:'Colombia', it:'Italia', es:'España', fr:'Francia',
   gb:'Reino Unido', jp:'Japón', kr:'Corea del Sur', in:'India', tr:'Turquía', be:'Bélgica', nl:'Países Bajos', ch:'Suiza', at:'Austria', se:'Suecia', fi:'Finlandia', no:'Noruega', cz:'Chequia', pl:'Polonia',
-  ca:'Canadá', tw:'Taiwán', th:'Tailandia', vn:'Vietnam', my:'Malasia', id:'Indonesia', uy:'Uruguay', ec:'Ecuador', do:'Rep. Dominicana', hn:'Honduras', pt:'Portugal', il:'Israel', ae:'Emiratos Árabes', za:'Sudáfrica' };
+  ca:'Canadá', tw:'Taiwán', th:'Tailandia', vn:'Vietnam', my:'Malasia', id:'Indonesia', uy:'Uruguay', ec:'Ecuador', do:'Rep. Dominicana', hn:'Honduras', pt:'Portugal', il:'Israel', ae:'Emiratos Árabes', za:'Sudáfrica', lv:'Letonia', cy:'Chipre', bs:'Bahamas', ma:'Marruecos' };
 // v717 (07.12.2026, Piero: "las OC 0002 son solo de importación"): el nombre de la OC se cruza también sin la forma legal suelta ("ALFA LAVAL S A" → "ALFA LAVAL",
 // que en DB Proveedores es Suecia) ni "DE PERU" (filial local que factura la importación: "GRUNDFOS DE PERU S.A.C." → "GRUNDFOS").
 function provPaisCod(n, prov, id){ if(!n) return null; if(id && n['#' + String(id).trim().toUpperCase()]) return n['#' + String(id).trim().toUpperCase()]; if(!prov) return null; const a = gdNorm(prov), b = gdNorm(gdCorto(prov)), c = b.replace(/\s+(S\.? ?A\.?( ?C\.?)?|S\.? ?R\.? ?L\.?)$/, '').trim(), d = c.replace(/\s+(DE|DEL)?\s*PERU$/, '').trim();
