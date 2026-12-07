@@ -1493,10 +1493,10 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     if(r.oc) ocV.set(r.oc, (ocV.get(r.oc) || 0) + amt);
     if(r.a === Y) pyAmt.set(py, (pyAmt.get(py) || 0) + amt);
     const k = [r.a, r.m, p.id, cat, py, og].join('|'), c = CO.get(k) || { y:r.a, m:r.m, sup:p.id, cat:cat, proj:py, origin:og, amt:0, ocs:new Set() };
-    c.amt += amt; c.ocs.add(r.oc || ('L' + f + p.id)); CO.set(k, c); });
+    c.amt += amt; c.ocs.add(r.oc || ('L' + f + p.id)); (c.sk || (c.sk = new Set())).add((r.oc || ('L' + f + p.id)) + '|' + (r.ic || r.pr || '')); CO.set(k, c); });   // v701: SKU = línea de OC (OC + código)
   const compras = [...CO.values()].map(function(c){ const d = [];
     c.ocs.forEach(function(oc){ if(cic){ const v = cic.get(oc); if(v != null) d.push(v); return; } const o = OC.get(oc); if(o && o.cyc.length) d.push(o.cyc.reduce(function(a, b){ return a + b; }, 0) / o.cyc.length); });
-    return { y:c.y, m:c.m, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:c.ocs.size, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null, cycN:d.length }; });
+    return { y:c.y, m:c.m, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:c.ocs.size, sku:c.sk ? c.sk.size : 0, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null, cycN:d.length }; });
   const r4 = function(x){ return Math.round((+x || 0) * 10000) / 10000; };
   const comprasFam = [...CF.values()].map(function(c){ return { y:c.y, md:c.md, fam:c.fam, cat:c.cat, sup:c.sup, o:c.o, amt:r2(c.amt), n:c.ocs.size }; });
   const precios = [...PC.values()].map(function(x){ return { c:x.c, y:x.y, d:x.d, fam:x.fam, um:[...x.um], mon:[...x.mon], usd:r2(x.usd), q:r4(x.q), n:x.ocs.size, min:r4(x.min), max:r4(x.max) }; });
@@ -1746,7 +1746,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=700';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=701';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
