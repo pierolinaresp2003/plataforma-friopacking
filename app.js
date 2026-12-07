@@ -1500,7 +1500,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:nf, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
       x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
     if(r.a === Y && r.m <= cerrado){ RXL.push({   // v718: enero → último mes cerrado, igual que el Panorama (antes llegaba al día de corte e incluía diciembre)
-      p:p.id, o:o, a:amt, n:r.no, co:r.oc || '', f:f, q:r.q, py:py, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN, x:py === DIR_PXI,
+      p:p.id, o:o, a:amt, n:r.no, co:r.oc || '', f:f, q:r.q, py:py, k:cat, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN, x:py === DIR_PXI,
       t:(function(){ const q = sinTilde([r.fa, r.sf, r.pr].join(' ')); return /PEAJE/.test(q) ? 'Peajes' : /FLETE|TRANSPORTE DE CARGA|SERVICIO DE TRANSPORTE|TRASLADO DE/.test(q) ? 'Fletes y transporte' : ''; })() }); if(r.oc && !OCP.has(r.oc)) OCP.set(r.oc, p.id); }   // v714
     p.cats.set(cat, (p.cats.get(cat) || 0) + amt); p.mes.set(f.slice(0, 7), (p.mes.get(f.slice(0, 7)) || 0) + amt);
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
@@ -1634,7 +1634,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       porClasificar:{ l:tot(Lc.filter(function(x){ return x.x; })), x:tot(X.filter(function(x){ return x.x; })), ln:nat(Lc.filter(function(x){ return x.x; })), xn:nat(X.filter(function(x){ return x.x; })) },
       destino:{ proyectos:{ l:tot(Lc.filter(function(x){ return !x.s; })), x:tot(X.filter(function(x){ return !x.s; })), ln:nat(Lc.filter(function(x){ return !x.s; })), xn:nat(X.filter(function(x){ return !x.s; })), tn:nat(RXL.filter(function(x){ return !x.s; })) }, stock:{ l:tot(Lc.filter(function(x){ return x.s; })), x:tot(X.filter(function(x){ return x.s; })), ln:nat(Lc.filter(function(x){ return x.s; })), xn:nat(X.filter(function(x){ return x.s; })), tn:nat(RXL.filter(function(x){ return x.s; })) } },
       ocContinente:[...DC.values()].map(function(z){ return { k:z.k, prom:Math.round(z.s / z.n * 10) / 10, n:z.n, ocs:z.ocs.sort(function(a, b){ return b.v - a.v; }) }; }).sort(function(a, b){ return b.n - a.n; }),
-      lin:RXL.map(function(x){ return { p:nom(x), c:pais(x), d:prod(x), co:x.co, f:x.f, q:x.q, n:r2(natV(x)), mc:monK(x.m), a:x.a, o:x.o, eq:x.eq, s:x.s, x:x.x, t:x.t, py:x.py, pm:x.o === 'l' ? 'Perú ' + (monK(x.m) === 'PEN' ? 'S/' : 'US$') : pais(x) }; }) /* v725: líneas para el detalle hasta el final */ }; }catch(e){ console.warn('resumenExtra', e); return null; } })();
+      lin:RXL.map(function(x){ return { p:nom(x), c:pais(x), d:prod(x), co:x.co, f:x.f, q:x.q, n:r2(natV(x)), mc:monK(x.m), a:x.a, o:x.o, eq:x.eq, s:x.s, x:x.x, t:x.t, py:x.py, k:x.k, pm:x.o === 'l' ? 'Perú ' + (monK(x.m) === 'PEN' ? 'S/' : 'US$') : pais(x) }; }) /* v725: líneas para el detalle hasta el final */ }; }catch(e){ console.warn('resumenExtra', e); return null; } })();
   const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales, comex].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
   const proyectos = [...usados].map(function(id){ const p = PY[id] || {};
     if(id === DIR_PXI) return { id:id, name:'Proyectos por identificar', sector:'Sin datos', client:'Proyecto por identificar', weight:r2(pyAmt.get(id) || 0) };   // v669
@@ -1811,7 +1811,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=725';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=726';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
