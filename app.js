@@ -871,7 +871,8 @@ function reresolveResponsableD1(){
 // Origen del proveedor (nacional/importado) según su RUC — pedido de Piero, 01.09.2026: "eso lo ves
 // según el ruc del proveedor, los importados empiezan con EX". Los proveedores importados no tienen
 // RUC peruano real, así que Nisira les asigna un código interno que empieza con "EX".
-function origenFor(ruc){
+function origenFor(ruc, oc){   // v717 (07.12.2026, Piero: "todo lo que es 0002 es una importación siempre, esa regla es la principal")
+  if(/^0002-/.test(String(oc || '').trim())) return 'importado';
   const r = (ruc||"").toString().trim().toUpperCase();
   return r.startsWith('EX') ? 'importado' : 'nacional';
 }
@@ -1482,7 +1483,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     DSTK.set(k, py); return py; };   // null = para stock
   const RXL = [], OCP = new Map();   // v714: líneas del año en curso para resumenExtra (Resumen ejecutivo)
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
-    const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
+    const og = r.og === 'importado' || /^0002-/.test(r.co || '') ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;   // v717: 0002 = importación
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
     const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', cat = dirCat(fam);
@@ -2453,7 +2454,7 @@ function processWorkbook(wb, filename){
         entregado = estado === "Recibido en Obra" || estado === "Enviado a Obra";
       }
       const fReq = col.fechaRequerimiento!==-1 ? parseExcelDate(r[col.fechaRequerimiento]) : null;
-      const origen = origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "");
+      const origen = origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "", col.codOrden!==-1 ? r[col.codOrden] : "");
       projectRows.push({ proyecto, estado, archivado, entregado, fReq, origen });
     }
   }
@@ -2521,7 +2522,7 @@ function processWorkbook(wb, filename){
       const esRegularizacion = col.esRegularizacion!==-1 ? (r[col.esRegularizacion]||"").toString().trim().toLowerCase() === "regularización" : false;
       // Origen (nacional/importado) según el RUC del proveedor — se resuelve acá porque el Indicador 4
       // lo necesita, y se reutiliza en el push de procesoRows de más abajo.
-      const origenAt = origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "");
+      const origenAt = origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "", col.codOrden!==-1 ? r[col.codOrden] : "");
       // Las importaciones tampoco cuentan en el Indicador 4 (29.09.2026, pedido de Piero: "el tiempo
       // que se coloca tentativo no siempre se cumple y varía el indicador"). En una importación la
       // fecha pactada es una estimación de tránsito —naviera, aduana, puerto— que no depende de la
@@ -2554,7 +2555,7 @@ function processWorkbook(wb, filename){
         producto: col.producto!==-1 ? (r[col.producto]||"").toString() : "(sin descripción)",
         idProducto: col.idProducto!==-1 ? (r[col.idProducto]||"").toString() : "",
         proveedor: col.proveedor!==-1 ? (r[col.proveedor]||"").toString().trim() : "",
-        origen: origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : ""),
+        origen: origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "", col.codOrden!==-1 ? r[col.codOrden] : ""),
         codRequerimiento: col.codRequerimiento!==-1 ? (r[col.codRequerimiento]||"").toString().trim() : "",
         codPedido: codPedidoAt,
       };
@@ -2602,7 +2603,7 @@ function processWorkbook(wb, filename){
         producto: txt(col.producto) || "(sin descripción)",
         unidad: txt(col.unidadMedida),
         cantidad: numOrNull(col.cantidadReq!==-1 ? r[col.cantidadReq] : null),
-        origen: origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : ""),
+        origen: origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "", col.codOrden!==-1 ? r[col.codOrden] : ""),
         proveedor: txt(col.proveedor),
         codPedido: codPedidoAt, fPedido, responsablePedido: txt(col.responsablePedido),
         // Lo que se pasó a Compras. Es la referencia contra la que se compara lo que llegó al
@@ -2646,7 +2647,7 @@ function processWorkbook(wb, filename){
         rucProveedor: col.rucProveedor!==-1 ? (r[col.rucProveedor]||"").toString().trim() : "",
         // Origen (nacional/importado): según RUC del proveedor — los proveedores importados no tienen
         // RUC peruano real y Nisira les asigna un código que empieza con "EX" (pedido de Piero, 01.09.2026).
-        origen: origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : ""),
+        origen: origenFor(col.rucProveedor!==-1 ? r[col.rucProveedor] : "", col.codOrden!==-1 ? r[col.codOrden] : ""),
         responsablePedido: col.responsablePedido!==-1 ? (r[col.responsablePedido]||"").toString().trim() : "",
         responsableReq: col.nombreResponsable!==-1 ? (r[col.nombreResponsable]||"").toString().trim() : "",
         // EstadoPedido de Nisira (17.09.2026) — lo necesita el análisis de PEDIDOS PENDIENTES del
