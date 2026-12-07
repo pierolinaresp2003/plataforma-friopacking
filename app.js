@@ -2191,8 +2191,8 @@ document.getElementById('fileInput').addEventListener('change', async function(e
     if(maestroSeen && malU > 50) showPublishBanner('⚠ ' + malU.toLocaleString('es-PE') + ' líneas de OC del Reporte Maestro traen UsuarioCompras con números en vez del comprador: revisa que no se hayan corrido las columnas (R.EOC en Consulta.xlsx). Sin comprador, Compras y Comex salen vacíos.', true); }catch(err){}
   if(MAE.length){ const ok = [], mal = [];
     for(const m of MAE){ try{ if(!sbSesion()) throw new Error('sin sesión'); await sbMaestroGuardar(m[0], m[1]); ok.push(m[2]); }catch(err){ console.warn(m[0], err); mal.push(m[2]); } }
-    showPublishBanner(mal.length ? '⚠ ' + escapeHtml(mal.join(', ')) + ': leído pero no se pudo guardar. Entra con tu usuario administrador y vuelve a cargarlo.'
-      : '✅ Guardado para todos: ' + escapeHtml(ok.join(', ')) + '. Queda aunque actualices la página; no hace falta volver a subirlo.', !!mal.length); }
+    // v691 (07.12.2026, Piero: "quita eso"): ya no se avisa cuando se guardó bien; solo si algo no se pudo guardar.
+    if(mal.length) showPublishBanner('⚠ ' + escapeHtml(mal.join(', ')) + ': leído pero no se pudo guardar. Entra con tu usuario administrador y vuelve a cargarlo.', true); }
   if(document.getElementById('status').textContent.startsWith("Leyendo")){
     if(maestroSeen){
       setStatus(maestroOk ? "Listo." : "Reporte Maestro.xlsx se cargó pero tuvo un problema — revisa el detalle arriba.", maestroOk ? "ok" : "err");
@@ -25363,30 +25363,37 @@ async function appCmpImagenes(cod){
 // en la pantalla todo así resumido? como en las fotos y que al dar click muestre el detalle de todo… así como lista o mapa abrir otro módulo visual") ----------
 // Las 3 hojas del comprador en pantalla (las mismas de las imágenes); cada tarjeta abre su detalle debajo.
 const APP_CRES = { cod:'', det:'', R:null, esp:0 };
-const CRES_PER = [['semana', 'Semana actual'], ['semanaAnt', 'Semana pasada'], ['mes', 'Mes actual'], ['mesAnt', 'Mes pasado'], ['anio', 'Año'], ['custom', 'Personalizado']];
 function cresF(d){ if(!d) return '—'; let s = ''; try{ s = typeof d === 'string' ? d.slice(0, 10) : isoDay(d instanceof Date ? d : new Date(d)); }catch(err){ return '—'; }
   return s && s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—'; }
 function cresHtml(){ const e = escapeHtml, st = APP_F.indicadores;
   let cod = APP_CRES.cod || pdPersona(APP_NC.per || APP_PC.persona || '');
   if(APP_DAILY_COMPRAS.indexOf(cod) === -1) cod = APP_DAILY_COMPRAS[0] || ''; APP_CRES.cod = cod;
-  if(!CRES_PER.some(function(x){ return x[0] === st.per; })) st.per = 'semanaAnt';
+  // v691 (07.12.2026, Piero: "en las fechas solo pon fecha inicio y fin… quita semana actual, semana pasada, etc."): siempre Desde/Hasta; lo que
+  // estaba elegido (por defecto la semana pasada) pasa a esas dos fechas, sin pasar del corte de los datos.
+  if(st.per !== 'custom' || (!st.desde && !st.hasta)){ const r0 = appFRango(st.per && st.per !== 'custom' ? st : { per:'semanaAnt' }), c0 = isoDay(appIndCorte());
+    st.per = 'custom'; st.desde = r0 ? appIndIso(r0.desde) : ''; st.hasta = r0 ? (appIndIso(r0.hasta) > c0 ? c0 : appIndIso(r0.hasta)) : ''; }
   if(!COTD.ok){ cotCargar(); if(!APP_CRES.esp){ APP_CRES.esp = 1; (async function(){ for(let i = 0; i < 60 && !COTD.ok; i++) await new Promise(function(ok){ setTimeout(ok, 250); });
     APP_CRES.esp = 0; if(COTD.ok && APP_NC.vista === 'res') cresRefrescar(); })(); } }
-  const barra = `<div class="cres-bar"><div class="pcr-per pcr-quien">${APP_DAILY_COMPRAS.map(function(c){ return `<button type="button" data-cresq="${e(c)}" class="${c === cod ? 'on' : ''}">${e(String(PD_PERSONAS[c] || c).split(' ')[0])}</button>`; }).join('')}</div>
-    <div class="pcr-per">${CRES_PER.map(function(x){ return `<button type="button" data-cresp="${x[0]}" class="${x[0] === st.per ? 'on' : ''}">${x[1]}</button>`; }).join('')}</div>
-    ${st.per === 'custom' ? `<div class="cres-cus"><label>Desde <input type="date" id="cresDesde" value="${e(st.desde || '')}"></label><label>Hasta <input type="date" id="cresHasta" value="${e(st.hasta || '')}"></label></div>` : ''}
-    <button type="button" class="rsv-b ok cres-img" data-cresimg="1">🖼️ Descargar imágenes</button></div>`;
+  const barra = `<div class="cres-bar"><div class="cres-caras">${APP_DAILY_COMPRAS.map(function(c){ const nm = PD_PERSONAS[c] || c; return `<button type="button" data-cresq="${e(c)}" class="${c === cod ? 'on' : ''}" title="${e(nm)}" aria-label="${e(nm)}">${dciFoto(c, 'cres-cara')}</button>`; }).join('')}</div>
+    <div class="cres-cus"><label>Desde <input type="date" id="cresDesde" value="${e(st.desde || '')}"></label><label>Hasta <input type="date" id="cresHasta" value="${e(st.hasta || '')}"></label></div>
+    <button type="button" class="rsv-b ok cres-img" data-cresimg="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar imágenes</button></div>`;
   if(!cod) return `<div class="cres">${barra}<div class="ini-vacio">No hay compradores configurados.</div></div>`;
   const r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
   const R0 = appCmpRep(cod, desde, hasta), R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;
   APP_CRES.R = R; let H = [];
   try{ H = cmpHojas(R); }catch(err){ console.error(err); return `<div class="cres">${barra}<div class="ini-vacio">No se pudo armar el resumen: ${e(err.message || String(err))}</div></div>`; }
   const tit = ['Reporte de compras', 'Gestión de compras', 'Zona y familia', 'Pedidos pendientes'];
-  setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cpxIgualar(t); }, 0);   // v685
+  setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cresAjustar(t); }, 0);   // v685 · v691: a lo ancho
   return `<div class="cres">${barra}<p class="cres-tip"><b>${e(R.nom)}</b> · ${e(almPerTxt(R))} · toca una tarjeta para ver su detalle.</p>
     <div class="cres-hojas">${H.map(function(h, i){ return `<div class="cres-col"><span class="cres-ht">${tit[i]}</span><div class="cres-h"><div class="cres-esc">${h}</div></div></div>`; }).join('')}</div>
     <div id="cresDet">${APP_CRES.det ? cresDet(R, APP_CRES.det) : ''}</div></div>`; }
-function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); cpxIgualar(t); } }
+function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); cresAjustar(t); } }
+// v691 (07.12.2026, Piero: "ponlo a lo largo de la pantalla que no quede ese espacio vacío de la derecha"): la escala de las hojas sale del ancho
+// disponible (4 por fila en la PC; 2 o 1 en pantallas angostas) y se recalcula al cambiar el tamaño de la ventana.
+function cresAjustar(t){ const c = t && t.querySelector('.cres'), h = c && c.querySelector('.cres-hojas'); if(!h){ if(t) cpxIgualar(t); return; }
+  const w = h.clientWidth, n = w >= 1000 ? 4 : w >= 520 ? 2 : 1;
+  if(w > 0) c.style.setProperty('--cz', Math.max(0.2, (w - 18 * (n - 1)) / (n * 768) - 0.0005).toFixed(4)); cpxIgualar(t); }
+window.addEventListener('resize', function(){ clearTimeout(cresAjustar._t); cresAjustar._t = setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cresAjustar(t); }, 150); });
 function cresMarcar(){ document.querySelectorAll('.cres [data-cres]').forEach(function(y){ y.classList.toggle('cres-on', !!APP_CRES.det && y.dataset.cres === APP_CRES.det); }); }
 function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round(v || 0).toLocaleString('en-US'); }, n2 = function(v){ return v == null ? '—' : (+v).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 }); };
   const oc = function(x){ return String(x || '').trim().replace(/^000\d-0*/, ''); }, F = cresF;
@@ -25442,9 +25449,8 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
       return `<tr><td><b>${e(x.cp)}</b></td><td>${e(x.pr)}</td><td>${e(x.pry || '—')}</td><td class="n">${n2(x.q)} ${e(x.um || '')}</td><td>${e(x.fa || '—')}</td><td>${F(x.fp)}</td><td class="n">${x.d != null ? x.d + ' d.h.' : '—'}</td></tr>`; })); }).join('') : '<p class="cres-vac">Sin pedidos pendientes al corte.</p>';
   }
   return `<div class="cres-det"><header><h3>${tit}</h3><button type="button" data-cresdet="" aria-label="Cerrar detalle">×</button></header>${body}</div>`; }
-document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-cresq],[data-cresp],[data-cresimg],[data-cresdet],.cres [data-cres]'); if(!b) return; const d = b.dataset;
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-cresq],[data-cresimg],[data-cresdet],.cres [data-cres]'); if(!b) return; const d = b.dataset;
   if(d.cresq){ APP_CRES.cod = d.cresq; APP_CRES.det = ''; return cresRefrescar(); }
-  if(d.cresp){ APP_F.indicadores.per = d.cresp; APP_CRES.det = ''; return cresRefrescar(); }
   if(d.cresimg){ return appCmpImagenes(APP_CRES.cod); }
   if('cresdet' in d){ APP_CRES.det = ''; const x = document.getElementById('cresDet'); if(x) x.innerHTML = ''; return cresMarcar(); }
   if(d.cres && APP_CRES.R){ APP_CRES.det = d.cres; const x = document.getElementById('cresDet'); if(x){ x.innerHTML = cresDet(APP_CRES.R, d.cres); x.scrollIntoView({ behavior:'smooth', block:'start' }); } cresMarcar(); } });
