@@ -1676,16 +1676,11 @@ const DIR_PEND_EST = { 'En Revisión':'En revisión de almacén', 'Pedido pendie
   'Recibido en Almacén':'En almacén, por despachar', 'Enviado a Obra':'Salió a obra (parcial)', 'Recibido en Obra':'Recibido en obra (parcial)' };
 const DIR_PEND_CAUSA = { 'En Revisión':'Pendiente de revisión de Almacén', 'Pedido pendiente':'Compra solicitada (sin OC)', 'Enviado a pedido — cuenta con OC':'Material aún no recibido',
   'Recibido en Almacén':'Recibido; pendiente de despacho', 'Enviado a Obra':'Despacho parcial', 'Recibido en Obra':'Despacho parcial' };
-// v707 (07.12.2026, Piero: "para los que estén sin valorizar… considérale SOLO A ESOS el valor de la última compra"): costo unitario en US$ de la
-// última compra del código (OC o Consulta), solo para los materiales con stock que vienen sin costo en el Reporte Almacén.
-function invCostoUlt(cod){ try{ const u = skuUltCompra(cod); if(!u || !(u.pu > 0)) return null; const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75;
-  return u.mon === 'S/' ? u.pu / (tcOcDe(u.oc) || TC) : +u.pu; }catch(e){ return null; } }
 function dirAbastecimiento(d, otL){
   const Y = d.meta.currentYear, r2 = function(x){ return Math.round((+x || 0) * 100) / 100; };
   let inv = []; try{ inv = appInvIndice().items; }catch(e){ console.warn('directorio inventario', e); }
   d.inventario = inv.filter(function(x){ return x.tot > 0; }).map(function(x){ const r = x.r;
-    return { c:r.codigo, d:r.descripcion || '', u:r.unidad || 'UND', f:dirNisFam(r.codigo, x.famU || x.fam || null), ica:r2(r.ica), lima:r2(r.lima), tru:r2(r.trujillo), cost:r.costoUnit > 0 ? Math.round(r.costoUnit * 10000) / 10000 : (function(){ const u = invCostoUlt(r.codigo); return u ? Math.round(u * 10000) / 10000 : null; })(),
-      uc:r.costoUnit > 0 || !invCostoUlt(r.codigo) ? undefined : 1,   // v707: sin costo en Nisira → valor de la última compra
+    return { c:r.codigo, d:r.descripcion || '', u:r.unidad || 'UND', f:dirNisFam(r.codigo, x.famU || x.fam || null), ica:r2(r.ica), lima:r2(r.lima), tru:r2(r.trujillo), cost:r.costoUnit > 0 ? Math.round(r.costoUnit * 10000) / 10000 : null,
       z:(function(){ const q = invZonaDe(x.famU || 'OTROS'); return q ? q.t : null; })() }; });   // v706: zona del almacén 3D de Lurín (Iniciativa futura del Directorio)
   const A = new Map(), PEN = [];
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
@@ -27145,8 +27140,8 @@ function gdInvBase(){ return appMemo('gdInvB', function(){
   const rows = (ALMACEN_DATA && ALMACEN_DATA.rows) || [];
   if(!rows.some(function(r){ return r.costoUnit > 0; }) || !rows.some(function(r){ return r.kardexMovs && r.kardexMovs.length; })) return null;
   const conv = function(L){ return (L || []).map(function(a){ return [Math.floor(a[0] / 100) * 12 + (a[0] % 100) - 1, a[1], a[2], a[3], a[4]]; }); }, it = [];
-  rows.forEach(function(r){ it.push({ r:r, cu:r.costoUnit || invCostoUlt(r.codigo) || 0, st:(r.lima || 0) + (r.ica || 0) + (r.trujillo || 0), rop:(r.rop || 0) > 0, cm:r.consumoMensual || 0, M:conv(r.kardexMovs ? almInvMeses(r.kardexMovs) : null) }); });
-  almOtrosLista().forEach(function(r){ const st = (r.lima || 0) + (r.ica || 0) + (r.trujillo || 0); if(st > 0 || r.invMeses) it.push({ r:r, cu:r.costoUnit || (st > 0 ? invCostoUlt(r.codigo) : 0) || 0, st:st, rop:false, cm:0, M:conv(r.invMeses) }); });
+  rows.forEach(function(r){ it.push({ r:r, cu:r.costoUnit || 0, st:(r.lima || 0) + (r.ica || 0) + (r.trujillo || 0), rop:(r.rop || 0) > 0, cm:r.consumoMensual || 0, M:conv(r.kardexMovs ? almInvMeses(r.kardexMovs) : null) }); });
+  almOtrosLista().forEach(function(r){ const st = (r.lima || 0) + (r.ica || 0) + (r.trujillo || 0); if(st > 0 || r.invMeses) it.push({ r:r, cu:r.costoUnit || 0, st:st, rop:false, cm:0, M:conv(r.invMeses) }); });
   it.forEach(function(x){ x.p0 = x.M.length ? x.M[0][0] : null; });
   return { it:it, sinCosto:it.filter(function(x){ return x.st > 0 && !x.cu; }).length }; }); }
 // Stock de cada producto al cierre del mes E y el último mes con consumo hasta E
@@ -27265,7 +27260,7 @@ GD_TABS.gdalm.ctl = ['shield', 'Control de inventario', function(P){ const e = e
       ${gdPan('Dónde está el dinero parado', 'Los 12 productos con más valor sin consumo en 6 meses o más · ' + usd(Lt.le + Lt.ob) + ' en total (' + usd(Lt.ob) + ' obsoleto) · no recomprar; reasignar a proyectos o vender', gdBarrasH(parado, usd) + `<button type="button" class="gd-lnk" data-gd="det|lento|M">Ver los ${appN(Lt.L.length)} productos →</button>`)}
       <h3 class="gd-h3">Acciones sobre el inventario</h3>${gdAccHtml('gdalm', 1)}
       ${gdAcordeon('Cómo se calcula cada indicador', gdTabla(['#', 'Indicador', 'Fórmula', 'Fuente', 'Meta (referencial)'], met.map(function(f){ return f.map(e); }))
-        + `<p class="gd-nota">Valorizado al Costo Unitario actual (US$) de Análisis Inventario. Consumo = despachos a obra, consumo interno y ventas, sin traslados entre Lurín, Ica y Trujillo, reclasificaciones ni devoluciones a proveedor. El stock de meses pasados se rearma con el kárdex desde enero 2023. Las metas son referencias de industria (fill rate 95–98%, rotación 6–12 veces) para aprobar en el directorio.${B.sinCosto ? ' ' + appN(B.sinCosto) + ' productos con stock no tienen costo y no suman valor.' : ''}</p>`)}` }; }];
+        + `<p class="gd-nota">Valorizado al Costo Unitario actual (US$) de Análisis Inventario. Consumo = despachos a obra, consumo interno y ventas, sin traslados entre Lurín, Ica y Trujillo, reclasificaciones ni devoluciones a proveedor. El stock de meses pasados se rearma con el kárdex desde enero 2023. Las metas son referencias de industria (fill rate 95–98%, rotación 6–12 veces) para aprobar en el directorio.${B.sinCosto ? ' ' + appN(B.sinCosto) + ' productos con stock están en revisión (sin costo) y no suman valor.' : ''}</p>`)}` }; }];
 // ---------- Proyectos y pedidos, mes a mes (v657, 03.12.2026; v659, 04.12.2026) ----------
 // v661 (04.12.2026, Piero: "es que yo quiero ver los 3 años en una sola pantalla no ir cambiando cada año"): sin filtro de año; cada gráfico pone
 // 2024, 2025 y 2026 mes a mes uno al lado del otro, las tarjetas muestran los 3 años (mismos meses) y las tablas una columna por año.
