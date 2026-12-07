@@ -25203,9 +25203,10 @@ function cmpVolPed(cod, desde, hasta){ const hoy = isoDay(new Date()); if(hasta 
       if(vale(r)) x.oc.add(r.codOrden); if(/archiv/i.test(r.estadoPedido || '')) x.arc = true;
       const p = P.get(r.codPedido) || P.set(r.codPedido, { cp:r.codPedido, fp:fp, req:new Set(), cl:new Set(), sku:new Set(), oc:new Set() }).get(r.codPedido);
       if(r.codRequerimiento) p.req.add(r.codRequerimiento); const cl = cmpCliNom(r.proyecto); if(cl) p.cl.add(cl); p.sku.add(k); if(vale(r)) p.oc.add(r.codOrden); });
-    const est = function(x){ return x.oc.size ? 'oc' : x.arc ? 'arc' : 'pen'; }, N = { oc:0, pen:0, arc:0 }; K.forEach(function(x){ N[est(x)]++; });
-    const L = [...P.values()].map(function(p){ const s = { oc:0, pen:0, arc:0 }; p.sku.forEach(function(k){ s[est(K.get(k))]++; }); p.s = s; return p; })
-      .sort(function(a, b){ return a.fp < b.fp ? 1 : a.fp > b.fp ? -1 : a.cp < b.cp ? 1 : -1; });
+    // v696 (Piero: "¿no debería ser la suma de los con OC y los pendientes?"): los SKU archivados sin OC no se compraron y no cuentan en el volumen
+    const est = function(x){ return x.oc.size ? 'oc' : x.arc ? 'arc' : 'pen'; }, N = { oc:0, pen:0 }; K.forEach(function(x, k){ if(est(x) === 'arc') K.delete(k); else N[est(x)]++; });
+    const L = [...P.values()].map(function(p){ p.sku = new Set([...p.sku].filter(function(k){ return K.has(k); })); const s = { oc:0, pen:0 }; p.sku.forEach(function(k){ s[est(K.get(k))]++; }); p.s = s; return p; })
+      .filter(function(p){ return p.sku.size; }).sort(function(a, b){ return a.fp < b.fp ? 1 : a.fp > b.fp ? -1 : a.cp < b.cp ? 1 : -1; });
     const D = function(s){ return new Date(s + 'T00:00:00Z'); }, sig = function(s, k){ const d = D(s); d.setUTCDate(d.getUTCDate() + k); return isoDay(d); };
     const dias = Math.round((D(hasta) - D(desde)) / 864e5) + 1, modo = dias <= 14 ? 'd' : dias <= 70 ? 's' : 'm', T = new Map();
     const lun = function(s){ const d = D(s), w = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - w); return isoDay(d); }, clave = function(s){ return modo === 'd' ? s : modo === 's' ? lun(s) : s.slice(0, 7); };
@@ -25216,7 +25217,7 @@ function cmpVolPed(cod, desde, hasta){ const hoy = isoDay(new Date()); if(hasta 
     const DS = ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'], lb = function(k){ return modo === 'd' ? DS[D(k).getUTCDay()] + ' ' + k.slice(8) : modo === 's' ? k.slice(8) + '/' + k.slice(5, 7) : MESES_CORTOS[+k.slice(5, 7) - 1] + (desde.slice(0, 4) !== hasta.slice(0, 4) ? ' ' + k.slice(2, 4) : ''); };
     const TL = [...T.entries()].sort(function(a, b){ return a[0] < b[0] ? -1 : 1; }).slice(-14).map(function(t){ return { k:t[0], lb:lb(t[0]), ped:t[1].ped, sku:t[1].sku }; });
     const dh = Math.max(1, busdayCount(D(desde), D(sig(hasta, 1))) || 0);
-    return { ped:P.size, sku:K.size, req:L.filter(function(p){ return p.req.size; }).length, dir:L.filter(function(p){ return !p.req.size; }).length, n:N, dh:dh, modo:modo, T:TL, L:L, desde:desde, hasta:hasta }; }); }
+    return { ped:L.length, sku:K.size, req:L.filter(function(p){ return p.req.size; }).length, dir:L.filter(function(p){ return !p.req.size; }).length, n:N, dh:dh, modo:modo, T:TL, L:L, desde:desde, hasta:hasta }; }); }
 // Diseño de las 3 hojas del comprador tal cual las imágenes de Piero (12.10.2026: "deben tener el mismo diseño
 // tal cual yo te pasé las imágenes"): fondo celeste, tarjetas blancas, títulos en mayúsculas muy gruesas.
 const CPX_C = { navy:'#0a1e64', ink:'#050f36', soft:'#2f5f95', teal:'#1a9c86', blue:'#5f9de2', line:'#d9e2ef' };
@@ -25373,8 +25374,8 @@ function cmpHojas(R, conVol){
         <div class="cpx-card"><i>${CPX_ICO.cubo('#55c3ab', 46)}</i><div><b>${n(z.fam.length)}</b><span>Familias</span></div></div></div>
       <div class="cpx-card cpx-crece" data-cres="pen">${z.cli.length ? `<div class="cpx-h">${tile(CPX_ICO.gente(CPX_C.ink, 40))}<h3 class="cpx-t" style="margin:0">Por cliente</h3></div>${z.cli.slice(0, MX).map(function(c){ return `<div class="cpx-cli"><span>${e(polarCorta(c[0], 30))}</span><b>${n(c[1])} SKU</b></div>`; }).join('')}${z.cli.length > MX ? `<p class="cpx-nota">+${z.cli.length - MX} clientes más</p>` : ''}` : '<p class="cpx-nota">Sin pedidos pendientes al corte.</p>'}</div></div>`;   // v679 (Piero: "como antes por cliente y la cantidad de sku")
   // Volumen de pedidos (v695): después del Reporte de compras
-  const V = conVol ? cmpVolPed(R.cod, R.P.desde, R.P.hasta) : null, vMx = V ? Math.max(1, ...V.T.map(function(t){ return t.ped; })) : 1;
-  const vEst = V ? [['Con OC', V.n.oc, '#3fae78'], ['Pendiente', V.n.pen, '#f2b632'], ['Archivado', V.n.arc, '#8b98a4']] : [];
+  const V = conVol ? cmpVolPed(R.cod, R.P.desde, R.P.hasta) : null, vMx = V ? Math.max(1, ...V.T.map(function(t){ return t.sku; })) : 1;   // v696: el gráfico en SKU
+  const vEst = V ? [['Con OC', V.n.oc, '#3fae78'], ['Pendiente', V.n.pen, '#f2b632']] : [];
   const hV = V ? `<div class="cpx-hoja cpx-fija">${cab('Volumen de pedidos', per)}
       <div class="cpx-card" data-cres="vol"><div class="cpx-act">
         <div><div class="cpx-act-v"><i>${CPX_ICO.doc(CPX_C.teal, 44)}</i><b style="font-size:${cpxFit(n(V.ped), 62, 4)}px">${n(V.ped)}</b></div><span>Pedidos</span></div>
@@ -25382,8 +25383,8 @@ function cmpHojas(R, conVol){
         <div><div class="cpx-act-v"><i>${CPX_ICO.reloj(CPX_C.teal, 42)}</i><b>${(V.ped / V.dh).toFixed(1)}</b></div><span>Pedidos por día hábil</span></div></div></div>
       <div class="cpx-card" data-cres="vol"><h3 class="cpx-t">Origen</h3><div class="cpx-dos"><div><i>${CPX_ICO.doc(CPX_C.blue, 70)}</i><div><span>De requerimiento</span><b>${pc(V.req, V.ped)}</b><small>${n(V.req)} pedidos</small></div></div>
         <div><i>${CPX_ICO.persona(CPX_C.blue, 70)}</i><div><span>Directos</span><b>${pc(V.dir, V.ped)}</b><small>${n(V.dir)} pedidos</small></div></div></div></div>
-      <div class="cpx-card" data-cres="vol"><h3 class="cpx-t">Pedidos por ${V.modo === 'd' ? 'día' : V.modo === 's' ? 'semana' : 'mes'}</h3>${V.T.length ? `<div class="cpx-vb">${V.T.map(function(t){
-        return `<div title="${t.ped} pedidos · ${t.sku} SKU"><b>${t.ped || ''}</b><i style="height:${t.ped ? Math.max(6, Math.round(t.ped / vMx * 190)) : 3}px;background:${t.ped ? '#5f9de2' : '#d9e2ef'}"></i><span>${e(t.lb)}</span></div>`; }).join('')}</div>` : '<p class="cpx-nota">Sin pedidos en el período.</p>'}</div>
+      <div class="cpx-card" data-cres="vol"><h3 class="cpx-t">Pedidos por ${V.modo === 'd' ? 'día' : V.modo === 's' ? 'semana' : 'mes'} <em>(SKU)</em></h3>${V.T.length ? `<div class="cpx-vb">${V.T.map(function(t){
+        return `<div title="${t.sku} SKU · ${t.ped} pedidos"><b>${t.sku || ''}</b><i style="height:${t.sku ? Math.max(6, Math.round(t.sku / vMx * 190)) : 3}px;background:${t.sku ? '#5f9de2' : '#d9e2ef'}"></i><span>${e(t.lb)}</span></div>`; }).join('')}</div>` : '<p class="cpx-nota">Sin pedidos en el período.</p>'}</div>
       <div class="cpx-card" data-cres="vol"><h3 class="cpx-t">Estado de los SKU <em>(hoy)</em></h3>${vEst.map(function(x){ return `<div class="cpx-cp"><span>${x[0]}</span><i><em style="width:${(V.sku ? x[1] / V.sku * 100 : 0).toFixed(1)}%;background:${x[2]}"></em></i><b>${pc(x[1], V.sku)} <small>(${n(x[1])} SKU)</small></b></div>`; }).join('')}</div></div>` : '';
   return conVol ? [h2, hV, h1, cmpHojaZona(R, cab, per), h3] : [h2, h1, cmpHojaZona(R, cab, per), h3];   // v679: 1) Reporte, 2) Gestión, 3) Pendientes · v687: + Zona y familia antes de Pendientes
 }
@@ -25519,9 +25520,9 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
       body = tab(['Familia', 'Familias de Nisira que incluye', '#OC', '#US$ sin IGV', '#%'], ZF.F.map(function(x){ return `<tr><td><b>${e(x.f)}</b></td><td>${e(x.fam.map(function(f){ return titleCase(f[0]) + ' (' + n(f[1]) + ')'; }).join(', '))}</td><td class="n">${x.oc}</td><td class="n">${n(x.v)}</td><td class="n">${pc(x.v)}</td></tr>`; })); }
   } else if(k === 'vol'){   // v695
     const V = cmpVolPed(R.cod, R.P.desde, R.P.hasta); tit = 'Volumen de pedidos · ' + n(V.ped) + ' pedidos · ' + n(V.sku) + ' SKU';
-    body = tab(['Pedido', 'Fecha', 'Origen', 'Cliente', '#SKU', '#Con OC', '#Pendiente', '#Archivado', 'OC'], V.L.map(function(p){
-      return `<tr><td><b>${e(oc(p.cp))}</b></td><td>${F(p.fp)}</td><td>${p.req.size ? 'Req. ' + e([...p.req].map(oc).join(', ')) : 'Directo'}</td><td>${e([...p.cl].join(', ') || '—')}</td><td class="n">${p.sku.size}</td><td class="n">${p.s.oc || ''}</td><td class="n">${p.s.pen || ''}</td><td class="n">${p.s.arc || ''}</td><td>${e([...p.oc].map(oc).join(', ') || '—')}</td></tr>`; }))
-      + '<p class="cres-nota">Pedidos con fecha de pedido en el período y el comprador como responsable del pedido (de un requerimiento o directos). El estado de cada SKU es el de hoy: con OC, pendiente o archivado sin OC.</p>';
+    body = tab(['Pedido', 'Fecha', 'Origen', 'Cliente', '#SKU', '#Con OC', '#Pendiente', 'OC'], V.L.map(function(p){
+      return `<tr><td><b>${e(oc(p.cp))}</b></td><td>${F(p.fp)}</td><td>${p.req.size ? 'Req. ' + e([...p.req].map(oc).join(', ')) : 'Directo'}</td><td>${e([...p.cl].join(', ') || '—')}</td><td class="n">${p.sku.size}</td><td class="n">${p.s.oc || ''}</td><td class="n">${p.s.pen || ''}</td><td>${e([...p.oc].map(oc).join(', ') || '—')}</td></tr>`; }))
+      + '<p class="cres-nota">Pedidos con fecha de pedido en el período y el comprador como responsable del pedido (de un requerimiento o directos). El estado de cada SKU es el de hoy: con OC o pendiente; los archivados sin OC no cuentan.</p>';
   } else if(k === 'cli'){
     const C = R.clientes || []; tit = 'Clientes · ' + n(C.length);
     body = tab(['Cliente', '#OC', 'OC', 'PRY'], C.map(function(c){ return `<tr><td><b>${e(c.cl)}</b></td><td class="n">${c.oc.size}</td><td>${e([...c.oc].map(oc).join(', '))}</td><td>${e([...c.pry].join(', ') || '—')}</td></tr>`; }));
