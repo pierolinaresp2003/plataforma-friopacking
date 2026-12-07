@@ -1688,7 +1688,7 @@ function dirAbastecimiento(d, otL){
     if(!x.inf && +f.slice(0, 4) >= Y - 1 && !rqItemListo(x.r)) PEN.push(x); });
   d.atencionMensual = [...A.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m; });
   d.pendientesAlm = PEN.map(function(x){ const r = x.r, e = r.estadoCalc || '', py = r.idProyecto || 'STOCK', q = r.cantidad != null ? Math.max(0, r.cantidad - (x.qs || 0)) : null;
-    return { p:py, c:py === 'STOCK' ? null : gdCliDe(py, r.proyecto || ''), m:r.producto || r.idProducto || '', u:r.unidad || '', q:q == null ? null : r2(q), r:isoDay(r.fReq), w:r.responsable || '',
+    return { p:py, c:py === 'STOCK' ? null : gdCliDe(py, r.proyecto || ''), m:r.producto || r.idProducto || '', u:r.unidad || '', q:q == null ? null : r2(q), r:isoDay(r.fReq), v:isoDay(addBusinessDays(r.fReq, OTIF_META)) || null, w:r.responsable || '',   /* v705: v = día en que venció (15 d.h.) */
       e:DIR_PEND_EST[e] || e || '—', k:r.partido ? 'Material aún no recibido' : (DIR_PEND_CAUSA[e] || 'Sin causa identificada') }; });
 }
 // Compras → Proyectos y pedidos del Directorio nuevo de Karen (v698, 07.12.2026, Piero: "ha cambiado el directorio, mira los cambios y replícalo"):
