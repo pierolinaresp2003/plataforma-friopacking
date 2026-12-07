@@ -1480,6 +1480,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const DSTK = new Map(), destinoPD = function(k, ic, f0){ if(DSTK.has(k)) return DSTK.get(k);
     const pi = PDI.get(k) || {}, f = pi.f || f0, py = rotacion(ic, f) <= DIR_ROT_MAX ? ((esPry(pi.py) && pi.py) || salidaPry(ic, f) || pryDespues(ic, f) || ocPry(k.split('|')[0]) || DIR_PXI) : null;
     DSTK.set(k, py); return py; };   // null = para stock
+  const RXL = [], OCP = new Map();   // v714: líneas del año en curso para resumenExtra (Resumen ejecutivo)
   G.forEach(function(r){ const f = r.a + '-' + String(r.m).padStart(2, '0') + '-' + String(r.d || 1).padStart(2, '0'); if(!enRango(f)) return;
     const og = r.og === 'importado' ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
@@ -1496,6 +1497,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     if(r.ic && (r.a === Y || r.a === Y - 1) && md <= mdC && r.q > 0 && amt > 0){ const kp = r.ic + '|' + r.a, u = amt / r.q;
       const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:nf, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
       x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
+    if(r.a === Y && md <= mdC){ RXL.push({ p:p.id, o:o, a:amt, m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN }); if(r.oc && !OCP.has(r.oc)) OCP.set(r.oc, p.id); }   // v714
     p.cats.set(cat, (p.cats.get(cat) || 0) + amt); p.mes.set(f.slice(0, 7), (p.mes.get(f.slice(0, 7)) || 0) + amt);
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
     if(r.oc) ocV.set(r.oc, (ocV.get(r.oc) || 0) + amt);
@@ -1597,6 +1599,31 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const cred = cdRuc.get(p.id) ? top(cdRuc.get(p.id)) : top(p.cred);
     return { id:p.id, name:name, origin:ex ? 'exterior' : 'local', country:iso ? impPaisNom(iso) : ex ? 'Sin país' : 'Perú', creditDays:cred,
       cats:[...p.cats.entries()].sort(function(a, b){ return b[1] - a[1]; }).map(function(x){ return x[0]; }), base:r2(base) }; });
+  // v714 (07.12.2026, reunión pre-directorio con Andrés): datos para el Resumen ejecutivo, del 1 de enero al corte del año en curso (US$ sin IGV).
+  // Equipos (categoría Equipos de refrigeración) y no equipos, nacional e internacional, por país, proveedor y producto; nacional en dólares y en
+  // soles; compras por moneda; destino (proyectos/stock) por origen; y días pedido → OC por continente del proveedor (los mismos del Directorio).
+  const resumenExtra = (function(){ try{ const PC2 = new Map(proveedores.map(function(x){ return [x.id, x]; }));
+    const monK = function(m){ const t = String(m).toUpperCase(); return /CNY|YUAN|RMB|¥/.test(t) ? 'CNY' : /€|EUR/.test(t) ? 'EUR' : /^S|SOL|PEN/.test(t) || !t ? 'PEN' : 'USD'; };
+    const tot = function(L){ return r2(L.reduce(function(a, x){ return a + x.a; }, 0)); };
+    const sumBy = function(L, kf){ const T = new Map(); L.forEach(function(x){ const k = kf(x); T.set(k, (T.get(k) || 0) + x.a); }); return [...T.entries()].map(function(e){ return { k:e[0], amt:r2(e[1]) }; }).sort(function(a, b){ return b.amt - a.amt; }); };
+    const pais = function(x){ const q = PC2.get(x.p); return q ? q.country : 'Sin país'; }, nom = function(x){ const q = PC2.get(x.p); return q ? q.name : x.p; };
+    const usd = function(L){ return tot(L.filter(function(x){ return monK(x.m) !== 'PEN'; })); }, pen = function(L){ return tot(L.filter(function(x){ return monK(x.m) === 'PEN'; })); };
+    const bloque = function(L){ return { amt:tot(L), usd:usd(L), pen:pen(L), paises:sumBy(L, pais).slice(0, 10), provs:sumBy(L, nom).slice(0, 10), top:sumBy(L, function(x){ return x.d; }).slice(0, 10) }; };
+    const eq = function(x){ return x.eq; }, neq = function(x){ return !x.eq; };
+    const X = RXL.filter(function(x){ return x.o === 'x'; }), Lc = RXL.filter(function(x){ return x.o === 'l'; });
+    const CONT = function(c){ const t = sinAcentos(String(c || '')).toUpperCase();
+      if(!t || /SIN PAIS/.test(t)) return 'Sin país';
+      if(/CHINA|INDIA|JAPON|COREA|TAIWAN|TAILANDIA|VIETNAM|MALASIA|SINGAPUR|INDONESIA|TURQUIA|ISRAEL|EMIRATOS|HONG KONG/.test(t)) return 'Asia';
+      if(/ALEMANIA|ITALIA|ESPANA|DINAMARCA|SUECIA|HOLANDA|PAISES BAJOS|BELGICA|FRANCIA|HUNGRIA|AUSTRIA|SUIZA|REINO UNIDO|POLONIA|CHEC|PORTUGAL|ESLOVAQUIA|FINLANDIA|NORUEGA|ESLOVENIA|RUMANIA|IRLANDA|GRECIA|CROACIA|LITUANIA|ESTONIA|LETONIA|BULGARIA|SERBIA/.test(t)) return 'Europa';
+      return 'América'; };
+    const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || x.md > mdC || !(PRK.has(oc) || PDK.has(oc))) return; const v = EMI.get(oc); if(v == null || v < 0) return;
+      const k = x.o === 'l' ? 'Nacional' : CONT(pais({ p:OCP.get(oc) })), z = DC.get(k) || { k:k, s:0, n:0 }; z.s += v; z.n++; DC.set(k, z); });
+    return { y:Y, corte:corte, total:tot(RXL), nacional:{ amt:tot(Lc), usd:usd(Lc), pen:pen(Lc) }, internacional:{ amt:tot(X), paises:sumBy(X, pais).slice(0, 10) },
+      monedas:sumBy(RXL, function(x){ return monK(x.m); }),
+      paisMoneda:sumBy(RXL, function(x){ return x.o === 'l' ? 'Perú ' + (monK(x.m) === 'PEN' ? 'S/' : 'US$') : pais(x); }).slice(0, 12),
+      equipos:{ x:bloque(X.filter(eq)), l:bloque(Lc.filter(eq)) }, noEquipos:{ x:bloque(X.filter(neq)), l:bloque(Lc.filter(neq)) },
+      destino:{ proyectos:{ l:tot(Lc.filter(function(x){ return !x.s; })), x:tot(X.filter(function(x){ return !x.s; })) }, stock:{ l:tot(Lc.filter(function(x){ return x.s; })), x:tot(X.filter(function(x){ return x.s; })) } },
+      ocContinente:[...DC.values()].map(function(z){ return { k:z.k, prom:Math.round(z.s / z.n * 10) / 10, n:z.n }; }).sort(function(a, b){ return b.n - a.n; }) }; }catch(e){ console.warn('resumenExtra', e); return null; } })();
   const usados = new Set([SIN]); [compras, costos, embarques, despachos, materiales, comex].forEach(function(l){ l.forEach(function(x){ if(x.proj) usados.add(x.proj); }); });
   const proyectos = [...usados].map(function(id){ const p = PY[id] || {};
     if(id === DIR_PXI) return { id:id, name:'Proyectos por identificar', sector:'Sin datos', client:'Proyecto por identificar', weight:r2(pyAmt.get(id) || 0) };   // v669
@@ -1611,7 +1638,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     categorias:DIR_CATS.filter(function(c){ return compras.some(function(x){ return x.cat === c; }); }),
     proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, stock:[...STK.entries()].map(function(x){ const k = x[0].split('|'); return { y:+k[0], m:+k[1], amt:r2(x[1]) }; }), notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
     desempenoSector:desempenoSector, materiales:materiales, stockSinMovimiento:stockSinMovimiento,
-    cicloOrdenes:cicloOrdenes, precios:precios, comprasFam:comprasFam, comprasSub:comprasSub, comex:comex, comexCostos:comexCostos, comexMeta:{ actualizado:corte, hojas:[...new Set(comex.map(function(x){ return x.hoja; }))], filas:comex.length },
+    cicloOrdenes:cicloOrdenes, precios:precios, comprasFam:comprasFam, comprasSub:comprasSub, comex:comex, comexCostos:comexCostos, resumenExtra:resumenExtra, comexMeta:{ actualizado:corte, hojas:[...new Set(comex.map(function(x){ return x.hoja; }))], filas:comex.length },
     objetivos:{ deliveries:{ baseline:tot ? Math.round(ok / tot * 1000) / 10 : null, target:90 } },
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
       'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto, de códigos con rotación: más de ' + DIR_ROT_MAX + ' requerimientos en los 12 meses antes del pedido) y lo que no está ligado a un proyecto.',
@@ -1772,7 +1799,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=713';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=714';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
