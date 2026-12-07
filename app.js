@@ -1623,7 +1623,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       return 'América'; };
     const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || x.m > cerrado || !(PRK.has(oc) || PDK.has(oc))) return; const v = EMI.get(oc); if(v == null || v < 0) return;
       const k = x.o === 'l' ? 'Nacional' : CONT(pais({ p:OCP.get(oc) })), z = DC.get(k) || { k:k, s:0, n:0 }; z.s += v; z.n++; DC.set(k, z); });
-    return { y:Y, corte:corte, total:tot(RXL), nacional:{ amt:tot(Lc), usd:usd(Lc), pen:pen(Lc) }, internacional:{ amt:tot(X), paises:sumBy(X, pais).slice(0, 10) },
+    return { y:Y, cut:cerrado, corte:corte, total:tot(RXL), nacional:{ amt:tot(Lc), usd:usd(Lc), pen:pen(Lc) }, internacional:{ amt:tot(X), paises:sumBy(X, pais).slice(0, 10) },
       monedas:sumBy(RXL, function(x){ return monK(x.m); }),
       paisMoneda:sumBy(RXL, function(x){ return x.o === 'l' ? 'Perú ' + (monK(x.m) === 'PEN' ? 'S/' : 'US$') : pais(x); }).slice(0, 12),
       equipos:{ x:bloque(X.filter(eq)), l:bloque(Lc.filter(eq)) }, noEquipos:{ x:bloque(X.filter(neq)), l:bloque(Lc.filter(neq)) },
@@ -1806,7 +1806,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=715';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=722';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
