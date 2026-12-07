@@ -1575,7 +1575,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
         receipt:dia(r.fc), dispatch:fs, impact:fs ? (late ? 'Entregado tarde' : 'Entregado a tiempo') : (late ? 'Atrasado' : 'En plazo') }); } });
   // Pedido a tiempo: requerimiento → pedido en la meta del indicador 1 (días hábiles ya calculados en Reporte Maestro).
   if(otif) otif.forEach(function(o){ if(!enRango(o.f)) return; const x = de(o.f, secDe(o.py, o.so)); x.deliv++; if(o.ok) x.delivOk++; });   // v631: mismo OTIF que Gerencial
-  const metaD1 = 2; PR.forEach(function(r){ const f = dia(r.fr); if(!f || !enRango(f) || r.d1 == null) return; const x = de(f, secDe(r.ipy, null)); x.req++; if(r.d1 <= metaD1) x.reqOk++; });
+  const metaD1 = 1; PR.forEach(function(r){ const f = dia(r.fr); if(!f || !enRango(f) || r.d1 == null) return; const x = de(f, secDe(r.ipy, null)); x.req++; if(r.d1 <= metaD1) x.reqOk++; });
   const despachos = [...DS.values()].map(function(d){ return { y:d.y, m:d.m, proj:d.proj, n:d.g.size }; });
   const desempenoSector = [...DE.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m || (a.sector < b.sector ? -1 : 1); });
   // ---- stock sin movimiento (Reporte Almacén: kardex por sucursal desde Ene 2025) ----
@@ -1616,7 +1616,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     notas:[ 'Importes en USD al tipo de cambio de la plataforma (' + TC + ' soles por dólar).',
       'Proyecto "' + SIN + '": lo comprado para stock (líneas de OC de un pedido directo que no nacieron de un requerimiento ni las pidió luego su proyecto, de códigos con rotación: más de ' + DIR_ROT_MAX + ' requerimientos en los 12 meses antes del pedido) y lo que no está ligado a un proyecto.',
       'Pedido directo de poca rotación (' + DIR_ROT_MAX + ' requerimientos o menos en 12 meses, p. ej. evaporadores, enfriadores, compresores): es para proyecto; va al proyecto del pedido, o al primero al que salió del almacén, o al primero que pidió ese código en los 12 meses siguientes, o al de la OC; si no hay, a "' + DIR_PXI + '".',
-      'desempenoSector: req/reqOk = generación de pedido (requerimiento → pedido) en 2 días hábiles o menos.',
+      'desempenoSector: req/reqOk = generación de pedido (requerimiento → pedido) en 1 día hábil o menos (v710, meta de Piero).',
       'Categorías: las familias de Nisira agrupadas en ' + DIR_CATS.length + ' categorías de compra.',
       'cicloOrdenes: una fila por OC; días hábiles del pedido a la OC emitida (indicador 2, meta menos de 3 días hábiles), con requerimiento (b = r) o de pedido directo (b = p).',
       'precios: precio unitario en USD por código, 1 ene al día de corte de cada año (Consulta).',
@@ -1698,10 +1698,10 @@ function dirAbastecimiento(d, otL){
   // v710 (07.12.2026, Piero: "solo algo está vencido cuando el req no pasó a pedido… igual a como vemos los requerimientos en el módulo Almacén"):
   // vencido = ítem que sigue En revisión (no pasó a pedido) y pasó el límite del módulo Almacén (PM_ALERTA[0]: meta 1 d.h. + 2 de tolerancia, el
   // círculo rojo "Pasó el límite"); en riesgo = el ámbar "Cerca del límite". Lo que ya pasó a pedido no está vencido para Almacén.
-  const corteD = appIndCorte(), PR0 = PM_ALERTA[0], limD = PR0.meta + PR0.tol; let enRiesgo = 0;
+  const corteD = appIndCorte(), PR0 = PM_ALERTA[0], limD = PR0.meta; let enRiesgo = 0;   // v710: meta req → pedido = 1 d.h. (Piero); pasada la meta ya está vencido
   try{ rqPreparar(); }catch(e){}
   (RQ.filas || []).forEach(function(r){ if(!r.fReq || r.estadoCalc !== 'En Revisión' || rqItemListo(r) || +String(isoDay(r.fReq)).slice(0, 4) < Y - 1) return;
-    const dh = busdayCount(r.fReq, corteD) || 0; if(dh > limD) PEN.push({ r:r, qs:0 }); else if(dh > PR0.meta) enRiesgo++; });
+    const dh = busdayCount(r.fReq, corteD) || 0; if(dh > limD) PEN.push({ r:r, qs:0 }); else if(dh === limD) enRiesgo++; });   // en riesgo = vence hoy
   d.pendientesRiesgo = enRiesgo;
   d.atencionMensual = [...A.values()].sort(function(a, b){ return a.y - b.y || a.m - b.m; });
   d.pendientesAlm = PEN.map(function(x){ const r = x.r, e = r.estadoCalc || '', py = r.idProyecto || 'STOCK', q = r.cantidad != null ? Math.max(0, r.cantidad - (x.qs || 0)) : null;
