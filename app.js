@@ -1495,7 +1495,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     cf.amt += amt; cf.ocs.add(r.oc || ('L' + f + p.id)); CF.set(kf, cf);
     const ksb = [r.a, md, nf, ns].join('|'), sb = CSB.get(ksb) || CSB.set(ksb, { y:r.a, md:md, fam:nf, sub:ns, amt:0 }).get(ksb); sb.amt += amt;   // v702: subfamilias
     if(r.oc){ const oi = OCI.get(r.oc); if(!oi || r.a * 1e4 + md < oi.y * 1e4 + oi.md) OCI.set(r.oc, { y:r.a, m:r.m, md:md, o:o }); }
-    if(r.ic && (r.a === Y || r.a === Y - 1) && md <= mdC && r.q > 0 && amt > 0){ const kp = r.ic + '|' + r.a, u = amt / r.q;
+    if(r.ic && (r.a === Y || r.a === Y - 1) && r.m <= cerrado && r.q > 0 && amt > 0){   // v719: precios también hasta fin del último mes cerrado
+      const kp = r.ic + '|' + r.a, u = amt / r.q;
       const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:nf, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
       x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
     if(r.a === Y && r.m <= cerrado){ RXL.push({   // v718: enero → último mes cerrado, igual que el Panorama (antes llegaba al día de corte e incluía diciembre)
