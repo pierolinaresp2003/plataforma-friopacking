@@ -1681,6 +1681,32 @@ function dirAbastecimiento(d, otL){
     return { p:py, c:py === 'STOCK' ? null : gdCliDe(py, r.proyecto || ''), m:r.producto || r.idProducto || '', u:r.unidad || '', q:q == null ? null : r2(q), r:isoDay(r.fReq), w:r.responsable || '',
       e:DIR_PEND_EST[e] || e || '—', k:r.partido ? 'Material aún no recibido' : (DIR_PEND_CAUSA[e] || 'Sin causa identificada') }; });
 }
+// Compras → Proyectos y pedidos del Directorio nuevo de Karen (v698, 07.12.2026, Piero: "ha cambiado el directorio, mira los cambios y replícalo"):
+// su versión dibuja esa pantalla ella misma y pide reqProductos, pulga y devoluciones en el resumen. Salen de gdHist (la misma lógica de
+// Gerencial → Compras → Proyectos y pedidos): requerimientos por producto, pedidos "pulga" (mismo proyecto y SKU otra vez dentro de 3 días)
+// y devoluciones de obra por cliente; los 3 últimos años, mes a mes (36 meses).
+function dirProyDatos(d){ const H = gdHist(''), CY = appIndCorte().getUTCFullYear(), YS = [CY - 2, CY - 1, CY], IX = new Map();
+  H.M.forEach(function(x, i){ IX.set(x.y + '-' + x.m, i); });   // x.m: 0–11
+  const de = function(a, y, m){ const i = IX.get(y + '-' + m); return i == null ? 0 : (a[i] || 0); }, r2 = function(v){ return Math.round((v || 0) * 100) / 100; };
+  const ser = function(a){ const o = []; YS.forEach(function(y){ for(let m = 0; m < 12; m++) o.push(de(a, y, m)); }); return o; };
+  const anio = function(a, y){ let s = 0; for(let m = 0; m < 12; m++) s += de(a, y, m); return s; };
+  const meses = function(f){ const o = []; YS.forEach(function(y){ for(let m = 0; m < 12; m++){ if(!IX.has(y + '-' + m)) continue; o.push(Object.assign({ y:y, m:m + 1 }, f(IX.get(y + '-' + m)))); } }); return o; };
+  const RQ = H.RQ, PU = H.PU, DV = H.DV, sum = function(l){ return l.reduce(function(a, b){ return a + b; }, 0); };
+  const acu = []; YS.forEach(function(y){ let rq = 0; const ps = new Set(); for(let c = 1; c <= 12; c++){ const i = IX.get(y + '-' + (c - 1)); if(i != null){ rq += RQ.reqs[i] || 0; RQ.prods[i].forEach(function(k){ ps.add(k); }); } acu.push({ y:y, c:c, req:rq, prod:ps.size }); } });
+  d.reqProductos = { years:YS, mensual:meses(function(i){ return { req:RQ.reqs[i] || 0, prod:RQ.np[i] || 0 }; }), acumulado:acu,
+    clientes:[...RQ.C.values()].map(function(c){ const an = YS.map(function(y){ return anio(c.m, y); });
+      return { name:c.k, proy:c.py.size, prod:c.P.size, lineas:sum(c.ml), anio:an, total:sum(an), serie:ser(c.m), top:[...c.P.values()].sort(function(a, b){ return b.n - a.n; }).slice(0, 8).map(function(p){ return [p.d, p.n]; }) }; })
+      .filter(function(c){ return c.total; }).sort(function(a, b){ return b.total - a.total; }).slice(0, 40), clientesTotal:RQ.C.size };
+  const top5 = function(Mp, f){ return [...Mp.values()].filter(function(o){ return o.n; }).sort(function(a, b){ return b.n - a.n; }).slice(0, 5).map(f); };
+  d.pulga = { years:YS, dias:GD_PUCHO_DIAS, sinPrecio:PU.sinP, total:sum(PU.n), mensual:meses(function(i){ return { n:PU.n[i] || 0, monto:r2(PU.usd[i]), lineas:PU.tot[i] || 0 }; }),
+    lineasMes:meses(function(i){ return { n:PU.tot[i] || 0 }; }),
+    clientes:[...PU.CL.values()].filter(function(o){ return o.n; }).map(function(o){ return { name:o.k, proy:o.py.size, anio:YS.map(function(y){ return { n:anio(o.m, y), monto:r2(anio(o.mu, y)), lineas:anio(o.mt, y) }; }), total:o.n, totalMonto:r2(o.usd), serie:ser(o.m) }; })
+      .sort(function(a, b){ return b.total - a.total; }).slice(0, 40),
+    proyectos:top5(PU.PY, function(o){ return { id:o.k, n:o.n }; }), skus:top5(PU.SK, function(o){ return { d:o.d, n:o.n, proy:o.py.size }; }), responsables:top5(PU.SO, function(o){ return { name:o.k, n:o.n }; }) };
+  const CC = new Map(); H.CP.P.forEach(function(p){ const a = CC.get(p.cli) || CC.set(p.cli, YS.map(function(){ return 0; })).get(p.cli); YS.forEach(function(y, j){ a[j] += anio(p.m, y); }); });
+  d.devoluciones = { years:YS, mensual:meses(function(i){ return { n:DV.n[i] || 0, cost:r2(DV.usd[i]) }; }).filter(function(x){ return x.n || x.cost; }),
+    clientes:[...DV.C.values()].map(function(c){ const cp = CC.get(c.cli) || []; return { name:c.cli, proy:c.py.size, items:c.it, ultima:c.ult || '', anio:YS.map(function(y, j){ return { n:anio(c.mn, y), cost:r2(anio(c.m, y)), compra:r2(cp[j] || 0) }; }), total:c.n, totalCost:r2(c.usd), serie:ser(c.mn) }; })
+      .sort(function(a, b){ return b.totalCost - a.totalCost; }).slice(0, 40) }; }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
   let cic = null; try{ cic = dirCicOC('2000-01-01', isoDay(appIndCorte())); }catch(e){ console.warn('directorio ciclo', e); }
@@ -1701,6 +1727,7 @@ function dirArmar(){
   const PYS = new Map(d.proyectos.map(function(p){ return [p.id, p]; }));
   (d.pendientesAlm || []).forEach(function(x){ if(x.p && !PYS.has(x.p)) PYS.set(x.p, { id:x.p, name:pryNombre(x.p) || x.p, sector:'Sin datos', client:null, weight:0 }); });
   d.proyectos = [...PYS.values()]; d.proyectos.forEach(function(p){ if(p.id !== 'STOCK' && p.id !== DIR_PXI) try{ p.client = gdCliDe(p.id, p.client || ''); }catch(e){} });
+  try{ dirProyDatos(d); }catch(e){ console.warn('directorio proyectos y pedidos', e); }   // v698
   d.fuente = 'Plataforma Integrada de Logística'; d.notaFuente = d.notas.join(' ');
   return d; }
 // El Directorio (en su marco) pide los datos: se esperan los datos publicados y se arman una sola vez.
@@ -1718,7 +1745,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=674';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=698';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
