@@ -1434,7 +1434,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const OC = new Map();
   PR.concat(PD).forEach(function(r){ if(!r.co) return; const o = OC.get(r.co) || { py:new Map(), pv:r.pv || '', rc:r.rc || '', cyc:[], cd:new Map(), rec:null, sinRec:false };
     if(r.ipy) o.py.set(r.ipy, (o.py.get(r.ipy) || 0) + 1); if(!o.pv && r.pv) o.pv = r.pv; if(!o.rc && r.rc) o.rc = r.rc;
-    const fr = dia(r.fr) || dia(r.fp), fo = dia(r.fo); if(fr && fo && fo >= fr) o.cyc.push(dif(fr, fo));
+    const fr = dia(r.fr) || dia(r.fp), fo = dia(r.fo); if(fr && fo && fo >= fr) o.cyc.push(dif(fr, fo)); if(fo && (!o.fo || fo < o.fo)) o.fo = fo;   // v700: emisión de la OC
     const cd = /(\d+)\s*D[IÍ]AS/i.exec(r.cd || ''); if(cd) o.cd.set(+cd[1], (o.cd.get(+cd[1]) || 0) + 1); else if(/CONTADO|CONTRA ENTREGA/i.test(r.cd || '')) o.cd.set(0, (o.cd.get(0) || 0) + 1);
     const fc = dia(r.fc); if(fc){ if(!o.rec || fc > o.rec) o.rec = fc; } else if(!/anul|cerrad|atendid/i.test(r.eo || '')) o.sinRec = true;
     const fx = dia(r.fx); if(fx && (!o.fx || fx > o.fx)) o.fx = fx;   // v689: fecha comprometida de la OC
@@ -1535,7 +1535,8 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const rec = ocs.length > 0 && os.length === ocs.length && os.every(function(o){ return o.rec && !o.sinRec; });
     return { ref:e.rf || '', desc:e.ds || '', mat:e.mt || null, oc:ocs, ag:e.ag || null, est:es, etd:dia(e.et), eta:dia(e.ea), lur:dia(e.lu) || (/LURIN/.test(sinTilde(es)) ? dia(e.fe) : null),
       dt:e.dt || null, nav:e.nv || null, nave:e.nave || null, obs:e.ob || null, av:e.av != null ? e.av : null, proj:ocs.map(ocPry).filter(Boolean)[0] || SIN,
-      merch:ocs.length ? r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)) : null, recibido:rec, recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,
+      merch:ocs.length ? r2(ocs.reduce(function(a, c){ return a + (ocV.get(c) || 0); }, 0)) : null, recibido:rec,
+      ocf:os.map(function(o){ return o.fo; }).filter(Boolean).sort()[0] || null,   // v700 (Directorio nuevo de Karen): emisión de la primera OC del embarque, para "Emisión OC → llegada" recepcion:rec ? os.map(function(o){ return o.rec; }).sort().pop() : null,
       // v689 (04.12.2026, Piero: "Disponibilidad oportuna 0%: una importación nunca llega en 15 días"): la llegada se mide contra la fecha comprometida
       // de sus OC (o la ETA) + 1 semana de margen, como el resto de entregas a tiempo; sin ninguna de las dos, contra el requerimiento como antes.
       req:(function(){ const fx = os.map(function(o){ return o.fx; }).filter(Boolean).sort().pop() || dia(e.ea); if(fx){ const d = new Date(fx + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return isoDay(d); } return ocs.map(function(c){ return reqOC.get(c); }).filter(Boolean).sort()[0] || null; })(), hoja:e.h === 'FRIOTEAM' ? 'Seguimiento FRIOTEAM' : 'Seguimiento Operativo' }; });
@@ -1745,7 +1746,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=698';
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=700';
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
