@@ -1733,7 +1733,7 @@ function dirProyDatos(d){ const H = gdHist(''), CY = appIndCorte().getUTCFullYea
   const CC = new Map(); H.CP.P.forEach(function(p){ const a = CC.get(p.cli) || CC.set(p.cli, YS.map(function(){ return 0; })).get(p.cli); YS.forEach(function(y, j){ a[j] += anio(p.m, y); }); });
   d.devoluciones = { years:YS, mensual:meses(function(i){ return { n:DV.n[i] || 0, cost:r2(DV.usd[i]) }; }).filter(function(x){ return x.n || x.cost; }),
     clientes:[...DV.C.values()].map(function(c){ const cp = CC.get(c.cli) || []; return { name:c.cli, proy:c.py.size, items:c.it, ultima:c.ult || '', anio:YS.map(function(y, j){ return { n:anio(c.mn, y), cost:r2(anio(c.m, y)), compra:r2(cp[j] || 0) }; }), total:c.n, totalCost:r2(c.usd), serie:ser(c.mn) }; })
-      .sort(function(a, b){ return b.totalCost - a.totalCost; }).slice(0, 40) }; }
+      .sort(function(a, b){ return b.totalCost - a.totalCost; }) }; }   // v711 (Piero: "¿fueron 40?"): sin el tope de 40 clientes, "Ver los N" muestra el total real
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
   let cic = null; try{ cic = dirCicOC('2000-01-01', isoDay(appIndCorte())); }catch(e){ console.warn('directorio ciclo', e); }
