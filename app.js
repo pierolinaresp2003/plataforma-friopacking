@@ -1680,7 +1680,8 @@ function dirAbastecimiento(d, otL){
   const Y = d.meta.currentYear, r2 = function(x){ return Math.round((+x || 0) * 100) / 100; };
   let inv = []; try{ inv = appInvIndice().items; }catch(e){ console.warn('directorio inventario', e); }
   d.inventario = inv.filter(function(x){ return x.tot > 0; }).map(function(x){ const r = x.r;
-    return { c:r.codigo, d:r.descripcion || '', u:r.unidad || 'UND', f:dirNisFam(r.codigo, x.famU || x.fam || null), ica:r2(r.ica), lima:r2(r.lima), tru:r2(r.trujillo), cost:r.costoUnit > 0 ? Math.round(r.costoUnit * 10000) / 10000 : null }; });
+    return { c:r.codigo, d:r.descripcion || '', u:r.unidad || 'UND', f:dirNisFam(r.codigo, x.famU || x.fam || null), ica:r2(r.ica), lima:r2(r.lima), tru:r2(r.trujillo), cost:r.costoUnit > 0 ? Math.round(r.costoUnit * 10000) / 10000 : null,
+      z:(function(){ const q = invZonaDe(x.famU || 'OTROS'); return q ? q.t : null; })() }; });   // v706: zona del almacén 3D de Lurín (Iniciativa futura del Directorio)
   const A = new Map(), PEN = [];
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
     const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0 };
