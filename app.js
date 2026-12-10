@@ -1506,7 +1506,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       const kp = r.ic + '|' + r.a, u = amt / r.q;
       const x = PC.get(kp) || { c:r.ic, y:r.a, d:r.pr || '', fam:nf, um:new Set(), mon:new Set(), usd:0, q:0, ocs:new Set(), min:u, max:u };
       x.um.add(UM.get(r.ic) || 'UND'); x.mon.add(dirMon(r.mn)); x.usd += amt; x.q += r.q; x.ocs.add(r.oc || ('L' + f)); if(u < x.min) x.min = u; if(u > x.max) x.max = u; PC.set(kp, x); }
-    if(r.a === Y && r.m <= cerrado){ RXL.push({   // v718: enero → último mes cerrado, igual que el Panorama (antes llegaba al día de corte e incluía diciembre)
+    if(r.a === Y){ RXL.push({   // v733 (10.12.2026, Piero: "debe ser igual hasta hoy 10/12"): enero → día de corte (v718 llegaba al último mes cerrado)
       p:p.id, o:o, a:amt, n:r.no, co:r.oc || '', f:f, q:r.q, py:py, k:cat, pp:(pdk ? ((PDI.get(kd) || {}).py || '') : '') || ocPry(r.oc) || '', rt:pdk ? rotacion(r.ic, (PDI.get(kd) || {}).f || f) : null,
       w:py !== SIN ? '' : stk ? 'Pedido directo que el proyecto no volvió a pedir y código con más de ' + DIR_ROT_MAX + ' requerimientos en 12 meses' : 'La OC no tiene proyecto (ni en Reporte Maestro ni en el pedido)', ic:r.ic || '', m:String(r.mn || ''), eq:cat === 'Equipos de refrigeración', d:String(r.pr || r.ic || '').trim(), s:py === SIN, x:py === DIR_PXI,
       t:(function(){ const q = sinTilde([r.fa, r.sf, r.pr].join(' ')); return /PEAJE/.test(q) ? 'Peajes' : /FLETE|TRANSPORTE DE CARGA|SERVICIO DE TRANSPORTE|TRASLADO DE/.test(q) ? 'Fletes y transporte' : ''; })() }); if(r.oc && !OCP.has(r.oc)) OCP.set(r.oc, p.id); }   // v714
@@ -1634,9 +1634,9 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       if(/ALEMANIA|ITALIA|ESPANA|DINAMARCA|SUECIA|HOLANDA|PAISES BAJOS|BELGICA|FRANCIA|HUNGRIA|AUSTRIA|SUIZA|REINO UNIDO|POLONIA|CHEC|PORTUGAL|ESLOVAQUIA|FINLANDIA|NORUEGA|ESLOVENIA|RUMANIA|IRLANDA|GRECIA|CROACIA|LITUANIA|ESTONIA|LETONIA|BULGARIA|SERBIA|CHIPRE/.test(t)) return 'Europa';
       if(/MARRUECOS|SUDAFRICA|EGIPTO|NIGERIA|KENIA|ARGELIA|TUNEZ/.test(t)) return 'África';   // v721
       return 'América'; };
-    const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || x.m > cerrado || !(PRK.has(oc) || PDK.has(oc))) return; const v = EMI.get(oc); if(v == null || v < 0) return;
+    const DC = new Map(); [...OCI.entries()].forEach(function(e){ const oc = e[0], x = e[1]; if(x.y !== Y || !(PRK.has(oc) || PDK.has(oc))) return;   /* v733: hasta el día de corte */ const v = EMI.get(oc); if(v == null || v < 0) return;
       const k = x.o === 'l' ? 'Nacional' : CONT(pais({ p:OCP.get(oc) })), z = DC.get(k) || { k:k, s:0, n:0, ocs:[] }; z.s += v; z.n++; z.ocs.push({ oc:oc, p:nom({ p:OCP.get(oc) }), c:pais({ p:OCP.get(oc) }), v:v, m:x.m }); DC.set(k, z); });
-    return { y:Y, cut:cerrado, corte:corte, total:tot(RXL), totNat:nat(RXL), nacional:{ amt:tot(Lc), usd:usd(Lc), pen:pen(Lc), nat:nat(Lc) }, internacional:{ amt:tot(X), nat:nat(X), paises:sumBy(X, pais, nom, 'Proveedor').slice(0, 10) },
+    return { y:Y, cut:M, corte:corte, total:tot(RXL), totNat:nat(RXL), nacional:{ amt:tot(Lc), usd:usd(Lc), pen:pen(Lc), nat:nat(Lc) }, internacional:{ amt:tot(X), nat:nat(X), paises:sumBy(X, pais, nom, 'Proveedor').slice(0, 10) },
       monedas:sumBy(RXL, function(x){ return monK(x.m); }, pais, 'País'),
       paisMoneda:sumBy(RXL, function(x){ return x.o === 'l' ? 'Perú ' + (monK(x.m) === 'PEN' ? 'S/' : 'US$') : pais(x); }, nom, 'Proveedor').slice(0, 12),
       equipos:{ x:bloque(X.filter(eq)), l:bloque(Lc.filter(eq)) }, noEquipos:{ x:bloque(X.filter(neq)), l:bloque(Lc.filter(neq)) },
@@ -1655,7 +1655,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
   const ant = desempenoSector.filter(function(x){ return x.y === Y - 1; }), tot = ant.reduce(function(a, x){ return a + x.deliv; }, 0), ok = ant.reduce(function(a, x){ return a + x.delivOk; }, 0);
   const anios = [Y - 2, Y - 1, Y].filter(function(y){ return compras.some(function(c){ return c.y === y; }) || y === Y; });
   return { version:Date.parse(ver) || Date.now(), generadoEn:new Date().toISOString(),
-    meta:{ currentYear:Y, years:anios, maxCut:M, defaultCut:Math.max(1, cerrado), asOf:corte },
+    meta:{ currentYear:Y, years:anios, maxCut:M, defaultCut:M,   /* v733: el Gerencial abre hasta el día de corte, como el Resumen ejecutivo */ asOf:corte },
     categorias:DIR_CATS.filter(function(c){ return compras.some(function(x){ return x.cat === c; }); }),
     proyectos:proyectos, proveedores:proveedores, compras:compras, facturado:facturado, stock:[...STK.entries()].map(function(x){ const k = x[0].split('|'); return { y:+k[0], m:+k[1], amt:r2(x[1]) }; }), notasCredito:[], embarques:embarques, costos:costos, despachos:despachos,
     desempenoSector:desempenoSector, materiales:materiales, stockSinMovimiento:stockSinMovimiento,
@@ -1810,7 +1810,8 @@ function dirImpCaso(S, otL, Y){
 // v732 (10.12.2026, Piero: "reemplazar el de resumen ejecutivo" por el nuevo del Directorio de Karen, "con los cambios que hicimos" y
 // "revisa que todo coincida y tenga sentido"): bloque «directorio» que lee el Resumen ejecutivo de esa versión (16 diapositivas), armado
 // con los mismos datos del Directorio (resumenExtra.lin, compras, comex, materiales, OTIF) para que cada cifra coincida con el Gerencial.
-// Periodo: compras de enero al último mes cerrado (diciembre parcial solo en el gráfico); OTIF el mismo periodo; comex e inventario al corte.
+// Periodo (v733, Piero: "debe ser igual hasta hoy 10/12"): todo del 1 de enero al día de corte, como el de Karen; el promedio mensual y el mes
+// más alto, con los meses cerrados.
 // Transporte nacional: OS de transporte terrestre de Consulta.xlsx (S.gasto.os), destino por el PRY o la guía (GRR) citada en la OS.
 const DIR_RES_PEND = [
   { tema:'Fletes internacionales facturados', ejecutivo:true, falta:'Factura de la agencia de carga por embarque: N° referencia, agencia, concepto (flete, THC, seguro), monto y moneda.', donde:'Costos de importacion.xlsx (columnas de gastos vacías)' },
@@ -1822,11 +1823,12 @@ const DIR_RES_PEND = [
 function dirResumenEjecutivo(d, S, H){
   H = H || {};
   const TC = H.tc || 3.375, RE = d.resumenExtra || {}, L = RE.lin || [], Y = RE.y || (d.meta || {}).currentYear;
-  const CUT = (d.meta && d.meta.lastClosedMonth) || RE.cut, CORTE = (d.meta && d.meta.asOf) || RE.corte;
-  if(!CUT || !L.length) return null;   // enero: todavía no hay un mes cerrado del año
+  const CORTE = (d.meta && d.meta.asOf) || RE.corte, MA = +String(CORTE).slice(5, 7), mdC = MA * 100 + +String(CORTE).slice(8, 10);
+  const CUT = (d.meta && d.meta.lastClosedMonth) || (MA - 1);   // meses cerrados (para el promedio mensual)
+  if(!L.length) return null;
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const MC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const HASTA = new Date(Date.UTC(Y, CUT, 0)).toISOString().slice(0, 10);
+  const HASTA = CORTE, DDMM = CORTE.slice(8, 10) + '/' + CORTE.slice(5, 7);
   const r2 = function(v){ return Math.round((+v || 0) * 100) / 100; }, pc = function(a, b){ return b ? Math.round(a / b * 10000) / 100 : 0; };
   const sum = function(A, f){ let t = 0; A.forEach(function(x){ t += f ? f(x) : x; }); return t; };
   const usd = function(G){ return sum(G, function(x){ return x.a; }); };
@@ -1843,18 +1845,20 @@ function dirResumenEjecutivo(d, S, H){
   const CR = d.compras || [];
   const cm = function(y, m0, m1){ const G = CR.filter(function(r){ return r.y === y && r.m >= m0 && r.m <= m1; }), t = sum(G, function(r){ return r.amt; }), n = sum(G.filter(function(r){ return r.origin === 'local'; }), function(r){ return r.amt; });
     return { total:r2(t), nacional:r2(n), internacional:r2(t - n), ocs:null }; };
-  const y26 = { total:r2(T), nacional:r2(usd(nac)), internacional:r2(usd(inte)), ocs:ocs(L) }, y25ytd = cm(Y - 1, 1, CUT), y25 = cm(Y - 1, 1, 12);
+  // 2025 al mismo día (1 ene → día de corte): por día, con comprasFam (md = mes × 100 + día)
+  const F25 = (d.comprasFam || []).filter(function(r){ return r.y === Y - 1 && r.md <= mdC; }), t25 = sum(F25, function(r){ return r.amt; }), n25 = sum(F25.filter(function(r){ return r.o === 'l'; }), function(r){ return r.amt; });
+  const y26 = { total:r2(T), nacional:r2(usd(nac)), internacional:r2(usd(inte)), ocs:ocs(L) }, y25ytd = { total:r2(t25), nacional:r2(n25), internacional:r2(t25 - n25), ocs:null }, y25 = cm(Y - 1, 1, 12);
   const mens = function(y, hasta){ const A = []; for(let m = 1; m <= 12; m++){ const c = m <= hasta ? cm(y, m, m) : { total:0, nacional:0, internacional:0 }; A.push({ m:m, total:c.total, nacional:c.nacional, internacional:c.internacional }); } return A; };
-  const m26 = mens(Y, CUT), m25 = mens(Y - 1, 12);
-  if(CUT < 12){ const dc = cm(Y, CUT + 1, CUT + 1); m26[CUT] = { m:CUT + 1, total:dc.total, nacional:dc.nacional, internacional:dc.internacional }; }   // mes en curso (parcial), solo en el gráfico
-  const pico = m26.slice(0, CUT).reduce(function(a, b){ return b.total > a.total ? b : a; }, m26[0]), prom = T / CUT, p25 = y25ytd.total / CUT, mm25 = m25[pico.m - 1].total;
+  const m26 = mens(Y, MA), m25 = mens(Y - 1, 12), nC = Math.max(1, CUT);
+  const pico = m26.slice(0, nC).reduce(function(a, b){ return b.total > a.total ? b : a; }, m26[0]), mm25 = m25[pico.m - 1].total;
+  const prom = sum(m26.slice(0, nC), function(z){ return z.total; }) / nC, p25 = sum(m25.slice(0, nC), function(z){ return z.total; }) / nC;
   const compras = {
-    periodo:{ desde:Y + '-01-01', hasta:HASTA, mesesCerrados:CUT, etiqueta:'01/01/' + Y + ' – ' + HASTA.slice(8, 10) + '/' + HASTA.slice(5, 7) + '/' + Y, etiquetaCorta:'ene – ' + MC[CUT - 1] + ' ' + Y },
+    periodo:{ desde:Y + '-01-01', hasta:HASTA, mesesCerrados:CUT, etiqueta:'01/01/' + Y + ' – ' + DDMM + '/' + Y, etiquetaCorta:'ene – ' + MC[MA - 1] + ' ' + Y },
     y26:y26, y25ytd:y25ytd, y25:y25,
     varYtd:{ abs:r2(T - y25ytd.total), pct:pc(T - y25ytd.total, y25ytd.total) },
     varCierre:{ abs:r2(T - y25.total), pct:pc(T - y25.total, y25.total), faltaParaCierre:r2(Math.max(0, y25.total - T)) },
     mensual26:m26, mensual25:m25,
-    promedio:{ base:'Compras de enero a ' + MESES[CUT - 1] + ' (meses cerrados) ÷ ' + CUT, meses:CUT, y26:r2(prom), y25mismoTramo:r2(p25), y25cierre:r2(y25.total / 12), var:pc(prom - p25, p25) },
+    promedio:{ base:'Compras de enero a ' + MESES[nC - 1] + ' (meses cerrados) ÷ ' + nC, meses:nC, y26:r2(prom), y25mismoTramo:r2(p25), y25cierre:r2(y25.total / 12), var:pc(prom - p25, p25) },
     pico:{ m:pico.m, mes:MESES[pico.m - 1], monto:pico.total, mismoMes25:mm25, varVsMismoMes25:pc(pico.total - mm25, mm25), promedio26:r2(prom), vsPromedio:pc(pico.total - prom, prom) } };
   const monL = function(G){ const t = usd(G), out = []; grpBy(G, function(x){ return x.mc; }).forEach(function(g, k){ out.push({ mon:k, nat:r2(sum(g, function(x){ return x.n; })), usd:r2(usd(g)), pct:pc(usd(g), t), ocs:ocs(g) }); });
     return out.sort(function(a, b){ return b.usd - a.usd; }); };
@@ -1869,8 +1873,8 @@ function dirResumenEjecutivo(d, S, H){
     const b = { total:r2(t), pct:pc(t, T), nacional:r2(usd(n)), pctNacional:pc(usd(n), t), internacional:r2(usd(i)), pctInternacional:pc(usd(i), t), ocs:ocs(G), monedaNacional:monL(n), monedaInternacional:monL(i), proyectos:new Set(G.map(function(x){ return x.py; }).filter(Boolean)).size };
     return Object.assign(b, extra || {}); };
   const stk = L.filter(function(x){ return x.s; }), pry = L.filter(function(x){ return !x.s; });
-  const s25 = sum(CR.filter(function(r){ return r.y === Y - 1 && r.m <= CUT && r.proj === 'STOCK'; }), function(r){ return r.amt; });
-  const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, y25ytd.total) }), pendiente:dbl([]), concilia:r2(T - usd(stk) - usd(pry)) };
+  const s25 = sum(CR.filter(function(r){ return r.y === Y - 1 && r.m <= MA && r.proj === 'STOCK'; }), function(r){ return r.amt; }), b25 = cm(Y - 1, 1, MA).total;
+  const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, b25) }), pendiente:dbl([]), concilia:r2(T - usd(stk) - usd(pry)) };
   // ---- equipos, suministros y servicios ----
   const grp = function(x){ return x.eq ? 'equipos' : x.k === 'Servicios asociados' ? 'servicios' : 'suministros'; };
   // Detalle al hacer clic (Piero: "se debe poder ver el detalle de las cosas al hacer click en algo como «obra civil y estructura»"): productos con sus OC.
@@ -1903,13 +1907,13 @@ function dirResumenEjecutivo(d, S, H){
   const est = function(V){ if(!V.length) return { n:0, prom:0, mediana:0, menor3:0, max:0 }; return { n:V.length, prom:Math.round(sum(V) / V.length * 100) / 100, mediana:med(V), menor3:pc(V.filter(function(v){ return v < 3; }).length, V.length), max:Math.max.apply(null, V) }; };
   const OCc = RE.ocContinente || [], vN = [], vI = [];
   OCc.forEach(function(z){ z.ocs.forEach(function(o){ (z.k === 'Nacional' ? vN : vI).push(o.v); }); });
-  const pedidoOC = { unidad:'días hábiles · una cifra por OC · pedido → OC · OC emitidas de enero a ' + MESES[CUT - 1], nacional:est(vN), internacional:est(vI),
+  const pedidoOC = { unidad:'días hábiles · una cifra por OC · pedido → OC · OC emitidas del 01/01 al ' + DDMM, nacional:est(vN), internacional:est(vI),
     continentes:OCc.filter(function(z){ return z.k !== 'Nacional'; }).map(function(z){ return Object.assign({ k:z.k }, est(z.ocs.map(function(o){ return o.v; }))); }).sort(function(a, b){ return b.n - a.n; }),
     total:est(vN.concat(vI)), meta:2 };
   // ---- OTIF (mismo periodo; las mismas cifras del KPI «Completas y a tiempo») ----
-  const AM = d.atencionMensual || [], A26 = AM.filter(function(a){ return a.y === Y && a.m <= CUT; }), A25 = AM.filter(function(a){ return a.y === Y - 1; });
+  const AM = d.atencionMensual || [], A26 = AM.filter(function(a){ return a.y === Y; }), A25 = AM.filter(function(a){ return a.y === Y - 1; });
   const sA = function(A, k){ return sum(A, function(a){ return a[k] || 0; }); }, N = sA(A26, 'n');
-  const sinD = (d.atencionLineas || []).filter(function(l){ return l.m <= CUT && l.t === 'ambas' && !l.fs; }).length;
+  const sinD = (d.atencionLineas || []).filter(function(l){ return l.t === 'ambas' && !l.fs; }).length;
   const otif = { unidad:'ítems de requerimiento a obra (una línea de requerimiento = un ítem)', evaluables:N,
     completoATiempo:{ n:sA(A26, 'ok'), pct:pc(sA(A26, 'ok'), N) }, completoTarde:{ n:sA(A26, 'tarde'), pct:pc(sA(A26, 'tarde'), N) },
     incompletoATiempo:{ n:sA(A26, 'incOt'), pct:pc(sA(A26, 'incOt'), N) }, incompletoTarde:{ n:sA(A26, 'amb'), pct:pc(sA(A26, 'amb'), N), sinDespachar:sinD },
@@ -1975,7 +1979,7 @@ function dirResumenEjecutivo(d, S, H){
     pendientesVencidos:{ n:venc.length, top:venc.slice(0, 5).map(function(r){ return { ref:r.ref, pais:r._p, prov:r._v, detalle:r.desc, req:r.req, dias:dl(r), etapa:r._e }; }) },
     modalidad:modalidad, agencias:{ n:ag.length, lista:ag, sinAgencia:NT - sum(ag, function(z){ return z.n; }) }, navieras:{ n:nv.length, lista:nv, sinNaviera:NT - sum(nv, function(z){ return z.n; }) }, asOf:asOf };
   // ---- transporte nacional: OS de transporte terrestre (Consulta.xlsx), en US$ ----
-  const OS = ((S && S.gasto && S.gasto.os) || []).filter(function(r){ return r.a === Y && r.m <= CUT; });
+  const OS = ((S && S.gasto && S.gasto.os) || []).filter(function(r){ return r.a === Y && r.m * 100 + (r.d || 1) <= mdC; });
   const sinT = function(t){ return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); };
   const DEPN = { ANCASH:'Áncash', JUNIN:'Junín', 'SAN MARTIN':'San Martín', APURIMAC:'Apurímac', HUANUCO:'Huánuco' };
   const depN = function(x){ x = sinT(x).trim(); return x ? (DEPN[x] || tit(x)) : null; };
@@ -2001,7 +2005,7 @@ function dirResumenEjecutivo(d, S, H){
   const otrosDe = function(G){ return r2(sum(G.filter(function(r){ return r._d && DS.indexOf(r._d) === -1; }), function(r){ return r._u; })); }, sdDe = function(G){ return r2(sum(G.filter(function(r){ return !r._d; }), function(r){ return r._u; })); };
   const tcol = DS.map(function(k){ return cel(OS, k); }), tOt = otrosDe(OS), tSd = sdDe(OS), monT = [];
   grpBy(OS, function(r){ return r._mon; }).forEach(function(g, k){ monT.push({ mon:k, nat:r2(sum(g, function(r){ return r.no || 0; })), usd:r2(sum(g, function(r){ return r._u; })), pct:pc(sum(g, function(r){ return r._u; }), TT), ocs:docs(g) }); }); monT.sort(function(a, b){ return b.usd - a.usd; });
-  const transporteNacional = { fuente:'Consulta.xlsx · órdenes de servicio (ORDENSERVICIO) del grupo «Transporte» terrestre, estados Atendido/Aprobado, de enero a ' + MESES[CUT - 1] + '; soles ÷ ' + TC,
+  const transporteNacional = { fuente:'Consulta.xlsx · órdenes de servicio (ORDENSERVICIO) del grupo «Transporte» terrestre, estados Atendido/Aprobado, del 01/01 al ' + DDMM + '; soles ÷ ' + TC,
     total:r2(TT), pctDeCompras:T ? Math.round(TT / T * 10000) / 100 : 0, ordenes:docs(OS), transportistas:byR.length,
     ranking:byR.slice(0, 10).map(function(z){ return { ruc:z.ruc, nombre:z.nombre, usd:z.usd, pct:z.pct, ordenes:z.ordenes }; }),
     matriz:{ destinos:DS, filas:byR.slice(0, 9).map(function(z){ return { nombre:z.nombre, ruc:z.ruc, celdas:DS.map(function(k){ return cel(z._g, k); }), otros:otrosDe(z._g), sinDestino:sdDe(z._g), total:z.usd }; }),
@@ -2013,7 +2017,7 @@ function dirResumenEjecutivo(d, S, H){
     criterios:{ moneda:'Importes en US$ sin IGV. Soles ÷ ' + TC + '. Moneda original = la de la OC (S/., US$, €).',
       origen:'Nacional / internacional = serie de la OC (0001 / 0002). Toda OC 0002 es importación, aunque el RUC del proveedor sea peruano.',
       pais:'País = domicilio del proveedor (DB Proveedores) para OC de importación; OC nacional = Perú.',
-      periodo:Y + ': 01/01 → ' + HASTA.slice(8, 10) + '/' + HASTA.slice(5, 7) + ' (último mes cerrado). Referencia ' + (Y - 1) + ': mismo tramo y cierre completo. OTIF con el mismo periodo; recepciones y comercio exterior al ' + CORTE + '.',
+      periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
     pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:DIR_RES_PEND, localExtranjero:Math.round(ext) };
