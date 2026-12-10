@@ -2096,64 +2096,68 @@ function dirResumenEjecutivo(d, S, H){
       porAgencia:porAgencia, porPuerto:porPuerto, porRuta:[], sobrecosto:null, modalidad:modalidad,
       agencias:{ n:ag.length, lista:ag, sinAgencia:nE - sum(ag, function(z){ return z.n; }) }, navieras:{ n:nv.length, lista:nv, sinNaviera:nE - sum(nv, function(z){ return z.n; }) } };
   }catch(e){ console.warn('resumen · centro de fletes', e); } }
-  // v748 (10.12.2026, Piero: "diapositiva 7, 8 y 10"): Comercio exterior (cartera, plazos e incumplimiento) con el Centro de fletes 2026: cada embarque
-  // nacionalizado con su OC, valor EXW, país y fecha de llegada al Perú; más lo que el seguimiento de embarques tiene aún abierto (por embarcar, tránsito,
-  // aduana) y no está en el Centro de fletes. Fecha de emisión y comprometida de cada OC: Reporte Maestro y PedidoSinReq.
-  // A tiempo = llegada al Perú hasta la fecha comprometida + 7 días (antes: disponible en Lurín). Solo diapositivas 7, 8 y 10.
+  // v748–v750 (10.12.2026, Piero: "diapositiva 7, 8 y 10" · "la fecha comprometida no aplica para importaciones; esto solo se basa en data del link"):
+  // Comercio exterior SOLO con el Centro de fletes 2026 (fletes-friopacking-2026.vercel.app), con sus mismos criterios:
+  //  · cartera: embarques del año (uno por embarque), por trimestre; valor = EXW.
+  //  · plazos (diap. 7): «¿Llegaron en el plazo prometido?» del link: marítimas con ETD, ETA, embarque y llegada; prometido = ETA − ETD,
+  //    real = llegada − embarque, desviación = real − prometido. Se muestran por agente de carga (Piero: "aquí deberían salir los agentes").
+  //  · fuera de fecha (diap. 8) y agencias (diap. 10): el mismo «05 · Cumplimiento» del link (Piero: "la idea es que para importaciones te
+  //    bases en eso"): a tiempo = real ≤ prometido; retraso de hasta 5 días / de más de 5 días.
   let comexF = null, atrasoAgenciaF = null; if(DIR_FLETES && DIR_FLETES.length){ try{
-    const nm = function(v){ return +v || 0; }, sinD = function(v){ v = String(v || '').trim(); return !v || /^(sin dato|n\/d|pendiente)$/i.test(v) ? '' : v; };
-    const PN = { EEUU:'EE. UU.', USA:'EE. UU.', 'ESTADOS UNIDOS':'EE. UU.', MEXICO:'México', BELGICA:'Bélgica', HOLANDA:'Países Bajos', 'PAISES BAJOS':'Países Bajos', ESPANA:'España', 'ESPAÑA':'España', TURQUIA:'Turquía', JAPON:'Japón', 'PERU':'Perú' };
-    const paisN = function(v){ v = sinD(v); if(!v) return 'Sin país'; const k = v.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); return PN[k] || PN[v.toUpperCase()] || v; };
-    const pOC = function(v){ const m = /(\d{3,})/.exec(String(v || '')); return m ? '0002-' + m[1].padStart(7, '0') : ''; };
-    const OCD = new Map(); (((S && S.proceso && S.proceso.rows) || []).concat((S && S.proceso && S.proceso.pedidoDirecto) || [])).forEach(function(r){ const co = String(r.co || '').trim(); if(!/^0002-/.test(co)) return;
-      const z = OCD.get(co) || OCD.set(co, { fo:null, fx:null }).get(co); if(r.fo && (!z.fo || r.fo < z.fo)) z.fo = r.fo; if(r.fx && (!z.fx || r.fx > z.fx)) z.fx = r.fx; });
-    const G2 = new Map(); DIR_FLETES.forEach(function(r){ if(r && r.embarque != null) (G2.get(r.embarque) || G2.set(r.embarque, []).get(r.embarque)).push(r); });
-    const EM = [...G2.values()].map(function(g){ const r = g[0], ocs = [...new Set(String(r.ocs || r.oc || '').split(/[,;\s\/]+/).map(pOC).filter(Boolean))];
-      let fo = null, fx = null; ocs.forEach(function(o){ const z = OCD.get(o); if(!z) return; if(z.fo && (!fo || z.fo < fo)) fo = z.fo; if(z.fx && (!fx || z.fx > fx)) fx = z.fx; });
-      const py = [...new Set(g.map(function(x){ return sinD(x.proyecto); }).filter(Boolean))];
-      return { ref:sinD(r.seg_ref) || 'Emb. ' + r.embarque, oc:ocs, pais:paisN(r.pais), prov:sinD(r.proveedor) || sinD(r.prov) || '—', valor:nm(r.exw), llegada:/^\d{4}-\d\d-\d\d/.test(r.f_lleg || '') ? String(r.f_lleg).slice(0, 10) : null,
-        fo:fo, fx:fx, lim:fx ? mas(fx, 7) : null, ag:sinD(r.forwarder).toUpperCase(), nav:sinD(r.naviera).toUpperCase(), proyecto:py.join(', ') || 'Stock', mod:sinD(r.modalidad), etapa:'recibidas', fl:true }; });
-    const ocF = new Set(); EM.forEach(function(e){ e.oc.forEach(function(o){ ocF.add(o); }); });
-    // lo abierto del seguimiento (aún no está en el Centro de fletes)
-    const AB = R.filter(function(r){ return r._e !== 'recibidas' && !(r.oc || []).some(function(o){ return ocF.has(o); }); }).map(function(r){
-      return { ref:r.ref, oc:r.oc || [], pais:r._p, prov:r._v, valor:r.merch || 0, llegada:r._l, fo:r.ocf || null, fx:null, lim:r.req || null, ag:String(r.ag || '').trim().toUpperCase(), nav:String(r.nav || '').trim().toUpperCase(), proyecto:proyN(r.proj), etapa:r._e, fl:false, desc:r.desc }; });
-    const cA = {}; AB.forEach(function(r){ cA[r.etapa] = (cA[r.etapa] || 0) + 1; }); const nA = function(k){ return cA[k] || 0; };
-    const nR = EM.length, NTF = nR + AB.length, LLG = 'Llegadas al Perú';
-    const conV = EM.filter(function(e){ return e.valor > 0; }).sort(function(a, b){ return b.valor - a.valor; }), VV = sum(conV, function(e){ return e.valor; });
-    const top = function(e){ return { ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.prov + (e.oc.length ? ' · OC ' + e.oc.join(', ') : ''), monto:r2(e.valor), proyecto:e.proyecto, etapa:e.etapa }; };
-    const pl = []; let inc2 = 0; EM.forEach(function(e){ if(!(e.fo && e.fx && e.llegada)) return; const prev = dd(e.fo, e.fx), real = dd(e.fo, e.llegada);
-      if(!(prev >= 1 && prev <= 400) || real < 0){ inc2++; return; } pl.push({ ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.prov + ' · OC ' + e.oc.join(', ') + (e.mod ? ' · ' + e.mod : ''), prev:prev, real:real, desv:real - prev, llegada:e.llegada }); });
-    const IT = EM.concat(AB), EVF = IT.filter(function(e){ return e.lim && e.lim < CORTE && (e.fl ? !!e.llegada : true); });
-    const aT = function(e){ return !!(e.llegada && e.llegada <= e.lim); }, OKF = EVF.filter(aT), FUF = EVF.filter(function(e){ return !aT(e); }), dlF = function(e){ return dd(e.lim, e.llegada || CORTE); };
-    const nEV = EVF.length, ap = function(n){ return nEV ? Math.round(n / nEV * 1000) / 10 : 0; };
-    const rangF = RG.map(function(z){ const n = FUF.filter(function(e){ const v = dlF(e); return v >= z[1] && v <= z[2]; }).length; return { k:z[0], n:n, aporte:ap(n), pctInterno:pc(n, FUF.length) }; });
+    const sinD = function(v){ v = String(v == null ? '' : v).trim(); return !v || /^(sin dato|n\/d|pendiente)$/i.test(v) ? '' : v; }, fe = function(v){ v = String(v || ''); return /^\d{4}-\d\d-\d\d/.test(v) ? v.slice(0, 10) : ''; };
+    const PN = { EEUU:'EE. UU.', USA:'EE. UU.', 'ESTADOS UNIDOS':'EE. UU.', MEXICO:'México', BELGICA:'Bélgica', HOLANDA:'Países Bajos', 'PAISES BAJOS':'Países Bajos', ESPANA:'España', TURQUIA:'Turquía', JAPON:'Japón', PERU:'Perú' };
+    const paisN = function(v){ v = sinD(v); if(!v) return 'Sin país'; const k = v.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); return PN[k] || v; };
+    const EB = new Map(); DIR_FLETES.forEach(function(r){ if(r && r.embarque != null && !EB.has(r.embarque)) EB.set(r.embarque, r); });
+    const SH = [...EB.values()].map(function(r){ return { ref:sinD(r.seg_ref) || 'Emb. ' + r.embarque, oc:String(r.ocs || r.oc || '').trim(), pais:paisN(r.pais), prov:sinD(r.proveedor) || sinD(r.prov) || '—',
+      valor:+r.exw || 0, mod:sinD(r.modalidad) || 'Sin modalidad', ag:sinD(r.forwarder).toUpperCase(), nav:sinD(r.naviera).toUpperCase(), proyecto:sinD(r.proyecto) || 'Stock', mes:+r.mes || 0,
+      etd:fe(r.etd_plan), eta:fe(r.eta), emb:fe(r.f_emb), llg:fe(r.f_lleg) }; });
+    const NS = SH.length, TRL = ['1.er trimestre', '2.º trimestre', '3.er trimestre', '4.º trimestre'], cT = [0, 0, 0, 0, 0];
+    SH.forEach(function(e){ cT[e.mes ? Math.ceil(e.mes / 3) - 1 : 4]++; });
+    const conV = SH.filter(function(e){ return e.valor > 0; }).sort(function(a, b){ return b.valor - a.valor; }), VV = sum(conV, function(e){ return e.valor; });
+    const top = function(e){ return { ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.prov + (e.oc ? ' · OC ' + e.oc : '') + ' · ' + e.mod, monto:r2(e.valor), proyecto:e.proyecto, etapa:'recibidas' }; };
+    const agN = function(e){ return e.ag || (e.nav ? e.nav + ' (naviera)' : 'Sin agente registrado'); };
+    // plazo prometido vs real (marítimas)
+    const MAR = SH.filter(function(e){ return /^mar/i.test(e.mod.normalize('NFD').replace(/[̀-ͯ]/g, '')); });
+    const pl = []; MAR.forEach(function(e){ if(!(e.etd && e.eta && e.emb && e.llg)) return; const pr = dd(e.etd, e.eta), re = dd(e.emb, e.llg); if(!(pr > 0 && re > 0)) return;
+      pl.push({ ag:agN(e), nav:e.nav, ref:e.ref, pais:e.pais, prov:agN(e), sub:(e.nav || 'naviera sin registrar') + ' · ' + e.pais, detalle:'Naviera ' + (e.nav || 'sin registrar') + ' · proveedor ' + e.prov + (e.oc ? ' · OC ' + e.oc : ''), mod:'Marítimo', prev:pr, real:re, desv:re - pr, llegada:e.llg }); });
+    // cumplimiento del plazo prometido (las mismas marítimas comparables)
+    const EVF = pl.map(function(p){ return Object.assign({ dl:p.desv }, p); });
+    const FUF = EVF.filter(function(e){ return e.dl > 0; }), OKF = EVF.filter(function(e){ return e.dl <= 0; }), nEV = EVF.length, ap = function(n){ return nEV ? Math.round(n / nEV * 1000) / 10 : 0; };
+    const nAnt = EVF.filter(function(e){ return e.dl < 0; }).length, nEn = EVF.filter(function(e){ return e.dl === 0; }).length, avg = function(A){ return A.length ? Math.round(sum(A) / A.length * 10) / 10 : null; };
+    const RGF = [['Retraso de hasta 5 días', 1, 5], ['Retraso de más de 5 días', 6, 1e9]];
+    const rangF = RGF.map(function(z){ const n = FUF.filter(function(e){ return e.dl >= z[1] && e.dl <= z[2]; }).length; return { k:z[0], n:n, aporte:ap(n), pctInterno:pc(n, FUF.length) }; });
     const paiF = []; grpBy(FUF, function(e){ return e.pais; }).forEach(function(g, k){ paiF.push({ k:k, n:g.length, aporte:ap(g.length), pctInterno:pc(g.length, FUF.length) }); }); paiF.sort(function(a, b){ return b.n - a.n; });
-    const vencF = AB.filter(function(e){ return !e.llegada && e.lim && e.lim < CORTE; }).sort(function(a, b){ return dlF(b) - dlF(a); });
-    const sinLl = EM.filter(function(e){ return !e.llegada; }).length, sinFx = EM.filter(function(e){ return e.llegada && !e.fx; }).length;
-    const TI = transporteInternacional || {};
-    comexF = Object.assign({}, comex, {
-      fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app) + seguimiento de embarques para lo aún abierto',
-      cartera:{ fuente:'Centro de fletes 2026 (embarques nacionalizados) + seguimiento de embarques (lo aún abierto) · al ' + CORTE, total:NTF, recLbl:LLG, tituloRec:' llegadas al Perú',
-        etapas:[[LLG, nR], [ETQ.aduana, nA('aduana')], [ETQ.transito, nA('transito')], [ETQ.porEmbarcar, nA('porEmbarcar')], [ETQ.sinEstado, nA('sinEstado')]].filter(function(z){ return z[1]; }).map(function(z){ return { k:z[0], n:z[1], pct:pc(z[1], NTF) }; }),
-        abiertas:nA('aduana') + nA('transito') + nA('porEmbarcar'), concluidas:nR, concilia:0,
-        ticket:{ promedio:conV.length ? r2(VV / conV.length) : 0, embarques:conV.length, valor:r2(VV), sinValor:nR - conV.length, ocCompartidas:0, alcance:'Valor de mercancía (EXW, US$) de cada embarque del Centro de fletes ÷ embarques con valor; cada embarque se cuenta una vez.' },
+    const vencF = SH.filter(function(e){ return e.eta && !e.llg && e.eta < CORTE; }).sort(function(a, b){ return a.eta < b.eta ? -1 : 1; });
+    const TI = transporteInternacional || {}, FU0 = 'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app)';
+    comexF = Object.assign({}, comex, { fuente:FU0,
+      cartera:{ fuente:FU0 + ' · al ' + CORTE, total:NS, titulo:NS + ' importaciones en 2026 · ' + SH.filter(function(e){ return e.llg; }).length + ' con llegada al Perú registrada',
+        etapas:TRL.concat(['Sin fecha']).map(function(k, i){ return { k:k, n:cT[i], pct:pc(cT[i], NS) }; }).filter(function(z){ return z.n; }),
+        abiertas:0, concluidas:NS, concilia:0,
+        ticket:{ promedio:conV.length ? r2(VV / conV.length) : 0, embarques:conV.length, valor:r2(VV), sinValor:NS - conV.length, ocCompartidas:0, alcance:'Valor de mercancía (EXW, US$) de cada importación del Centro de fletes ÷ importaciones con valor; cada embarque se cuenta una vez.' },
         top3:conV.slice(0, 3).map(top), top10:conV.slice(0, 10).map(top) },
-      plazos:{ unidad:'días calendario desde la emisión de la OC; compromiso = fecha comprometida de la OC; llegada = llegada al Perú (Centro de fletes)', realLbl:'llegada al Perú (Centro de fletes)',
-        recibidasConPlazo:pl.length, fechaInconsistente:inc2, recibidasTotal:nR,
-        demoradas:pl.slice().sort(function(a, b){ return b.desv - a.desv; }).slice(0, 10), rapidas:pl.slice().sort(function(a, b){ return a.desv - b.desv; }).slice(0, 10),
-        medianaReal:med(pl.map(function(p){ return p.real; })), medianaPrev:med(pl.map(function(p){ return p.prev; })) },
+      plazos:{ unidad:'días calendario', recibidasConPlazo:pl.length, fechaInconsistente:0, recibidasTotal:MAR.length,
+        demoradas:(pl.some(function(p){ return p.desv > 0; }) ? pl.filter(function(p){ return p.desv > 0; }) : pl).slice().sort(function(a, b){ return b.desv - a.desv || b.real - a.real; }).slice(0, 10),
+        rapidas:(pl.some(function(p){ return p.desv < 0; }) ? pl.filter(function(p){ return p.desv < 0; }) : pl).slice().sort(function(a, b){ return a.desv - b.desv || a.real - b.real; }).slice(0, 10),
+        hDem:'Con retraso frente a lo prometido ', hRap:'Llegaron antes de lo prometido ',
+        medianaReal:med(pl.map(function(p){ return p.real; })), medianaPrev:med(pl.map(function(p){ return p.prev; })),
+        promReal:avg(pl.map(function(p){ return p.real; })), promPrev:avg(pl.map(function(p){ return p.prev; })),
+        tDem:'Importaciones con retraso frente al plazo prometido', tRap:'Las que llegaron antes de lo prometido (hasta 10)', subDem:'días de más frente al plazo prometido (ETD → ETA)',
+        texto:'Prometido = ETA − ETD del seguimiento; real = llegada − embarque; desviación = real − prometido (Centro de fletes · «¿Llegaron en el plazo prometido?»). Solo marítimas con las cuatro fechas (',
+        texto2:' de las marítimas del año). Agente de carga de cada importación; naviera y proveedor en el detalle.',
+        vsLbl:'frente al plazo prometido', prevLbl:'Prometido (ETA − ETD)', realLbl:'Real (llegada − embarque)', quienLbl:'Agente que más se repite', porLbl:'Por agente' },
       incumplimiento:{ evaluables:nEV, aTiempo:{ n:OKF.length, pct:ap(OKF.length) }, fueraTiempo:{ n:FUF.length, pct:ap(FUF.length) },
-        criterio:'Evaluable = embarque del Centro de fletes con fecha de llegada al Perú y fecha comprometida en su OC, o importación aún abierta en el seguimiento, cuyo límite (comprometida + 7 días) ya venció al ' + CORTE + '. A tiempo = llegada al Perú hasta ese límite.'
-          + (sinLl ? ' ' + sinLl + ' embarques sin fecha de llegada registrada en el Centro de fletes no entran.' : '') + (sinFx ? ' ' + sinFx + ' sin fecha comprometida en su OC no entran.' : '') + ' Aporte = casos del grupo ÷ evaluables × 100 (puntos porcentuales).',
-        rangos:rangF, paises:paiF, sinRecibir:FUF.filter(function(e){ return !e.llegada; }).length, recibidasTarde:FUF.filter(function(e){ return e.llegada; }).length,
-        sumaRangos:Math.round(sum(rangF, function(z){ return z.aporte; }) * 10) / 10, sumaPaises:Math.round(sum(paiF, function(z){ return z.aporte; }) * 10) / 10, sinRango:FUF.length - sum(rangF, function(z){ return z.n; }),
-        sinFechaLlegada:sinLl, sinFechaComprometida:sinFx },
-      pendientesVencidos:{ n:vencF.length, top:vencF.slice(0, 10).map(function(e){ return { ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.desc || e.prov, req:e.lim, dias:dlF(e), etapa:e.etapa }; }) },
+        criterio:'Centro de fletes 2026 («05 · Cumplimiento · ¿Llegaron en el plazo prometido?»): ' + nEV + ' importaciones marítimas comparables (de ' + MAR.length + ' marítimas), con ETD, ETA, embarque y llegada. Prometido = ETA − ETD; real = llegada − embarque. A tiempo = real ≤ prometido: ' + nAnt + ' llegaron antes de lo prometido y ' + nEn + ' en la fecha prometida. Aporte = casos del grupo ÷ comparables × 100 (puntos porcentuales).',
+        antes:nAnt, enFecha:nEn,
+        rangos:rangF, paises:paiF, sinRecibir:0, recibidasTarde:FUF.length, soloFletes:true,
+        sumaRangos:Math.round(sum(rangF, function(z){ return z.aporte; }) * 10) / 10, sumaPaises:Math.round(sum(paiF, function(z){ return z.aporte; }) * 10) / 10, sinRango:FUF.length - sum(rangF, function(z){ return z.n; }) },
+      pendientesVencidos:{ n:vencF.length, top:vencF.slice(0, 10).map(function(e){ return { ref:e.ref, pais:e.pais, prov:agN(e) + ' · ' + e.prov, detalle:e.prov, req:e.eta, dias:dd(e.eta, CORTE), etapa:'ETA vencida' }; }) },
       modalidad:TI.modalidad || comex.modalidad, agencias:TI.agencias || comex.agencias, navieras:TI.navieras || comex.navieras, asOf:CORTE });
-    const agF2 = []; grpBy(EVF, function(e){ return e.ag || 'SIN AGENCIA REGISTRADA'; }).forEach(function(g, k){ const fu = g.filter(function(e){ return !aT(e); }); agF2.push({ k:k, n:g.length, fuera:fu.length, pctFuera:pc(fu.length, g.length), medianaAtraso:fu.length ? med(fu.map(dlF)) : null }); });
+    const agF2 = []; grpBy(EVF, agN).forEach(function(g, k){ const fu = g.filter(function(e){ return e.dl > 0; }); agF2.push({ k:k, n:g.length, fuera:fu.length, pctFuera:pc(fu.length, g.length), medianaAtraso:fu.length ? med(fu.map(function(e){ return e.dl; })) : null }); });
     agF2.sort(function(a, b){ return b.n - a.n; });
-    atrasoAgenciaF = nEV ? { evaluables:nEV, filas:agF2, navierasRegistradas:EVF.filter(function(e){ return e.nav; }).length,
-      criterio:'Embarques evaluables (Centro de fletes más lo abierto del seguimiento; límite = fecha comprometida de la OC + 7 días, ya vencido) por agencia de carga. Fuera de fecha = llegó al Perú después de ese límite o aún no llega. Atraso en días calendario después del límite.' } : null;
+    const nvF = []; grpBy(EVF.filter(function(e){ return e.nav; }), function(e){ return e.nav; }).forEach(function(g, k){ nvF.push({ k:k, n:g.length, prev:avg(g.map(function(e){ return e.prev; })), real:avg(g.map(function(e){ return e.real; })) }); });
+    nvF.sort(function(a, b){ return b.n - a.n; });
+    atrasoAgenciaF = nEV ? { evaluables:nEV, filas:agF2, porNaviera:nvF, navierasRegistradas:EVF.filter(function(e){ return e.nav; }).length,
+      criterio:'Centro de fletes 2026 («¿Llegaron en el plazo prometido?»): importaciones marítimas comparables por agente de carga. Fuera de fecha = el tránsito real (embarque → llegada) superó al prometido (ETD → ETA); atraso = días de más.' } : null;
   }catch(e){ console.warn('resumen · comercio exterior con el centro de fletes', e); comexF = null; atrasoAgenciaF = null; } }
   const transporteNacionalOtros = { otrosGastos:null, extracostos:null, destinosCompletados:0 };
   const cobD = transporteNacional.cobertura && transporteNacional.cobertura.conDestino;
@@ -2263,7 +2267,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=749';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=750';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
