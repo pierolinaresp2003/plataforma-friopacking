@@ -2159,7 +2159,7 @@ function dirResumenEjecutivo(d, S, H){
   const cobD = transporteNacional.cobertura && transporteNacional.cobertura.conDestino;
   const conFletes = !!(transporteInternacional && transporteInternacional.flete);
   pendientes = DIR_RES_PEND.filter(function(z){ return !conFletes || !/^(Fletes internacionales facturados|Gasto por agencia de carga)$/.test(z.tema); }).map(function(z){ return conFletes && z.tema === 'Puertos de ingreso y ruta en Perú' ? Object.assign({}, z, { tema:'Ruta en Perú', falta:'Ruta por embarque (directo a obra o vía Lurín); el puerto de ingreso ya está en el Centro de fletes.' }) : z; }).map(function(z){ return z.tema === 'Destino de los fletes nacionales' && cobD != null ? Object.assign({}, z, { falta:'Destino por orden de servicio: hoy se identifica en ' + cobD + ' % del gasto.' }) : z; });
-  V740 = { transporteNacionalOtros:transporteNacionalOtros, transporteInternacional:transporteInternacional, skus:skus, atencionAlmacen:atencionAlmacen, atrasoAgencia:atrasoAgencia, suministrosNacionalesMonedas:monL(SL) };
+  V740 = { comexF:comexF, atrasoAgenciaF:atrasoAgenciaF, transporteNacionalOtros:transporteNacionalOtros, transporteInternacional:transporteInternacional, skus:skus, atencionAlmacen:atencionAlmacen, atrasoAgencia:atrasoAgencia, suministrosNacionalesMonedas:monL(SL) };
   }catch(e){ console.warn('resumen ejecutivo · bloques v740', e); }
   // v743 (10.12.2026, Piero: "replica la nueva versión por favor tal cual"): «perfiles» del Resumen nuevo de Karen, con la lógica de la plataforma.
   // Perfil = total, OC, cantidades y top 10 de familias, países, proveedores y productos de un grupo de líneas de OC. mapaDestino = compras a
@@ -2208,7 +2208,7 @@ function dirResumenEjecutivo(d, S, H){
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
-    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles, comexF:comexF, atrasoAgenciaF:atrasoAgenciaF };
+    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles };
 }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
@@ -2263,7 +2263,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=748';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=749';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
