@@ -2257,6 +2257,14 @@ function dirResumenEjecutivo(d, S, H){
       return { total:r2(t), ocs:ocs(G), n:{ familias:F.length, paises:P.length, proveedores:V.length, productos:D.length }, familias:F.slice(0, 10), paises:P.slice(0, 10), proveedores:V.slice(0, 10), productos:D.slice(0, 10) }; };
     const byK = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = prof(g); }); return o; };
     // v756: 5 productos principales de cada familia (productos homologados, con nombre simple); % = de la familia
+    // v759 (Piero: "¿por qué para varios de estos no sale el 2025?"): el detalle de cada familia compara con 2025 completo (y25: total, proveedores y
+    // puesto) y cuenta los proveedores nuevos; salen de comprasFam (las mismas compras 2025 del Gerencial, por familia, origen y proveedor).
+    const F25 = {}; (d.comprasFam || []).forEach(function(r){ if(r.y !== Y - 1) return; const k = sinA(r.fam);
+      ['total', r.o === 'x' ? 'internacional' : 'nacional'].forEach(function(sc){ const o2 = F25[sc] || (F25[sc] = {}), z = o2[k] || (o2[k] = { t:0, s:new Set() }); z.t += +r.amt || 0; if(r.sup) z.s.add(String(r.sup)); }); });
+    Object.keys(F25).forEach(function(sc){ Object.keys(F25[sc]).map(function(k){ return [k, F25[sc][k]]; }).sort(function(a, b){ return b[1].t - a[1].t; }).forEach(function(e2, i){ e2[1].rank = i + 1; }); });
+    const famY = function(F, Gs){ Object.keys(F).forEach(function(sc){ const G = Gs[sc] || []; Object.keys(F[sc]).forEach(function(f){ const z = (F25[sc] || {})[sinA(f)], P = F[sc][f];
+        P.y25 = z ? { total:r2(z.t), proveedores:z.s.size, rank:z.rank } : { total:0, proveedores:0, rank:null };
+        const ids = new Set(G.filter(function(x){ return fK(x) === f; }).map(function(x){ return String(PROV.get(x.p) || x.p); })); P.provNuevos = z ? [...ids].filter(function(id){ return !z.s.has(id); }).length : ids.size; }); }); return F; };
     const famProd = function(G){ const o = {}; grpBy(G, fK).forEach(function(g, f){ o[f] = tops(g, function(x){ return PKEY.get(x) || x.ic || x.d; }, usd(g), function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); }).slice(0, 5); }); return o; };
     const pisK = function(x){ return x.o === 'l' ? 'Perú · ' + x.mc : pais(x.c); };
     const GX = function(gn, o){ return L.filter(function(x){ return grp(x) === gn && (!o || x.o === o); }); };
@@ -2284,7 +2292,7 @@ function dirResumenEjecutivo(d, S, H){
       totalProyectos:r2(TP), totalProyectos25:r2(T25), lugares:lugares, almacenes:almacenes, flujos:flujos, totalSalidas:SAL.length, stock:{ usd:r2(usd(stk)), ocs:ocs(stk) }, zonas:zonas,
       familiasZona:porZona(fK), productosZona:porZona(function(x){ return String(x.d || x.ic || '').trim(); }) };
     perfiles = { total:prof(L), nacional:prof(nac), internacional:prof(inte), moneda:byK(L, function(x){ return x.mc; }), pais:byK(L, pisK),
-      fam:{ total:byK(L, fK), nacional:byK(nac, fK), internacional:byK(inte, fK) }, mes:mes,
+      fam:famY({ total:byK(L, fK), nacional:byK(nac, fK), internacional:byK(inte, fK) }, { total:L, nacional:nac, internacional:inte }), mes:mes,
       grupo:{ equipos:prof(GX('equipos')), suministros:prof(GX('suministros')), servicios:prof(GX('servicios')), eqX:prof(GX('equipos', 'x')), eqN:prof(GX('equipos', 'l')), suX:prof(GX('suministros', 'x')), suN:prof(GX('suministros', 'l')) },
       destino:{ proyectos:prof(pry), stock:Object.assign(prof(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '' }), pendiente:prof([]) }, mapaDestino:mapaDestino };
   }catch(e){ console.warn('resumen ejecutivo · perfiles', e); }
@@ -2374,7 +2382,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=758';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=759';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
