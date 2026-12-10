@@ -1397,11 +1397,17 @@ async function appMantenerAnteriores(snapshot){
 // palabras de la familia. Lo que no calza va a "Otros materiales". v673: también las familias compactadas de la plataforma
 // ("SERVICIOS DE INSTALACIÓN Y FABRICACIÓN" → Servicios asociados, "EQUIPOS ESPECIALES DE FRÍO" → Equipos de refrigeración).
 const DIR_CATS = ['Estructuras y ferretería', 'Paneles y puertas', 'Eléctrico y control', 'Seguridad e insumos', 'Equipos de refrigeración', 'Tubería y válvulas', 'Otros materiales', 'Aislamiento', 'Servicios asociados'];
-const DIR_CAT_REGLAS = [['Aislamiento', /AISLAMIENTO/], ['Servicios asociados', /^INSTALACIONES SANITARIAS$|^INSTALACION DE EQUIPO$|^SERVICIOS DE INSTALACION Y FABRICACION$/],
-  ['Paneles y puertas', /PANEL|PUERTA|CORTINA|\bLONA\b|VENTANA|SELLO HERMETICO/], ['Tubería y válvulas', /TUBERIA|VALVULA|BOMBA|TANQUE/],
-  ['Equipos de refrigeración', /COMPRESOR|CONDENSA|ENFRIADOR|EVAPORADOR|VENTILADOR|EQUIPOS ESPECIALES DE FRIO/], ['Eléctrico y control', /^CABLE$|CONTROLADOR|ELECTRICA|TABLERO/],
-  ['Estructuras y ferretería', /FERRETERI|ESTRUCTURA|^FABRICACION$|CONSTRUCCION CIVIL/],
-  ['Seguridad e insumos', /SEGURIDAD|EMERGENCIA|^EQUIPO DE PROTECCION PERSONAL$|LIMPIEZA|^INSUMO$|UNIFORME|UTILES DE OFICINA/]];
+// v737 (10.12.2026, Piero: "todos deben considerar la familia de nisira"): la categoría sale de la familia de Nisira del código (dirNisFam),
+// no de la familia compactada de la plataforma. Las 81 familias de Nisira caen en una categoría: los servicios (INSTALACIÓN DE…, SERVICIO…,
+// TRANSPORTE, SUPERVISIÓN, ALQUILER…) en Servicios asociados; CHILLER, HIDROCOOLER, IQF, MOTOR, maduración y gasificado en Equipos;
+// NIVELADOR en Paneles; concreto, cobertura, cerramiento, malla, herramientas y FABRICACIÓN (racks, estructuras) en Estructuras.
+const DIR_CAT_REGLAS = [['Servicios asociados', /^INSTALACION(ES)? |^SERVICIO|^OTRAS INSTALACIONES|^TRANSPORTE$|^SUPERVISION$|^ALQUILER$|^EQUIPOS - SERVICIO$|^RESIDUOS SOLIDOS$/],
+  ['Aislamiento', /AISLAMIENTO/],
+  ['Paneles y puertas', /PANEL|PUERTA|CORTINA|\bLONA\b|VENTANA|SELLO HERMETICO|NIVELADOR/], ['Tubería y válvulas', /TUBERIA|VALVULA|BOMBA|TANQUE/],
+  ['Equipos de refrigeración', /COMPRESOR|CONDENSA|ENFRIADOR|EVAPORADOR|VENTILA|EQUIPOS ESPECIALES DE FRIO|CHILLER|HIDROCOOLER|\bIQF\b|MADURACION|GASIFICA|HUMIDIFICADOR|^MOTOR$/],
+  ['Eléctrico y control', /^CABLE$|CONTROLADOR|ELECTRICA|TABLERO/],
+  ['Estructuras y ferretería', /FERRETERI|ESTRUCTURA|^FABRICACION$|CONSTRUCCION CIVIL|CONCRETO|COBERTURA|CERRAMIENTO|^MALLA$|HERRAMIENTA|ALBANILERIA|TRABAJOS PRELIMINARES|MOVIMIENTO DE TIERRAS|MAMPARA/],
+  ['Seguridad e insumos', /SEGURIDAD|EMERGENCIA|^EQUIPO DE PROTECCION PERSONAL$|LIMPIEZA|^INSUMO$|UNIFORME|UTILES DE OFICINA|EQUIPOS TECNOLOGICOS|EMBALAJE/]];
 function dirCat(fam){ const t = sinAcentos(String(fam || '')).toUpperCase().replace(/\s+/g, ' ').trim(); const x = DIR_CAT_REGLAS.find(function(c){ return c[1].test(t); }); return x ? x[0] : 'Otros materiales'; }
 const DIR_ROT_MAX = 2, DIR_PXI = 'PRY-POR-IDENTIFICAR';   // v669: poca rotación = 2 requerimientos o menos en 12 meses; proyecto aún sin PRY
 function dirMon(mn){ const t = String(mn || '').toUpperCase(); return /€|EU/.test(t) ? '€' : /^S|SOL|PEN/.test(t) || !t ? 'S/' : 'US'; }
@@ -1499,14 +1505,14 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const og = r.og === 'importado' || /^0002-/.test(r.co || '') ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;   // v717: 0002 = importación
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
-    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', cat = dirCat(fam);
+    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirNisFam(r.ic, fam), cat = dirCat(nf);   // v737: categoría por la familia de Nisira
     // v732 (10.12.2026, Piero: "las puertas y productos así… esos no cuentan como stock"): paneles y puertas nunca son stock; van a su
     // proyecto (el del pedido o el de la OC) o, si no tienen, a proyectos por identificar (que también es proyecto).
-    const ppF = /PANEL|PUERTA/.test(dirNisFam(r.ic, fam));
+    const ppF = /PANEL|PUERTA/.test(nf);
     const kd = r.oc + '|' + r.ic, pdk = !!(r.oc && DIRK.has(kd) && !REQK.has(kd)), pyD = pdk ? destinoPD(kd, r.ic, f) : null, stk = pdk && !pyD && !ppF;   // v669: poca rotación → proyecto
     const py = stk ? SIN : (pyD || (ppF ? ((pdk && (PDI.get(kd) || {}).py) || ocPry(r.oc) || DIR_PXI) : (ocPry(r.oc) || SIN))), o = og === 'exterior' ? 'x' : 'l';
     if(stk){ const ks = r.a + '|' + r.m; STK.set(ks, (STK.get(ks) || 0) + amt); }   // v639
-    const nf = dirNisFam(r.ic, fam), ns = dirNisSub(r.ic, r.sf);   // v702: familia y subfamilia de Nisira
+    const ns = dirNisSub(r.ic, r.sf);   // v702: familia (nf, arriba) y subfamilia de Nisira
     const md = r.m * 100 + (r.d || 1), kf = [r.a, md, nf, p.id, o].join('|'), cf = CF.get(kf) || { y:r.a, md:md, fam:nf, cat:cat, sup:p.id, o:o, amt:0, ocs:new Set() };
     cf.amt += amt; cf.ocs.add(r.oc || ('L' + f + p.id)); CF.set(kf, cf);
     const ksb = [r.a, md, nf, ns].join('|'), sb = CSB.get(ksb) || CSB.set(ksb, { y:r.a, md:md, fam:nf, sub:ns, amt:0 }).get(ksb); sb.amt += amt;   // v702: subfamilias
@@ -25542,7 +25548,7 @@ function appCmpRep(cod, desde, hasta){
       if(!o.fx && r.fCompromiso) o.fx = r.fCompromiso;
       if(r.fAprob && (!o.fb || r.fAprob > o.fb)) o.fb = r.fAprob;   // v676: fecha de aprobación de la OC (para el ahorro)
       o.sku.add(r.idProducto || r.producto || ''); if(r.cantOrden != null && r.precioUnit != null) o.sum += r.cantOrden * r.precioUnit;
-      if(r.cantOrden > 0 && r.precioUnit > 0){ if(!o.lin) o.lin = []; o.lin.push({ fam:r.familia || '', pr:r.producto || '', cl:cmpCliNom(r.proyecto), pry:r.idProyecto || '', mon:monedaLabel(r.moneda), v:r.cantOrden * r.precioUnit }); }   // v687: zona y familia
+      if(r.cantOrden > 0 && r.precioUnit > 0){ if(!o.lin) o.lin = []; o.lin.push({ fam:r.familia || '', ic:r.idProducto || '', pr:r.producto || '', cl:cmpCliNom(r.proyecto), pry:r.idProyecto || '', mon:monedaLabel(r.moneda), v:r.cantOrden * r.precioUnit }); }   // v687: zona y familia
       const cl = cmpCliNom(r.proyecto);   // v651: clientes con OC y su PRY · v679: "sin proyecto" = ALMACEN GENERAL
       if(cl){ if(!o.cl) o.cl = new Map(); const st = o.cl.get(cl) || o.cl.set(cl, new Set()).get(cl); if(r.idProyecto && /\d/.test(r.idProyecto) && !/^SIN/i.test(r.idProyecto)) st.add(r.idProyecto); }
       O.set(r.codOrden, o); });
@@ -25668,9 +25674,9 @@ function cmpZonaDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'CENTRO'; const pi 
 function cmpDepDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'LIMA'; const pi = pryInfo(l.pry), k = pi && pi.dep ? pmDepK(pi.dep) : ''; return k && PM_PERU.dep[k] ? k : ''; }   // v688
 function cmpZonaFam(E){ const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, Z = {}, F = new Map(), D = {}; let tot = 0;
   Object.keys(CMP_ZN).forEach(function(k){ Z[k] = { v:0, cl:new Map(), oc:new Set() }; });
-  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), f = dirCat(l.fam), dk = cmpDepDe(l); tot += u; if(dk) D[dk] = (D[dk] || 0) + u;
+  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), nf = dirNisFam(l.ic, l.fam || 'Sin familia'), f = dirCat(nf), dk = cmpDepDe(l); tot += u;   // v737: familia de Nisira if(dk) D[dk] = (D[dk] || 0) + u;
     Z[z].v += u; Z[z].oc.add(o.co); const c = Z[z].cl.get(l.cl || 'Sin cliente') || { v:0, oc:new Set() }; c.v += u; c.oc.add(o.co); Z[z].cl.set(l.cl || 'Sin cliente', c);
-    const x = F.get(f) || { v:0, oc:new Set(), fam:new Map() }; x.v += u; x.oc.add(o.co); x.fam.set(l.fam || 'Sin familia', (x.fam.get(l.fam || 'Sin familia') || 0) + u); F.set(f, x); }); });
+    const x = F.get(f) || { v:0, oc:new Set(), fam:new Map() }; x.v += u; x.oc.add(o.co); x.fam.set(nf, (x.fam.get(nf) || 0) + u); F.set(f, x); }); });
   return { tot:tot, Z:Z, D:D, F:[...F.entries()].map(function(e){ return { f:e[0], v:e[1].v, oc:e[1].oc.size, fam:[...e[1].fam.entries()].sort(function(a, b){ return b[1] - a[1]; }) }; }).sort(function(a, b){ return b.v - a.v; }) }; }
 function cmpMapa(ZF, alto){   // v688 (Piero: "pinta solo las zonas donde compramos, no todo el Perú"): solo los departamentos con compras, en el color de su zona
   const P = PM_PERU, D = ZF.D || {}, mx = Math.max(1e-9, ...Object.keys(D).map(function(k){ return D[k]; })), cen = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] }, todo = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] };
