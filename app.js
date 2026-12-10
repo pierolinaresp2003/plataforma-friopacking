@@ -1969,6 +1969,14 @@ function dirResumenEjecutivo(d, S, H){
     incompletoATiempo:{ n:sA(A26, 'incOt'), pct:pc(sA(A26, 'incOt'), N) }, incompletoTarde:{ n:sA(A26, 'amb'), pct:pc(sA(A26, 'amb'), N), sinDespachar:sinD },
     concilia:N - sA(A26, 'ok') - sA(A26, 'tarde') - sA(A26, 'incOt') - sA(A26, 'amb'), enPlazo:H.enPlazo != null ? H.enPlazo : 0,
     pct:pc(sA(A26, 'ok'), N), pctAnterior:pc(sA(A25, 'ok'), sA(A25, 'n')), meta:90 };
+  // v753 (10.12.2026, Piero: "en pedidos completos y a tiempo al hacer click se vea la evolución del 2025 también con el mismo formato"):
+  // mes a mes (2026 y 2025) con los cuatro resultados, y 2025 con el mismo desglose que 2026.
+  try{ const moT = function(a){ return { m:a.m, n:a.n || 0, ok:a.ok || 0, tarde:a.tarde || 0, incOt:a.incOt || 0, amb:a.amb || 0, pct:pc(a.ok || 0, a.n || 0) }; };
+    const ord = function(A){ return A.slice().sort(function(a, b){ return a.m - b.m; }).map(moT); }, N25 = sA(A25, 'n');
+    otif.mensual = { y26:ord(A26), y25:ord(A25) };
+    otif.y25 = { evaluables:N25, completoATiempo:{ n:sA(A25, 'ok'), pct:pc(sA(A25, 'ok'), N25) }, completoTarde:{ n:sA(A25, 'tarde'), pct:pc(sA(A25, 'tarde'), N25) },
+      incompletoATiempo:{ n:sA(A25, 'incOt'), pct:pc(sA(A25, 'incOt'), N25) }, incompletoTarde:{ n:sA(A25, 'amb'), pct:pc(sA(A25, 'amb'), N25) } };
+  }catch(e){ console.warn('resumen · OTIF mensual', e); }
   // ---- recepciones en fecha (misma base del KPI: ítems con OC, fecha comprometida + 7 días) ----
   const dd = function(a, b){ return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); };
   const mas = function(f, n){ const x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -2267,7 +2275,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=752';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=753';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
