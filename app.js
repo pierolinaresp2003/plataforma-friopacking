@@ -943,6 +943,7 @@ async function sbMaestrosLeer(){ if(!sbSesion()) return null; const r = await sb
 // El Excel guardado aparte manda si es más nuevo que la última publicación o si la publicación no lo trae.
 function appMaestrosAplicar(snap, M){ const pub = Date.parse(snap.publishedAt || '') || 0, vale = function(k, actual){ const x = M[k]; return !!(x && x.datos && (!actual || (Date.parse(x.actualizado) || 0) > pub)); };
   if(M.areas && M.areas.datos && Object.keys(M.areas.datos).length) snap.areas = M.areas.datos;
+  if(M.provNombres && M.provNombres.datos && M.provNombres.datos.n) snap.provNombres = M.provNombres.datos;   // v757
   if(vale('embarques', snap.embarques && snap.embarques.rows && snap.embarques.rows.length) && M.embarques.datos.rows) snap.embarques = M.embarques.datos;
   if(vale('ocfin', snap.ocFinalizadas)) snap.ocFinalizadas = M.ocfin.datos;
   if(vale('rpry', snap.ventaPry)) snap.ventaPry = M.rpry.datos;   // v634
@@ -1171,6 +1172,7 @@ function buildSnapshot(){
     provPais: PROVEEDOR_PAIS || undefined,   // banderas de Proyectos (11.11.2026)
     provUbi: PROVEEDOR_UBI || undefined,   // distrito del proveedor: mapa de Seguimiento (18.11.2026)
     provCom: PROVEEDOR_COM || undefined,   // nombre comercial del proveedor (v756)
+    provNombres: PROV_NOMBRES || undefined,   // nombre simple de cada proveedor (v757)
     supervisores: SUPERVISOR_MAIL || null,
     areas: PERSONA_AREA || undefined,   // ORGANIGRAMA GFP.xlsx: área de quien pide (16.11.2026)
     accesos: SUPERVISOR_ROL || null,
@@ -1382,7 +1384,7 @@ function buildSnapshot(){
 async function appMantenerAnteriores(snapshot){
   const vacio = function(v){ return v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length); };
   const sinProc = !(snapshot.proceso && snapshot.proceso.rows && snapshot.proceso.rows.length);
-  const K = ['proveedores', 'provPais', 'provUbi', 'provCom', 'supervisores', 'accesos', 'supInfo', 'ocFinalizadas', 'embarques', 'gasto', 'almacen'].filter(function(k){ return vacio(snapshot[k]) || (k === 'embarques' && !(snapshot[k].rows || []).length); });
+  const K = ['proveedores', 'provPais', 'provUbi', 'provCom', 'provNombres', 'supervisores', 'accesos', 'supInfo', 'ocFinalizadas', 'embarques', 'gasto', 'almacen'].filter(function(k){ return vacio(snapshot[k]) || (k === 'embarques' && !(snapshot[k].rows || []).length); });
   if(!(K.length || sinProc) || !sbSesion()) return [];
   let prev = null; try{ const buf = await sbDescargarDatos(); if(buf) prev = snapExpandir(JSON.parse(await gunzipToText(buf))); }catch(err){ console.warn('publicación anterior', err); }
   if(!prev) return [];
@@ -1857,8 +1859,8 @@ const DIR_PROV_FIJO = [[/HISPANIA/, 'Hispania'], [/THERMOFIN/, 'Thermofin'], [/H
 const DIR_PROV_LEGAL = /[\s,.]+(SOCIEDAD ANONIMA CERRADA|SOCIEDAD ANONIMA ABIERTA|SOCIEDAD ANONIMA|SOCIEDAD COMERCIAL DE RESPONSABILIDAD LIMITADA|SOCIEDAD DE RESPONSABILIDAD LIMITADA|EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA|S\.? ?A\.? ?C\.?|S\.? ?A\.? ?A\.?|S\.? ?R\.? ?L\.?|E\.? ?I\.? ?R\.? ?L\.?|S\.? ?A\.? DE C\.? ?V\.?|S\.? ?DE R\.? ?L\.?|S\.? ?P\.? ?A\.?|S\.? ?L\.?|S\.? ?A\.?|LTDA\.?|LTD\.?|LIMITED|CO\.?|INC\.?|LLC|GMBH|CORP\.?|CORPORATION|COMPANY|SAS)[\s,.]*$/;
 const DIR_PROV_GIRO = new Set('REFRIGERATION REFRIGERACION HEATING MATERIALS MATERIALES EQUIPMENT EQUIPOS INDUSTRIAL INDUSTRIALES INDUSTRIES TECHNOLOGY TECHNOLOGIES TRADING IMPORT EXPORT SUDAMERICA SUDAMERICANA PERU LATINOAMERICA INTERNATIONAL INTERNACIONAL GROUP MACHINERY ENGINEERING MANUFACTURING ELECTRIC ELECTRICAL SOLUTIONS SERVICES SERVICIOS SYSTEMS SISTEMAS PRODUCTS PRODUCTOS ENERGY NEW LATIN AMERICA AMERICAS EUROPE ASIA HOLDING HOLDINGS PARTNERS EQUIPAMENTOS INDUSTRIAIS'.split(' '));
 const DIR_PROV_INICIO = new Set('CORPORACION INDUSTRIAS INDUSTRIA COMERCIAL COMERCIALIZADORA INVERSIONES GRUPO NEGOCIACIONES NEGOCIACION DISTRIBUIDORA IMPORTADORA REPRESENTACIONES EMPRESA COMPAÑIA COMPANIA'.split(' '));
-function dirProvCom(n){ const C = PROVEEDOR_COM && PROVEEDOR_COM.n; if(!C || !n) return ''; return C[gdNorm(n)] || C[gdNorm(gdCorto(n))] || C[gdNorm(appImpNombre(n))] || ''; }
-function dirProvSimple(n){ const raw = String(n || '').trim(); if(!raw) return '—'; const com = dirProvCom(raw); let t = sinAcentos(com || raw).toUpperCase().replace(/\s+/g, ' ').trim();
+function dirProvNom(n){ const C = PROV_NOMBRES && PROV_NOMBRES.n; if(!C || !n) return ''; return C[gdNorm(n)] || C[gdNorm(gdCorto(n))] || C[gdNorm(appImpNombre(n))] || ''; }
+function dirProvSimple(n){ const raw = String(n || '').trim(); if(!raw) return '—'; const nom = dirProvNom(raw); if(nom) return nom; let t = sinAcentos(raw).toUpperCase().replace(/\s+/g, ' ').trim();
   const f = DIR_PROV_FIJO.find(function(x){ return x[0].test(t); }); if(f) return f[1];
   for(let i = 0; i < 4; i++){ const u = t.replace(DIR_PROV_LEGAL, '').trim(); if(u === t || !u) break; t = u; }
   t = t.replace(/[\s,.;-]+$/, ''); let w = t.split(' ').filter(Boolean);
@@ -2301,7 +2303,8 @@ function dirResumenEjecutivo(d, S, H){
     const j = d.devoluciones && d.devoluciones.years ? d.devoluciones.years.indexOf(Y) : -1, compCli = new Map();
     if(j !== -1) (d.devoluciones.clientes || []).forEach(function(c){ compCli.set(c.name, (c.anio && c.anio[j] && c.anio[j].compra) || 0); });
     const porPry = []; grpBy(R26, function(x){ return x[0]; }).forEach(function(G, id){ porPry.push({ k:id, cli:gdCliDe(id), usd:U(G), n:docs(G), items:G.length }); });
-    const porCli = []; grpBy(R26, function(x){ return gdCliDe(x[0]); }).forEach(function(G, k){ const u = U(G), cp = compCli.get(k) || 0; porCli.push({ k:k, usd:u, n:docs(G), proyectos:new Set(G.map(function(x){ return x[0]; })).size, compra:r2(cp), pct:cp ? pc(u, cp) : null }); });
+    const porCli = []; grpBy(R26, function(x){ return gdCliDe(x[0]); }).forEach(function(G, k){ const u = U(G), cp = compCli.get(k) || 0; const py = []; grpBy(G, function(x){ return x[0]; }).forEach(function(H, id){ py.push({ k:id, usd:U(H), n:docs(H), items:H.length }); }); py.sort(function(a, b){ return b.usd - a.usd; });   // v757: proyectos de cada cliente (2026)
+      porCli.push({ k:k, usd:u, n:docs(G), proyectos:new Set(G.map(function(x){ return x[0]; })).size, compra:r2(cp), pct:cp ? pc(u, cp) : null, py:py.slice(0, 15) }); });
     const porMat = []; grpBy(R26, function(x){ return x[1] || x[2]; }).forEach(function(G, k){ porMat.push({ k:G[0][2] || k, cod:G[0][1] || '', usd:U(G), q:r2(sum(G, function(x){ return x[3] || 0; })), n:docs(G) }); });
     const desc = function(a, b){ return b.usd - a.usd; }, cpP = destino && destino.proyectos ? destino.proyectos.total : 0;
     devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, sedes:sedes,
@@ -2371,7 +2374,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=756';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=757';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -2492,6 +2495,7 @@ function loadFromSnapshot(snap){
   if(snap.provPais) PROVEEDOR_PAIS = snap.provPais;
   if(snap.provUbi) PROVEEDOR_UBI = snap.provUbi;
   if(snap.provCom) PROVEEDOR_COM = snap.provCom;   // v756
+  if(snap.provNombres) PROV_NOMBRES = snap.provNombres;   // v757
   if(snap.supervisores) SUPERVISOR_MAIL = snap.supervisores;
   if(snap.areas){ PERSONA_AREA = snap.areas; APP_AREA_M = null; }
   if(snap.accesos) SUPERVISOR_ROL = snap.accesos;
@@ -2723,6 +2727,7 @@ const FILE_SIGNATURES = [
   { key: 'consulta', label: 'Consulta.xlsx', match: (name, sheets) => /consulta/i.test(name) || sheets.some(s=>s.trim().toLowerCase()==='consulta') },
   { key: 'almacen', label: 'Reporte Almacen.xlsx', match: (name, sheets) => /almac[ée]n/i.test(name) || /inventario/i.test(name) || sheets.some(s=>/inventario/i.test(s)) || sheets.some(s=>/almac[ée]n/i.test(s)) || sheets.some(s=>/stock/i.test(s)) },
   { key: 'pedidosinreq', label: 'PedidoSinReq.xlsx', match: (name, sheets) => /pedido.?sin.?req/i.test(name) || /sinreq/i.test(name) || sheets.some(s=>/pedido.?sin.?req/i.test(s)) },
+  { key: 'provnombres', label: 'Nombres de proveedores.xlsx', match: (name) => /nombres?.{0,4}(de.{0,3})?proveedores/i.test(name) },   // v757
   // DB Proveedores.xlsx (23.09.2026): correos de cada proveedor, para poder pedirles el certificado o la
   // ficha técnica desde el módulo de Certificados. Dos hojas: "Data" (volcado de Nisira) y "Proveedores"
   // (la lista curada, con persona de contacto) — esta última manda cuando las dos traen el mismo RUC.
@@ -2830,6 +2835,13 @@ document.getElementById('fileInput').addEventListener('change', async function(e
       let guardado = false; if(res.ok && sbSesion()){ try{ await sbMaestroGuardar('areas', PERSONA_AREA); guardado = true; }catch(err){ console.warn('organigrama', err); } }
       showPublishBanner(!res.ok ? '❌ Organigrama: ' + escapeHtml(res.message) : guardado ? '✅ Organigrama guardado: ' + escapeHtml(res.message) + ' Queda guardado para todos; no hace falta volver a subirlo.'
         : '⚠ Organigrama leído (' + escapeHtml(res.message) + ') pero no se pudo guardar: entra con tu usuario administrador y vuelve a cargarlo.', !res.ok || !guardado);
+    } else if(sig && sig.key === 'provnombres'){   // v757: queda guardado para todos (como el organigrama)
+      const res = processProvNombres(wb);
+      setFileState('provnombres', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
+      let guardado = false; if(res.ok && sbSesion()){ try{ await sbMaestroGuardar('provNombres', PROV_NOMBRES); guardado = true; }catch(err){ console.warn('nombres de proveedores', err); } }
+      if(res.ok && GD_SNAP) GD_SNAP.provNombres = PROV_NOMBRES;
+      showPublishBanner(!res.ok ? '❌ Nombres de proveedores: ' + escapeHtml(res.message) : guardado ? '✅ Nombres de proveedores guardados: ' + escapeHtml(res.message) + ' Quedan para todos; no hace falta volver a subirlo.'
+        : '⚠ Nombres de proveedores leídos (' + escapeHtml(res.message) + ') pero no se pudieron guardar: entra con tu usuario y vuelve a cargarlo.', !res.ok || !guardado);
     } else if(sig && sig.key === 'proveedores'){
       const res = processProveedores(wb, file.name);
       setFileState('proveedores', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
@@ -3997,6 +4009,18 @@ let PROVEEDOR_UBI = null;
 // Nombre comercial de cada proveedor (v756, 10.12.2026, Piero: "por nombre comercial, porque Tubos y Perfiles es Tupemesa; no los confundas recortando
 // el nombre no más"): DB Proveedores › Data, columna NOMBRE_COMERCIAL, solo cuando dice algo distinto de la razón social. { n:{ RAZÓN NORMALIZADA: comercial } }
 let PROVEEDOR_COM = null;
+// v757 (10.12.2026, Piero: "no debe salir de ahí (DB Proveedores), debes interpretarlos tú"): nombre simple de cada proveedor interpretado por Claude
+// a partir de la razón social, en Master Data › «Nombres de proveedores.xlsx» (Razón social | Nombre simple). Se carga una vez y queda guardado
+// (fp_maestro «provNombres») para todos; ahí mismo se corrige un nombre. { n:{ RAZÓN NORMALIZADA: nombre } }
+let PROV_NOMBRES = null;
+function processProvNombres(wb){ const sh = wb.SheetNames.find(function(n){ return /nombre/i.test(n); }) || wb.SheetNames[0]; if(!sh || !wb.Sheets[sh]) return { ok:false, message:'no encontré la hoja de nombres.' };
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sh], {header:1, raw:true, defval:null}), s = function(v){ return v == null ? '' : String(v).trim(); }; let h = -1;
+  for(let i = 0; i < Math.min(10, rows.length); i++){ const t = (rows[i] || []).map(function(c){ return sinAcentos(s(c)).toLowerCase(); }); if(t.some(function(x){ return /razon social/.test(x); }) && t.some(function(x){ return /nombre simple/.test(x); })){ h = i; break; } }
+  if(h === -1) return { ok:false, message:'faltan las columnas «Razón social» y «Nombre simple».' };
+  const iR = rows[h].findIndex(function(c){ return /razon social/.test(sinAcentos(s(c)).toLowerCase()); }), iN = rows[h].findIndex(function(c){ return /nombre simple/.test(sinAcentos(s(c)).toLowerCase()); }), n = {}; let k = 0;
+  for(let r = h + 1; r < rows.length; r++){ const row = rows[r] || [], rz = s(row[iR]), nm = s(row[iN]).replace(/\s+/g, ' '); if(!rz || !nm) continue; n[gdNorm(rz)] = nm; n[gdNorm(gdCorto(rz))] = nm; k++; }
+  if(!k) return { ok:false, message:'no hay nombres en el archivo.' };
+  PROV_NOMBRES = { n:n, v:new Date().toISOString().slice(0, 10) }; DIR_DATOS = null; return { ok:true, message:k + ' proveedores con nombre simple.' }; }
 function partirCorreos(txt){
   return String(txt || '').split(/[;,\/]+/).map(x=>x.trim())
     .filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
