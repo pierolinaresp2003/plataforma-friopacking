@@ -947,8 +947,9 @@ function appMaestrosAplicar(snap, M){ const pub = Date.parse(snap.publishedAt ||
   if(vale('ocfin', snap.ocFinalizadas)) snap.ocFinalizadas = M.ocfin.datos;
   if(vale('rpry', snap.ventaPry)) snap.ventaPry = M.rpry.datos;   // v634
   if(vale('homolog', snap.homolog)) snap.homolog = M.homolog.datos;   // v641
-  if(vale('proveedores', snap.proveedores)){ if(M.proveedores.datos.mail) snap.proveedores = M.proveedores.datos.mail; if(M.proveedores.datos.pais) snap.provPais = M.proveedores.datos.pais; if(M.proveedores.datos.ubi) snap.provUbi = M.proveedores.datos.ubi; }
+  if(vale('proveedores', snap.proveedores)){ if(M.proveedores.datos.mail) snap.proveedores = M.proveedores.datos.mail; if(M.proveedores.datos.pais) snap.provPais = M.proveedores.datos.pais; if(M.proveedores.datos.ubi) snap.provUbi = M.proveedores.datos.ubi; if(M.proveedores.datos.com) snap.provCom = M.proveedores.datos.com; }
   else if(M.proveedores && M.proveedores.datos && M.proveedores.datos.ubi && !snap.provUbi) snap.provUbi = M.proveedores.datos.ubi;
+  if(M.proveedores && M.proveedores.datos && M.proveedores.datos.com && !snap.provCom) snap.provCom = M.proveedores.datos.com;   // v756
   if(vale('supervisores', snap.supervisores)){ if(M.supervisores.datos.mail) snap.supervisores = M.supervisores.datos.mail; if(M.supervisores.datos.rol) snap.accesos = M.supervisores.datos.rol; if(M.supervisores.datos.info) snap.supInfo = M.supervisores.datos.info; }
   else if(M.supervisores && M.supervisores.datos && M.supervisores.datos.info && !snap.supInfo) snap.supInfo = M.supervisores.datos.info; }
 async function sbMaestroLeer(clave){ if(!sbSesion()) return null; const r = await sbFetch('/rest/v1/fp_maestro?select=datos&clave=eq.' + encodeURIComponent(clave)); if(!r.ok) return null; const j = await r.json(); return j[0] ? j[0].datos : null; }
@@ -1169,6 +1170,7 @@ function buildSnapshot(){
     proveedores: PROVEEDOR_MAIL || null,
     provPais: PROVEEDOR_PAIS || undefined,   // banderas de Proyectos (11.11.2026)
     provUbi: PROVEEDOR_UBI || undefined,   // distrito del proveedor: mapa de Seguimiento (18.11.2026)
+    provCom: PROVEEDOR_COM || undefined,   // nombre comercial del proveedor (v756)
     supervisores: SUPERVISOR_MAIL || null,
     areas: PERSONA_AREA || undefined,   // ORGANIGRAMA GFP.xlsx: área de quien pide (16.11.2026)
     accesos: SUPERVISOR_ROL || null,
@@ -1380,7 +1382,7 @@ function buildSnapshot(){
 async function appMantenerAnteriores(snapshot){
   const vacio = function(v){ return v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length); };
   const sinProc = !(snapshot.proceso && snapshot.proceso.rows && snapshot.proceso.rows.length);
-  const K = ['proveedores', 'provPais', 'provUbi', 'supervisores', 'accesos', 'supInfo', 'ocFinalizadas', 'embarques', 'gasto', 'almacen'].filter(function(k){ return vacio(snapshot[k]) || (k === 'embarques' && !(snapshot[k].rows || []).length); });
+  const K = ['proveedores', 'provPais', 'provUbi', 'provCom', 'supervisores', 'accesos', 'supInfo', 'ocFinalizadas', 'embarques', 'gasto', 'almacen'].filter(function(k){ return vacio(snapshot[k]) || (k === 'embarques' && !(snapshot[k].rows || []).length); });
   if(!(K.length || sinProc) || !sbSesion()) return [];
   let prev = null; try{ const buf = await sbDescargarDatos(); if(buf) prev = snapExpandir(JSON.parse(await gunzipToText(buf))); }catch(err){ console.warn('publicación anterior', err); }
   if(!prev) return [];
@@ -1855,14 +1857,15 @@ const DIR_PROV_FIJO = [[/HISPANIA/, 'Hispania'], [/THERMOFIN/, 'Thermofin'], [/H
 const DIR_PROV_LEGAL = /[\s,.]+(SOCIEDAD ANONIMA CERRADA|SOCIEDAD ANONIMA ABIERTA|SOCIEDAD ANONIMA|SOCIEDAD COMERCIAL DE RESPONSABILIDAD LIMITADA|SOCIEDAD DE RESPONSABILIDAD LIMITADA|EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA|S\.? ?A\.? ?C\.?|S\.? ?A\.? ?A\.?|S\.? ?R\.? ?L\.?|E\.? ?I\.? ?R\.? ?L\.?|S\.? ?A\.? DE C\.? ?V\.?|S\.? ?DE R\.? ?L\.?|S\.? ?P\.? ?A\.?|S\.? ?L\.?|S\.? ?A\.?|LTDA\.?|LTD\.?|LIMITED|CO\.?|INC\.?|LLC|GMBH|CORP\.?|CORPORATION|COMPANY|SAS)[\s,.]*$/;
 const DIR_PROV_GIRO = new Set('REFRIGERATION REFRIGERACION HEATING MATERIALS MATERIALES EQUIPMENT EQUIPOS INDUSTRIAL INDUSTRIALES INDUSTRIES TECHNOLOGY TECHNOLOGIES TRADING IMPORT EXPORT SUDAMERICA SUDAMERICANA PERU LATINOAMERICA INTERNATIONAL INTERNACIONAL GROUP MACHINERY ENGINEERING MANUFACTURING ELECTRIC ELECTRICAL SOLUTIONS SERVICES SERVICIOS SYSTEMS SISTEMAS PRODUCTS PRODUCTOS ENERGY NEW LATIN AMERICA AMERICAS EUROPE ASIA HOLDING HOLDINGS PARTNERS EQUIPAMENTOS INDUSTRIAIS'.split(' '));
 const DIR_PROV_INICIO = new Set('CORPORACION INDUSTRIAS INDUSTRIA COMERCIAL COMERCIALIZADORA INVERSIONES GRUPO NEGOCIACIONES NEGOCIACION DISTRIBUIDORA IMPORTADORA REPRESENTACIONES EMPRESA COMPAÑIA COMPANIA'.split(' '));
-function dirProvSimple(n){ const raw = String(n || '').trim(); if(!raw) return '—'; let t = sinAcentos(raw).toUpperCase().replace(/\s+/g, ' ').trim();
+function dirProvCom(n){ const C = PROVEEDOR_COM && PROVEEDOR_COM.n; if(!C || !n) return ''; return C[gdNorm(n)] || C[gdNorm(gdCorto(n))] || C[gdNorm(appImpNombre(n))] || ''; }
+function dirProvSimple(n){ const raw = String(n || '').trim(); if(!raw) return '—'; const com = dirProvCom(raw); let t = sinAcentos(com || raw).toUpperCase().replace(/\s+/g, ' ').trim();
   const f = DIR_PROV_FIJO.find(function(x){ return x[0].test(t); }); if(f) return f[1];
   for(let i = 0; i < 4; i++){ const u = t.replace(DIR_PROV_LEGAL, '').trim(); if(u === t || !u) break; t = u; }
   t = t.replace(/[\s,.;-]+$/, ''); let w = t.split(' ').filter(Boolean);
   while(w.length > 1 && DIR_PROV_INICIO.has(w[0])) w.shift();
   const g = w.findIndex(function(x, i){ return i > 0 && DIR_PROV_GIRO.has(x.replace(/[^A-Z]/g, '')); }); if(g > 0) w = w.slice(0, g);
   w = w.filter(function(x, i){ return !(i > 0 && /^(DE|DEL|Y|AND|THE|&)$/.test(x) && i === w.length - 1); }).slice(0, 3);
-  const s = w.map(function(x, i){ if(i > 0 && /^(DE|DEL|Y|E|LA|LAS|LOS|EL)$/.test(x)) return x.toLowerCase(); if(/^[A-Z]{2,3}$/.test(x) && !/^(SUR|RED|SOL|MAR|LUZ)$/.test(x)) return x;
+  const s = w.map(function(x, i){ if(i > 0 && /^(DE|DEL|Y|E|LA|LAS|LOS|EL)$/.test(x)) return x.toLowerCase(); if(/^[A-Z]{2,3}$/.test(x) && !/^(SUR|RED|SOL|MAR|LUZ|NEW|OLD|BIG|TOP|ALL|SUN|SKY)$/.test(x)) return x;
     return x.toLowerCase().replace(/(^|[\-\/])([a-zñ])/g, function(m, a, b){ return a + b.toUpperCase(); }); }).join(' ');
   return s || raw.toLowerCase().replace(/(^|\s)(\S)/g, function(m, a, b){ return a + b.toUpperCase(); }); }
 const DIR_PROD_MENOR = new Set('DE DEL LA EL LOS LAS Y E EN CON SIN PARA POR AL A O U TIPO'.split(' '));
@@ -1882,6 +1885,28 @@ function dirProdClaves(L){ const P = new Map(), f = function(x){ while(P.get(x) 
   const add = function(x){ if(!P.has(x)) P.set(x, x); }, un = function(a, b){ add(a); add(b); const ra = f(a), rb = f(b); if(ra !== rb) P.set(rb, ra); };
   L.forEach(function(x){ const c = 'C|' + String(x.ic || '').trim(), dk = 'D|' + limpiaProducto(x.d, x.ic); add(dk); if(x.ic){ un(dk, c); let g = null; try{ g = homGrupo(String(x.ic).trim()); }catch(e){} (g || []).forEach(function(o){ if(o) un(c, 'C|' + String(o).trim()); }); } });
   const K = new Map(); L.forEach(function(x){ K.set(x, f('D|' + limpiaProducto(x.d, x.ic))); }); return K; }
+// v756 (10.12.2026, Piero: "eso de los nombres en simple aplícalo para todo como una regla"): todo lo que se muestra en el Resumen ejecutivo pasa
+// por los nombres simples (dirProdSimple para materiales y productos; dirProvSimple para proveedores, agentes de carga y navieras). Solo cambia lo
+// que recibe el Resumen (el Gerencial conserva la descripción completa).
+function dirNombresSimples(d0){ if(!d0) return d0; try{
+  const cP = new Map(), cV = new Map(), P = function(t){ if(!t) return t; let r = cP.get(t); if(r == null){ r = dirProdSimple(t); cP.set(t, r); } return r; };
+  const V = function(t){ if(!t || /^SIN AGENCIA|^SIN NAVIERA|^Sin /i.test(t)) return t; let r = cV.get(t); if(r == null){ r = String(t).split(' · ').map(dirProvSimple).join(' · '); cV.set(t, r); } return r; };
+  const d = Object.assign({}, d0), cl = function(o){ return o ? JSON.parse(JSON.stringify(o)) : o; };
+  if(Array.isArray(d0.inventario)) d.inventario = d0.inventario.map(function(r){ return r && r.d ? Object.assign({}, r, { d:P(r.d) }) : r; });
+  if(Array.isArray(d0.stockSinMovimiento)) d.stockSinMovimiento = d0.stockSinMovimiento.map(function(r){ return r && r.item ? Object.assign({}, r, { item:P(r.item) }) : r; });
+  if(Array.isArray(d0.materiales)) d.materiales = d0.materiales.map(function(r){ return r && r.material ? Object.assign({}, r, { material:P(r.material) }) : r; });
+  if(Array.isArray(d0.proveedores)) d.proveedores = d0.proveedores.map(function(r){ return r && r.name ? Object.assign({}, r, { name:V(r.name) }) : r; });
+  if(d0.directorio){ const D = d.directorio = Object.assign({}, d0.directorio);
+    if(D.devolObra){ D.devolObra = cl(D.devolObra); (D.devolObra.materiales || []).forEach(function(r){ r.k = P(r.k); }); }
+    const lst = function(o){ if(o && o.lista) o.lista.forEach(function(r){ r.k = V(r.k); }); };
+    ['comex', 'comexF'].forEach(function(k){ if(!D[k]) return; const c = D[k] = cl(D[k]), ca = c.cartera || {}, pl = c.plazos || {};
+      (ca.top3 || []).concat(ca.top10 || []).forEach(function(r){ r.prov = V(r.prov); });
+      (pl.demoradas || []).concat(pl.rapidas || []).forEach(function(r){ r.prov = V(r.prov); if(r.sub) r.sub = r.sub.split(' · ').map(function(x, i){ return i === 0 ? V(x) : x; }).join(' · '); });
+      ((c.pendientesVencidos || {}).top || []).forEach(function(r){ r.prov = V(r.prov); }); lst(c.agencias); lst(c.navieras); });
+    if(D.transporteInternacional){ const t = D.transporteInternacional = cl(D.transporteInternacional); lst(t.agencias); lst(t.navieras); (t.porAgencia || []).forEach(function(r){ if(r.k) r.k = V(r.k); }); }
+    ['atrasoAgencia', 'atrasoAgenciaF'].forEach(function(k){ if(!D[k]) return; const a = D[k] = cl(D[k]); (a.filas || []).forEach(function(r){ r.k = V(r.k); }); (a.porNaviera || []).forEach(function(r){ r.k = V(r.k); }); }); }
+  return d; }catch(e){ console.warn('resumen · nombres simples', e); return d0; } }
+window.dirNombresSimples = dirNombresSimples;
 function dirResumenEjecutivo(d, S, H){
   H = H || {};
   const TC = H.tc || 3.375, RE = d.resumenExtra || {}, L = RE.lin || [], Y = RE.y || (d.meta || {}).currentYear;
@@ -1958,6 +1983,10 @@ function dirResumenEjecutivo(d, S, H){
     const ZS = { 'Lurín':'CENTRO', 'Ica':'SUR', 'Trujillo':'NORTE' };
     const zonaDe = function(x){ let z = ''; try{ z = otifZona(x.py === 'PRY-POR-IDENTIFICAR' ? '' : x.py, '', ''); }catch(e){} if(!z) z = ZS[sedeDe(x)] || ''; return ZN[z] || 'Por recibir (sin zona aún)'; };
     destino.stock.cascada = { niveles:['Sede', 'Familia', 'Proveedor'], filas:casc(stk, sedeDe, famProv) };
+    // v756 (Piero: "¿acá por qué sale vacío?"): Destino → Stock pide en qué almacén ingresó lo comprado y los 5 productos principales de cada familia
+    const AL = [], tS = usd(stk); grpBy(stk, function(x){ const z = sedeDe(x); return /^Por recibir/.test(z) ? 'Por recibir' : z; }).forEach(function(g, k){ AL.push({ k:k, usd:r2(usd(g)), pct:pc(usd(g), tS), ocs:ocs(g) }); });
+    AL.sort(function(a, b){ return (a.k === 'Por recibir') - (b.k === 'Por recibir') || b.usd - a.usd; });
+    destino.stock.almacenes = AL; destino.stock.almCriterio = 'Almacén donde ingresó cada línea de OC para stock (Reporte Almacen · Ingresos). Por recibir = OC aún sin ingreso al almacén.';
     destino.proyectos.cascada = { niveles:['Zona', 'Familia', 'Proveedor'], filas:casc(pry, zonaDe, famProv) };
   }catch(e){ console.warn('resumen ejecutivo · cascada de destino', e); }
   // ---- equipos, suministros y servicios ----
@@ -2225,6 +2254,8 @@ function dirResumenEjecutivo(d, S, H){
     const prof = function(G){ const t = usd(G), F = tops(G, fK, t), P = tops(G, pK, t), V = tops(G, vK, t), D = tops(G, function(x){ return PKEY.get(x) || x.ic || x.d; }, t, function(k, g){ return dirProdSimple(PNOM.get(k) || g[0].d || k); });
       return { total:r2(t), ocs:ocs(G), n:{ familias:F.length, paises:P.length, proveedores:V.length, productos:D.length }, familias:F.slice(0, 10), paises:P.slice(0, 10), proveedores:V.slice(0, 10), productos:D.slice(0, 10) }; };
     const byK = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = prof(g); }); return o; };
+    // v756: 5 productos principales de cada familia (productos homologados, con nombre simple); % = de la familia
+    const famProd = function(G){ const o = {}; grpBy(G, fK).forEach(function(g, f){ o[f] = tops(g, function(x){ return PKEY.get(x) || x.ic || x.d; }, usd(g), function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); }).slice(0, 5); }); return o; };
     const pisK = function(x){ return x.o === 'l' ? 'Perú · ' + x.mc : pais(x.c); };
     const GX = function(gn, o){ return L.filter(function(x){ return grp(x) === gn && (!o || x.o === o); }); };
     const mes = {}; for(let m = 1; m <= 12; m++){ const g = L.filter(function(x){ return +String(x.f || '').slice(5, 7) === m; }); if(g.length) mes[m] = prof(g); }
@@ -2253,7 +2284,7 @@ function dirResumenEjecutivo(d, S, H){
     perfiles = { total:prof(L), nacional:prof(nac), internacional:prof(inte), moneda:byK(L, function(x){ return x.mc; }), pais:byK(L, pisK),
       fam:{ total:byK(L, fK), nacional:byK(nac, fK), internacional:byK(inte, fK) }, mes:mes,
       grupo:{ equipos:prof(GX('equipos')), suministros:prof(GX('suministros')), servicios:prof(GX('servicios')), eqX:prof(GX('equipos', 'x')), eqN:prof(GX('equipos', 'l')), suX:prof(GX('suministros', 'x')), suN:prof(GX('suministros', 'l')) },
-      destino:{ proyectos:prof(pry), stock:prof(stk), pendiente:prof([]) }, mapaDestino:mapaDestino };
+      destino:{ proyectos:prof(pry), stock:Object.assign(prof(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '' }), pendiente:prof([]) }, mapaDestino:mapaDestino };
   }catch(e){ console.warn('resumen ejecutivo · perfiles', e); }
   // v754 (10.12.2026, Piero: "acá mejor que vaya el valor de devoluciones que hemos estado trabajando, y que al hacer click salga el detalle"):
   // devoluciones de obra al almacén (salidas S02, y S80/S81 hacia una sucursal, de la hoja Movimientos), proyectos 2024 en adelante, igual que
@@ -2340,7 +2371,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=755';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=756';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -2460,6 +2491,7 @@ function loadFromSnapshot(snap){
   if(snap.proveedores) PROVEEDOR_MAIL = snap.proveedores;
   if(snap.provPais) PROVEEDOR_PAIS = snap.provPais;
   if(snap.provUbi) PROVEEDOR_UBI = snap.provUbi;
+  if(snap.provCom) PROVEEDOR_COM = snap.provCom;   // v756
   if(snap.supervisores) SUPERVISOR_MAIL = snap.supervisores;
   if(snap.areas){ PERSONA_AREA = snap.areas; APP_AREA_M = null; }
   if(snap.accesos) SUPERVISOR_ROL = snap.accesos;
@@ -2801,7 +2833,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
     } else if(sig && sig.key === 'proveedores'){
       const res = processProveedores(wb, file.name);
       setFileState('proveedores', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
-      if(res.ok) MAE.push(['proveedores', { mail:PROVEEDOR_MAIL, pais:PROVEEDOR_PAIS, ubi:PROVEEDOR_UBI }, 'DB Proveedores']);
+      if(res.ok) MAE.push(['proveedores', { mail:PROVEEDOR_MAIL, pais:PROVEEDOR_PAIS, ubi:PROVEEDOR_UBI, com:PROVEEDOR_COM }, 'DB Proveedores']);
     } else if(sig && sig.key === 'almacen'){
       // 08.09.2026: antes se reconocía el archivo pero no se procesaba ("queda en memoria... no tiene
       // indicador armado") — ahora alimenta Alertas de Reposición (ver processAlmacen).
@@ -3962,6 +3994,9 @@ let PROVEEDOR_MAIL = null;
 let PROVEEDOR_PAIS = null;
 // Distrito de cada proveedor del Perú (18.11.2026, mapa de Seguimiento): DB Proveedores › Data. { u:['DEP|PROV|DIST'], n:{ nombre: i o [i, dirección] } } (ver ncUbi).
 let PROVEEDOR_UBI = null;
+// Nombre comercial de cada proveedor (v756, 10.12.2026, Piero: "por nombre comercial, porque Tubos y Perfiles es Tupemesa; no los confundas recortando
+// el nombre no más"): DB Proveedores › Data, columna NOMBRE_COMERCIAL, solo cuando dice algo distinto de la razón social. { n:{ RAZÓN NORMALIZADA: comercial } }
+let PROVEEDOR_COM = null;
 function partirCorreos(txt){
   return String(txt || '').split(/[;,\/]+/).map(x=>x.trim())
     .filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
@@ -4012,6 +4047,14 @@ function processProveedores(wb, filename){
         [s(row[iN]), iC!==-1 ? s(row[iC]) : ''].forEach(function(x){ if(x){ n[gdNorm(gdCorto(x))] = p; n[gdNorm(x)] = p; } });
         if(iI !== -1 && /^EX/i.test(s(row[iI]))) n['#' + s(row[iI]).toUpperCase()] = p; }   // v720: también por el código del proveedor (EX…)
       PROVEEDOR_PAIS = Object.keys(n).length ? { n:n } : null; } } }catch(err){ console.error(err); }
+  try{ if(hojaData && wb.Sheets[hojaData]){ const rows = XLSX.utils.sheet_to_json(wb.Sheets[hojaData], {header:1, raw:true, defval:null}); let h = -1;
+    for(let i=0; i<Math.min(8, rows.length); i++){ if((rows[i]||[]).some(c=>s(c).toUpperCase()==='NOMBRE_COMERCIAL')){ h = i; break; } }
+    if(h !== -1){ const iN = findCol(rows[h], ["PROVEEDOR"]), iC = findCol(rows[h], ["NOMBRE_COMERCIAL"]), iI = findCol(rows[h], ["IDCLIEPROV"]), iT = findCol(rows[h], ["TIPO_PERSONA"]), n = {};
+      if(iN !== -1 && iC !== -1) for(let r=h+1; r<rows.length; r++){ const row = rows[r]; if(!row) continue; const rz = s(row[iN]), cm = s(row[iC]).replace(/\s+/g, ' ');
+        if(!rz || !cm || /^[-.\s0]+$/.test(cm) || (iT !== -1 && /NATURAL/i.test(s(row[iT])))) continue;
+        if(gdNorm(gdCorto(cm)) === gdNorm(gdCorto(rz))) continue;
+        n[gdNorm(rz)] = cm; n[gdNorm(gdCorto(rz))] = cm; if(iI !== -1 && s(row[iI]) && !/^0+$/.test(s(row[iI]))) n['#' + s(row[iI]).toUpperCase()] = cm; }
+      PROVEEDOR_COM = Object.keys(n).length ? { n:n } : null; } } }catch(err){ console.error(err); }
   try{ if(hojaData && wb.Sheets[hojaData]){ const rows = XLSX.utils.sheet_to_json(wb.Sheets[hojaData], {header:1, raw:true, defval:null}); let h = -1;
     for(let i=0; i<Math.min(8, rows.length); i++){ if((rows[i]||[]).some(c=>s(c).toUpperCase()==='DISTRITO')){ h = i; break; } }
     if(h !== -1){ const col = x => rows[h].findIndex(c => s(c).toUpperCase() === x), iN = col('PROVEEDOR'), iD = col('DEPARTAMENTO'), iV = col('PROVINCIA'), iT = col('DISTRITO'), iA = col('DIRECCION'), iP = col('IDPAISEMISOR');

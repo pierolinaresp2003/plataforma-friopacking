@@ -19,15 +19,15 @@
           if(t.indexOf('datos/resumen.json') !== -1){
             var P = null; try{ P = (window.top && window.top.dirDatosGerencial) || (window.parent.parent && window.parent.parent.dirDatosGerencial); }catch(e){ P = null; }
             if(typeof P !== 'function') return Promise.reject(new Error('Abre el Directorio desde Gerencial en la plataforma.'));
-            return P().then(function(d){ return new Response(JSON.stringify(d), { status:200, headers:{ 'Content-Type':'application/json' } }); });
+            return P().then(function(d){ try{ var T = (window.top && window.top.dirNombresSimples) || (window.parent.parent && window.parent.parent.dirNombresSimples); if(typeof T === 'function') d = T(d); }catch(e){} return new Response(JSON.stringify(d), { status:200, headers:{ 'Content-Type':'application/json' } }); });   /* v756: nombres simples */
           }
           if(t.indexOf('/api/comex') !== -1) return Promise.resolve(new Response('{}', { status:404 }));
           return f0.apply(this, arguments);
         };
       })();
     </script>
-    <script type="module" crossorigin src="res.js?v=755"></script>
-    <link rel="stylesheet" crossorigin href="res.css?v=755">
+    <script type="module" crossorigin src="res.js?v=756"></script>
+    <link rel="stylesheet" crossorigin href="res.css?v=756">
   </head>
   <body>
     <div id="root"></div>
