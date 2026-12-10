@@ -1963,9 +1963,11 @@ function dirResumenEjecutivo(d, S, H){
     return Object.assign(b, extra || {}); };
   // v760 (10.12.2026, Piero: "útiles de oficina se considera otros"): no son proyecto ni stock; van a un tercer destino «Otros»
   const esOtro = function(x){ return /UTILES DE OFICINA/.test(sinAcentos(String(x._fam || '')).toUpperCase()); };
-  const otr = L.filter(esOtro), stk = L.filter(function(x){ return x.s && !esOtro(x); }), pry = L.filter(function(x){ return !x.s && !esOtro(x); });
+  // v762 (10.12.2026, Piero: "eso de otros va dentro de 'stock'"): los útiles de oficina cuentan como stock; «otros» queda solo como el detalle
+  // de lo que hay dentro de stock (destino.pendiente), ya no como un tercer destino.
+  const otr = L.filter(esOtro), stk = L.filter(function(x){ return x.s || esOtro(x); }), pry = L.filter(function(x){ return !x.s && !esOtro(x); });
   const s25 = sum(CR.filter(function(r){ return r.y === Y - 1 && r.m <= MA && r.proj === 'STOCK'; }), function(r){ return r.amt; }), b25 = cm(Y - 1, 1, MA).total;
-  const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, b25) }), pendiente:dbl(otr), concilia:r2(T - usd(stk) - usd(pry) - usd(otr)) };
+  const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, b25) }), pendiente:dbl(otr), concilia:r2(T - usd(stk) - usd(pry)) };
   // v741 (10.12.2026, Piero: "muéstrame el detalle de por sede en stock: Lurín, Ica, Trujillo, y las familias y luego proveedores, como en cascada;
   // y en proyectos que sea por zona, luego familia, luego proveedores"). Sede = sucursal del kardex (Reporte Almacén › Ingresos) en la que entró esa OC y
   // ese código; zona = la misma del OTIF (departamento del proyecto: norte, centro o sur). El % de cada nivel es sobre el nivel de arriba.
@@ -2392,7 +2394,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=761';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=762';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
