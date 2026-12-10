@@ -1408,9 +1408,18 @@ function dirMon(mn){ const t = String(mn || '').toUpperCase(); return /€|EU/.t
 // Familias del Directorio tal cual Nisira (v702, 07.12.2026, Piero: "necesito que las familias por ahora estén tal cual como están en Nisira… y que
 // al dar click a las familias se vean las subfamilias de Nisira igual"): familia y subfamilia del catálogo de artículos de Nisira; si el código no
 // está, la familia que trae Reporte Maestro o Consulta; si tampoco, la de la plataforma. Las 9 categorías del Directorio no cambian.
-function dirNisFam(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c) return CAT_FAM[c[0]]; const f = k && FAMILIA_BY_PRODUCTO[k];
+// v736 (10.12.2026, Piero: "sin familia?"): los códigos nuevos que todavía no están en el catálogo embebido de Nisira (racks de compresores,
+// paneles, coberturas…: US$ 0.8 M salían "Sin familia") toman la familia por sus 4 primeros dígitos y la subfamilia por los 7 primeros, que en
+// Nisira son el código de familia y de subfamilia (en el catálogo cada prefijo de 4 dígitos es una sola familia).
+function dirNisPref(){ if(dirNisPref._) return dirNisPref._; const f = new Map(), sb = new Map();
+  Object.keys(CATALOGO_PRODUCTOS).forEach(function(k){ const c = CATALOGO_PRODUCTOS[k]; if(!f.has(k.slice(0, 4))) f.set(k.slice(0, 4), c[0]); if(c[1] >= 0 && !sb.has(k.slice(0, 7))) sb.set(k.slice(0, 7), c[1]); });
+  return (dirNisPref._ = { f:f, s:sb }); }
+function dirNisFam(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c) return CAT_FAM[c[0]];
+  const pf = /^\d{12}$/.test(k) ? dirNisPref().f.get(k.slice(0, 4)) : null; if(pf != null) return CAT_FAM[pf];   // v736: código nuevo
+  const f = k && FAMILIA_BY_PRODUCTO[k];
   return f && f !== '#N/A' ? String(f).trim().toUpperCase() : (alt || 'Sin familia'); }
-function dirNisSub(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; return c && c[1] >= 0 ? CAT_SUB[c[1]] : (alt || 'Sin subfamilia'); }
+function dirNisSub(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c && c[1] >= 0) return CAT_SUB[c[1]];
+  const ps = !c && /^\d{12}$/.test(k) ? dirNisPref().s.get(k.slice(0, 7)) : null; return ps != null ? CAT_SUB[ps] : (alt || 'Sin subfamilia'); }   // v736
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375;
   const dia = function(s){ return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null; };
