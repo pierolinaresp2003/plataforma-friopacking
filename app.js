@@ -1961,9 +1961,11 @@ function dirResumenEjecutivo(d, S, H){
   const dbl = function(G, extra){ const t = usd(G), n = G.filter(function(x){ return x.o === 'l'; }), i = G.filter(function(x){ return x.o === 'x'; });
     const b = { total:r2(t), pct:pc(t, T), nacional:r2(usd(n)), pctNacional:pc(usd(n), t), internacional:r2(usd(i)), pctInternacional:pc(usd(i), t), ocs:ocs(G), monedaNacional:monL(n), monedaInternacional:monL(i), proyectos:new Set(G.map(function(x){ return x.py; }).filter(Boolean)).size };
     return Object.assign(b, extra || {}); };
-  const stk = L.filter(function(x){ return x.s; }), pry = L.filter(function(x){ return !x.s; });
+  // v760 (10.12.2026, Piero: "útiles de oficina se considera otros"): no son proyecto ni stock; van a un tercer destino «Otros»
+  const esOtro = function(x){ return /UTILES DE OFICINA/.test(sinAcentos(String(x._fam || '')).toUpperCase()); };
+  const otr = L.filter(esOtro), stk = L.filter(function(x){ return x.s && !esOtro(x); }), pry = L.filter(function(x){ return !x.s && !esOtro(x); });
   const s25 = sum(CR.filter(function(r){ return r.y === Y - 1 && r.m <= MA && r.proj === 'STOCK'; }), function(r){ return r.amt; }), b25 = cm(Y - 1, 1, MA).total;
-  const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, b25) }), pendiente:dbl([]), concilia:r2(T - usd(stk) - usd(pry)) };
+  const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, b25) }), pendiente:dbl(otr), concilia:r2(T - usd(stk) - usd(pry) - usd(otr)) };
   // v741 (10.12.2026, Piero: "muéstrame el detalle de por sede en stock: Lurín, Ica, Trujillo, y las familias y luego proveedores, como en cascada;
   // y en proyectos que sea por zona, luego familia, luego proveedores"). Sede = sucursal del kardex (Reporte Almacén › Ingresos) en la que entró esa OC y
   // ese código; zona = la misma del OTIF (departamento del proyecto: norte, centro o sur). El % de cada nivel es sobre el nivel de arriba.
@@ -2294,7 +2296,7 @@ function dirResumenEjecutivo(d, S, H){
     perfiles = { total:prof(L), nacional:prof(nac), internacional:prof(inte), moneda:byK(L, function(x){ return x.mc; }), pais:byK(L, pisK),
       fam:famY({ total:byK(L, fK), nacional:byK(nac, fK), internacional:byK(inte, fK) }, { total:L, nacional:nac, internacional:inte }), mes:mes,
       grupo:{ equipos:prof(GX('equipos')), suministros:prof(GX('suministros')), servicios:prof(GX('servicios')), eqX:prof(GX('equipos', 'x')), eqN:prof(GX('equipos', 'l')), suX:prof(GX('suministros', 'x')), suN:prof(GX('suministros', 'l')) },
-      destino:{ proyectos:prof(pry), stock:Object.assign(prof(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '' }), pendiente:prof([]) }, mapaDestino:mapaDestino };
+      destino:{ proyectos:prof(pry), stock:Object.assign(prof(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '' }), pendiente:Object.assign(prof(otr), { famProd:famProd(otr) }) }, mapaDestino:mapaDestino };
   }catch(e){ console.warn('resumen ejecutivo · perfiles', e); }
   // v754 (10.12.2026, Piero: "acá mejor que vaya el valor de devoluciones que hemos estado trabajando, y que al hacer click salga el detalle"):
   // devoluciones de obra al almacén (salidas S02, y S80/S81 hacia una sucursal, de la hoja Movimientos), proyectos 2024 en adelante, igual que
@@ -2382,7 +2384,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=759';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=760';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
