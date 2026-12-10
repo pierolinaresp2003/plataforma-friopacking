@@ -1599,7 +1599,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     if(!f || !enRango(f)) return;
     // Entregas a obra: mismo criterio que el OTIF de la plataforma (salida en ≤ 15 días hábiles y completa); lo que aún está en plazo no cuenta.
     const mtZ = otifMeta(r.ipy, r.py, r.so);   // v734: meta OTIF por zona
-    const dias = fs ? dh(f, fs) : null; if(!otif && (fs || dh(f, hoy) > mtZ)){ const qs = r.qs != null ? r.qs : r.qob, x = de(f, secDe(r.ipy, r.so)); x.deliv++;
+    const dias = fs ? dh(f, fs) : null; if(!otif && otifCuenta(r.py) && (fs || dh(f, hoy) > mtZ)){ const qs = r.qs != null ? r.qs : r.qob, x = de(f, secDe(r.ipy, r.so)); x.deliv++;
       if(dias != null && dias <= mtZ && qs != null && r.q != null && qs >= r.q - 1e-9) x.delivOk++; }
     if(f >= lim && (r.co || !fs)){ let id = (r.n || 'REQ') + '-' + (r.ip || materiales.length); const n = idsMat.get(id) || 0; idsMat.set(id, n + 1); if(n) id += '-' + (n + 1);
       const req = addBusinessDays(new Date(f + 'T12:00:00Z'), mtZ), rq = req ? isoDay(req) : f, p = r.pv ? prov(r.pv, '', null) : null, late = (fs || hoy) > rq;
@@ -1684,7 +1684,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       'Categorías: las familias de Nisira agrupadas en ' + DIR_CATS.length + ' categorías de compra.',
       'cicloOrdenes: una fila por OC; días hábiles del pedido a la OC emitida (indicador 2, meta menos de 3 días hábiles), con requerimiento (b = r) o de pedido directo (b = p).',
       'precios: precio unitario en USD por código, 1 ene al día de corte de cada año (Consulta).',
-      'atencionMensual y pendientesAlm: OTIF de la plataforma (salida a obra completa en 15, 20 o 25 días hábiles o menos según la zona del proyecto: centro, sur o norte) por mes del requerimiento; pendientes = lo que no salió completo, con su estado en Requerimientos.',
+      'atencionMensual y pendientesAlm: OTIF de la plataforma (salida a obra completa en 15, 20 o 25 días hábiles o menos según la zona del proyecto: centro, sur o norte; sin lo pedido para Almacén General, cliente vacío) por mes del requerimiento; pendientes = lo que no salió completo, con su estado en Requerimientos.',
       'inventario: stock por sede y costo unitario del Reporte Almacén (módulo Inventario).',
       'Sector: por la sede de salida (Trujillo = Norte, Lima = Centro, Ica = Sur) o por el departamento del proyecto.',
       'embarques: la plataforma no tiene el flete ni su presupuesto (van en 0); "merch" es el valor de las OC y "other" el sobrecosto del seguimiento de Comex.',
@@ -2083,7 +2083,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=735';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=738';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -16136,12 +16136,15 @@ function otifZona(idPry, cli, sede){
   if(!z){ const sd = sinAcentos(String(sede || '').toUpperCase()); z = /TRUJ/.test(sd) ? 'NORTE' : /\bICA\b/.test(sd) ? 'SUR' : ''; }
   return z || 'CENTRO'; }
 function otifMeta(idPry, cli, sede){ return OTIF_META_ZONA[otifZona(idPry, cli, sede)]; }
+// v738 (10.12.2026, Piero: "el otif no considera productos que se piden para almacen general… el nombrecliente en columna F debe ser vacío,
+// esos son los que no se cuentan"): fuera del OTIF los ítems sin NombreCliente (la plataforma los guarda como "SIN PROYECTO (compra de almacén)").
+function otifCuenta(cli){ const c = String(cli || '').trim(); return !!c && !/^SIN PROYECTO \(compra de almac/i.test(c); }
 const OTIF_TIPOS = { ambas:['🔴', 'Tarde e incompleta', 'rojo'], tarde:['🕒', 'Salió tarde (completa)', 'ambar'], incompleta:['📦', 'A tiempo pero incompleta', 'ambar'] };
 function appOtifDatos(st){ rqPreparar(); return appMemo('otif|' + JSON.stringify(st), function(){
   const c = appIndCorte(), rg = appFRango(st), fp = appFPry(st.pry);
   const l = []; let enPlazo = 0;
   RQ.filas.forEach(function(r){
-    if(!r.fReq || r.estadoCalc === 'Archivado' || (rg && !polarEnPeriodo(r.fReq, rg))) return;
+    if(!r.fReq || r.estadoCalc === 'Archivado' || !otifCuenta(r.proyecto) || (rg && !polarEnPeriodo(r.fReq, rg))) return;   // v738: sin Almacén General
     if((st.persona && r.usuarioCompras !== st.persona) || (fp && !fp(r))) return;
     const fs = r.fSalida || r.fObra, qs = r.cantSalida != null ? r.cantSalida : r.cantObra;
     const dias = fs ? busdayCount(r.fReq, fs) : null;
@@ -19555,7 +19558,7 @@ function appOtifHtml(){
       <div class="ini-card"><div class="ini-card-tit">🏗️ OTIF por proyecto <small>${prys.length} proyectos · toca uno</small></div>
         ${prys.map(function(g){ const f = g.l.filter(function(x){ return x.tipo; }).length;
           return barra('data-otifpry="' + escapeHtml(g.id) + '"', polarCorta(g.nombre, 48), appOtifPct(g.l), (g.id !== '—' ? escapeHtml(g.id) + ' · ' : '') + appN(g.l.length) + ' líneas · ' + appN(f) + ' no cumplieron'); }).join('')}</div>` : '<div class="ini-card"><div class="ini-vacio">No hay líneas para medir en este período.</div></div>'}
-      <div class="av-nota">OTIF = líneas de requerimiento que salieron a obra <b>completas</b> (toda la cantidad pedida) y <b>a tiempo</b> (hasta 15 días hábiles en el centro, 20 en el sur y 25 en el norte, según la zona del proyecto, desde el requerimiento) ÷ líneas medidas. Sin archivados. Las que no han salido y todavía están dentro del plazo no se cuentan.</div>`;
+      <div class="av-nota">OTIF = líneas de requerimiento que salieron a obra <b>completas</b> (toda la cantidad pedida) y <b>a tiempo</b> (hasta 15 días hábiles en el centro, 20 en el sur y 25 en el norte, según la zona del proyecto, desde el requerimiento) ÷ líneas medidas. Sin archivados ni lo pedido para Almacén General (sin cliente en Reporte Maestro). Las que no han salido y todavía están dentro del plazo no se cuentan.</div>`;
 }
 // Detalle: las líneas que no cumplieron (de un proyecto o de un motivo), en el panel, con PDF.
 function appOtifDetalle(pry, tipo){
@@ -27217,8 +27220,8 @@ document.addEventListener('change', function(ev){ const t = ev.target; if(t && t
 // variación… el detalle debe ser algo más específico, dinámico y visual"). Cada pestaña: titular, 3 tarjetas, gráficos y
 // la tabla de detalle. Lo que no existe en los Excel (compromisos económicos / pagos) se reemplaza por lo que sí hay (flujo).
 const GD_DEF = {
-  otif:['Ítems de requerimiento entregados a obra completos y dentro del plazo.', 'Ítems completos y a tiempo / ítems de requerimiento evaluados × 100', 'Reporte Maestro (requerimiento, salida de almacén y cantidades)', function(x){ return String(x.b || '').split(' · ').slice(1).join(' · ') || 'Sin cliente'; }, 'Por cliente'],
-  otd:['Ítems de requerimiento que salieron a obra dentro del plazo (15, 20 o 25 días hábiles según la zona: centro, sur o norte), aunque no hayan salido completos.', 'Ítems a tiempo (completos o incompletos) / ítems de requerimiento evaluados × 100', 'Reporte Maestro (fecha de requerimiento y de salida)', function(x){ return String(x.b || '').split(' · ').slice(1).join(' · ') || 'Sin cliente'; }, 'Por cliente'],
+  otif:['Ítems de requerimiento entregados a obra completos y dentro del plazo (sin lo pedido para Almacén General).', 'Ítems completos y a tiempo / ítems de requerimiento evaluados × 100', 'Reporte Maestro (requerimiento, salida de almacén y cantidades)', function(x){ return String(x.b || '').split(' · ').slice(1).join(' · ') || 'Sin cliente'; }, 'Por cliente'],
+  otd:['Ítems de requerimiento que salieron a obra dentro del plazo (15, 20 o 25 días hábiles según la zona: centro, sur o norte), aunque no hayan salido completos. Sin lo pedido para Almacén General.', 'Ítems a tiempo (completos o incompletos) / ítems de requerimiento evaluados × 100', 'Reporte Maestro (fecha de requerimiento y de salida)', function(x){ return String(x.b || '').split(' · ').slice(1).join(' · ') || 'Sin cliente'; }, 'Por cliente'],
   emi:['Días hábiles desde que el pedido llega a Compras hasta que se emite la OC.', 'Promedio de días hábiles (fecha de OC − fecha de pedido)', 'Reporte Maestro y Pedidos sin requerimiento', 'dias', 'Distribución de días hábiles'],
   prov:['OC con fecha comprometida en el período que el proveedor entregó en esa fecha o antes.', 'OC entregadas a tiempo / OC con fecha comprometida en el período (entregadas + tarde + vencidas) × 100', 'Consulta de OC y recepciones del Reporte Maestro', 'b', 'Por proveedor'],
   provN:['OC nacionales con fecha comprometida en el período que el proveedor entregó en esa fecha o antes.', 'OC nacionales a tiempo / OC nacionales con fecha en el período (entregadas + tarde + vencidas) × 100', 'Consulta de OC y recepciones del Reporte Maestro', 'b', 'Por proveedor'],
