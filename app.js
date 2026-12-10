@@ -1829,13 +1829,16 @@ function dirImpCaso(S, otL, Y){
 // Periodo (v733, Piero: "debe ser igual hasta hoy 10/12"): todo del 1 de enero al día de corte, como el de Karen; el promedio mensual y el mes
 // más alto, con los meses cerrados.
 // Transporte nacional: OS de transporte terrestre de Consulta.xlsx (S.gasto.os), destino por el PRY o la guía (GRR) citada en la OS.
+// v740: lo que falta para completar el Resumen (las mismas plantillas que pide la versión de Karen: Costos de importacion.xlsx y Distribucion nacional.xlsx en Master Data).
 const DIR_RES_PEND = [
-  { tema:'Fletes internacionales facturados', ejecutivo:true, falta:'Factura de la agencia de carga por embarque: N° referencia, agencia, concepto (flete, THC, seguro), monto y moneda.', donde:'Costos de importacion.xlsx (columnas de gastos vacías)' },
-  { tema:'Agencia contratada vs naviera operadora', ejecutivo:true, falta:'Agencia que factura y naviera que opera por embarque; el seguimiento tiene naviera en pocos casos.', donde:'Seguimiento de embarques (columnas AGENCIA y NAVIERA)' },
-  { tema:'Puertos de ingreso (Callao, Chancay, Tacna…)', ejecutivo:true, falta:'Puerto/punto de ingreso por embarque y ruta (directa a obra, vía Lurín).', donde:'Seguimiento de embarques' },
-  { tema:'Otros gastos de distribución, reembolsos y envíos menores', ejecutivo:true, falta:'Detalle de gastos internos, reembolsos y courier por periodo.', donde:'Contabilidad / caja chica' },
-  { tema:'Destino de los fletes nacionales', ejecutivo:true, falta:'Campo de destino por servicio: hoy se infiere del PRY, la guía o el lugar citado en la observación de la OS.', donde:'Información de fletes nacionales contratados en el año' },
-  { tema:'Extracostos por atrasos', ejecutivo:true, falta:'Relación atraso → sobrecosto: ampliación para futuras reuniones, sin importe por ahora.', donde:'Costos de importacion.xlsx (sobrecostos)' }];
+  { tema:'Fletes internacionales facturados', ejecutivo:true, falta:'Flete, seguro y gastos portuarios por embarque, con agencia que factura y N° de factura.', donde:'Costos de importacion.xlsx (transporte internacional)' },
+  { tema:'Gasto por agencia de carga', ejecutivo:true, falta:'Agencia que factura y monto del flete por embarque; la naviera opera detrás de la agencia.', donde:'Costos de importacion.xlsx · AGENCIA DE CARGA y FLETE INTERNACIONAL' },
+  { tema:'Puertos de ingreso y ruta en Perú', ejecutivo:true, falta:'Puerto de ingreso (Callao, Chancay, Paita…) y ruta (directo a obra o vía Lurín) por embarque.', donde:'Costos de importacion.xlsx · PUERTO DE INGRESO y RUTA EN PERÚ' },
+  { tema:'Otros gastos de distribución nacional', ejecutivo:true, falta:'Courier, envíos menores, movilidad propia y reembolsos.', donde:'Distribucion nacional.xlsx · hoja Otros gastos' },
+  { tema:'Destino de los fletes nacionales', ejecutivo:true, falta:'Destino por orden de servicio.', donde:'Distribucion nacional.xlsx · hoja Destino por OS' },
+  { tema:'Extracostos por atrasos', ejecutivo:true, falta:'Gasto adicional por atraso (flete extra, envío urgente, sobreestadía).', donde:'Nacional: Distribucion nacional.xlsx · Extracostos por atraso · Importación: Costos de importacion.xlsx · SOBRECOSTO' },
+  { tema:'Información internacional solicitada', falta:'Avance pendiente de revisar.', donde:'Comercio exterior' },
+  { tema:'Dato de kardex', falta:'La grabación inicia a mitad de esa discusión: confirmar el hallazgo previo.', donde:'Por confirmar con Dirección' }];
 function dirResumenEjecutivo(d, S, H){
   H = H || {};
   const TC = H.tc || 3.375, RE = d.resumenExtra || {}, L = RE.lin || [], Y = RE.y || (d.meta || {}).currentYear;
@@ -2032,6 +2035,29 @@ function dirResumenEjecutivo(d, S, H){
     cobertura:{ conDestino:pc(TT - tSd, TT), criterio:'Destino = departamento del proyecto: por el código PRY o la guía de remisión (GRR) citada en la observación de la OS, cruzada con la salida de almacén del Reporte Maestro; si no, el cliente o el lugar citado en el texto. Sin ninguno: «Sin destino identificado».' },
     monedas:monT };
   const ext = sum(nac.filter(function(x){ return x.c && x.c !== 'Perú'; }), function(x){ return x.a; });
+  // v740 (10.12.2026, Piero: "reemplaza lo que es reporte ejecutivo por la versión de karen completa"): los bloques nuevos del Resumen de Karen,
+  // armados con la lógica de la plataforma. SKU = códigos distintos en OC de Consulta (año en curso al día de corte; año anterior completo).
+  let V740 = {}, pendientes = DIR_RES_PEND; try{
+  const GR = (S && S.gasto && S.gasto.rows) || [], sk = function(f){ const z = new Set(); GR.forEach(function(r){ if(r.ic && f(r)) z.add(String(r.ic).trim()); }); return z.size; };
+  const k26 = sk(function(r){ return r.a === Y && r.m * 100 + (r.d || 1) <= mdC; }), k25 = sk(function(r){ return r.a === Y - 1; });
+  // OC de 2025 (cierre y mismo tramo) desde Consulta, para «N órdenes de compra» del Resumen (antes salía «—»)
+  const oc25 = function(f){ const z = new Set(); GR.forEach(function(r){ if(r.oc && f(r)) z.add(r.oc); }); return z.size; };
+  if(compras.y25 && compras.y25.ocs == null){ const n = oc25(function(r){ return r.a === Y - 1; }); if(n) compras.y25.ocs = n; }
+  if(compras.y25ytd && compras.y25ytd.ocs == null){ const n = oc25(function(r){ return r.a === Y - 1 && r.m * 100 + (r.d || 1) <= mdC; }); if(n) compras.y25ytd.ocs = n; }
+  const skus = k26 ? { y26:k26, y25:k25, var:k25 ? Math.round((k26 / k25 - 1) * 10000) / 100 : null, criterio:'Códigos de producto distintos en órdenes de compra Atendidas/Aprobadas (Consulta.xlsx). ' + Y + ' al corte; ' + (Y - 1) + ' completo.' } : null;
+  const ADg = d.atencionDias || [], aD = function(y){ const A = ADg.filter(function(a){ return a.y === y; }), n = sum(A, function(a){ return a.n; }); return { dias:n ? Math.round(sum(A, function(a){ return a.sum; }) / n * 100) / 100 : null, n:n }; };
+  const atencionAlmacen = ADg.length ? { y26:aD(Y), y25:aD(Y - 1), unidad:'días hábiles · requerimiento → última salida a obra (ítem)' } : null;
+  const agK = function(r){ return String(r.ag || '').trim().toUpperCase() || 'SIN AGENCIA REGISTRADA'; }, FUs = new Set(FU), agF = [];
+  grpBy(EV, agK).forEach(function(g, k){ const fu = g.filter(function(r){ return FUs.has(r); }); agF.push({ k:k, n:g.length, fuera:fu.length, pctFuera:pc(fu.length, g.length), medianaAtraso:fu.length ? med(fu.map(dl)) : null }); });
+  agF.sort(function(a, b){ return b.n - a.n; });
+  const atrasoAgencia = EV.length ? { evaluables:EV.length, filas:agF, navierasRegistradas:R.filter(function(r){ return String(r.nav || '').trim(); }).length,
+    criterio:'Importaciones evaluables (fecha límite vencida) por agencia de carga del seguimiento. Fuera de fecha = no disponible en Lurín hasta la fecha comprometida + 7 días. Atraso en días calendario después de ese límite.' } : null;
+  const transporteInternacional = { fuente:'Costos de importacion.xlsx (una fila por embarque): todavía no está en Master Data', embarques:NT, conFlete:0, flete:null, seguro:null, portuarios:null, porAgencia:[], porPuerto:[], porRuta:[], sobrecosto:null };
+  const transporteNacionalOtros = { otrosGastos:null, extracostos:null, destinosCompletados:0 };
+  const cobD = transporteNacional.cobertura && transporteNacional.cobertura.conDestino;
+  pendientes = DIR_RES_PEND.map(function(z){ return z.tema === 'Destino de los fletes nacionales' && cobD != null ? Object.assign({}, z, { falta:'Destino por orden de servicio: hoy se identifica en ' + cobD + ' % del gasto.' }) : z; });
+  V740 = { transporteNacionalOtros:transporteNacionalOtros, transporteInternacional:transporteInternacional, skus:skus, atencionAlmacen:atencionAlmacen, atrasoAgencia:atrasoAgencia, suministrosNacionalesMonedas:monL(SL) };
+  }catch(e){ console.warn('resumen ejecutivo · bloques v740', e); }
   return { generadoEl:CORTE, corte:CORTE, tc:TC,
     criterios:{ moneda:'Importes en US$ sin IGV. Soles ÷ ' + TC + '. Moneda original = la de la OC (S/., US$, €).',
       origen:'Nacional / internacional = serie de la OC (0001 / 0002). Toda OC 0002 es importación, aunque el RUC del proveedor sea peruano.',
@@ -2039,7 +2065,7 @@ function dirResumenEjecutivo(d, S, H){
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
-    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:DIR_RES_PEND, localExtranjero:Math.round(ext) };
+    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740 };
 }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
@@ -2083,7 +2109,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=739';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=740';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
