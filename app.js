@@ -2066,6 +2066,14 @@ function dirResumenEjecutivo(d, S, H){
     enFecha:{ n:ok.length, pct:pc(ok.length, NR) }, fueraFecha:{ n:ta.length + ve.length, pct:pc(ta.length + ve.length, NR) },
     recibidasTarde:{ n:ta.length, pct:pc(ta.length, NR), rangos:rg(ta), promedioDias:ta.length ? Math.round(sum(ta) / ta.length * 10) / 10 : 0 },
     vencidasSinRecibir:{ n:ve.length, pct:pc(ve.length, NR), alFecha:CORTE, rangos:rg(ve) }, concilia:0, meta:78 };
+  // v761 (10.12.2026, Piero: la diapositiva 06 "sobreescríbela" con la de Karen): su gráfico mes a mes de 2025 y 2026 con el mismo criterio del
+  // anillo (ítems con OC y fecha comprometida; a tiempo = recibido hasta la fecha comprometida + 7 días; fuera = recibido después o vencido sin
+  // recibir), por mes de la fecha comprometida. Lo que aún está dentro de su límite no cuenta.
+  try{ const MR = {}; ((S && S.proceso && S.proceso.req) || []).forEach(function(r){ if(!r.co || !r.fx || /archiv|anul/i.test(r.e || '')) return;
+      const fx = String(r.fx).slice(0, 10), y = +fx.slice(0, 4); if(y < Y - 1 || y > Y || fx > CORTE) return;
+      const lim = mas(fx, 7), rr = r.fc ? String(r.fc).slice(0, 10) : null, k = fx.slice(0, 7), x = MR[k] || (MR[k] = { y:y, m:+fx.slice(5, 7), num:0, den:0 });
+      if(rr && rr <= lim){ x.num++; x.den++; } else if(rr || lim < CORTE) x.den++; });
+    recepciones.mensual = Object.keys(MR).sort().map(function(k){ return MR[k]; }); }catch(e){ console.warn('resumen · recepciones mes a mes', e); }
   // ---- comercio exterior (Seguimiento de contenedores, el mismo de la pestaña Comercio exterior) ----
   const R = (d.comex || []).map(function(r){ return Object.assign({}, r); }), OCP = new Map();
   L.forEach(function(x){ if(x.co && x.o === 'x' && !OCP.has(x.co)) OCP.set(x.co, pais(x.c)); });
@@ -2384,7 +2392,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=760';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=761';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
