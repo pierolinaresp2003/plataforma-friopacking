@@ -2082,6 +2082,46 @@ function dirResumenEjecutivo(d, S, H){
   pendientes = DIR_RES_PEND.map(function(z){ return z.tema === 'Destino de los fletes nacionales' && cobD != null ? Object.assign({}, z, { falta:'Destino por orden de servicio: hoy se identifica en ' + cobD + ' % del gasto.' }) : z; });
   V740 = { transporteNacionalOtros:transporteNacionalOtros, transporteInternacional:transporteInternacional, skus:skus, atencionAlmacen:atencionAlmacen, atrasoAgencia:atrasoAgencia, suministrosNacionalesMonedas:monL(SL) };
   }catch(e){ console.warn('resumen ejecutivo · bloques v740', e); }
+  // v743 (10.12.2026, Piero: "replica la nueva versión por favor tal cual"): «perfiles» del Resumen nuevo de Karen, con la lógica de la plataforma.
+  // Perfil = total, OC, cantidades y top 10 de familias, países, proveedores y productos de un grupo de líneas de OC. mapaDestino = compras a
+  // proyectos por departamento del proyecto (Almacén General = Lima) y despachos del año desde cada almacén (sucursal de salida del requerimiento).
+  let perfiles = null; try{
+    const sinA = function(t){ return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim(); };
+    const fK = function(x){ return tit(x._fam || 'Sin familia'); }, pK = function(x){ return x.o === 'l' ? 'Perú' : pais(x.c); }, vK = function(x){ return tit(x.p); };
+    const tops = function(G, kf, t, lf){ const out = []; grpBy(G, kf).forEach(function(g, k){ out.push({ k:lf ? lf(k, g) : k, usd:r2(usd(g)), pct:pc(usd(g), t), ocs:ocs(g) }); }); return out.sort(function(a, b){ return b.usd - a.usd; }); };
+    const prof = function(G){ const t = usd(G), F = tops(G, fK, t), P = tops(G, pK, t), V = tops(G, vK, t), D = tops(G, function(x){ return x.ic || x.d; }, t, function(k, g){ return String(g[0].d || k).trim(); });
+      return { total:r2(t), ocs:ocs(G), n:{ familias:F.length, paises:P.length, proveedores:V.length, productos:D.length }, familias:F.slice(0, 10), paises:P.slice(0, 10), proveedores:V.slice(0, 10), productos:D.slice(0, 10) }; };
+    const byK = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = prof(g); }); return o; };
+    const pisK = function(x){ return x.o === 'l' ? 'Perú · ' + x.mc : pais(x.c); };
+    const GX = function(gn, o){ return L.filter(function(x){ return grp(x) === gn && (!o || x.o === o); }); };
+    const mes = {}; for(let m = 1; m <= 12; m++){ const g = L.filter(function(x){ return +String(x.f || '').slice(5, 7) === m; }); if(g.length) mes[m] = prof(g); }
+    // mapa: departamento del proyecto
+    const PYI = (S && S.proyectos) || {}, depDe = function(py){ const id = String(py || '').trim(); if(!id || id === 'STOCK' || id === 'PRY-POR-IDENTIFICAR') return null;
+      if(/^ALMACEN/i.test(id)) return 'LIMA'; const p = PYI[id]; return p && p.dep ? sinA(p.dep) : null; };
+    const nomPy = function(id){ const p = PYI[id]; return p && p.n ? tit(p.n) : (/^ALMACEN/i.test(id) ? 'Almacén General' : id); };
+    const PL = pry.filter(function(x){ return depDe(x.py); }), TP = usd(PL);
+    const C25 = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK' && depDe(r.proj); }), T25 = sum(C25, function(r){ return r.amt; });
+    const lugares = []; grpBy(PL, function(x){ return depDe(x.py); }).forEach(function(g, dep){ const t = usd(g), g25 = C25.filter(function(r){ return depDe(r.proj) === dep; }), tp = [];
+      grpBy(g, function(x){ return x.py; }).forEach(function(h, id){ tp.push({ id:id, nombre:nomPy(id), usd:r2(usd(h)), pct:pc(usd(h), t) }); });
+      lugares.push({ tipo:'dep', k:dep, usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(g.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(g), proyectos:new Set(g.map(function(x){ return x.py; })).size,
+        y25:r2(sum(g25, function(r){ return r.amt; })), proyectos25:new Set(g25.map(function(r){ return r.proj; })).size, top:tp.sort(function(a, b){ return b.usd - a.usd; }).slice(0, 5) }); });
+    lugares.sort(function(a, b){ return b.usd - a.usd; });
+    const ALM = { Lima:'Lurín', Trujillo:'Trujillo', Ica:'Ica' }, SAL = (((S && S.proceso && S.proceso.req) || [])).filter(function(r){ return r.fs && +String(r.fs).slice(0, 4) === Y && ALM[r.so] && depDe(r.ipy); });
+    const flujos = []; grpBy(SAL, function(r){ return ALM[r.so] + '|' + depDe(r.ipy); }).forEach(function(g, k){ const z = k.split('|'); flujos.push({ alm:z[0], destino:z[1], tipo:'dep', lineas:g.length, proyectos:new Set(g.map(function(r){ return r.ipy; })).size }); });
+    flujos.sort(function(a, b){ return b.lineas - a.lineas; });
+    const almacenes = []; grpBy(SAL, function(r){ return ALM[r.so]; }).forEach(function(g, k){ almacenes.push({ k:k, lineas:g.length, pct:pc(g.length, SAL.length), proyectos:new Set(g.map(function(r){ return r.ipy; })).size, destinos:new Set(g.map(function(r){ return depDe(r.ipy); })).size }); });
+    almacenes.sort(function(a, b){ return b.lineas - a.lineas; });
+    const zonas = lugares.slice(0, 6).map(function(l){ return l.k; });
+    const porZona = function(kf, lf){ return tops(PL, kf, TP, lf).slice(0, 10).map(function(z){ const g = PL.filter(function(x){ return (lf ? lf(kf(x), [x]) : kf(x)) === z.k; }), t = usd(g), zz = [];
+      grpBy(g, function(x){ return depDe(x.py); }).forEach(function(h, dep){ zz.push({ k:dep, usd:r2(usd(h)), pct:pc(usd(h), t) }); }); return Object.assign(z, { zonas:zz.sort(function(a, b){ return b.usd - a.usd; }) }); }); };
+    const mapaDestino = { criterio:'Compras ' + Y + ' con destino «proyectos», ubicadas por el departamento del proyecto (maestro de proyectos; Almacén General = Lima). Flujos = líneas despachadas en ' + Y + ' desde cada sucursal de almacén hacia la obra (fecha y sucursal de salida del requerimiento).',
+      totalProyectos:r2(TP), totalProyectos25:r2(T25), lugares:lugares, almacenes:almacenes, flujos:flujos, totalSalidas:SAL.length, stock:{ usd:r2(usd(stk)), ocs:ocs(stk) }, zonas:zonas,
+      familiasZona:porZona(fK), productosZona:porZona(function(x){ return String(x.d || x.ic || '').trim(); }) };
+    perfiles = { total:prof(L), nacional:prof(nac), internacional:prof(inte), moneda:byK(L, function(x){ return x.mc; }), pais:byK(L, pisK),
+      fam:{ total:byK(L, fK), nacional:byK(nac, fK), internacional:byK(inte, fK) }, mes:mes,
+      grupo:{ equipos:prof(GX('equipos')), suministros:prof(GX('suministros')), servicios:prof(GX('servicios')), eqX:prof(GX('equipos', 'x')), eqN:prof(GX('equipos', 'l')), suX:prof(GX('suministros', 'x')), suN:prof(GX('suministros', 'l')) },
+      destino:{ proyectos:prof(pry), stock:prof(stk), pendiente:prof([]) }, mapaDestino:mapaDestino };
+  }catch(e){ console.warn('resumen ejecutivo · perfiles', e); }
   return { generadoEl:CORTE, corte:CORTE, tc:TC,
     criterios:{ moneda:'Importes en US$ sin IGV. Soles ÷ ' + TC + '. Moneda original = la de la OC (S/., US$, €).',
       origen:'Nacional / internacional = serie de la OC (0001 / 0002). Toda OC 0002 es importación, aunque el RUC del proveedor sea peruano.',
@@ -2089,7 +2129,7 @@ function dirResumenEjecutivo(d, S, H){
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
-    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740 };
+    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles };
 }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
@@ -2133,7 +2173,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=742';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=743';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
