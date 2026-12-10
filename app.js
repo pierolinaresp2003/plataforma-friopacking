@@ -2096,6 +2096,65 @@ function dirResumenEjecutivo(d, S, H){
       porAgencia:porAgencia, porPuerto:porPuerto, porRuta:[], sobrecosto:null, modalidad:modalidad,
       agencias:{ n:ag.length, lista:ag, sinAgencia:nE - sum(ag, function(z){ return z.n; }) }, navieras:{ n:nv.length, lista:nv, sinNaviera:nE - sum(nv, function(z){ return z.n; }) } };
   }catch(e){ console.warn('resumen · centro de fletes', e); } }
+  // v748 (10.12.2026, Piero: "diapositiva 7, 8 y 10"): Comercio exterior (cartera, plazos e incumplimiento) con el Centro de fletes 2026: cada embarque
+  // nacionalizado con su OC, valor EXW, país y fecha de llegada al Perú; más lo que el seguimiento de embarques tiene aún abierto (por embarcar, tránsito,
+  // aduana) y no está en el Centro de fletes. Fecha de emisión y comprometida de cada OC: Reporte Maestro y PedidoSinReq.
+  // A tiempo = llegada al Perú hasta la fecha comprometida + 7 días (antes: disponible en Lurín). Solo diapositivas 7, 8 y 10.
+  let comexF = null, atrasoAgenciaF = null; if(DIR_FLETES && DIR_FLETES.length){ try{
+    const nm = function(v){ return +v || 0; }, sinD = function(v){ v = String(v || '').trim(); return !v || /^(sin dato|n\/d|pendiente)$/i.test(v) ? '' : v; };
+    const PN = { EEUU:'EE. UU.', USA:'EE. UU.', 'ESTADOS UNIDOS':'EE. UU.', MEXICO:'México', BELGICA:'Bélgica', HOLANDA:'Países Bajos', 'PAISES BAJOS':'Países Bajos', ESPANA:'España', 'ESPAÑA':'España', TURQUIA:'Turquía', JAPON:'Japón', 'PERU':'Perú' };
+    const paisN = function(v){ v = sinD(v); if(!v) return 'Sin país'; const k = v.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); return PN[k] || PN[v.toUpperCase()] || v; };
+    const pOC = function(v){ const m = /(\d{3,})/.exec(String(v || '')); return m ? '0002-' + m[1].padStart(7, '0') : ''; };
+    const OCD = new Map(); (((S && S.proceso && S.proceso.rows) || []).concat((S && S.proceso && S.proceso.pedidoDirecto) || [])).forEach(function(r){ const co = String(r.co || '').trim(); if(!/^0002-/.test(co)) return;
+      const z = OCD.get(co) || OCD.set(co, { fo:null, fx:null }).get(co); if(r.fo && (!z.fo || r.fo < z.fo)) z.fo = r.fo; if(r.fx && (!z.fx || r.fx > z.fx)) z.fx = r.fx; });
+    const G2 = new Map(); DIR_FLETES.forEach(function(r){ if(r && r.embarque != null) (G2.get(r.embarque) || G2.set(r.embarque, []).get(r.embarque)).push(r); });
+    const EM = [...G2.values()].map(function(g){ const r = g[0], ocs = [...new Set(String(r.ocs || r.oc || '').split(/[,;\s\/]+/).map(pOC).filter(Boolean))];
+      let fo = null, fx = null; ocs.forEach(function(o){ const z = OCD.get(o); if(!z) return; if(z.fo && (!fo || z.fo < fo)) fo = z.fo; if(z.fx && (!fx || z.fx > fx)) fx = z.fx; });
+      const py = [...new Set(g.map(function(x){ return sinD(x.proyecto); }).filter(Boolean))];
+      return { ref:sinD(r.seg_ref) || 'Emb. ' + r.embarque, oc:ocs, pais:paisN(r.pais), prov:sinD(r.proveedor) || sinD(r.prov) || '—', valor:nm(r.exw), llegada:/^\d{4}-\d\d-\d\d/.test(r.f_lleg || '') ? String(r.f_lleg).slice(0, 10) : null,
+        fo:fo, fx:fx, lim:fx ? mas(fx, 7) : null, ag:sinD(r.forwarder).toUpperCase(), nav:sinD(r.naviera).toUpperCase(), proyecto:py.join(', ') || 'Stock', mod:sinD(r.modalidad), etapa:'recibidas', fl:true }; });
+    const ocF = new Set(); EM.forEach(function(e){ e.oc.forEach(function(o){ ocF.add(o); }); });
+    // lo abierto del seguimiento (aún no está en el Centro de fletes)
+    const AB = R.filter(function(r){ return r._e !== 'recibidas' && !(r.oc || []).some(function(o){ return ocF.has(o); }); }).map(function(r){
+      return { ref:r.ref, oc:r.oc || [], pais:r._p, prov:r._v, valor:r.merch || 0, llegada:r._l, fo:r.ocf || null, fx:null, lim:r.req || null, ag:String(r.ag || '').trim().toUpperCase(), nav:String(r.nav || '').trim().toUpperCase(), proyecto:proyN(r.proj), etapa:r._e, fl:false, desc:r.desc }; });
+    const cA = {}; AB.forEach(function(r){ cA[r.etapa] = (cA[r.etapa] || 0) + 1; }); const nA = function(k){ return cA[k] || 0; };
+    const nR = EM.length, NTF = nR + AB.length, LLG = 'Llegadas al Perú';
+    const conV = EM.filter(function(e){ return e.valor > 0; }).sort(function(a, b){ return b.valor - a.valor; }), VV = sum(conV, function(e){ return e.valor; });
+    const top = function(e){ return { ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.prov + (e.oc.length ? ' · OC ' + e.oc.join(', ') : ''), monto:r2(e.valor), proyecto:e.proyecto, etapa:e.etapa }; };
+    const pl = []; let inc2 = 0; EM.forEach(function(e){ if(!(e.fo && e.fx && e.llegada)) return; const prev = dd(e.fo, e.fx), real = dd(e.fo, e.llegada);
+      if(!(prev >= 1 && prev <= 400) || real < 0){ inc2++; return; } pl.push({ ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.prov + ' · OC ' + e.oc.join(', ') + (e.mod ? ' · ' + e.mod : ''), prev:prev, real:real, desv:real - prev, llegada:e.llegada }); });
+    const IT = EM.concat(AB), EVF = IT.filter(function(e){ return e.lim && e.lim < CORTE && (e.fl ? !!e.llegada : true); });
+    const aT = function(e){ return !!(e.llegada && e.llegada <= e.lim); }, OKF = EVF.filter(aT), FUF = EVF.filter(function(e){ return !aT(e); }), dlF = function(e){ return dd(e.lim, e.llegada || CORTE); };
+    const nEV = EVF.length, ap = function(n){ return nEV ? Math.round(n / nEV * 1000) / 10 : 0; };
+    const rangF = RG.map(function(z){ const n = FUF.filter(function(e){ const v = dlF(e); return v >= z[1] && v <= z[2]; }).length; return { k:z[0], n:n, aporte:ap(n), pctInterno:pc(n, FUF.length) }; });
+    const paiF = []; grpBy(FUF, function(e){ return e.pais; }).forEach(function(g, k){ paiF.push({ k:k, n:g.length, aporte:ap(g.length), pctInterno:pc(g.length, FUF.length) }); }); paiF.sort(function(a, b){ return b.n - a.n; });
+    const vencF = AB.filter(function(e){ return !e.llegada && e.lim && e.lim < CORTE; }).sort(function(a, b){ return dlF(b) - dlF(a); });
+    const sinLl = EM.filter(function(e){ return !e.llegada; }).length, sinFx = EM.filter(function(e){ return e.llegada && !e.fx; }).length;
+    const TI = transporteInternacional || {};
+    comexF = Object.assign({}, comex, {
+      fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app) + seguimiento de embarques para lo aún abierto',
+      cartera:{ fuente:'Centro de fletes 2026 (embarques nacionalizados) + seguimiento de embarques (lo aún abierto) · al ' + CORTE, total:NTF, recLbl:LLG, tituloRec:' llegadas al Perú',
+        etapas:[[LLG, nR], [ETQ.aduana, nA('aduana')], [ETQ.transito, nA('transito')], [ETQ.porEmbarcar, nA('porEmbarcar')], [ETQ.sinEstado, nA('sinEstado')]].filter(function(z){ return z[1]; }).map(function(z){ return { k:z[0], n:z[1], pct:pc(z[1], NTF) }; }),
+        abiertas:nA('aduana') + nA('transito') + nA('porEmbarcar'), concluidas:nR, concilia:0,
+        ticket:{ promedio:conV.length ? r2(VV / conV.length) : 0, embarques:conV.length, valor:r2(VV), sinValor:nR - conV.length, ocCompartidas:0, alcance:'Valor de mercancía (EXW, US$) de cada embarque del Centro de fletes ÷ embarques con valor; cada embarque se cuenta una vez.' },
+        top3:conV.slice(0, 3).map(top), top10:conV.slice(0, 10).map(top) },
+      plazos:{ unidad:'días calendario desde la emisión de la OC; compromiso = fecha comprometida de la OC; llegada = llegada al Perú (Centro de fletes)', realLbl:'llegada al Perú (Centro de fletes)',
+        recibidasConPlazo:pl.length, fechaInconsistente:inc2, recibidasTotal:nR,
+        demoradas:pl.slice().sort(function(a, b){ return b.desv - a.desv; }).slice(0, 10), rapidas:pl.slice().sort(function(a, b){ return a.desv - b.desv; }).slice(0, 10),
+        medianaReal:med(pl.map(function(p){ return p.real; })), medianaPrev:med(pl.map(function(p){ return p.prev; })) },
+      incumplimiento:{ evaluables:nEV, aTiempo:{ n:OKF.length, pct:ap(OKF.length) }, fueraTiempo:{ n:FUF.length, pct:ap(FUF.length) },
+        criterio:'Evaluable = embarque del Centro de fletes con fecha de llegada al Perú y fecha comprometida en su OC, o importación aún abierta en el seguimiento, cuyo límite (comprometida + 7 días) ya venció al ' + CORTE + '. A tiempo = llegada al Perú hasta ese límite.'
+          + (sinLl ? ' ' + sinLl + ' embarques sin fecha de llegada registrada en el Centro de fletes no entran.' : '') + (sinFx ? ' ' + sinFx + ' sin fecha comprometida en su OC no entran.' : '') + ' Aporte = casos del grupo ÷ evaluables × 100 (puntos porcentuales).',
+        rangos:rangF, paises:paiF, sinRecibir:FUF.filter(function(e){ return !e.llegada; }).length, recibidasTarde:FUF.filter(function(e){ return e.llegada; }).length,
+        sumaRangos:Math.round(sum(rangF, function(z){ return z.aporte; }) * 10) / 10, sumaPaises:Math.round(sum(paiF, function(z){ return z.aporte; }) * 10) / 10, sinRango:FUF.length - sum(rangF, function(z){ return z.n; }),
+        sinFechaLlegada:sinLl, sinFechaComprometida:sinFx },
+      pendientesVencidos:{ n:vencF.length, top:vencF.slice(0, 10).map(function(e){ return { ref:e.ref, pais:e.pais, prov:e.prov, detalle:e.desc || e.prov, req:e.lim, dias:dlF(e), etapa:e.etapa }; }) },
+      modalidad:TI.modalidad || comex.modalidad, agencias:TI.agencias || comex.agencias, navieras:TI.navieras || comex.navieras, asOf:CORTE });
+    const agF2 = []; grpBy(EVF, function(e){ return e.ag || 'SIN AGENCIA REGISTRADA'; }).forEach(function(g, k){ const fu = g.filter(function(e){ return !aT(e); }); agF2.push({ k:k, n:g.length, fuera:fu.length, pctFuera:pc(fu.length, g.length), medianaAtraso:fu.length ? med(fu.map(dlF)) : null }); });
+    agF2.sort(function(a, b){ return b.n - a.n; });
+    atrasoAgenciaF = nEV ? { evaluables:nEV, filas:agF2, navierasRegistradas:EVF.filter(function(e){ return e.nav; }).length,
+      criterio:'Embarques evaluables (Centro de fletes más lo abierto del seguimiento; límite = fecha comprometida de la OC + 7 días, ya vencido) por agencia de carga. Fuera de fecha = llegó al Perú después de ese límite o aún no llega. Atraso en días calendario después del límite.' } : null;
+  }catch(e){ console.warn('resumen · comercio exterior con el centro de fletes', e); comexF = null; atrasoAgenciaF = null; } }
   const transporteNacionalOtros = { otrosGastos:null, extracostos:null, destinosCompletados:0 };
   const cobD = transporteNacional.cobertura && transporteNacional.cobertura.conDestino;
   const conFletes = !!(transporteInternacional && transporteInternacional.flete);
@@ -2149,7 +2208,7 @@ function dirResumenEjecutivo(d, S, H){
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
-    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles };
+    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles, comexF:comexF, atrasoAgenciaF:atrasoAgenciaF };
 }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
@@ -2204,7 +2263,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=747';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=748';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
