@@ -2080,10 +2080,26 @@ function dirResumenEjecutivo(d, S, H){
   agF.sort(function(a, b){ return b.n - a.n; });
   const atrasoAgencia = EV.length ? { evaluables:EV.length, filas:agF, navierasRegistradas:R.filter(function(r){ return String(r.nav || '').trim(); }).length,
     criterio:'Importaciones evaluables (fecha límite vencida) por agencia de carga del seguimiento. Fuera de fecha = no disponible en Lurín hasta la fecha comprometida + 7 días. Atraso en días calendario después de ese límite.' } : null;
-  const transporteInternacional = { fuente:'Costos de importacion.xlsx (una fila por embarque): todavía no está en Master Data', embarques:NT, conFlete:0, flete:null, seguro:null, portuarios:null, porAgencia:[], porPuerto:[], porRuta:[], sobrecosto:null };
+  let transporteInternacional = { fuente:'Costos de importacion.xlsx (una fila por embarque): todavía no está en Master Data', embarques:NT, conFlete:0, flete:null, seguro:null, portuarios:null, porAgencia:[], porPuerto:[], porRuta:[], sobrecosto:null };
+  if(DIR_FLETES && DIR_FLETES.length){ try{   // v747: Centro de fletes 2026 (montos por embarque: cada fila repite los del embarque; solo el flete asignado se reparte)
+    const EB = new Map(); DIR_FLETES.forEach(function(r){ if(r && r.embarque != null && !EB.has(r.embarque)) EB.set(r.embarque, r); }); const EBL = [...EB.values()], nE = EBL.length;
+    const nm = function(v){ return +v || 0; }, sF = function(k){ return r2(sum(EBL, function(r){ return nm(r[k]); })); };
+    const sinD = function(v){ v = String(v || '').trim(); return !v || /^sin dato$/i.test(v) || v === 'N/D' ? '' : v; };
+    const lst = function(k){ const M = new Map(); EBL.forEach(function(r){ const v = sinD(r[k]).toUpperCase(); if(v) M.set(v, (M.get(v) || 0) + 1); }); return [...M.entries()].map(function(e){ return { k:e[0], n:e[1] }; }).sort(function(x, y){ return y.n - x.n; }); };
+    const PTO = function(v){ v = sinD(v).toUpperCase(); return !v ? 'Sin dato' : /AIJCH|AEROP|LIMA/.test(v) ? 'Aeropuerto Jorge Chávez (Lima)' : /CALLAO/.test(v) ? 'Callao' : /CHANCAY/.test(v) ? 'Chancay' : /TACNA/.test(v) ? 'Tacna (frontera terrestre)' : tit(v); };
+    const porPuerto = []; grpBy(EBL, function(r){ return PTO(r.puerto_dest); }).forEach(function(g, k){ porPuerto.push({ k:k, n:g.length, flete:r2(sum(g, function(r){ return nm(r.flete_embarque); })) }); }); porPuerto.sort(function(x, y){ return y.n - x.n; });
+    const VT = sF('exw'), modalidad = []; grpBy(EBL, function(r){ const m = sinD(r.modalidad); return m || 'Sin modalidad en el registro'; }).forEach(function(g, k){ const v = sum(g, function(r){ return nm(r.exw); }); modalidad.push({ k:k, n:g.length, pct:pc(g.length, nE), valor:r2(v), pctValor:pc(v, VT), flete:r2(sum(g, function(r){ return nm(r.flete_embarque); })) }); }); modalidad.sort(function(x, y){ return y.n - x.n; });
+    const ag = lst('forwarder'), nv = lst('naviera'), cont = sum(EBL, function(r){ return nm(r.cont40) + nm(r.cont20); }), teu = sum(EBL, function(r){ return nm(r.cont40) * 2 + nm(r.cont20); });
+    const porAgencia = []; grpBy(EBL, function(r){ return sinD(r.forwarder).toUpperCase() || 'SIN AGENCIA REGISTRADA'; }).forEach(function(g, k){ porAgencia.push({ k:k, n:g.length, flete:r2(sum(g, function(r){ return nm(r.flete_embarque); })) }); }); porAgencia.sort(function(x, y){ return y.flete - x.flete; });
+    transporteInternacional = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app): una fila por OC de cada embarque; flete, seguro y gastos por embarque, en US$', embarques:nE, conFlete:EBL.filter(function(r){ return nm(r.flete_embarque) > 0; }).length,
+      flete:sF('flete_embarque'), seguro:sF('seguro'), portuarios:sF('gastos_destino'), nacionalizacion:sF('gastos_nacion'), mercancia:VT, totalImportacion:sF('total_import'), contenedores:cont, teu:teu, fleteXCont:cont ? r2(sum(EBL.filter(function(r){ return nm(r.cont40) + nm(r.cont20) > 0; }), function(r){ return nm(r.flete_embarque); }) / cont) : null,
+      porAgencia:porAgencia, porPuerto:porPuerto, porRuta:[], sobrecosto:null, modalidad:modalidad,
+      agencias:{ n:ag.length, lista:ag, sinAgencia:nE - sum(ag, function(z){ return z.n; }) }, navieras:{ n:nv.length, lista:nv, sinNaviera:nE - sum(nv, function(z){ return z.n; }) } };
+  }catch(e){ console.warn('resumen · centro de fletes', e); } }
   const transporteNacionalOtros = { otrosGastos:null, extracostos:null, destinosCompletados:0 };
   const cobD = transporteNacional.cobertura && transporteNacional.cobertura.conDestino;
-  pendientes = DIR_RES_PEND.map(function(z){ return z.tema === 'Destino de los fletes nacionales' && cobD != null ? Object.assign({}, z, { falta:'Destino por orden de servicio: hoy se identifica en ' + cobD + ' % del gasto.' }) : z; });
+  const conFletes = !!(transporteInternacional && transporteInternacional.flete);
+  pendientes = DIR_RES_PEND.filter(function(z){ return !conFletes || !/^(Fletes internacionales facturados|Gasto por agencia de carga)$/.test(z.tema); }).map(function(z){ return conFletes && z.tema === 'Puertos de ingreso y ruta en Perú' ? Object.assign({}, z, { tema:'Ruta en Perú', falta:'Ruta por embarque (directo a obra o vía Lurín); el puerto de ingreso ya está en el Centro de fletes.' }) : z; }).map(function(z){ return z.tema === 'Destino de los fletes nacionales' && cobD != null ? Object.assign({}, z, { falta:'Destino por orden de servicio: hoy se identifica en ' + cobD + ' % del gasto.' }) : z; });
   V740 = { transporteNacionalOtros:transporteNacionalOtros, transporteInternacional:transporteInternacional, skus:skus, atencionAlmacen:atencionAlmacen, atrasoAgencia:atrasoAgencia, suministrosNacionalesMonedas:monL(SL) };
   }catch(e){ console.warn('resumen ejecutivo · bloques v740', e); }
   // v743 (10.12.2026, Piero: "replica la nueva versión por favor tal cual"): «perfiles» del Resumen nuevo de Karen, con la lógica de la plataforma.
@@ -2163,12 +2179,23 @@ function dirArmar(){
   catch(e){ console.warn('directorio · resumen ejecutivo', e); d.directorio = null; }   // v732
   return d; }
 // El Directorio (en su marco) pide los datos: se esperan los datos publicados y se arman una sola vez.
+// v747 (10.12.2026, Piero: "https://fletes-friopacking-2026.vercel.app/ · considera esta información completa para lo que es importaciones comercio exterior ·
+// respecto a los últimos slides, no a todo"): el Centro de fletes 2026 se lee en vivo (su tabla __DATA__, una fila por OC de cada embarque) para la
+// diapositiva de Transporte internacional. No se copia al repo: si no responde en 8 s, el Resumen sigue sin esos datos.
+const DIR_FLETES_URL = 'https://fletes-friopacking-2026.vercel.app/';
+let DIR_FLETES = null;
+function dirFletesCargar(){
+  const carga = fetch(DIR_FLETES_URL, { cache:'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+    const i = t.indexOf('const __DATA__='); if(i === -1) return null; const j = t.indexOf('];', i); if(j === -1) return null;
+    const A = JSON.parse(t.slice(i + 15, j + 1)); DIR_FLETES = Array.isArray(A) && A.length ? A : null; return DIR_FLETES; }).catch(function(e){ console.warn('centro de fletes', e); return null; });
+  return Promise.race([carga, new Promise(function(ok){ setTimeout(function(){ ok(null); }, 8000); })]); }
 function dirDatosGerencial(){
   if(DIR_DATOS) return DIR_DATOS;
+  const FP = dirFletesCargar();
   if(SNAP_ESTADO && SNAP_ESTADO.error && !appHayDatos()) loadPublishedSnapshot(true);
   DIR_DATOS = new Promise(function(ok, no){ let n = 0;
     (function esperar(){ n++;
-      if(appHayDatos() && (GD_SNAP || n > 20)){ setTimeout(function(){ try{ appRegistrarIngreso(); ok(dirArmar()); }catch(e){ console.error(e); DIR_DATOS = null; no(e); } }, 30); return; }
+      if(appHayDatos() && (GD_SNAP || n > 20)){ FP.then(function(){ try{ appRegistrarIngreso(); ok(dirArmar()); }catch(e){ console.error(e); DIR_DATOS = null; no(e); } }); return; }
       if(n > 40 && SNAP_ESTADO && SNAP_ESTADO.error){ DIR_DATOS = null; return no(new Error('No pude abrir los datos publicados (' + SNAP_ESTADO.error + ').')); }
       if(n > 900){ DIR_DATOS = null; return no(new Error('Los datos de la plataforma no terminaron de cargar.')); }
       setTimeout(esperar, 400); })(); });
@@ -2177,7 +2204,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=746';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=747';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
