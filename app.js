@@ -1900,6 +1900,9 @@ function dirResumenEjecutivo(d, S, H){
     suministrosInternacionales:{ total:r2(usd(SX)), paises:byP(SX), materiales:byF(SX, 10), productos:byI(SX) },
     suministrosNacionales:{ total:r2(usd(SL)), materiales:byF(SL, 10) },
     criterioOrden:'Monto en US$ (mayor a menor) sobre OC emitidas en el periodo. Familias de Nisira; equipos = categoría Equipos de refrigeración.' };
+  // v735 (10.12.2026, Piero: "desglose de cada monto nacional e internacional: ranking familia, ranking país, ranking proveedor")
+  const origen = {}; [['nacional', nac], ['internacional', inte]].forEach(function(z){ origen[z[0]] = { familias:byF(z[1], 20), paises:byP(z[1]),
+    proveedores:rank(z[1], function(x){ return PROV.get(x.p) || x.p; }, function(k, g){ return tit(g[0].p); }, 20, detP) }; });
   const catalogoEquipos = []; grpBy(L, function(x){ return x._fam; }).forEach(function(g, f){ const ck = new Map(), cg = new Map(); g.forEach(function(x){ ck.set(x.k, (ck.get(x.k) || 0) + 1); cg.set(grp(x), (cg.get(grp(x)) || 0) + 1); });
     const top = function(M){ let k = null, n = -1; M.forEach(function(v, x){ if(v > n){ n = v; k = x; } }); return k; };
     catalogoEquipos.push({ fam:f, cat:top(ck), grupo:top(cg), usd:r2(usd(g)) }); });
@@ -2020,7 +2023,7 @@ function dirResumenEjecutivo(d, S, H){
       pais:'País = domicilio del proveedor (DB Proveedores) para OC de importación; OC nacional = Perú.',
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
-    compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
+    compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
     pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:DIR_RES_PEND, localExtranjero:Math.round(ext) };
 }
 function dirArmar(){
@@ -2065,7 +2068,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=734';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=735';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
