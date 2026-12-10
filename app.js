@@ -1339,6 +1339,7 @@ function buildSnapshot(){
       // Trazabilidad de lotes ya resuelta (ver parseTrazaLotes): se publica el resultado, no las 43 mil
       // transacciones que hicieron falta para calcularlo.
       tz: ALMACEN_DATA.trazaLotes || null,
+      ocs: ALMACEN_DATA.ocSede || null,   // v742: sucursal de ingreso por OC y código
       // Redondeo a 2 decimales: son cantidades de almacén, no hace falta más, y recorta el JSON.
       rows: ALMACEN_DATA.rows.map(r => {
         const n = v => (v==null ? null : Math.round(v*100)/100);
@@ -1907,9 +1908,13 @@ function dirResumenEjecutivo(d, S, H){
     ALr.forEach(function(r){ (r.kmv || []).forEach(function(m){ if(!(m[1] > 0) || !m[10]) return; const oc = nOC(KS[m[10] - 1]); if(!oc) return;
       [r.c].concat(r.cs || []).forEach(function(c){ if(c) acu(OCS, oc + '|' + String(c).trim(), m[2], m[1]); }); acu(OC1, oc, m[2], m[1]); }); });
     const top1 = function(z){ let k = null, v = -1; Object.keys(z || {}).forEach(function(sd){ if(z[sd] > v){ v = z[sd]; k = sd; } }); return k; };
-    const sedeDe = function(x){ const oc = nOC(x.co), sd = top1(OCS.get(oc + '|' + String(x.ic || '').trim())) || top1(OC1.get(oc)); return sd ? (SEDN[sd] || sd) : 'Sin ingreso en el kardex'; };
+    const OS2 = (S && S.almacen && S.almacen.ocs) || {}, O2 = new Map(); Object.keys(OS2).forEach(function(k){ const oc = k.split('|')[0]; if(!O2.has(oc)) O2.set(oc, OS2[k]); });
+    const sedeDe = function(x){ const oc = nOC(x.co), ic = String(x.ic || '').trim(), sd = OS2[oc + '|' + ic] || top1(OCS.get(oc + '|' + ic)) || O2.get(oc) || top1(OC1.get(oc));
+      return sd ? (SEDN[sd] || sd) : 'Por recibir (OC aún sin ingreso al almacén)'; };
     const ZN = { NORTE:'Norte', CENTRO:'Centro', SUR:'Sur' };
-    const zonaDe = function(x){ if(x.py === 'PRY-POR-IDENTIFICAR') return 'Proyecto por identificar'; let z = ''; try{ z = otifZona(x.py, '', ''); }catch(e){} return ZN[z] || 'Sin zona'; };
+    // v742 (Piero: "¿por qué sale proyecto por identificar? eso ya lo habíamos resuelto"): sin zona del proyecto, la de la sucursal donde ingresó (Lurín centro, Ica sur, Trujillo norte)
+    const ZS = { 'Lurín':'CENTRO', 'Ica':'SUR', 'Trujillo':'NORTE' };
+    const zonaDe = function(x){ let z = ''; try{ z = otifZona(x.py === 'PRY-POR-IDENTIFICAR' ? '' : x.py, '', ''); }catch(e){} if(!z) z = ZS[sedeDe(x)] || ''; return ZN[z] || 'Por recibir (sin zona aún)'; };
     destino.stock.cascada = { niveles:['Sede', 'Familia', 'Proveedor'], filas:casc(stk, sedeDe, famProv) };
     destino.proyectos.cascada = { niveles:['Zona', 'Familia', 'Proveedor'], filas:casc(pry, zonaDe, famProv) };
   }catch(e){ console.warn('resumen ejecutivo · cascada de destino', e); }
@@ -2128,7 +2133,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=741';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=742';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -4306,6 +4311,12 @@ function processAlmacen(wb, filename){
   // De qué compra salió lo que se entregó desde almacén (ver parseTrazaLotes). Alimenta el módulo de
   // Certificados: los requerimientos sin OC propia igual tienen certificado, el de esa compra.
   const trazaLotes = parseTrazaLotes(wb);
+  // v742 (10.12.2026, Piero: "¿cómo que sin ingreso en el kardex?"): sucursal en la que ingresó cada OC y código (hoja Ingresos), de TODOS los
+  // códigos (kardexMovs solo llega a los productos con fila en Análisis Inventario). "OC|código" → l / i / t. Desde el 1 de enero del año anterior.
+  const ocSede = {}; try{ const f0 = (new Date().getUTCFullYear() - 1) + '-01-01', A = {};
+    Object.keys((kardexIng && kardexIng.movs) || {}).forEach(function(c){ kardexIng.movs[c].forEach(function(m){ if(!m.oc || !(m.q > 0) || (m.f || '') < f0) return;
+      const mm = /(\d{4})\D*(\d{3,})/.exec(m.oc); if(!mm) return; const k = mm[1] + '-' + mm[2].padStart(7, '0') + '|' + c, z = A[k] || (A[k] = {}); z[m.s] = (z[m.s] || 0) + m.q; }); });
+    Object.keys(A).forEach(function(k){ const z = A[k]; ocSede[k] = Object.keys(z).sort(function(a, b){ return z[b] - z[a]; })[0].charAt(0); }); }catch(e){ console.warn('ocSede', e); }
   let almMov = null; try{ almMov = parseAlmMov(wb); }catch(err){ console.error(err); }   // recepción y despacho (12.10.2026)
 
   ALMACEN_DATA = {
@@ -4313,7 +4324,7 @@ function processAlmacen(wb, filename){
     devol: ALM_DEVOL_LEIDO || undefined,   // devoluciones de obra al almacén por PRY (ver pmDevol)
     s88: almS88Cerrar() || undefined,   // salidas S88, referencias de guía y glosas de las salidas (módulo Regularizaciones)
     rows: productos, sedes: ALMACEN_SEDES.filter(sd=>sedeIdx[sd]!==undefined),
-    trazaLotes, almMov,
+    trazaLotes, almMov, ocSede,
     totalRows: dataRows.length, sinRop, excluidas, filename, sheetName,
     tieneReserva: col.reserva!==-1, tienePicking: col.picking!==-1,
     nCodigos: almacenRows.length,
