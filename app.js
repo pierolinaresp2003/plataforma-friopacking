@@ -1618,8 +1618,12 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     SEDES.forEach(function(s){ const q = r[s[0]] || 0; if(!(q > 0)) return; let ult = null, pri = null, des30 = 0;
       mv.forEach(function(m){ if(m[2] !== s[0]) return; const f = String(m[0]).slice(0, 10); if(!pri || f < pri) pri = f; if(m[1] < 0 && (!ult || f > ult)) ult = f; if(f > hace30) des30 += m[1] || 0; });
       const dd = dif(ult || pri || '2025-01-01', corte); if(dd < 90) return;
-      stockSinMovimiento.push({ item:(r.d || r.c) + ' (' + r.c + ')', sector:s[2], value:r2(q * r.cu), prevValue:r2(Math.max(0, q - des30) * r.cu), days:dd,
-        code:r.c, fam:dirNisFam(r.c, null) || null, q:r2(q), u:r.u || 'UND', ultMov:ult, sinMov:!ult, lima:s[0] === 'l' ? q : 0, ica:s[0] === 'i' ? q : 0, tru:s[0] === 't' ? q : 0, sede:s[0] }); }); });   // v710: campos del resumen de Karen (familia de Nisira, sede, saldo y última salida)
+      // v746 (10.12.2026, Piero: "¿por qué sale tanto sin movimiento?"): solo cuenta lo que ya estaba en el almacén en la última salida (o en el primer
+      // movimiento): lo que ingresó después es stock nuevo (p. ej. 10 ICF comprados el 29/11 no son «118 días sin movimiento»). Antes se valorizaba todo el saldo.
+      const b0 = ult || pri; let nuevo = 0; if(b0) mv.forEach(function(m){ if(m[2] === s[0] && m[1] > 0 && String(m[0]).slice(0, 10) > b0) nuevo += m[1]; });
+      const qv = Math.max(0, q - nuevo); if(!(qv > 0)) return;
+      stockSinMovimiento.push({ item:(r.d || r.c) + ' (' + r.c + ')', sector:s[2], value:r2(qv * r.cu), prevValue:r2(Math.max(0, qv - Math.max(0, des30)) * r.cu), days:dd,
+        code:r.c, fam:dirNisFam(r.c, null) || null, q:r2(qv), qTotal:r2(q), qNuevo:r2(Math.min(q, nuevo)), u:r.u || 'UND', ultMov:ult, sinMov:!ult, lima:s[0] === 'l' ? q : 0, ica:s[0] === 'i' ? q : 0, tru:s[0] === 't' ? q : 0, sede:s[0] }); }); });   // v710: campos del resumen de Karen (familia de Nisira, sede, saldo y última salida)
   stockSinMovimiento.sort(function(a, b){ return b.value - a.value; });
   // ---- proveedores y proyectos usados en las listas ----
   const PN = S.provPais && S.provPais.n;
@@ -2173,7 +2177,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=745';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=746';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
