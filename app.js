@@ -1894,6 +1894,25 @@ function dirResumenEjecutivo(d, S, H){
   const stk = L.filter(function(x){ return x.s; }), pry = L.filter(function(x){ return !x.s; });
   const s25 = sum(CR.filter(function(r){ return r.y === Y - 1 && r.m <= MA && r.proj === 'STOCK'; }), function(r){ return r.amt; }), b25 = cm(Y - 1, 1, MA).total;
   const destino = { proyectos:dbl(pry), stock:dbl(stk, { pct25:pc(s25, b25) }), pendiente:dbl([]), concilia:r2(T - usd(stk) - usd(pry)) };
+  // v741 (10.12.2026, Piero: "muéstrame el detalle de por sede en stock: Lurín, Ica, Trujillo, y las familias y luego proveedores, como en cascada;
+  // y en proyectos que sea por zona, luego familia, luego proveedores"). Sede = sucursal del kardex (Reporte Almacén › Ingresos) en la que entró esa OC y
+  // ese código; zona = la misma del OTIF (departamento del proyecto: norte, centro o sur). El % de cada nivel es sobre el nivel de arriba.
+  try{
+    const casc = function(G, kf, sub){ const t = usd(G), out = []; grpBy(G, kf).forEach(function(g, k){ const z = { k:k, usd:r2(usd(g)), pct:pc(usd(g), t), ocs:ocs(g) }; if(sub) z.hijos = sub(g); out.push(z); });
+      return out.sort(function(a, b){ return b.usd - a.usd; }); };
+    const famProv = function(G){ return casc(G, function(x){ return tit(x._fam || 'Sin familia'); }, function(g){ return casc(g, function(x){ return tit(x.p); }, null); }); };
+    const nOC = function(v){ const m = /(\d{4})\D*(\d{3,})/.exec(String(v || '')); return m ? m[1] + '-' + m[2].padStart(7, '0') : ''; };
+    const ALr = (S && S.almacen && S.almacen.rows) || [], KS = (S && S.almacen && S.almacen.kst) || [], SEDN = { l:'Lurín', i:'Ica', t:'Trujillo' }, OCS = new Map(), OC1 = new Map();
+    const acu = function(M, k, sd, q){ const z = M.get(k) || M.set(k, {}).get(k); z[sd] = (z[sd] || 0) + q; };
+    ALr.forEach(function(r){ (r.kmv || []).forEach(function(m){ if(!(m[1] > 0) || !m[10]) return; const oc = nOC(KS[m[10] - 1]); if(!oc) return;
+      [r.c].concat(r.cs || []).forEach(function(c){ if(c) acu(OCS, oc + '|' + String(c).trim(), m[2], m[1]); }); acu(OC1, oc, m[2], m[1]); }); });
+    const top1 = function(z){ let k = null, v = -1; Object.keys(z || {}).forEach(function(sd){ if(z[sd] > v){ v = z[sd]; k = sd; } }); return k; };
+    const sedeDe = function(x){ const oc = nOC(x.co), sd = top1(OCS.get(oc + '|' + String(x.ic || '').trim())) || top1(OC1.get(oc)); return sd ? (SEDN[sd] || sd) : 'Sin ingreso en el kardex'; };
+    const ZN = { NORTE:'Norte', CENTRO:'Centro', SUR:'Sur' };
+    const zonaDe = function(x){ if(x.py === 'PRY-POR-IDENTIFICAR') return 'Proyecto por identificar'; let z = ''; try{ z = otifZona(x.py, '', ''); }catch(e){} return ZN[z] || 'Sin zona'; };
+    destino.stock.cascada = { niveles:['Sede', 'Familia', 'Proveedor'], filas:casc(stk, sedeDe, famProv) };
+    destino.proyectos.cascada = { niveles:['Zona', 'Familia', 'Proveedor'], filas:casc(pry, zonaDe, famProv) };
+  }catch(e){ console.warn('resumen ejecutivo · cascada de destino', e); }
   // ---- equipos, suministros y servicios ----
   const grp = function(x){ return x.eq ? 'equipos' : x.k === 'Servicios asociados' ? 'servicios' : 'suministros'; };
   // Detalle al hacer clic (Piero: "se debe poder ver el detalle de las cosas al hacer click en algo como «obra civil y estructura»"): productos con sus OC.
@@ -2109,7 +2128,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=740';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=741';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
