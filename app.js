@@ -17651,7 +17651,8 @@ function regGrupos(L){ const M = new Map(); L.forEach(function(s){ const k = s.d
 const REG_AG = { est:'pend', zona:'' };
 // Responsable de cada zona (v636, 01.12.2026, Piero: "lo del norte debe estar claro que es responsabilidad de Luis, centro es responsabilidad de Mary
 // y sur es responsabilidad de Sebastian"): va en el filtro de zona y en la etiqueta de zona de cada OC.
-const REG_AG_RESP = { NORTE:'Luis', CENTRO:'Mary', SUR:'Sebastián' };
+// v731 (10.12.2026, Piero: "sebastian es norte y luis es sur"): se intercambian Norte y Sur.
+const REG_AG_RESP = { NORTE:'Sebastián', CENTRO:'Mary', SUR:'Luis' };
 // Zona de la OC por agencia (19.11.2026, Piero: "segmentar por zona, un filtro"): primero la ciudad de destino que trae el nombre de la
 // agencia (Perubus Ica, Emtrafesa Chiclayo); si no la trae, el departamento de los proyectos de la OC o la zona del cliente.
 const REG_AG_CIUD = [['NORTE', /\b(TUMBES|ZORRITOS|PIURA|SULLANA|TALARA|PAITA|CHULUCANAS|CHICLAYO|LAMBAYEQUE|MOTUPE|OLMOS|JAEN|TRUJILLO|CHEPEN|PACASMAYO|VIRU|CHAO|CHIMBOTE|CASMA|HUARMEY|HUARAZ|CAJAMARCA|CHACHAPOYAS|TARAPOTO|MOYOBAMBA)\b/],
