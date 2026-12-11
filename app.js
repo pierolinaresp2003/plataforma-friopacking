@@ -2441,7 +2441,8 @@ function dirResumenEjecutivo(d, S, H){
       const L2 = sd ? salDe(x[1], sd).filter(function(z){ return z.f >= f && z.doc !== x[5]; }) : [], sq = r2(sum(L2, function(z){ return z.q; }));
       const st = !sd ? 'ns' : !AM.ds && (!desdeMov || f < desdeMov) ? 'sd' : q > 0 && sq >= q ? 'out' : sq > 0 ? 'part' : 'in';
       return { m:+f.slice(5, 7), py:x[0], nom:PYI[x[0]] && PYI[x[0]].n ? tit(PYI[x[0]].n) : '', cli:gdCliDe(x[0]) || 'Sin cliente', k:x[2] || x[1], cod:x[1], q:q, usd:r2(pmDevUsd(x)), f:f,
-        s:x[6] || '', doc:x[5], st:st, sq:sq, sd:L2.slice(0, 3).map(function(z){ return [z.f, z.a, z.q]; }) }; };
+        s:x[6] || '', doc:x[5], st:st, sq:sq, sd:L2.slice(0, 3).map(function(z){ const id = pmDevPry(z.a);   // v774 (Piero: "en devolución colocar a dónde salió el producto"): proyecto, nombre y cliente de cada salida
+          return [z.f, id || z.a, z.q, id && PYI[id] && PYI[id].n ? tit(PYI[id].n) : '', id ? gdCliDe(id) || '' : '']; }) }; };
     devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, lineas:{ y26:R26.map(linea), y25:R25c.map(linea) }, sedes:sedes,
       proyectos:porPry.sort(desc).slice(0, 15), clientes:porCli.sort(desc).slice(0, 15), materiales:porMat.sort(desc).slice(0, 15),
       compraProyectos:r2(cpP), pctCompra:cpP ? pc(U(R26), cpP) : null, corte:CORTE,
@@ -2509,7 +2510,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=773';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=774';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
