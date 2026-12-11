@@ -1900,7 +1900,7 @@ function dirNombresSimples(d0){ if(!d0) return d0; try{
   if(Array.isArray(d0.proveedores)) d.proveedores = d0.proveedores.map(function(r){ return r && r.name ? Object.assign({}, r, { name:V(r.name) }) : r; });
   if(d0.directorio){ const D = d.directorio = Object.assign({}, d0.directorio);
     if(D.devolObra){ D.devolObra = cl(D.devolObra); (D.devolObra.materiales || []).forEach(function(r){ r.k = P(r.k); });
-      ['y26', 'y25'].forEach(function(y){ const o = (D.devolObra.mesDet || {})[y] || {}; Object.keys(o).forEach(function(m){ o[m].forEach(function(p){ (p.mats || []).forEach(function(r){ r.k = P(r.k); }); }); }); }); }   // v770
+      ['y26', 'y25'].forEach(function(y){ ((D.devolObra.lineas || {})[y] || []).forEach(function(r){ r.k = P(r.k); }); }); }   // v773
     const lst = function(o){ if(o && o.lista) o.lista.forEach(function(r){ r.k = V(r.k); }); };
     ['comex', 'comexF'].forEach(function(k){ if(!D[k]) return; const c = D[k] = cl(D[k]), ca = c.cartera || {}, pl = c.plazos || {};
       (ca.top3 || []).concat(ca.top10 || []).forEach(function(r){ r.prov = V(r.prov); });
@@ -2426,13 +2426,23 @@ function dirResumenEjecutivo(d, S, H){
       porCli.push({ k:k, usd:u, n:docs(G), proyectos:new Set(G.map(function(x){ return x[0]; })).size, compra:r2(cp), pct:cp ? pc(u, cp) : null, py:py.slice(0, 15) }); });
     const porMat = []; grpBy(R26, function(x){ return x[1] || x[2]; }).forEach(function(G, k){ porMat.push({ k:G[0][2] || k, cod:G[0][1] || '', usd:U(G), q:r2(sum(G, function(x){ return x[3] || 0; })), n:docs(G) }); });
     const desc = function(a, b){ return b.usd - a.usd; }, cpP = destino && destino.proyectos ? destino.proyectos.total : 0;
-    // v770 (11.12.2026, Piero: "que se pueda desglosar y ver al hacer click para 2025 y 2026 con el gráfico"): por cada mes, los proyectos que
-    // devolvieron (nombre, cliente, US$, devoluciones e ítems) y sus materiales principales.
-    const mesDet = function(L){ const o = {}; for(let m = 1; m <= 12; m++){ const G = L.filter(function(x){ return +String(x[4]).slice(5, 7) === m; }); if(!G.length) continue; const A = [];
-        grpBy(G, function(x){ return x[0]; }).forEach(function(H, id){ const M = []; grpBy(H, function(x){ return x[1] || x[2]; }).forEach(function(J, k){ M.push({ k:J[0][2] || k, cod:J[0][1] || '', usd:U(J), q:r2(sum(J, function(x){ return x[3] || 0; })) }); });
-          M.sort(desc); A.push({ k:id, nom:PYI[id] && PYI[id].n ? tit(PYI[id].n) : '', cli:gdCliDe(id), usd:U(H), n:docs(H), items:H.length, mats:M.slice(0, 12) }); });
-        o[m] = A.sort(desc).slice(0, 15); } return o; };
-    devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, mesDet:{ y26:mesDet(R26), y25:mesDet(R25c) }, sedes:sedes,
+    // v770/v773 (11.12.2026, Piero: "que se pueda desglosar y ver al hacer click para 2025 y 2026 con el gráfico" · "lo principal siempre es
+    // nombre de cliente y secundario el proyecto" · "al hacer click debe salir qué se devolvió, a dónde fue y si ya se le dio salida en ese
+    // almacén"): cada línea devuelta con su mes, proyecto, cliente, material, cantidad, US$, almacén al que llegó y si después salió de ese
+    // almacén (salidas posteriores del mismo código y sede: almMov.ds; sin él, los movimientos de los últimos 13 meses).
+    const AM = (ALMACEN_DATA && ALMACEN_DATA.almMov) || {}, SDC = { 'Lurín':'LIM', 'Ica':'ICA', 'Trujillo':'TRU' };
+    let salDe, desdeMov = null;
+    if(AM.ds && AM.ds.c){ salDe = function(cod, sd){ return (AM.ds.c[cod] || []).filter(function(z){ return z[1] === sd; }).map(function(z){ const t = String(z[0]).padStart(6, '0');
+        return { f:'20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6), q:z[2], a:AM.ds.p[z[3]] || '', doc:z[4] }; }); }; }
+    else { const RX = new Map(); (AM.rows || []).forEach(function(m){ if(!desdeMov || m.f < desdeMov) desdeMov = m.f; if(m.t !== 's' || !m.s || !(m.q > 0) || /PRY|DEVOLUC|NO AFECTA|COMPRA/i.test(m.m || '')) return;
+        const k = m.c + '|' + m.s; (RX.get(k) || RX.set(k, []).get(k)).push({ f:m.f, q:m.q, a:String(m.py || m.cl || m.m || '').replace(/\s+/g, ' '), doc:m.d }); });
+      salDe = function(cod, sd){ return RX.get(cod + '|' + sd) || []; }; }
+    const linea = function(x){ const sd = SDC[x[6]] || '', f = String(x[4]).slice(0, 10), q = +x[3] || 0;
+      const L2 = sd ? salDe(x[1], sd).filter(function(z){ return z.f >= f && z.doc !== x[5]; }) : [], sq = r2(sum(L2, function(z){ return z.q; }));
+      const st = !sd ? 'ns' : !AM.ds && (!desdeMov || f < desdeMov) ? 'sd' : q > 0 && sq >= q ? 'out' : sq > 0 ? 'part' : 'in';
+      return { m:+f.slice(5, 7), py:x[0], nom:PYI[x[0]] && PYI[x[0]].n ? tit(PYI[x[0]].n) : '', cli:gdCliDe(x[0]) || 'Sin cliente', k:x[2] || x[1], cod:x[1], q:q, usd:r2(pmDevUsd(x)), f:f,
+        s:x[6] || '', doc:x[5], st:st, sq:sq, sd:L2.slice(0, 3).map(function(z){ return [z.f, z.a, z.q]; }) }; };
+    devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, lineas:{ y26:R26.map(linea), y25:R25c.map(linea) }, sedes:sedes,
       proyectos:porPry.sort(desc).slice(0, 15), clientes:porCli.sort(desc).slice(0, 15), materiales:porMat.sort(desc).slice(0, 15),
       compraProyectos:r2(cpP), pctCompra:cpP ? pc(U(R26), cpP) : null, corte:CORTE,
       criterio:'Devoluciones de obra al almacén: salidas por devolución de proyecto (S02, y S80/S81 hacia una sucursal) de la hoja Movimientos de Reporte Almacen, proyectos 2024 en adelante; una devolución = un documento por proyecto. Costo en US$ = importe de la salida (Nisira) o, si viene en 0, cantidad × costo unitario. Es lo mismo de Gerencial → Compras → Proyectos y pedidos → Devoluciones. % de lo comprado = costo devuelto ÷ compras ' + Y + ' con destino a proyectos.' };
@@ -2499,7 +2509,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=771';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=773';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -25583,7 +25593,20 @@ function parseAlmMov(wb){
   out.forEach(function(m){ if(m.t !== 's' || !m.py || !(m.q > 0) || (y0 && m.f < y0)) return; const p = m.py.replace(/\s+/g, '').toUpperCase(); let k = SK.get(p);
     if(k === undefined){ k = SP.length; SP.push([p, m.cl || '']); SK.set(p, k); } (sc[m.c] = sc[m.c] || []).push([+m.f.replace(/-/g, '').slice(2), k, Math.round(m.q * 1000) / 1000]); });
   Object.keys(sc).forEach(function(k){ sc[k].sort(function(a, b){ return a[0] - b[0]; }); });
-  return { rows:rows, max:max, nom:n2, sp:{ p:SP, c:sc } };
+  // v773 (11.12.2026, Piero: "al hacer click debe salir qué se devolvió, a dónde fue y si ya se le dio salida en ese almacén"): para los
+  // códigos devueltos de obra (salidas S02/S80/S81 desde una sucursal PROYECTOS), sus salidas posteriores desde los almacenes (sucursal
+  // Lurín, Ica o Trujillo: transferencias, consumos y ventas), desde el 1 de enero del año anterior: código → [fecha AAMMDD, sede, cantidad, destino, documento].
+  const DS = {}, DP = [], DK = new Map(); if(S){ const c = S.c, iF = c('FECHA SALIDA'), iCod = c('IDPRODUCTO'), iM = c('IDMOTIVO'), iSu = c('SUCURSAL'), dev = new Set();
+    for(let r = S.i + 1; r < S.rows.length; r++){ const x = S.rows[r]; if(!x) continue; const f = almDiaLocal(x[iF]); if(!f || (y0 && f < y0)) continue;
+      if(/^PROYECTOS/i.test(txt(x[iSu])) && /^S(02|80|81)$/.test(txt(x[iM]).toUpperCase())) dev.add(txt(x[iCod])); }
+    for(let r = S.i + 1; r < S.rows.length; r++){ const x = S.rows[r]; if(!x) continue; const cod = txt(x[iCod]); if(!dev.has(cod)) continue;
+      const f = almDiaLocal(x[iF]), su = txt(x[iSu]), mo = txt(x[iM]).toUpperCase(), sd = almSede(su), q = num(x[c('CANTIDAD')]);
+      if(!f || (y0 && f < y0) || !/^SUCURSAL/i.test(su) || !sd || !/^S(80|81|11|12|14|61|62|65)$/.test(mo) || !(q > 0)) continue;
+      const lb = txt(x[c('DOCORDENPRODUCCION')]).replace(/\s+/g, '') || txt(x[c('SUCURSAL_DESTINO')]).replace(/^SUCURSAL\s+/i, '') || txt(x[c('CLIEPROV')]) || mo;
+      let k = DK.get(lb); if(k === undefined){ k = DP.length; DP.push(lb); DK.set(lb, k); }
+      (DS[cod] = DS[cod] || []).push([+f.replace(/-/g, '').slice(2), sd, Math.round(q * 1000) / 1000, k, txt(x[c('DOCUMENTO')])]); }
+    Object.keys(DS).forEach(function(k){ DS[k].sort(function(a, b){ return a[0] - b[0]; }); }); }
+  return { rows:rows, max:max, nom:n2, sp:{ p:SP, c:sc }, ds:{ p:DP, c:DS } };
 }
 // ---------- Recepción y despacho: datos del período ----------
 const ALM_SEDES = { LIM:'CD Lurín', TRU:'CD Trujillo', ICA:'CD Ica' };
