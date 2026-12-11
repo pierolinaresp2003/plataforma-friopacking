@@ -2371,8 +2371,11 @@ function dirResumenEjecutivo(d, S, H){
     const PYI = (S && S.proyectos) || {}, depDe = function(py){ const id = String(py || '').trim(); if(!id || id === 'STOCK' || id === 'PRY-POR-IDENTIFICAR') return null;
       if(/^ALMACEN/i.test(id)) return 'LIMA'; const p = PYI[id]; return p && p.dep ? sinA(p.dep) : null; };
     const nomPy = function(id){ const p = PYI[id]; return p && p.n ? tit(p.n) : (/^ALMACEN/i.test(id) ? 'Almacén General' : id); };
-    const PL = pry.filter(function(x){ return depDe(x.py); }), TP = usd(PL);
-    const C25 = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK' && depDe(r.proj); }), T25 = sum(C25, function(r){ return r.amt; });
+    // v775 (11.12.2026, Piero: "en slide 4 las compras a proyectos sale 16.21 y en proyectos sale 17.52, eso debe coincidir"): el total del mapa
+    // es todo lo comprado a proyectos (igual que la tarjeta Proyectos); lo que no tiene departamento va como «Fuera / sin ubicación». 2025 igual.
+    const PL = pry.filter(function(x){ return depDe(x.py); }), PN = pry.filter(function(x){ return !depDe(x.py); }), TP = usd(pry);
+    const C25 = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK' && depDe(r.proj); }),
+      C25t = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK'; }), T25 = sum(C25t, function(r){ return r.amt; });
     const lugares = []; grpBy(PL, function(x){ return depDe(x.py); }).forEach(function(g, dep){ const t = usd(g), g25 = C25.filter(function(r){ return depDe(r.proj) === dep; }), tp = [];
       grpBy(g, function(x){ return x.py; }).forEach(function(h, id){ tp.push({ id:id, nombre:nomPy(id), usd:r2(usd(h)), pct:pc(usd(h), t) }); });
       lugares.push({ tipo:'dep', k:dep, usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(g.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(g), proyectos:new Set(g.map(function(x){ return x.py; })).size,
@@ -2384,6 +2387,9 @@ function dirResumenEjecutivo(d, S, H){
     const almacenes = []; grpBy(SAL, function(r){ return ALM[r.so]; }).forEach(function(g, k){ almacenes.push({ k:k, lineas:g.length, pct:pc(g.length, SAL.length), proyectos:new Set(g.map(function(r){ return r.ipy; })).size, destinos:new Set(g.map(function(r){ return depDe(r.ipy); })).size }); });
     almacenes.sort(function(a, b){ return b.lineas - a.lineas; });
     const zonas = lugares.slice(0, 6).map(function(l){ return l.k; });
+    if(PN.length){ const t = usd(PN), g25 = C25t.filter(function(r){ return !depDe(r.proj); }), tp = []; grpBy(PN, function(x){ return x.py; }).forEach(function(h, id){ tp.push({ id:id, nombre:nomPy(id), usd:r2(usd(h)), pct:pc(usd(h), t) }); });   // v775
+      lugares.push({ tipo:'otro', k:'Sin ubicación', usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(PN.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(PN), proyectos:new Set(PN.map(function(x){ return x.py; })).size,
+        y25:r2(sum(g25, function(r){ return r.amt; })), proyectos25:new Set(g25.map(function(r){ return r.proj; })).size, top:tp.sort(function(a, b){ return b.usd - a.usd; }).slice(0, 5) }); }
     const porZona = function(kf, lf){ return tops(PL, kf, TP, lf).slice(0, 10).map(function(z){ const g = PL.filter(function(x){ return (lf ? lf(kf(x), [x]) : kf(x)) === z.k; }), t = usd(g), zz = [];
       grpBy(g, function(x){ return depDe(x.py); }).forEach(function(h, dep){ zz.push({ k:dep, usd:r2(usd(h)), pct:pc(usd(h), t) }); }); return Object.assign(z, { zonas:zz.sort(function(a, b){ return b.usd - a.usd; }) }); }); };
     const mapaDestino = { criterio:'Compras ' + Y + ' con destino «proyectos», ubicadas por el departamento del proyecto (maestro de proyectos; Almacén General = Lima). Flujos = líneas despachadas en ' + Y + ' desde cada sucursal de almacén hacia la obra (fecha y sucursal de salida del requerimiento).',
