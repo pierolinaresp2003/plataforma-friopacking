@@ -2383,8 +2383,8 @@ function dirResumenEjecutivo(d, S, H){
       if(/TUBERIA/.test(fu)){ const base = /^(TUBERIA|TUBO)\b/.test(sinA(x.d)) ? 'Tubería' : /ACCESORIO/.test(sb) || /^ACCESORIO/.test(fu) ? 'Accesorio' : /CONSUMIBLE/.test(sb) ? 'Consumible' : /SOPORT/.test(sb) ? 'Soportería' : 'Tubería';
         const mt = matDe(sb0) || matDe(x.d); return mt ? base + ' ' + mt : base; }
       // v779 (Piero: "esto no es accesorio de computadora ni computadora, esto es para monitores, ponlo"): pantallas HMI, sus licencias y la PC
-      // que las acompaña van como «Monitores»
-      if(/^(ACCESORIO DE )?COMPUTADORA/.test(sb)) return 'Monitores';
+      // que las acompaña van como «Monitores» · v783 (11.12.2026, Piero: "en lugar de monitores que sea HMI"): se llaman «HMI»
+      if(/^(ACCESORIO DE )?COMPUTADORA/.test(sb)) return 'HMI';
       return sb && sb !== fu ? tit(sb0) : 'Otros'; };
     const famTipos = function(G){ const o = {}, pk = function(x){ return PKEY.get(x) || x.ic || x.d; }, pl = function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); };
       tops(G, fK, usd(G)).slice(0, 10).forEach(function(F0){ const g = G.filter(function(x){ return fK(x) === F0.k; }), tf = usd(g); let T = [];
@@ -2585,7 +2585,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=782';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=783';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
