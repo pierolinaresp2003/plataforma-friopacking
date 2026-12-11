@@ -2321,9 +2321,12 @@ function dirResumenEjecutivo(d, S, H){
     // sale de acuerdo a cada familia que se seleccione"): en los perfiles con columna de familias, cada familia del top 10 trae su propio país,
     // proveedor y producto (porFam) para filtrar las otras columnas sin salir del detalle. Piero: "que también salga en base si se selecciona el
     // país · proveedores y productos dependen de eso": cada país del top 10 trae sus proveedores y productos (porPais).
+    // v767 (Piero: "si yo selecciono china que salga igual el filtro para la derecha"): dentro de cada familia, sus países traen su propio porPais.
     const conFam = function(P, G){
       if((P.n || {}).familias > 1){ const o = {}; (P.familias || []).forEach(function(f){ const g = G.filter(function(x){ return fK(x) === f.k; }); if(!g.length) return; const q = prof(g);
-          o[f.k] = { total:q.total, ocs:q.ocs, n:q.n, paises:q.paises, proveedores:q.proveedores, productos:q.productos }; }); P.porFam = o; }
+          o[f.k] = { total:q.total, ocs:q.ocs, n:q.n, paises:q.paises, proveedores:q.proveedores, productos:q.productos };
+          if(q.n.paises > 1){ const pp = {}; q.paises.forEach(function(z){ const h = g.filter(function(x){ return pK(x) === z.k; }); if(!h.length) return; const r = prof(h);   // v767: familia + país
+            pp[z.k] = { total:r.total, ocs:r.ocs, n:r.n, proveedores:r.proveedores, productos:r.productos }; }); o[f.k].porPais = pp; } }); P.porFam = o; }
       if((P.n || {}).paises > 1){ const o = {}; (P.paises || []).forEach(function(z){ const g = G.filter(function(x){ return pK(x) === z.k; }); if(!g.length) return; const q = prof(g);
           o[z.k] = { total:q.total, ocs:q.ocs, n:q.n, proveedores:q.proveedores, productos:q.productos }; }); P.porPais = o; }
       return P; };
@@ -2466,7 +2469,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=766';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=767';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
