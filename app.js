@@ -2585,7 +2585,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=780';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=781';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -14190,7 +14190,7 @@ const APP_VISTAS = {
     // Sin Daily: el Daily y los reportes en imagen pasan a Gerencial (09.11.2026, Piero).
     // Sin Gasto y presupuesto; Certificados en su lugar y Equipos por origen al final (17.11.2026, Piero).
     // Importaciones pasa al módulo Comex (18.11.2026, Piero).
-    tabs:[['pendcompras','🧭','Compras'], ['pendiente','⏳','Pendiente'], ['cotreg','🧾','Cotizaciones'], ['certificados','📄','Certificados'], ['polar'], ['cmpeq','📊','Compras por familia']] },   // Pendiente = SKU sin OC y OC sin aprobar; Cotizaciones = registro de las COT (v573, 26.11.2026, Piero)
+    tabs:[['pendcompras','🧭','Compras'], ['pendiente','⏳','Pendiente'], ['cotreg','🧾','Cotizaciones'], ['skucons','🔎','Consulta'], ['certificados','📄','Certificados'], ['polar']] },   // v781 (11.12.2026, Piero: "borra «Compras por familia» y pon «Consulta»: un buscador general de códigos con su ficha del SKU")   // Pendiente = SKU sin OC y OC sin aprobar; Cotizaciones = registro de las COT (v573, 26.11.2026, Piero)
   // Comex (18.11.2026, Piero: "en comex debe pasar el módulo de importaciones de compras").
   comex:      { nombre:'Comex',      ico:'🚢', desc:'Importaciones: embarques en el mapa del mundo.',
     tabs:[['pendlog','🚢','Importaciones'], ['impnav','⚓','Naves'], ['polar']] },   // + Naves como en el Status de importaciones (18.11.2026)
@@ -14230,7 +14230,7 @@ function appVeGerencial(t){ return !appSinGer() && (t === 'gerencia' || t === 'c
 function appEsLogistica(v){ return v === 'logistica' || v === 'compras' || v === 'comex' || v === 'almacen'; }
 // Pantallas propias del celular (se dibujan en #section-inicio) y su título.
 const APP_PANTALLAS = { otif:'OTIF', indicadores:'Indicadores de compradores', gasto:'Concentración de gasto', presu:'Presupuesto', gastopresu:'Gasto y presupuesto', almrep:'Almacén', almseg:'Requerimientos', almrsv:'Reservas', almreg:'Regularizaciones', almval:'Validación', almdesp:'Despachos', almrut:'Rutas', inventario:'Inventario',
-  pendcompras:'Compras', pendiente:'Pendiente', cotreg:'Cotizaciones', pendlog:'Importaciones', impnav:'Ubicación de naves', cmpeq:'Compras por familia', daily:'Daily Call In', reportes:'Reportería', gobj:'Objetivos', gabas:'Abastecimiento', ggas:'Gasto', galm:'Almacén', gser:'Nivel de servicio', gdport:'Portada', gdagen:'Agenda', gdobj:'Objetivos', gdpan:'Panorama ejecutivo', gdabas:'Abastecimiento', gdcom:'Compras', gdalm:'Almacén', gdcex:'Comercio exterior', gdmej:'Mejoras', gdacu:'Acuerdos y decisiones', supreq:'Requerimientos', suppry:'Proyectos', tienda:'Consulta de producto', equipo:'Equipo Logística' };
+  pendcompras:'Compras', pendiente:'Pendiente', cotreg:'Cotizaciones', pendlog:'Importaciones', impnav:'Ubicación de naves', cmpeq:'Compras por familia', skucons:'Consulta', daily:'Daily Call In', reportes:'Reportería', gobj:'Objetivos', gabas:'Abastecimiento', ggas:'Gasto', galm:'Almacén', gser:'Nivel de servicio', gdport:'Portada', gdagen:'Agenda', gdobj:'Objetivos', gdpan:'Panorama ejecutivo', gdabas:'Abastecimiento', gdcom:'Compras', gdalm:'Almacén', gdcex:'Comercio exterior', gdmej:'Mejoras', gdacu:'Acuerdos y decisiones', supreq:'Requerimientos', suppry:'Proyectos', tienda:'Consulta de producto', equipo:'Equipo Logística' };
 const APP = { vista:null, enInicio:false, pantalla:'inicio' };
 // Reporte gerencial en su propio link (11.11.2026, Piero: "todo esto de gerencial colócalo en otro link aparte, no dentro del
 // aplicativo, pero con un link para ir allá que tenga contraseña, como algo oculto"): ./?gerencial (o gerencial.html). Ahí solo
@@ -14499,6 +14499,7 @@ function appConstruir(){
   document.getElementById('section-inicio').addEventListener('change', function(e){ if(e.target.id === 'tdPdf') tdPdfCargar(e.target.files && e.target.files[0]); });
   document.getElementById('section-inicio').addEventListener('input', function(e){
     const id = e.target.id, v = e.target.value;
+    if(id === 'skcBusca'){ clearTimeout(appBuscaEspera); appBuscaEspera = setTimeout(function(){ APP_SKC.q = v; const l = document.getElementById('skcLista'); if(l) l.innerHTML = appSkuConsultaLista(); }, 250); return; }   // v781: Consulta de códigos
     if(id === 'crBusca'){ clearTimeout(appBuscaEspera); appBuscaEspera = setTimeout(function(){ APP_CR.q = v; const l = document.getElementById('crLista'); if(l) l.innerHTML = appCotRegLista(); }, 250); return; }   // registro de cotizaciones (v573)
     if(id === 'prBusca'){ clearTimeout(appBuscaEspera); appBuscaEspera = setTimeout(function(){ APP_PR.q = v; const l = document.getElementById('prLista'); if(l) l.innerHTML = appPresuLista(); }, 250); return; }
     if(id === 'supQ-cli' || id === 'supQ-pry'){ const tipo = id.slice(5), box = document.getElementById('supSug-' + tipo); if(box){ box.innerHTML = supSugerencias(tipo, v); box.classList.add('ver'); } return; }
@@ -15143,7 +15144,7 @@ function appElegirVista(v){
 // ícono propio, va su texto solo.
 const APP_TAB_SVG = (function(){ const s = function(d){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   return { inicio:s('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>'), supreq:s('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h4"/>'),
-    suppry:s('<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/>'), tienda:s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
+    suppry:s('<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/>'), skucons:s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d="M8.5 11h5M11 8.5v5"/>'), tienda:s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
     inventario:s('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'), almseg:s('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h4"/>'), almval:s('<path d="M20 6 9 17l-5-5"/>'), almdesp:s('<path d="M2 6h11v10H2zM13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'), almrut:s('<path d="M2 6h11v10H2zM13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>'), almreg:s('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="m10 14.5 2 2 4-4"/>'), almrsv:s('<path d="M6 3h12v18l-6-4.5L6 21z"/><path d="m9.5 9.5 2 2 3.5-3.5"/>'),
     pendcompras:s('<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>'), pendiente:s('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), cotreg:s('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'), cmpeq:s('<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="5" width="3" height="12" rx="1"/><rect x="15.5" y="8" width="3" height="9" rx="1"/>'), pendlog:s('<path d="M3 17h18l-2 3H5z"/><path d="M5 17V9h14v8M9 9V5h6v4"/>'), impnav:s('<circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V21M5 12H3a9 9 0 0 0 18 0h-2M8 10h8"/>'),
     gastopresu:s('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), gasto:s('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), presu:s('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>'),
@@ -16556,11 +16557,11 @@ function almPedRegHtml(cod, st){
   return `<div class="ini-card ix">${kpis(y)}${tend}</div><div class="ini-card m-lista">${filas}</div>${L.length > tope ? `<div class="m-sec-nota">Se muestran los ${tope} más recientes de ${appN(L.length)}.</div>` : ''}`;
 }
 const APP_PANT_FN = { reportes:function(){ return appReportesHtml(); }, gobj:function(){ return appGxHtml('gobj'); }, gabas:function(){ return appGxHtml('gabas'); }, ggas:function(){ return appGxHtml('ggas'); }, galm:function(){ return appGxHtml('galm'); }, gser:function(){ return appGxHtml('gser'); }, almrep:function(){ return appAlmRepHtml(); }, gastopresu:function(){ return appGastoPresuHtml(); }, gasto:function(){ return appGastoHtml(); }, presu:function(){ return appPresuHtml(); }, inventario:function(){ return appInventarioHtml(); }, pendcompras:function(){ return appComprasHtml(); }, pendiente:function(){ return appComprasHtml(); }, cotreg:function(){ return appCotRegHtml(); }, almseg:function(){ return appSupReqHtml(); }, almrsv:function(){ return appReservasHtml(); }, almreg:function(){ return appRegHtml(); }, almval:function(){ return appValHtml(); }, almdesp:function(){ return appDespHtml(); }, almrut:function(){ return appRutasHtml(); },
-  cmpeq:function(){ return cqHtml(); },
+  cmpeq:function(){ return cqHtml(); }, skucons:function(){ return appSkuConsultaHtml(); },
   pendlog:function(){ return appPendLogHtml(); }, impnav:function(){ return appImpNavesHtml(); }, /* sin el bloque Comex · Camila Mora (17.11.2026, Piero) */ daily:function(){ return appDailyModHtml(); }, supreq:function(){ return appSupReqHtml(); }, suppry:function(){ return appSupPryHtml(); }, equipo:function(){ return appGerEquipoHtml(); }, tienda:function(){ return appTiendaHtml(); }, indicadores:function(){ return appIndicadoresHtml(); }, otif:function(){ return appOtifHtml(); } };
 function appPantallaEstado(p){
   const gx = [APP_GX, APP_RPT, APP_DCI.t, APP_DCI.lista.length];
-  const e = { cmpeq:[APP_CQ, APP_CF, ((GASTO_DATA && GASTO_DATA.rows) || []).length], reportes:[APP_RPT, APP_DCI.t, APP_DCI.lista.length], gobj:gx, gabas:gx, ggas:gx, galm:gx, gser:gx, almrep:[APP_AR], gastopresu:[APP_GP.sub, APP_G, APP_F.gasto, APP_PR], gasto:[APP_G, APP_F.gasto], presu:[APP_PR], inventario:[APP_INVZ.z, APP_INV.f, APP_INV.q, APP_INV.sel, APP_INV.tope, APP_INV.fam, APP_INV.kdx, invParetoSub, RES.v], pendcompras:[APP_PC, APP_NC, appId(PROVEEDOR_UBI), APP_PL, APP_CORREO.v, APP_AG.v, APP_F.indicadores, APP_REP.sec, COTD.firma, APP_COP.v], pendiente:[APP_PC, APP_NC, APP_PL, COTD.firma], cotreg:[APP_CR.q, APP_CR.est, COTD.firma, COTD.ok, getReqRows().length], pendlog:[APP_PL, APP_F.indicadores], almseg:[APP_AS, APP_F.indicadores, APP_AR.suc, APP_AR.sucJ],
+  const e = { skucons:[APP_SKC.q, ((GASTO_DATA && GASTO_DATA.rows) || []).length, ((ALMACEN_DATA && ALMACEN_DATA.rows) || []).length, getReqRows().length], cmpeq:[APP_CQ, APP_CF, ((GASTO_DATA && GASTO_DATA.rows) || []).length], reportes:[APP_RPT, APP_DCI.t, APP_DCI.lista.length], gobj:gx, gabas:gx, ggas:gx, galm:gx, gser:gx, almrep:[APP_AR], gastopresu:[APP_GP.sub, APP_G, APP_F.gasto, APP_PR], gasto:[APP_G, APP_F.gasto], presu:[APP_PR], inventario:[APP_INVZ.z, APP_INV.f, APP_INV.q, APP_INV.sel, APP_INV.tope, APP_INV.fam, APP_INV.kdx, invParetoSub, RES.v], pendcompras:[APP_PC, APP_NC, appId(PROVEEDOR_UBI), APP_PL, APP_CORREO.v, APP_AG.v, APP_F.indicadores, APP_REP.sec, COTD.firma, APP_COP.v], pendiente:[APP_PC, APP_NC, APP_PL, COTD.firma], cotreg:[APP_CR.q, APP_CR.est, COTD.firma, COTD.ok, getReqRows().length], pendlog:[APP_PL, APP_F.indicadores], almseg:[APP_AS, APP_F.indicadores, APP_AR.suc, APP_AR.sucJ],
     indicadores:[APP_F.indicadores, APP_REP.sec], otif:[APP_F.otif], tienda:[APP_TIENDA.q, APP_TIENDA.fam, APP_TIENDA.pdf ? APP_TIENDA.pdf.t : 0] }[p]
     || (GD_PANT[p] ? gx.concat([GD.mes, GD.fv, GD.fvt, GD.acu, GD.ver, GD.err, GD.provOrg, APP.usuario ? APP.usuario.nombre : '', GDF.per, GDR.l ? GDR.l.length : -1, GDR.err]) : null);
   return p + JSON.stringify(e || []) + (gerAbierto ? 1 : 0) + (APP.vista || '') + '|' + APP_VIVO_V;   // + cambios en vivo de otros usuarios (19.11.2026)
@@ -16618,7 +16619,7 @@ function appRenderInicio(){
     if(!appPonerInicio(cont, gdNavSi() + APP_PANT_FN[APP.pantalla]() + (DATA && DATA.corte && APP.pantalla !== 'daily' && APP.pantalla !== 'almrut' && APP.pantalla !== 'almval' && APP.pantalla !== 'almdesp' && APP.vista !== 'operario' ? `<div class="ini-datos">Datos al ${fmtDate(DATA.corte)}</div>` : ''))) return;
     if(APP.pantalla === 'almrut') setTimeout(function(){ rtsIniciar(); rtpIniciar(); }, 0);   // el zoom del mapa con su tamaño real
     return;
-  } else if(APP.pantalla === 'cmpeq' || APP.pantalla === 'gasto' || APP.pantalla === 'presu' || APP.pantalla === 'gastopresu' || APP.pantalla === 'almrep' || APP.pantalla === 'inventario' || APP.pantalla === 'pendcompras' || APP.pantalla === 'pendiente' || APP.pantalla === 'cotreg' || APP.pantalla === 'pendlog' || APP.pantalla === 'impnav' || APP.pantalla === 'almseg' || APP.pantalla === 'reportes' || GX_MODS[APP.pantalla] || GD_PANT[APP.pantalla]){
+  } else if(APP.pantalla === 'skucons' || APP.pantalla === 'cmpeq' || APP.pantalla === 'gasto' || APP.pantalla === 'presu' || APP.pantalla === 'gastopresu' || APP.pantalla === 'almrep' || APP.pantalla === 'inventario' || APP.pantalla === 'pendcompras' || APP.pantalla === 'pendiente' || APP.pantalla === 'cotreg' || APP.pantalla === 'pendlog' || APP.pantalla === 'impnav' || APP.pantalla === 'almseg' || APP.pantalla === 'reportes' || GX_MODS[APP.pantalla] || GD_PANT[APP.pantalla]){
     if(APP.pantalla === 'pendiente'){ if(APP_PC.mod !== 'sku' && APP_PC.mod !== 'osa') APP_PC.mod = 'sku'; } else if(APP.pantalla === 'pendcompras') APP_PC.mod = 'oc';
     if(!appPonerInicio(cont, gdNavSi() + appPantallaHtml(APP.pantalla) + (DATA && DATA.corte ? `<div class="ini-datos">Datos al ${fmtDate(DATA.corte)}</div>` : ''))) return;
     if(APP.pantalla === 'inventario'){ setTimeout(appInvCompletar, 0); setTimeout(appInvKdxPintar, 0); }
@@ -22271,6 +22272,28 @@ const COT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 // debe salir vacío porque nuevamente se deben cotizar"): en un pedido solo cuentan las COT enviadas para ese pedido (o su OC o requerimiento)
 // o las creadas desde la fecha del pedido, y los precios de esas COT o recibidos desde esa fecha. Lo cotizado antes para otros pedidos queda
 // en el análisis (al hacer clic), pero el icono sale vacío.
+// v781 (11.12.2026, Piero: "si es un producto que ya se cotizó antes, a la derecha debe salir otro ícono de repetición; al hacer clic, cuánto
+// costó, a quién se le compró y el PDF que se escogió para la compra, solo de ese SKU, no de toda la cotización"): las COT anteriores del código
+// (las que no son de este pedido ni de su fecha en adelante).
+const COT_REP_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
+function cotPrevias(r){ const ci0 = r && cotIdx().C.get(String(r.idProducto || '').trim()); if(!ci0 || !(r.codPedido || r.req || r.fPedido)) return [];
+  const f0 = r.fPedido ? isoDay(new Date(r.fPedido)) : '', A = new Set(cotDePedido(r));
+  return ci0.sol.filter(function(s){ return !A.has(s.cot) && !(f0 && String(s.creado || '').slice(0, 10) >= f0); }).sort(function(a, b){ return String(b.creado || '').localeCompare(String(a.creado || '')); }); }
+function cotRepAbrir(cod, ped, req){ const e = escapeHtml; cod = String(cod || '').trim();
+  const r = pdFilas().find(function(x){ return x.idProducto === cod && (!ped || x.codPedido === ped); }) || { idProducto:cod, codPedido:ped || '', req:req || '' };
+  const P = cotPrevias(r), desc = r.producto || ((appSkuConsIdx().find(function(x){ return x.c === cod; }) || {}).d) || cod;
+  const bloques = P.map(function(s){ const cie = cotCierre(s), x = (cie.F || []).find(function(f){ return f.it.cod === cod; }), fch = s.creado ? fmtDate(new Date(s.creado)) : '';
+    if(x){ const sol = 'S/ ' + cotN2(x.pu * (x.tc || tcHoy())), usd = 'US$ ' + cotN2(x.pu), pre = x.pen ? sol + ' <small>(' + usd + ')</small>' : usd + ' <small>(' + sol + ')</small>';
+      return `<div class="ini-card cot-rp"><div class="cot-rp-h"><b>${e(s.cot)}</b><span>enviada ${e(fch)}</span><em class="ok">Se compró</em></div>
+        <div class="sku-dl"><div><span>Proveedor</span><b>${e(appImpNombre(x.prov) || x.prov || '—')}</b></div><div><span>Precio unitario</span><b>${pre}</b></div>
+        <div><span>Cantidad</span><b>${appN(Math.round((x.q || 0) * 100) / 100)}${x.it.um ? ' ' + e(x.it.um) : ''}</b></div><div><span>OC</span><b><button type="button" class="m-link mono" data-oc="${e(x.oc)}">${e(String(x.oc).replace(/^000\d-0*/, ''))}</button></b></div>
+        <div><span>Ofertas recibidas</span><b>${x.n}${x.n > 1 ? ' · la más baja ' + (x.pen ? 'S/ ' + cotN2(x.best * (x.tc || tcHoy())) : 'US$ ' + cotN2(x.best)) : ''}</b></div></div>
+        ${x.gan && x.gan.p && x.gan.p.archivo ? `<div class="cot-rp-pdf">${cotPdfA(x.gan.p.archivo, 'PDF de la oferta elegida (' + (appImpNombre(x.gan.p.proveedor) || x.gan.p.proveedor || '') + ')')}</div>` : '<small class="sku-nota">La oferta elegida no tiene PDF guardado.</small>'}</div>`; }
+    const of = COTD.pre.filter(function(p){ return p.cot === s.cot && String(p.codigo || '').trim() === cod; });
+    return `<div class="ini-card cot-rp"><div class="cot-rp-h"><b>${e(s.cot)}</b><span>enviada ${e(fch)}</span><em>${of.length ? 'Sin compra' : 'Sin ofertas'}</em></div>
+      ${of.length ? '<div class="sku-dl">' + of.map(function(p){ const v = cotUsd(p); return `<div><span>${e(appImpNombre(p.proveedor) || p.proveedor || '—')}</span><b>${v != null ? cotNat(p, v) : '—'} ${p.archivo ? cotPdfA(p.archivo, 'PDF') : ''}</b></div>`; }).join('') + '</div>' : '<small class="sku-nota">Ningún proveedor mandó precio para este producto.</small>'}</div>`; });
+  const u = skuUltCompra(cod), ult = u ? `<div class="ini-card"><div class="ini-card-tit">🧾 Última compra del código</div><div class="sku-dl"><div><span>Proveedor</span><b>${e(appImpNombre(u.prov || u.proveedor || '') || '—')}</b></div><div><span>Precio unitario</span><b>${u.pu != null ? appSkuPrecio(u.pu, u.mon) : '—'}</b></div><div><span>Fecha</span><b>${u.f ? e(fmtDate(new Date(u.f))) : '—'}</b></div>${u.oc ? `<div><span>OC</span><b><button type="button" class="m-link mono" data-oc="${e(u.oc)}">${e(String(u.oc).replace(/^000\d-0*/, ''))}</button></b></div>` : ''}</div></div>` : '';
+  appListaAbrir('↻ Cotizado antes', e(cod) + ' · ' + e(desc), (bloques.join('') || '<div class="ini-vacio">No hay cotizaciones anteriores de este código.</div>') + ult); }
 function cotIcono(r){ const e = escapeHtml, ci0 = cotIdx().C.get(String(r.idProducto || '').trim());
   let ci = ci0, antes = false;
   if(ci0 && r && (r.codPedido || r.req || r.fPedido)){ const f0 = r.fPedido ? isoDay(new Date(r.fPedido)) : '', A = new Set(cotDePedido(r));
@@ -22278,7 +22301,7 @@ function cotIcono(r){ const e = escapeHtml, ci0 = cotIdx().C.get(String(r.idProd
     const pre = ci0.pre.filter(function(p){ return (p.cot && C.has(p.cot)) || (f0 && String(p.fecha || p.creado || '').slice(0, 10) >= f0); });
     antes = !sol.length && !pre.length && (ci0.sol.length > 0 || ci0.pre.length > 0); ci = { sol:sol, pre:pre }; }
   const nP = ci ? new Set(ci.pre.map(function(p){ return String(p.ruc || p.proveedor || '').toUpperCase(); })).size : 0, nS = ci ? ci.sol.length : 0;
-  return `<span class="skt-a cot-a${nP ? ' on' : nS ? ' env' : ''}" data-clic="1" data-skucot="${e(r.idProducto || '')}" title="${nP ? appN(nP) + ' proveedor' + (nP === 1 ? '' : 'es') + ' con precio' : nS ? 'Cotización enviada, aún sin respuestas leídas' : antes ? 'Por cotizar: lo cotizado antes fue para otro pedido' : 'Sin cotizaciones'} · ver el análisis de cotizaciones">${COT_ICO}${nP ? `<b>${nP}</b>` : ''}</span>`; }
+  return `<span class="skt-a cot-a${nP ? ' on' : nS ? ' env' : ''}" data-clic="1" data-skucot="${e(r.idProducto || '')}" title="${nP ? appN(nP) + ' proveedor' + (nP === 1 ? '' : 'es') + ' con precio' : nS ? 'Cotización enviada, aún sin respuestas leídas' : antes ? 'Por cotizar: lo cotizado antes fue para otro pedido' : 'Sin cotizaciones'} · ver el análisis de cotizaciones">${COT_ICO}${nP ? `<b>${nP}</b>` : ''}</span>${(function(){ const P = cotPrevias(r); return P.length ? `<span class="skt-a cot-a cot-rep" data-clic="1" data-cotrep="${e(r.idProducto || '')}" data-cotped="${e(r.codPedido || '')}" data-cotreq="${e(r.req || '')}" title="Ya se cotizó antes (${P.length} COT): cuánto costó, a quién se le compró y el PDF elegido">${COT_REP_ICO}</span>` : ''; })()}`; }
 // Comparativa de toda la cotización (26.11.2026, Piero: "que al darle click al icono salga en general todo el pedido… no por productos;
 // un análisis amigable para tenerlo claro en comparativa"): la COT del código, con sus productos en filas y los proveedores con precio en
 // columnas; el más barato de cada producto resaltado, el total por proveedor y lo que cuesta comprando a cada uno lo más barato.
@@ -23715,6 +23738,36 @@ function appSkuAbrir(cod, ped, req, soloProd){   // soloProd: desde una OC, sin 
   appListaAbrir('📦 Ficha del SKU', e(cod) + (fila.codPedido ? ' · Pedido ' + e(String(fila.codPedido).replace(/^000\d-0*/, '')) : ''), cuerpo);
   // La ficha respeta la barra lateral de la PC (30.10.2026, Piero: "no tiene sentido que se ponga en toda la pantalla").
 }
+
+// ---------- Consulta de códigos (v781, 11.12.2026, Piero: "borra «Compras por familia» y pon «Consulta»; que sea un buscador general de códigos
+// para que se vean las fichas de SKU de cada uno según la búsqueda") ----------
+// Todos los códigos que la plataforma conoce (Reporte Almacén, Consulta.xlsx, Reporte Maestro y pedidos directos) con su descripción, familia,
+// stock y última compra. Se busca por código o por palabras de la descripción; al tocar un resultado se abre su Ficha del SKU.
+const APP_SKC = { q:'' };
+function appSkuConsIdx(){ return appMemo('skcIdx|' + ((ALMACEN_DATA && ALMACEN_DATA.rows) || []).length + '|' + ((GASTO_DATA && GASTO_DATA.rows) || []).length + '|' + getReqRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length, function(){
+  const M = new Map(), k0 = function(x){ return String(x == null ? '' : x).trim(); };
+  const de = function(c, d, fam, um){ c = k0(c); if(!c || c === '#N/A') return null; let x = M.get(c); if(!x){ x = { c:c, d:'', fam:'', um:'', n:0, f:0, prov:'', st:0 }; M.set(c, x); }
+    if(d && (!x.d || x.d.length < 4)) x.d = k0(d); if(fam && fam !== 'Sin familia' && !x.fam) x.fam = k0(fam); if(um && !x.um) x.um = k0(um); return x; };
+  ((ALMACEN_DATA && ALMACEN_DATA.rows) || []).forEach(function(r){ ((r.miembros && r.miembros.length) ? r.miembros : [r]).forEach(function(m){ const x = de(m.codigo || r.codigo, m.descripcion || r.descripcion, r.familia, m.unidad || r.unidad);
+    if(x) x.st += (+m.lima || 0) + (+m.ica || 0) + (+m.trujillo || 0); }); });
+  ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ const x = de(r.codigo, r.producto, r.familia, ''); if(!x) return; (x.oc || (x.oc = new Set())).add(r.oc || ('L' + x.oc.size)); x.n = x.oc.size;
+    const f = r.anio ? Date.UTC(r.anio, (r.mes || 1) - 1, r.dia || 1) : (r.fecha ? +r.fecha : 0); if(f > x.f){ x.f = f; x.prov = r.proveedor || ''; } });
+  getReqRows().concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){ de(r.idProducto, r.producto || r.descripcion, r.familia, r.unidad); });
+  const L = [...M.values()]; L.forEach(function(x){ x.t = sinAcentos(x.c + ' ' + x.d + ' ' + x.fam).toUpperCase(); }); return L; }); }
+function appSkuConsultaLista(){ const e = escapeHtml, q = sinAcentos(String(APP_SKC.q || '')).toUpperCase().trim();
+  if(!q) return '<div class="ini-vacio">Escribe un código (ej. 008700500039) o palabras de la descripción (ej. stub end 110, válvula solenoide).</div>';
+  const T = q.split(/\s+/).filter(Boolean), qc = q.replace(/\s+/g, '');
+  const R = appSkuConsIdx().filter(function(x){ return T.every(function(t){ return x.t.indexOf(t) !== -1; }) || x.c.indexOf(qc) === 0; });
+  R.sort(function(a, b){ return (b.c === qc) - (a.c === qc) || (b.c.indexOf(qc) === 0) - (a.c.indexOf(qc) === 0) || b.n - a.n || b.f - a.f || a.d.localeCompare(b.d); });
+  if(!R.length) return `<div class="ini-vacio">No hay códigos con «${e(APP_SKC.q)}».</div>`;
+  const tope = 40, fam = function(f){ return f ? titleCase(String(f).toLowerCase()) : 'Sin familia'; };
+  return `<div class="m-sec-nota">${appN(R.length)} código${R.length === 1 ? '' : 's'}${R.length > tope ? ' · se muestran los ' + tope + ' primeros' : ''} · toca uno para ver su ficha</div><div class="ini-card m-lista">`
+    + R.slice(0, tope).map(function(x){ return appFilaHtml('data-sku="' + e(x.c) + '" data-skuped="" data-skureq=""', '', x.d || x.c, '<span class="mono">' + e(x.c) + '</span> · ' + e(fam(x.fam)) + (x.um ? ' · ' + e(x.um) : ''),
+      x.st > 0 ? appN(Math.round(x.st * 100) / 100) + ' en stock' : 'sin stock', x.n ? x.n + ' compra' + (x.n === 1 ? '' : 's') + (x.f ? ' · última ' + e(fmtDate(new Date(x.f))) : '') : 'sin compras'); }).join('') + '</div>'; }
+function appSkuConsultaHtml(){ const e = escapeHtml;
+  return `<div class="ini-card"><div class="ini-card-tit">🔎 Consulta de códigos</div><div class="m-buscar pc-buscar-gen"><input type="search" id="skcBusca" placeholder="🔍 Código o descripción" value="${e(APP_SKC.q)}" autocomplete="off"></div>
+    <small class="sku-nota">Busca en todos los códigos de la plataforma (almacén, compras y pedidos). Toca un resultado para ver su ficha: stock, en tránsito, precios, a quién se le compró y su evolución.</small></div>
+    <div id="skcLista">${appSkuConsultaLista()}</div>`; }
 
 // ---------- Pendientes de Logística (almacén) ----------
 // Lo que le toca al almacén, no a Compras: revisar requerimientos, despachar lo que ya llegó y completar
@@ -28830,6 +28883,7 @@ function appClickInicio(e){
   if(b.dataset.cotlimpiar){ APP_PC.cot = []; return ncCotPintar(); }
   if(b.dataset.cotabrir) return appCotAbrir();
   if(b.dataset.supinfo !== undefined){ e.stopPropagation(); return appSupAbrir(b.dataset.supinfo); }
+  if(b.dataset.cotrep !== undefined){ e.stopPropagation(); return cotRepAbrir(b.dataset.cotrep, b.dataset.cotped, b.dataset.cotreq); }   // v781: cotizado antes
   if(b.dataset.skucot !== undefined){ e.stopPropagation(); return cotAnalisisAbrir(b.dataset.skucot); }   // análisis de cotizaciones (26.11.2026)   // ficha del supervisor (18.11.2026)
   // La cara elegida queda a la vista en su fila (si estaba al final, se desliza hasta ella).
   if(b.classList.contains('cara') || b.classList.contains('rk-r')) setTimeout(function(){ document.querySelectorAll('.caras').forEach(function(f){ const c = f.querySelector('.cara.on'); if(c) f.scrollLeft = c.offsetLeft - f.clientWidth / 2 + c.offsetWidth / 2; }); }, 30);
