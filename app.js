@@ -1899,7 +1899,8 @@ function dirNombresSimples(d0){ if(!d0) return d0; try{
   if(Array.isArray(d0.materiales)) d.materiales = d0.materiales.map(function(r){ return r && r.material ? Object.assign({}, r, { material:P(r.material) }) : r; });
   if(Array.isArray(d0.proveedores)) d.proveedores = d0.proveedores.map(function(r){ return r && r.name ? Object.assign({}, r, { name:V(r.name) }) : r; });
   if(d0.directorio){ const D = d.directorio = Object.assign({}, d0.directorio);
-    if(D.devolObra){ D.devolObra = cl(D.devolObra); (D.devolObra.materiales || []).forEach(function(r){ r.k = P(r.k); }); }
+    if(D.devolObra){ D.devolObra = cl(D.devolObra); (D.devolObra.materiales || []).forEach(function(r){ r.k = P(r.k); });
+      ['y26', 'y25'].forEach(function(y){ const o = (D.devolObra.mesDet || {})[y] || {}; Object.keys(o).forEach(function(m){ o[m].forEach(function(p){ (p.mats || []).forEach(function(r){ r.k = P(r.k); }); }); }); }); }   // v770
     const lst = function(o){ if(o && o.lista) o.lista.forEach(function(r){ r.k = V(r.k); }); };
     ['comex', 'comexF'].forEach(function(k){ if(!D[k]) return; const c = D[k] = cl(D[k]), ca = c.cartera || {}, pl = c.plazos || {};
       (ca.top3 || []).concat(ca.top10 || []).forEach(function(r){ r.prov = V(r.prov); });
@@ -2422,7 +2423,13 @@ function dirResumenEjecutivo(d, S, H){
       porCli.push({ k:k, usd:u, n:docs(G), proyectos:new Set(G.map(function(x){ return x[0]; })).size, compra:r2(cp), pct:cp ? pc(u, cp) : null, py:py.slice(0, 15) }); });
     const porMat = []; grpBy(R26, function(x){ return x[1] || x[2]; }).forEach(function(G, k){ porMat.push({ k:G[0][2] || k, cod:G[0][1] || '', usd:U(G), q:r2(sum(G, function(x){ return x[3] || 0; })), n:docs(G) }); });
     const desc = function(a, b){ return b.usd - a.usd; }, cpP = destino && destino.proyectos ? destino.proyectos.total : 0;
-    devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, sedes:sedes,
+    // v770 (11.12.2026, Piero: "que se pueda desglosar y ver al hacer click para 2025 y 2026 con el gráfico"): por cada mes, los proyectos que
+    // devolvieron (nombre, cliente, US$, devoluciones e ítems) y sus materiales principales.
+    const mesDet = function(L){ const o = {}; for(let m = 1; m <= 12; m++){ const G = L.filter(function(x){ return +String(x[4]).slice(5, 7) === m; }); if(!G.length) continue; const A = [];
+        grpBy(G, function(x){ return x[0]; }).forEach(function(H, id){ const M = []; grpBy(H, function(x){ return x[1] || x[2]; }).forEach(function(J, k){ M.push({ k:J[0][2] || k, cod:J[0][1] || '', usd:U(J), q:r2(sum(J, function(x){ return x[3] || 0; })) }); });
+          M.sort(desc); A.push({ k:id, nom:PYI[id] && PYI[id].n ? tit(PYI[id].n) : '', cli:gdCliDe(id), usd:U(H), n:docs(H), items:H.length, mats:M.slice(0, 12) }); });
+        o[m] = A.sort(desc).slice(0, 15); } return o; };
+    devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, mesDet:{ y26:mesDet(R26), y25:mesDet(R25c) }, sedes:sedes,
       proyectos:porPry.sort(desc).slice(0, 15), clientes:porCli.sort(desc).slice(0, 15), materiales:porMat.sort(desc).slice(0, 15),
       compraProyectos:r2(cpP), pctCompra:cpP ? pc(U(R26), cpP) : null, corte:CORTE,
       criterio:'Devoluciones de obra al almacén: salidas por devolución de proyecto (S02, y S80/S81 hacia una sucursal) de la hoja Movimientos de Reporte Almacen, proyectos 2024 en adelante; una devolución = un documento por proyecto. Costo en US$ = importe de la salida (Nisira) o, si viene en 0, cantidad × costo unitario. Es lo mismo de Gerencial → Compras → Proyectos y pedidos → Devoluciones. % de lo comprado = costo devuelto ÷ compras ' + Y + ' con destino a proyectos.' };
@@ -2489,7 +2496,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=769';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=770';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
