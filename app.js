@@ -2379,6 +2379,9 @@ function dirResumenEjecutivo(d, S, H){
       // descripción es tubo (TUBERÍA… / TUBO…) se llama «Tubería PPR» aunque la familia diga accesorio
       if(/TUBERIA/.test(fu)){ const base = /^(TUBERIA|TUBO)\b/.test(sinA(x.d)) ? 'Tubería' : /ACCESORIO/.test(sb) || /^ACCESORIO/.test(fu) ? 'Accesorio' : /CONSUMIBLE/.test(sb) ? 'Consumible' : /SOPORT/.test(sb) ? 'Soportería' : 'Tubería';
         const mt = matDe(sb0) || matDe(x.d); return mt ? base + ' ' + mt : base; }
+      // v779 (Piero: "esto no es accesorio de computadora ni computadora, esto es para monitores, ponlo"): pantallas HMI, sus licencias y la PC
+      // que las acompaña van como «Monitores»
+      if(/^(ACCESORIO DE )?COMPUTADORA/.test(sb)) return 'Monitores';
       return sb && sb !== fu ? tit(sb0) : 'Otros'; };
     const famTipos = function(G){ const o = {}, pk = function(x){ return PKEY.get(x) || x.ic || x.d; }, pl = function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); };
       tops(G, fK, usd(G)).slice(0, 10).forEach(function(F0){ const g = G.filter(function(x){ return fK(x) === F0.k; }), tf = usd(g); let T = [];
@@ -2507,7 +2510,11 @@ function dirResumenEjecutivo(d, S, H){
       compraProyectos:r2(cpP), pctCompra:cpP ? pc(U(R26), cpP) : null, corte:CORTE,
       criterio:'Devoluciones de obra al almacén: salidas por devolución de proyecto (S02, y S80/S81 hacia una sucursal) de la hoja Movimientos de Reporte Almacen, proyectos 2024 en adelante; una devolución = un documento por proyecto. Costo en US$ = importe de la salida (Nisira) o, si viene en 0, cantidad × costo unitario. Es lo mismo de Gerencial → Compras → Proyectos y pedidos → Devoluciones. % de lo comprado = costo devuelto ÷ compras ' + Y + ' con destino a proyectos.' };
   }catch(e){ console.warn('resumen · devoluciones de obra', e); devolObra = null; }
-  return { generadoEl:CORTE, corte:CORTE, tc:TC,
+  // v779 (11.12.2026, Piero: "en lugar de «Ruta en Perú» pon en pequeño esa imagen del mapa"): el mapa de Comex › Ubicación de naves (países de
+  // origen, rutas y puertos), con el mundo entero a lo ancho y las marcas a la escala de un mapa chico
+  let mapaNaves = null; try{ const I = impItems(); if(I.length){ const W = 560, H = 270, y0 = impXY([78, 0])[1], y1 = impXY([-56, 0])[1], sc = Math.min(W / 1000, H / (y1 - y0)), cy = (y0 + y1) / 2;
+    mapaNaves = impMapaHtml(I, [500 - W / 2 / sc, cy - H / 2 / sc, W / sc, H / sc], W).replace(/<svg /, '<svg class="mnv" ').replace(/ id="imxMarcas"/, ''); } }catch(e){ console.warn('resumen · mapa de importaciones', e); mapaNaves = null; }
+  return { generadoEl:CORTE, corte:CORTE, tc:TC, mapaNaves:mapaNaves,
     criterios:{ moneda:'Importes en US$ sin IGV. Soles ÷ ' + TC + '. Moneda original = la de la OC (S/., US$, €).',
       origen:'Nacional / internacional = serie de la OC (0001 / 0002). Toda OC 0002 es importación, aunque el RUC del proveedor sea peruano.',
       pais:'País = domicilio del proveedor (DB Proveedores) para OC de importación; OC nacional = Perú.',
@@ -2569,7 +2576,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=778';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=779';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -25216,7 +25223,7 @@ function impMarcas(I, v, W){ const e = escapeHtml, s = W / v[2], u = 1 / s, sel 
     return `<line class="imx-pl${on ? ' on' : ''}" ${ao} x1="${q[0].toFixed(2)}" y1="${q[1].toFixed(2)}" x2="${d[0].toFixed(2)}" y2="${d[1].toFixed(2)}"/><circle class="imx-pd" data-a="${q[0].toFixed(3)},${q[1].toFixed(3)}" data-r="2.6" cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r="${(2.6 * u).toFixed(3)}"/>`
       + `<g class="imx-pto${on ? ' on' : ''}" data-impais="p:${k}" ${ao} transform="translate(${d[0].toFixed(2)} ${d[1].toFixed(2)}) scale(${u.toFixed(4)})"><title>${nom}${n ? ' · ' + n + ' embarque' + (n === 1 ? ' llega' : 's llegan') + ' aquí · toca para verlos' : ' · sin embarques en camino'}</title><circle class="b" r="11"/><g transform="translate(-7.5 -7.5) scale(.625)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IMX_ICO.ancla}</svg></g><text class="l" x="-15" y="4">${k}</text>${n ? `<circle class="n" cx="10" cy="-10" r="7.5"/><text x="10" y="-7">${n}</text>` : ''}</g>`; }).join('');
   return `<g>${oce}</g><g>${estela}</g><g>${lineas.join('')}</g><g>${pins.join('')}</g>${cd}<g>${lineasB.join('')}</g><g>${pto}</g><g>${barcos.join('')}</g>`; }
-function impMapaHtml(I){ const M = IMX_MUNDO, e = escapeHtml, sel = impSel(I), por = {}, D = impPx(), v = (ZM.imx && ZM.imx.v) || impVistaInicial();
+function impMapaHtml(I, vx, Wx){ const M = IMX_MUNDO, e = escapeHtml, sel = vx ? null : impSel(I), por = {}, D = Wx ? [Wx, 0] : impPx(), v = vx || (ZM.imx && ZM.imx.v) || impVistaInicial();   // v779: vista y ancho fijos para el mapa chico del Resumen
   I.forEach(function(x){ if(x.a) (por[x.a] = por[x.a] || []).push(x); });
   const act = new Set(sel ? sel.L.map(function(x){ return x.a; }) : []), ks = Object.keys(por), mx = Math.max.apply(null, [1].concat(ks.map(function(k){ return por[k].length; })));
   const col = function(n){ const t = Math.sqrt(n / mx), a = [167, 224, 210], b = [11, 110, 99]; return 'rgb(' + a.map(function(c, i){ return Math.round(c + (b[i] - c) * t); }).join(',') + ')'; };
