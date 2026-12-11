@@ -1429,6 +1429,9 @@ function dirNisFam(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOG
   const pf = /^\d{12}$/.test(k) ? dirNisPref().f.get(k.slice(0, 4)) : null; if(pf != null) return CAT_FAM[pf];   // v736: código nuevo
   const f = k && FAMILIA_BY_PRODUCTO[k];
   return f && f !== '#N/A' ? String(f).trim().toUpperCase() : (alt || 'Sin familia'); }
+// v780 (11.12.2026, Piero: "¿dónde entran los tubos PPR? … ¿lo puedes considerar dentro de tubería?"): Nisira guarda los tubos (PPR y otros)
+// en la familia «Accesorio de tubería»; lo que por su descripción es tubo (TUBERÍA… / TUBO…) cuenta en «Tubería»; codos, tees y uniones se quedan.
+function dirFamTubo(nf, desc){ return /^ACCESORIO DE TUBERIA$/.test(sinAcentos(String(nf || '')).toUpperCase().trim()) && /^(TUBERIA|TUBO)\b/.test(sinAcentos(String(desc || '')).toUpperCase().trim()) ? 'TUBERÍA' : nf; }
 function dirNisSub(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c && c[1] >= 0) return CAT_SUB[c[1]];
   const ps = !c && /^\d{12}$/.test(k) ? dirNisPref().s.get(k.slice(0, 7)) : null; return ps != null ? CAT_SUB[ps] : (alt || 'Sin subfamilia'); }   // v736
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
@@ -1510,7 +1513,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const og = r.og === 'importado' || /^0002-/.test(r.co || '') ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;   // v717: 0002 = importación
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
-    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirNisFam(r.ic, fam), cat = dirCat(nf);   // v737: categoría por la familia de Nisira
+    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamTubo(dirNisFam(r.ic, fam), r.pr), cat = dirCat(nf);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
     // v732 (10.12.2026, Piero: "las puertas y productos así… esos no cuentan como stock"): paneles y puertas nunca son stock; van a su
     // proyecto (el del pedido o el de la OC) o, si no tienen, a proyectos por identificar (que también es proyecto).
     const ppF = /PANEL|PUERTA/.test(nf);
@@ -1930,7 +1933,7 @@ function dirResumenEjecutivo(d, S, H){
   const famDe = H.fam || function(){ return 'SIN FAMILIA'; };
   // v772 (11.12.2026, Piero: "la familia 'útiles de oficina' se debe llamar como 'otros'"): en el Resumen la familia se muestra como «Otros»;
   // x._otro guarda que es útiles de oficina (la categoría no cambia: sale de x.k).
-  L.forEach(function(x){ if(x._fam === undefined){ const f = famDe(x.ic) || 'SIN FAMILIA'; x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
+  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamTubo(famDe(x.ic) || 'SIN FAMILIA', x.d); x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
   const PROV = new Map(); (d.proveedores || []).forEach(function(p){ if(!PROV.has(p.name)) PROV.set(p.name, p.id); });
   const T = usd(L), nac = L.filter(function(x){ return x.o === 'l'; }), inte = L.filter(function(x){ return x.o === 'x'; });
   // ---- compras ----
@@ -2491,6 +2494,12 @@ function dirResumenEjecutivo(d, S, H){
     // nombre de cliente y secundario el proyecto" · "al hacer click debe salir qué se devolvió, a dónde fue y si ya se le dio salida en ese
     // almacén"): cada línea devuelta con su mes, proyecto, cliente, material, cantidad, US$, almacén al que llegó y si después salió de ese
     // almacén (salidas posteriores del mismo código y sede: almMov.ds; sin él, los movimientos de los últimos 13 meses).
+    // v780 (Piero: "¿por qué sale sin cliente identificado? si ahí tiene el PRY"): si el proyecto no está en el maestro (p. ej. PRY2025-0000038),
+    // su cliente sale del kardex: el cliente que Nisira puso en las salidas a ese proyecto (CLIEPROV del Reporte Almacén)
+    const CLK = new Map(); try{ const KSc = (S && S.almacen && S.almacen.kst) || [];
+      ((S && S.almacen && S.almacen.rows) || []).forEach(function(r){ (r.kmv || []).forEach(function(m){ if(!m[9] || !m[6]) return; const t = String(KSc[m[9] - 1] || '').replace(/\s+/g, '').toUpperCase(), c = String(KSc[m[6] - 1] || '').trim();
+        if(/^PR[YD]\d{4}-\d+$/.test(t) && c && !/FRIOPACKING|FRIOTEAM/i.test(c) && !CLK.has(t)) CLK.set(t, dirProvSimple(c)); }); }); }catch(e){}
+    const cliPy = function(id){ if(!id) return ''; const g = gdCliDe(id) || ''; return g && !/^sin cliente/i.test(g) ? g : (CLK.get(String(id).replace(/\s+/g, '').toUpperCase()) || g); };
     const AM = (ALMACEN_DATA && ALMACEN_DATA.almMov) || {}, SDC = { 'Lurín':'LIM', 'Ica':'ICA', 'Trujillo':'TRU' };
     let salDe, desdeMov = null;
     // v778 (Piero: "esto no sigue en almacén, revísalo bien"): si el índice de salidas vino vacío (se armó sin las devoluciones), se usan los movimientos
@@ -2502,9 +2511,9 @@ function dirResumenEjecutivo(d, S, H){
     const linea = function(x){ const sd = SDC[x[6]] || '', f = String(x[4]).slice(0, 10), q = +x[3] || 0;
       const L2 = sd ? salDe(x[1], sd).filter(function(z){ return z.f >= f && z.doc !== x[5]; }) : [], sq = r2(sum(L2, function(z){ return z.q; }));
       const st = !sd ? 'ns' : !AM.ds && (!desdeMov || f < desdeMov) ? 'sd' : q > 0 && sq >= q ? 'out' : sq > 0 ? 'part' : 'in';
-      return { m:+f.slice(5, 7), py:x[0], nom:PYI[x[0]] && PYI[x[0]].n ? tit(PYI[x[0]].n) : '', cli:gdCliDe(x[0]) || 'Sin cliente', k:x[2] || x[1], cod:x[1], q:q, usd:r2(pmDevUsd(x)), f:f,
+      return { m:+f.slice(5, 7), py:x[0], nom:PYI[x[0]] && PYI[x[0]].n ? tit(PYI[x[0]].n) : '', cli:cliPy(x[0]) || 'Sin cliente', k:x[2] || x[1], cod:x[1], q:q, usd:r2(pmDevUsd(x)), f:f,
         s:x[6] || '', doc:x[5], st:st, sq:sq, sd:L2.slice(0, 3).map(function(z){ const id = pmDevPry(z.a);   // v774 (Piero: "en devolución colocar a dónde salió el producto"): proyecto, nombre y cliente de cada salida
-          return [z.f, id || z.a, z.q, id && PYI[id] && PYI[id].n ? tit(PYI[id].n) : '', id ? gdCliDe(id) || '' : '']; }) }; };
+          return [z.f, id || z.a, z.q, id && PYI[id] && PYI[id].n ? tit(PYI[id].n) : '', cliPy(id)]; }) }; };
     devolObra = { y26:tot(R26), y25:tot(R25), y25c:tot(R25c), mensual:{ y26:mes(R26), y25:mes(R25c) }, lineas:{ y26:R26.map(linea), y25:R25c.map(linea) }, sedes:sedes,
       proyectos:porPry.sort(desc).slice(0, 15), clientes:porCli.sort(desc).slice(0, 15), materiales:porMat.sort(desc).slice(0, 15),
       compraProyectos:r2(cpP), pctCompra:cpP ? pc(U(R26), cpP) : null, corte:CORTE,
@@ -2576,7 +2585,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=779';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=780';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
