@@ -2317,6 +2317,17 @@ function dirResumenEjecutivo(d, S, H){
     const prof = function(G){ const t = usd(G), F = tops(G, fK, t), P = tops(G, pK, t), V = tops(G, vK, t), D = tops(G, function(x){ return PKEY.get(x) || x.ic || x.d; }, t, function(k, g){ return dirProdSimple(PNOM.get(k) || g[0].d || k); });
       return { total:r2(t), ocs:ocs(G), n:{ familias:F.length, paises:P.length, proveedores:V.length, productos:D.length }, familias:F.slice(0, 10), paises:P.slice(0, 10), proveedores:V.slice(0, 10), productos:D.slice(0, 10) }; };
     const byK = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = prof(g); }); return o; };
+    // v766 (11.12.2026, Piero: "al hacer click por ejemplo en panel a la derecha salga solo lo que corresponda a panel … país, proveedor y producto
+    // sale de acuerdo a cada familia que se seleccione"): en los perfiles con columna de familias, cada familia del top 10 trae su propio país,
+    // proveedor y producto (porFam) para filtrar las otras columnas sin salir del detalle. Piero: "que también salga en base si se selecciona el
+    // país · proveedores y productos dependen de eso": cada país del top 10 trae sus proveedores y productos (porPais).
+    const conFam = function(P, G){
+      if((P.n || {}).familias > 1){ const o = {}; (P.familias || []).forEach(function(f){ const g = G.filter(function(x){ return fK(x) === f.k; }); if(!g.length) return; const q = prof(g);
+          o[f.k] = { total:q.total, ocs:q.ocs, n:q.n, paises:q.paises, proveedores:q.proveedores, productos:q.productos }; }); P.porFam = o; }
+      if((P.n || {}).paises > 1){ const o = {}; (P.paises || []).forEach(function(z){ const g = G.filter(function(x){ return pK(x) === z.k; }); if(!g.length) return; const q = prof(g);
+          o[z.k] = { total:q.total, ocs:q.ocs, n:q.n, proveedores:q.proveedores, productos:q.productos }; }); P.porPais = o; }
+      return P; };
+    const profF = function(G){ return conFam(prof(G), G); }, byKF = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = profF(g); }); return o; };
     // v756: 5 productos principales de cada familia (productos homologados, con nombre simple); % = de la familia
     // v759 (Piero: "¿por qué para varios de estos no sale el 2025?"): el detalle de cada familia compara con 2025 completo (y25: total, proveedores y
     // puesto) y cuenta los proveedores nuevos; salen de comprasFam (las mismas compras 2025 del Gerencial, por familia, origen y proveedor).
@@ -2329,7 +2340,7 @@ function dirResumenEjecutivo(d, S, H){
     const famProd = function(G){ const o = {}; grpBy(G, fK).forEach(function(g, f){ o[f] = tops(g, function(x){ return PKEY.get(x) || x.ic || x.d; }, usd(g), function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); }).slice(0, 5); }); return o; };
     const pisK = function(x){ return x.o === 'l' ? 'Perú · ' + x.mc : pais(x.c); };
     const GX = function(gn, o){ return L.filter(function(x){ return grp(x) === gn && (!o || x.o === o); }); };
-    const mes = {}; for(let m = 1; m <= 12; m++){ const g = L.filter(function(x){ return +String(x.f || '').slice(5, 7) === m; }); if(g.length) mes[m] = prof(g); }
+    const mes = {}; for(let m = 1; m <= 12; m++){ const g = L.filter(function(x){ return +String(x.f || '').slice(5, 7) === m; }); if(g.length) mes[m] = profF(g); }
     // mapa: departamento del proyecto
     const PYI = (S && S.proyectos) || {}, depDe = function(py){ const id = String(py || '').trim(); if(!id || id === 'STOCK' || id === 'PRY-POR-IDENTIFICAR') return null;
       if(/^ALMACEN/i.test(id)) return 'LIMA'; const p = PYI[id]; return p && p.dep ? sinA(p.dep) : null; };
@@ -2363,10 +2374,10 @@ function dirResumenEjecutivo(d, S, H){
     const PJ = []; grpBy(PL, function(x){ return x.py; }).forEach(function(g, id){ const t = usd(g), g25 = C25.filter(function(r){ return r.proj === id; }), F3 = tops(g, fK, t).slice(0, 3);
       PJ.push({ id:id, nombre:nomPy(id), zona:depDe(id), usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(g.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(g), y25:r2(sum(g25, function(r){ return r.amt; })), fam:F3.map(function(z){ return { k:z.k, usd:z.usd, pct:z.pct }; }) }); });
     PJ.sort(function(a, b){ return b.usd - a.usd; }); mapaDestino.proyectosTop = { total:PJ.length, lista:PJ.slice(0, 12) };
-    perfiles = { total:prof(L), nacional:prof(nac), internacional:prof(inte), moneda:byK(L, function(x){ return x.mc; }), pais:byK(L, pisK),
-      fam:famY({ total:byK(L, fK), nacional:byK(nac, fK), internacional:byK(inte, fK) }, { total:L, nacional:nac, internacional:inte }), mes:mes,
-      grupo:{ equipos:prof(GX('equipos')), suministros:prof(GX('suministros')), servicios:prof(GX('servicios')), eqX:prof(GX('equipos', 'x')), eqN:prof(GX('equipos', 'l')), suX:prof(GX('suministros', 'x')), suN:prof(GX('suministros', 'l')) },
-      destino:{ proyectos:prof(pry), stock:Object.assign(prof(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '', porAlm:porAlm }), pendiente:Object.assign(prof(otr), { famProd:famProd(otr) }) }, mapaDestino:mapaDestino,
+    perfiles = { total:profF(L), nacional:profF(nac), internacional:profF(inte), moneda:byKF(L, function(x){ return x.mc; }), pais:byKF(L, pisK),
+      fam:famY({ total:byKF(L, fK), nacional:byKF(nac, fK), internacional:byKF(inte, fK) }, { total:L, nacional:nac, internacional:inte }), mes:mes,
+      grupo:{ equipos:profF(GX('equipos')), suministros:profF(GX('suministros')), servicios:profF(GX('servicios')), eqX:profF(GX('equipos', 'x')), eqN:profF(GX('equipos', 'l')), suX:profF(GX('suministros', 'x')), suN:profF(GX('suministros', 'l')) },
+      destino:{ proyectos:profF(pry), stock:Object.assign(profF(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '', porAlm:porAlm }), pendiente:Object.assign(profF(otr), { famProd:famProd(otr) }) }, mapaDestino:mapaDestino,
       famMes:famMes, mesDim:mesDim, totDim:totDim };
   }catch(e){ console.warn('resumen ejecutivo · perfiles', e); }
   // v754 (10.12.2026, Piero: "acá mejor que vaya el valor de devoluciones que hemos estado trabajando, y que al hacer click salga el detalle"):
@@ -2455,7 +2466,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=765';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=766';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
