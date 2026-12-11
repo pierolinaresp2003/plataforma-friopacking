@@ -2341,6 +2341,25 @@ function dirResumenEjecutivo(d, S, H){
         P.y25 = z ? { total:r2(z.t), proveedores:z.s.size, rank:z.rank } : { total:0, proveedores:0, rank:null };
         const ids = new Set(G.filter(function(x){ return fK(x) === f; }).map(function(x){ return String(PROV.get(x.p) || x.p); })); P.provNuevos = z ? [...ids].filter(function(id){ return !z.s.has(id); }).length : ids.size; }); }); return F; };
     const famProd = function(G){ const o = {}; grpBy(G, fK).forEach(function(g, f){ o[f] = tops(g, function(x){ return PKEY.get(x) || x.ic || x.d; }, usd(g), function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); }).slice(0, 5); }); return o; };
+    // v768 (11.12.2026, Piero: "deben salir todos los productos pero divididos por tipo de producto … si es tubería que se divida en inox, ppr etc …
+    // y que igual se puedan ver los 15 primeros de cada categoría"): tipo = subfamilia de Nisira; en tuberías y sus accesorios, el material
+    // (de la subfamilia o del nombre: PPR, HDPE, PVC, inox, cobre, galvanizado, acero negro…). Hasta 8 tipos por familia (el resto, «Otros tipos»).
+    const matDe = function(t){ t = sinA(t); return /\bCPVC\b/.test(t) ? 'CPVC' : /\bPPR?\b|POLIPROPILENO/.test(t) ? 'PPR' : /HDPE|\bPEAD\b|POLIETILENO/.test(t) ? 'HDPE' : /\bPVC\b/.test(t) ? 'PVC'
+      : /INOX|AISI ?3[01]\d|\bSS ?3[01]\d/.test(t) ? 'inox' : /COBRE|\bCU\b/.test(t) ? 'cobre' : /GALV/.test(t) ? 'galvanizado'
+      : /FIERRO NEGRO|\bFE\.? ?NE\b|ACERO NEGRO|\bFN\b|\bA-?53\b|\bA-?106\b|\bSCH\b|\bHIERRO\b/.test(t) ? 'acero negro' : /ACERO/.test(t) ? 'acero' : /ALUMINIO/.test(t) ? 'aluminio'
+      : /\bPEX\b/.test(t) ? 'PEX' : /AISLA|ARMAFLEX|INSUL|PREAISL/.test(t) ? 'con aislamiento' : null; };
+    const tipoDe = function(x){ const fu = sinA(fK(x)), sb0 = dirNisSub(x.ic, ''), sb = sinA(sb0);
+      if(/TUBERIA/.test(fu)){ const base = /ACCESORIO/.test(sb) || /^ACCESORIO/.test(fu) ? 'Accesorio' : /CONSUMIBLE/.test(sb) ? 'Consumible' : /SOPORT/.test(sb) ? 'Soportería' : 'Tubería';
+        const mt = matDe(sb0) || matDe(x.d); return mt ? base + ' ' + mt : base; }
+      return sb && sb !== fu ? tit(sb0) : 'Otros'; };
+    const famTipos = function(G){ const o = {}, pk = function(x){ return PKEY.get(x) || x.ic || x.d; }, pl = function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); };
+      tops(G, fK, usd(G)).slice(0, 10).forEach(function(F0){ const g = G.filter(function(x){ return fK(x) === F0.k; }), tf = usd(g); let T = [];
+        grpBy(g, tipoDe).forEach(function(h, k){ const P = tops(h, pk, tf, pl); T.push({ k:k, usd:r2(usd(h)), pct:pc(usd(h), tf), ocs:ocs(h), n:P.length, prods:P.slice(0, 15), _h:h }); });
+        T.sort(function(a, b){ return b.usd - a.usd; });
+        if(T.length > 8){ const R = T.slice(7), h = [].concat.apply([], R.map(function(z){ return z._h; })), P = tops(h, pk, tf, pl);
+          T = T.slice(0, 7).concat([{ k:'Otros tipos (' + R.length + ')', usd:r2(usd(h)), pct:pc(usd(h), tf), ocs:ocs(h), n:P.length, prods:P.slice(0, 15) }]); }
+        T.forEach(function(z){ delete z._h; }); o[F0.k] = T; });
+      return o; };
     const pisK = function(x){ return x.o === 'l' ? 'Perú · ' + x.mc : pais(x.c); };
     const GX = function(gn, o){ return L.filter(function(x){ return grp(x) === gn && (!o || x.o === o); }); };
     const mes = {}; for(let m = 1; m <= 12; m++){ const g = L.filter(function(x){ return +String(x.f || '').slice(5, 7) === m; }); if(g.length) mes[m] = profF(g); }
@@ -2374,13 +2393,14 @@ function dirResumenEjecutivo(d, S, H){
       famMes[m2] = objTop(g, fK, 10); mesDim[m2] = { pais:objTop(g, pK, 10), prov:objTop(g, vK, 10), prod:objTop(g, prodN, 10) }; }
     const totDim = { pais:objTop(L, pK, 10), prov:objTop(L, vK, 10), prod:objTop(L, prodN, 10) };
     const porAlm = objTop(stk.filter(function(x){ return x._alm && x._alm !== 'Por recibir'; }), function(x){ return x._alm; }, 5);
+    grpBy(stk.filter(function(x){ return x._alm && porAlm[x._alm]; }), function(x){ return x._alm; }).forEach(function(g, k){ porAlm[k].famProd = famProd(g); porAlm[k].famTipos = famTipos(g); });   // v768
     const PJ = []; grpBy(PL, function(x){ return x.py; }).forEach(function(g, id){ const t = usd(g), g25 = C25.filter(function(r){ return r.proj === id; }), F3 = tops(g, fK, t).slice(0, 3);
       PJ.push({ id:id, nombre:nomPy(id), zona:depDe(id), usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(g.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(g), y25:r2(sum(g25, function(r){ return r.amt; })), fam:F3.map(function(z){ return { k:z.k, usd:z.usd, pct:z.pct }; }) }); });
     PJ.sort(function(a, b){ return b.usd - a.usd; }); mapaDestino.proyectosTop = { total:PJ.length, lista:PJ.slice(0, 12) };
     perfiles = { total:profF(L), nacional:profF(nac), internacional:profF(inte), moneda:byKF(L, function(x){ return x.mc; }), pais:byKF(L, pisK),
       fam:famY({ total:byKF(L, fK), nacional:byKF(nac, fK), internacional:byKF(inte, fK) }, { total:L, nacional:nac, internacional:inte }), mes:mes,
       grupo:{ equipos:profF(GX('equipos')), suministros:profF(GX('suministros')), servicios:profF(GX('servicios')), eqX:profF(GX('equipos', 'x')), eqN:profF(GX('equipos', 'l')), suX:profF(GX('suministros', 'x')), suN:profF(GX('suministros', 'l')) },
-      destino:{ proyectos:profF(pry), stock:Object.assign(profF(stk), { famProd:famProd(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '', porAlm:porAlm }), pendiente:Object.assign(profF(otr), { famProd:famProd(otr) }) }, mapaDestino:mapaDestino,
+      destino:{ proyectos:profF(pry), stock:Object.assign(profF(stk), { famProd:famProd(stk), famTipos:famTipos(stk), almacenes:destino.stock.almacenes || [], almCriterio:destino.stock.almCriterio || '', porAlm:porAlm }), pendiente:Object.assign(profF(otr), { famProd:famProd(otr), famTipos:famTipos(otr) }) }, mapaDestino:mapaDestino,
       famMes:famMes, mesDim:mesDim, totDim:totDim };
   }catch(e){ console.warn('resumen ejecutivo · perfiles', e); }
   // v754 (10.12.2026, Piero: "acá mejor que vaya el valor de devoluciones que hemos estado trabajando, y que al hacer click salga el detalle"):
@@ -2469,7 +2489,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=767';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=768';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
