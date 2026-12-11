@@ -2375,7 +2375,9 @@ function dirResumenEjecutivo(d, S, H){
       : /FIERRO NEGRO|\bFE\.? ?NE\b|ACERO NEGRO|\bFN\b|\bA-?53\b|\bA-?106\b|\bSCH\b|\bHIERRO\b/.test(t) ? 'acero negro' : /ACERO/.test(t) ? 'acero' : /ALUMINIO/.test(t) ? 'aluminio'
       : /\bPEX\b/.test(t) ? 'PEX' : /AISLA|ARMAFLEX|INSUL|PREAISL/.test(t) ? 'con aislamiento' : null; };
     const tipoDe = function(x){ const fu = sinA(fK(x)), sb0 = dirNisSub(x.ic, ''), sb = sinA(sb0);
-      if(/TUBERIA/.test(fu)){ const base = /ACCESORIO/.test(sb) || /^ACCESORIO/.test(fu) ? 'Accesorio' : /CONSUMIBLE/.test(sb) ? 'Consumible' : /SOPORT/.test(sb) ? 'Soportería' : 'Tubería';
+      // v778 (Piero: "¿por qué no sale PPR? ¿dónde está eso?"): Nisira guarda la tubería PPR en la familia «Accesorio de tubería»; lo que por su
+      // descripción es tubo (TUBERÍA… / TUBO…) se llama «Tubería PPR» aunque la familia diga accesorio
+      if(/TUBERIA/.test(fu)){ const base = /^(TUBERIA|TUBO)\b/.test(sinA(x.d)) ? 'Tubería' : /ACCESORIO/.test(sb) || /^ACCESORIO/.test(fu) ? 'Accesorio' : /CONSUMIBLE/.test(sb) ? 'Consumible' : /SOPORT/.test(sb) ? 'Soportería' : 'Tubería';
         const mt = matDe(sb0) || matDe(x.d); return mt ? base + ' ' + mt : base; }
       return sb && sb !== fu ? tit(sb0) : 'Otros'; };
     const famTipos = function(G){ const o = {}, pk = function(x){ return PKEY.get(x) || x.ic || x.d; }, pl = function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); };
@@ -2431,11 +2433,12 @@ function dirResumenEjecutivo(d, S, H){
     almacenes.sort(function(a, b){ return b.lineas - a.lineas; });
     const zonas = lugares.slice(0, 6).map(function(l){ return l.k; });
     if(PN.length){ const t = usd(PN), g25 = C25t.filter(function(r){ return !depDe(r.proj); }), tp = []; grpBy(PN, function(x){ return x.py; }).forEach(function(h, id){ tp.push({ id:id, nombre:nomPy(id), usd:r2(usd(h)), pct:pc(usd(h), t) }); });   // v775
-      lugares.push({ tipo:'otro', k:'Por identificar', usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(PN.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(PN), proyectos:new Set(PN.map(function(x){ return x.py; })).size,
+      lugares.push({ tipo:'otro', k:'Sur (sin departamento)',   // v778 (Piero: "quita el «por identificar», ponlo todo en sur")
+        usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(PN.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(PN), proyectos:new Set(PN.map(function(x){ return x.py; })).size,
         y25:r2(sum(g25, function(r){ return r.amt; })), proyectos25:new Set(g25.map(function(r){ return r.proj; })).size, top:tp.sort(function(a, b){ return b.usd - a.usd; }).slice(0, 5) }); }
     const porZona = function(kf, lf){ return tops(PL, kf, TP, lf).slice(0, 10).map(function(z){ const g = PL.filter(function(x){ return (lf ? lf(kf(x), [x]) : kf(x)) === z.k; }), t = usd(g), zz = [];
       grpBy(g, depX).forEach(function(h, dep){ zz.push({ k:dep, usd:r2(usd(h)), pct:pc(usd(h), t) }); }); return Object.assign(z, { zonas:zz.sort(function(a, b){ return b.usd - a.usd; }) }); }); };
-    const mapaDestino = { criterio:'Compras ' + Y + ' con destino «proyectos», ubicadas por el departamento del proyecto (maestro de proyectos; Almacén General = Lima). Lo comprado a «proyecto por identificar» que ya salió del almacén a un proyecto va al departamento de ese proyecto; lo demás queda como «Por identificar» (en almacén o por recibir). Flujos = líneas despachadas en ' + Y + ' desde cada sucursal de almacén hacia la obra (fecha y sucursal de salida del requerimiento).',
+    const mapaDestino = { criterio:'Compras ' + Y + ' con destino «proyectos», ubicadas por el departamento del proyecto (maestro de proyectos; Almacén General = Lima). Lo comprado a «proyecto por identificar» que ya salió del almacén a un proyecto va al departamento de ese proyecto; lo demás (en almacén o por recibir) suma en la zona Sur. Flujos = líneas despachadas en ' + Y + ' desde cada sucursal de almacén hacia la obra (fecha y sucursal de salida del requerimiento).',
       porIdentificar:(function(){ const X = pry.filter(function(x){ return !depDe(x.py); }); if(!X.length || !pxDe) return null;   // v777
         const G = { salida:new Map(), almacen:new Map(), recibir:new Map() }, ad = function(M, k, x){ const z = M.get(k) || M.set(k, { k:k, usd:0, n:0, ocs:new Set(), py:new Set() }).get(k); z.usd += x.a || 0; z.n++; if(x.co) z.ocs.add(x.co); return z; };
         X.forEach(function(x){ const r = pxDe(x); const z = ad(G[r.como], r.como === 'salida' ? r.dep : r.como === 'almacen' ? r.alm : 'Por recibir', x); if(r.py) z.py.add(r.py); });
@@ -2487,7 +2490,8 @@ function dirResumenEjecutivo(d, S, H){
     // almacén (salidas posteriores del mismo código y sede: almMov.ds; sin él, los movimientos de los últimos 13 meses).
     const AM = (ALMACEN_DATA && ALMACEN_DATA.almMov) || {}, SDC = { 'Lurín':'LIM', 'Ica':'ICA', 'Trujillo':'TRU' };
     let salDe, desdeMov = null;
-    if(AM.ds && AM.ds.c){ salDe = function(cod, sd){ return (AM.ds.c[cod] || []).filter(function(z){ return z[1] === sd; }).map(function(z){ const t = String(z[0]).padStart(6, '0');
+    // v778 (Piero: "esto no sigue en almacén, revísalo bien"): si el índice de salidas vino vacío (se armó sin las devoluciones), se usan los movimientos
+    if(AM.ds && AM.ds.c && Object.keys(AM.ds.c).length){ salDe = function(cod, sd){ return (AM.ds.c[cod] || []).filter(function(z){ return z[1] === sd; }).map(function(z){ const t = String(z[0]).padStart(6, '0');
         return { f:'20' + t.slice(0, 2) + '-' + t.slice(2, 4) + '-' + t.slice(4, 6), q:z[2], a:AM.ds.p[z[3]] || '', doc:z[4] }; }); }; }
     else { const RX = new Map(); (AM.rows || []).forEach(function(m){ if(!desdeMov || m.f < desdeMov) desdeMov = m.f; if(m.t !== 's' || !m.s || !(m.q > 0) || /PRY|DEVOLUC|NO AFECTA|COMPRA/i.test(m.m || '')) return;
         const k = m.c + '|' + m.s; (RX.get(k) || RX.set(k, []).get(k)).push({ f:m.f, q:m.q, a:String(m.py || m.cl || m.m || '').replace(/\s+/g, ' '), doc:m.d }); });
@@ -2565,7 +2569,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=777';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=778';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
@@ -13681,6 +13685,14 @@ function pdFilasCalc(){
     // aunque las líneas del pedido estén «Atendido Total»; si se tomaba, el mismo producto pedido en dos líneas con la misma cantidad en la OC se
     // contaba una sola vez y salía un faltante que no existe.
     if(!rows.some(function(x){ const e = ep(x.r); return (+x.r.cantPedido || 0) > 0 && (e === 'pendiente' || ((e === 'atendido parcial' || e === 'con orden de compra') && x.r.fPedido && x.r.fPedido >= PD_PARCIAL_DESDE)); })) return;
+    // v778 (11.12.2026, Piero: "este de julio de Melissa ya no debería salir, ¿por qué sale?" · pedido 0001-0015886, guardamotor GV2P07):
+    // el pedido tenía dos líneas (51 y 24) y la misma OC con 24 en las dos; al contar esa OC una sola vez quedaba un faltante de 24 que no
+    // existe: salieron 75 a la obra. Si lo que salió del almacén a la obra cubre todo lo pedido, ya no falta comprar nada. (El estado
+    // «Recibido en obra» del requerimiento no basta: la manta Tarflex del pedido 0001-0017014 lo tiene con solo 10 de 20 atendidos.)
+    const reales = rows.filter(function(x){ return (+x.r.cantPedido || 0) > 0; });
+    const qPed = [...new Set(reales.map(function(x){ return +x.r.cantPedido; }))].reduce(function(a, q){ return a + q; }, 0), salK = new Set(); let salTot = 0;
+    rows.forEach(function(x){ const q = +x.r.cantSalida || 0; if(!(q > 0)) return; const k = String(x.r.docSalida || '') + '|' + q; if(salK.has(k)) return; salK.add(k); salTot += q; });
+    if(qPed > 0 && salTot >= qPed - 1e-6) return;
     const L = new Map(), vistos = new Set(), ocs = []; let ocTot = 0;
     rows.forEach(function(x){ const r = x.r, q = +r.cantPedido || 0, e = ep(r);
       if(q > 0 && (r.codOrden || e === 'pendiente' || e === 'atendido parcial' || e === 'con orden de compra')){ const l = L.get(q) || L.set(q, { q:q, x:x, oc:false, pend:false }).get(q); if(conOC(r)){ l.oc = true; l.x = x; } if(!r.codOrden && e === 'pendiente') l.pend = true; }
@@ -22239,8 +22251,18 @@ function cotRespuestas(s){ const gen = /^(gmail|hotmail|outlook|yahoo|live|iclou
   const L = [...R.values()].map(function(r){ return { nom:nomDe(r), mail:r.mail, est:r.pre ? 'cotizo' : r.est, nota:r.nota, inv:r.inv }; });
   return { L:L, inv:L.filter(function(r){ return r.inv; }).length, n:L.filter(function(r){ return r.est; }).length }; }
 const COT_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-4"/></svg>';
-function cotIcono(r){ const e = escapeHtml, ci = cotIdx().C.get(String(r.idProducto || '').trim()), nP = ci ? new Set(ci.pre.map(function(p){ return String(p.ruc || p.proveedor || '').toUpperCase(); })).size : 0, nS = ci ? ci.sol.length : 0;
-  return `<span class="skt-a cot-a${nP ? ' on' : nS ? ' env' : ''}" data-clic="1" data-skucot="${e(r.idProducto || '')}" title="${nP ? appN(nP) + ' proveedor' + (nP === 1 ? '' : 'es') + ' con precio' : nS ? 'Cotización enviada, aún sin respuestas leídas' : 'Sin cotizaciones'} · ver el análisis de cotizaciones">${COT_ICO}${nP ? `<b>${nP}</b>` : ''}</span>`; }
+// v778 (11.12.2026, Piero: "hay nuevos productos que tienen el estado como que se enviaron a cotizar porque previamente se cotizaron, pero
+// debe salir vacío porque nuevamente se deben cotizar"): en un pedido solo cuentan las COT enviadas para ese pedido (o su OC o requerimiento)
+// o las creadas desde la fecha del pedido, y los precios de esas COT o recibidos desde esa fecha. Lo cotizado antes para otros pedidos queda
+// en el análisis (al hacer clic), pero el icono sale vacío.
+function cotIcono(r){ const e = escapeHtml, ci0 = cotIdx().C.get(String(r.idProducto || '').trim());
+  let ci = ci0, antes = false;
+  if(ci0 && r && (r.codPedido || r.req || r.fPedido)){ const f0 = r.fPedido ? isoDay(new Date(r.fPedido)) : '', A = new Set(cotDePedido(r));
+    const sol = ci0.sol.filter(function(s){ return A.has(s.cot) || (f0 && String(s.creado || '').slice(0, 10) >= f0); }), C = new Set(sol.map(function(s){ return s.cot; }));
+    const pre = ci0.pre.filter(function(p){ return (p.cot && C.has(p.cot)) || (f0 && String(p.fecha || p.creado || '').slice(0, 10) >= f0); });
+    antes = !sol.length && !pre.length && (ci0.sol.length > 0 || ci0.pre.length > 0); ci = { sol:sol, pre:pre }; }
+  const nP = ci ? new Set(ci.pre.map(function(p){ return String(p.ruc || p.proveedor || '').toUpperCase(); })).size : 0, nS = ci ? ci.sol.length : 0;
+  return `<span class="skt-a cot-a${nP ? ' on' : nS ? ' env' : ''}" data-clic="1" data-skucot="${e(r.idProducto || '')}" title="${nP ? appN(nP) + ' proveedor' + (nP === 1 ? '' : 'es') + ' con precio' : nS ? 'Cotización enviada, aún sin respuestas leídas' : antes ? 'Por cotizar: lo cotizado antes fue para otro pedido' : 'Sin cotizaciones'} · ver el análisis de cotizaciones">${COT_ICO}${nP ? `<b>${nP}</b>` : ''}</span>`; }
 // Comparativa de toda la cotización (26.11.2026, Piero: "que al darle click al icono salga en general todo el pedido… no por productos;
 // un análisis amigable para tenerlo claro en comparativa"): la COT del código, con sus productos en filas y los proveedores con precio en
 // columnas; el más barato de cada producto resaltado, el total por proveedor y lo que cuesta comprando a cada uno lo más barato.
@@ -25652,7 +25674,7 @@ function parseAlmMov(wb){
   // v773 (11.12.2026, Piero: "al hacer click debe salir qué se devolvió, a dónde fue y si ya se le dio salida en ese almacén"): para los
   // códigos devueltos de obra (salidas S02/S80/S81 desde una sucursal PROYECTOS), sus salidas posteriores desde los almacenes (sucursal
   // Lurín, Ica o Trujillo: transferencias, consumos y ventas), desde el 1 de enero del año anterior: código → [fecha AAMMDD, sede, cantidad, destino, documento].
-  const DS = {}, DP = [], DK = new Map(); if(S){ const c = S.c, iF = c('FECHA SALIDA'), iCod = c('IDPRODUCTO'), iM = c('IDMOTIVO'), iSu = c('SUCURSAL'), dev = new Set();
+  const DS = {}, DP = [], DK = new Map(); if(S){ const c = S.c, iF = c('FECHA SALIDA'), iCod = c('IDPRODUCTO'), iM = c('IDMOTIVO'), iSu = c('SUCURSAL'), dev = new Set((ALM_DEVOL_LEIDO || []).map(function(r){ return String(r[1] || '').trim(); }).filter(Boolean));   // v778: al cargar el Excel el filtro de sedes y motivos ya quitó las devoluciones (S02 desde PROYECTOS); se toman las leídas antes
     for(let r = S.i + 1; r < S.rows.length; r++){ const x = S.rows[r]; if(!x) continue; const f = almDiaLocal(x[iF]); if(!f || (y0 && f < y0)) continue;
       if(/^PROYECTOS/i.test(txt(x[iSu])) && /^S(02|80|81)$/.test(txt(x[iM]).toUpperCase())) dev.add(txt(x[iCod])); }
     for(let r = S.i + 1; r < S.rows.length; r++){ const x = S.rows[r]; if(!x) continue; const cod = txt(x[iCod]); if(!dev.has(cod)) continue;
