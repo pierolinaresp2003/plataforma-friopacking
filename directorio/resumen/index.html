@@ -21,13 +21,20 @@
             if(typeof P !== 'function') return Promise.reject(new Error('Abre el Directorio desde Gerencial en la plataforma.'));
             return P().then(function(d){ try{ var T = (window.top && window.top.dirNombresSimples) || (window.parent.parent && window.parent.parent.dirNombresSimples); if(typeof T === 'function') d = T(d); }catch(e){} return new Response(JSON.stringify(d), { status:200, headers:{ 'Content-Type':'application/json' } }); });   /* v756: nombres simples */
           }
+          // v764: los dos archivos aparte del Resumen nuevo de Karen salen de los datos de la plataforma (bloque «directorio» de dirResumenEjecutivo)
+          var aparte = t.indexOf('datos/fletes.json') !== -1 ? 'fletes' : t.indexOf('datos/transporte-ordenes.json') !== -1 ? 'transporteOrdenes' : '';
+          if(aparte){
+            var Q = null; try{ Q = (window.top && window.top.dirDatosGerencial) || (window.parent.parent && window.parent.parent.dirDatosGerencial); }catch(e){ Q = null; }
+            if(typeof Q !== 'function') return Promise.resolve(new Response('null', { status:404 }));
+            return Q().then(function(d){ var x = d && d.directorio && d.directorio[aparte]; return x ? new Response(JSON.stringify(x), { status:200, headers:{ 'Content-Type':'application/json' } }) : new Response('null', { status:404 }); });
+          }
           if(t.indexOf('/api/comex') !== -1) return Promise.resolve(new Response('{}', { status:404 }));
           return f0.apply(this, arguments);
         };
       })();
     </script>
-    <script type="module" crossorigin src="res.js?v=762"></script>
-    <link rel="stylesheet" crossorigin href="res.css?v=762">
+    <script type="module" crossorigin src="res.js?v=764"></script>
+    <link rel="stylesheet" crossorigin href="res.css?v=764">
   </head>
   <body>
     <div id="root"></div>
