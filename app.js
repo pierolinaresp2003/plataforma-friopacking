@@ -1928,7 +1928,9 @@ function dirResumenEjecutivo(d, S, H){
   const med = function(V){ if(!V.length) return null; const s = V.slice().sort(function(a, b){ return a - b; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const grpBy = function(A, kf){ const M = new Map(); A.forEach(function(x){ const k = kf(x); (M.get(k) || M.set(k, []).get(k)).push(x); }); return M; };
   const famDe = H.fam || function(){ return 'SIN FAMILIA'; };
-  L.forEach(function(x){ if(x._fam === undefined) x._fam = famDe(x.ic) || 'SIN FAMILIA'; });
+  // v772 (11.12.2026, Piero: "la familia 'útiles de oficina' se debe llamar como 'otros'"): en el Resumen la familia se muestra como «Otros»;
+  // x._otro guarda que es útiles de oficina (la categoría no cambia: sale de x.k).
+  L.forEach(function(x){ if(x._fam === undefined){ const f = famDe(x.ic) || 'SIN FAMILIA'; x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
   const PROV = new Map(); (d.proveedores || []).forEach(function(p){ if(!PROV.has(p.name)) PROV.set(p.name, p.id); });
   const T = usd(L), nac = L.filter(function(x){ return x.o === 'l'; }), inte = L.filter(function(x){ return x.o === 'x'; });
   // ---- compras ----
@@ -1963,7 +1965,7 @@ function dirResumenEjecutivo(d, S, H){
     const b = { total:r2(t), pct:pc(t, T), nacional:r2(usd(n)), pctNacional:pc(usd(n), t), internacional:r2(usd(i)), pctInternacional:pc(usd(i), t), ocs:ocs(G), monedaNacional:monL(n), monedaInternacional:monL(i), proyectos:new Set(G.map(function(x){ return x.py; }).filter(Boolean)).size };
     return Object.assign(b, extra || {}); };
   // v760 (10.12.2026, Piero: "útiles de oficina se considera otros"): no son proyecto ni stock; van a un tercer destino «Otros»
-  const esOtro = function(x){ return /UTILES DE OFICINA/.test(sinAcentos(String(x._fam || '')).toUpperCase()); };
+  const esOtro = function(x){ return !!x._otro || /UTILES DE OFICINA/.test(sinAcentos(String(x._fam || '')).toUpperCase()); };
   // v762 (10.12.2026, Piero: "eso de otros va dentro de 'stock'"): los útiles de oficina cuentan como stock; «otros» queda solo como el detalle
   // de lo que hay dentro de stock (destino.pendiente), ya no como un tercer destino.
   const otr = L.filter(esOtro), stk = L.filter(function(x){ return x.s || esOtro(x); }), pry = L.filter(function(x){ return !x.s && !esOtro(x); });
@@ -2335,7 +2337,8 @@ function dirResumenEjecutivo(d, S, H){
     // v756: 5 productos principales de cada familia (productos homologados, con nombre simple); % = de la familia
     // v759 (Piero: "¿por qué para varios de estos no sale el 2025?"): el detalle de cada familia compara con 2025 completo (y25: total, proveedores y
     // puesto) y cuenta los proveedores nuevos; salen de comprasFam (las mismas compras 2025 del Gerencial, por familia, origen y proveedor).
-    const F25 = {}; (d.comprasFam || []).forEach(function(r){ if(r.y !== Y - 1) return; const k = sinA(r.fam);
+    const F25 = {}; (d.comprasFam || []).forEach(function(r){ if(r.y !== Y - 1) return; const k = /UTILES DE OFICINA/.test(sinA(r.fam)) ? 'OTROS' : sinA(r.fam);   // v772: útiles de oficina = «Otros»
+     
       ['total', r.o === 'x' ? 'internacional' : 'nacional'].forEach(function(sc){ const o2 = F25[sc] || (F25[sc] = {}), z = o2[k] || (o2[k] = { t:0, s:new Set() }); z.t += +r.amt || 0; if(r.sup) z.s.add(String(r.sup)); }); });
     Object.keys(F25).forEach(function(sc){ Object.keys(F25[sc]).map(function(k){ return [k, F25[sc][k]]; }).sort(function(a, b){ return b[1].t - a[1].t; }).forEach(function(e2, i){ e2[1].rank = i + 1; }); });
     const famY = function(F, Gs){ Object.keys(F).forEach(function(sc){ const G = Gs[sc] || []; Object.keys(F[sc]).forEach(function(f){ const z = (F25[sc] || {})[sinA(f)], P = F[sc][f];
