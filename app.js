@@ -1432,6 +1432,9 @@ function dirNisFam(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOG
 // v780 (11.12.2026, Piero: "¿dónde entran los tubos PPR? … ¿lo puedes considerar dentro de tubería?"): Nisira guarda los tubos (PPR y otros)
 // en la familia «Accesorio de tubería»; lo que por su descripción es tubo (TUBERÍA… / TUBO…) cuenta en «Tubería»; codos, tees y uniones se quedan.
 function dirFamTubo(nf, desc){ return /^ACCESORIO DE TUBERIA$/.test(sinAcentos(String(nf || '')).toUpperCase().trim()) && /^(TUBERIA|TUBO)\b/.test(sinAcentos(String(desc || '')).toUpperCase().trim()) ? 'TUBERÍA' : nf; }
+// v784 (11.12.2026, Piero: "que se junte evaporador y enfriador en una familia"): Evaporador y Enfriador son una sola familia
+// en el Directorio y el Resumen ejecutivo (también en la comparación con 2025, que sale de comprasFam).
+function dirFamNorm(nf, desc){ const f = dirFamTubo(nf, desc); return /^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim()) ? 'EVAPORADOR Y ENFRIADOR' : f; }
 function dirNisSub(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c && c[1] >= 0) return CAT_SUB[c[1]];
   const ps = !c && /^\d{12}$/.test(k) ? dirNisPref().s.get(k.slice(0, 7)) : null; return ps != null ? CAT_SUB[ps] : (alt || 'Sin subfamilia'); }   // v736
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
@@ -1513,7 +1516,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const og = r.og === 'importado' || /^0002-/.test(r.co || '') ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;   // v717: 0002 = importación
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
-    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamTubo(dirNisFam(r.ic, fam), r.pr), cat = dirCat(nf);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
+    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamNorm(dirNisFam(r.ic, fam), r.pr), cat = dirCat(nf);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
     // v732 (10.12.2026, Piero: "las puertas y productos así… esos no cuentan como stock"): paneles y puertas nunca son stock; van a su
     // proyecto (el del pedido o el de la OC) o, si no tienen, a proyectos por identificar (que también es proyecto).
     const ppF = /PANEL|PUERTA/.test(nf);
@@ -1933,7 +1936,7 @@ function dirResumenEjecutivo(d, S, H){
   const famDe = H.fam || function(){ return 'SIN FAMILIA'; };
   // v772 (11.12.2026, Piero: "la familia 'útiles de oficina' se debe llamar como 'otros'"): en el Resumen la familia se muestra como «Otros»;
   // x._otro guarda que es útiles de oficina (la categoría no cambia: sale de x.k).
-  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamTubo(famDe(x.ic) || 'SIN FAMILIA', x.d); x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
+  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamNorm(famDe(x.ic) || 'SIN FAMILIA', x.d); x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
   const PROV = new Map(); (d.proveedores || []).forEach(function(p){ if(!PROV.has(p.name)) PROV.set(p.name, p.id); });
   const T = usd(L), nac = L.filter(function(x){ return x.o === 'l'; }), inte = L.filter(function(x){ return x.o === 'x'; });
   // ---- compras ----
@@ -2345,6 +2348,11 @@ function dirResumenEjecutivo(d, S, H){
     const prof = function(G){ const t = usd(G), F = tops(G, fK, t), P = tops(G, pK, t), V = tops(G, vK, t), D = tops(G, function(x){ return PKEY.get(x) || x.ic || x.d; }, t, function(k, g){ return dirProdSimple(PNOM.get(k) || g[0].d || k); });
       return { total:r2(t), ocs:ocs(G), n:{ familias:F.length, paises:P.length, proveedores:V.length, productos:D.length }, familias:F.slice(0, 10), paises:P.slice(0, 10), proveedores:V.slice(0, 10), productos:D.slice(0, 10) }; };
     const byK = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = prof(g); }); return o; };
+    // v784 (11.12.2026, Piero: "que al filtrar proveedor salga a la derecha el detalle de los productos de ese proveedor"): cada proveedor del
+    // top 10 (del total, de la familia, del país o de familia + país) trae sus propios productos (porProv).
+    const pvP = function(G, V){ const o = {}, MV = grpBy(G, vK); (V || []).forEach(function(z){ const g = MV.get(z.k); if(!g || !g.length) return; const t = usd(g);
+        const D = tops(g, function(x){ return PKEY.get(x) || x.ic || x.d; }, t, function(k, h){ return dirProdSimple(PNOM.get(k) || h[0].d || k); });
+        o[z.k] = { total:r2(t), ocs:ocs(g), n:{ productos:D.length }, productos:D.slice(0, 10) }; }); return o; };
     // v766 (11.12.2026, Piero: "al hacer click por ejemplo en panel a la derecha salga solo lo que corresponda a panel … país, proveedor y producto
     // sale de acuerdo a cada familia que se seleccione"): en los perfiles con columna de familias, cada familia del top 10 trae su propio país,
     // proveedor y producto (porFam) para filtrar las otras columnas sin salir del detalle. Piero: "que también salga en base si se selecciona el
@@ -2352,11 +2360,12 @@ function dirResumenEjecutivo(d, S, H){
     // v767 (Piero: "si yo selecciono china que salga igual el filtro para la derecha"): dentro de cada familia, sus países traen su propio porPais.
     const conFam = function(P, G){
       if((P.n || {}).familias > 1){ const o = {}; (P.familias || []).forEach(function(f){ const g = G.filter(function(x){ return fK(x) === f.k; }); if(!g.length) return; const q = prof(g);
-          o[f.k] = { total:q.total, ocs:q.ocs, n:q.n, paises:q.paises, proveedores:q.proveedores, productos:q.productos };
+          o[f.k] = { total:q.total, ocs:q.ocs, n:q.n, paises:q.paises, proveedores:q.proveedores, productos:q.productos, porProv:pvP(g, q.proveedores) };
           if(q.n.paises > 1){ const pp = {}; q.paises.forEach(function(z){ const h = g.filter(function(x){ return pK(x) === z.k; }); if(!h.length) return; const r = prof(h);   // v767: familia + país
-            pp[z.k] = { total:r.total, ocs:r.ocs, n:r.n, proveedores:r.proveedores, productos:r.productos }; }); o[f.k].porPais = pp; } }); P.porFam = o; }
+            pp[z.k] = { total:r.total, ocs:r.ocs, n:r.n, proveedores:r.proveedores, productos:r.productos, porProv:pvP(h, r.proveedores) }; }); o[f.k].porPais = pp; } }); P.porFam = o; }
       if((P.n || {}).paises > 1){ const o = {}; (P.paises || []).forEach(function(z){ const g = G.filter(function(x){ return pK(x) === z.k; }); if(!g.length) return; const q = prof(g);
-          o[z.k] = { total:q.total, ocs:q.ocs, n:q.n, proveedores:q.proveedores, productos:q.productos }; }); P.porPais = o; }
+          o[z.k] = { total:q.total, ocs:q.ocs, n:q.n, proveedores:q.proveedores, productos:q.productos, porProv:pvP(g, q.proveedores) }; }); P.porPais = o; }
+      if((P.n || {}).proveedores > 1) P.porProv = pvP(G, P.proveedores);   // v784
       return P; };
     const profF = function(G){ return conFam(prof(G), G); }, byKF = function(G, kf){ const o = {}; grpBy(G, kf).forEach(function(g, k){ o[k] = profF(g); }); return o; };
     // v756: 5 productos principales de cada familia (productos homologados, con nombre simple); % = de la familia
@@ -2585,7 +2594,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=783';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=784';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
