@@ -22464,7 +22464,9 @@ function cotTabsHtml(cod, on){ const e = escapeHtml;
 function cotEsAlt(p){ return /alternativ/i.test(String(p.obs || '') + ' ' + String(p.marca || '')); }
 // ¿Ofrece exactamente lo pedido? (26.11.2026, Piero: "cómo sé si los proveedores ofrecen exactamente lo que necesito"): se lee el calibre
 // (conductores × sección en mm² o AWG; G = con tierra, × = sin tierra) de lo pedido y de lo que ofrece cada proveedor, y si es apantallado.
-function cotSpec(t){ t = String(t || '').toUpperCase().replace(/MM²/g, 'MM2').replace(/(\d),(\d)/g, '$1.$2');
+// v816 (14.12.2026, Piero: "por qué lo pones como que no es lo mismo???"): el calibre AWG pasa a su equivalente en mm² con la misma tabla del rubro
+// (AWG_A_MM2), así "3X1MM (3X18 AWG)" y "1X3X18AWG" se leen como el mismo 3×1 mm² y no como distinto a lo pedido.
+function cotSpec(t){ t = String(t || '').toUpperCase().replace(/MM²/g, 'MM2').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d+)\s*AWG\b/g, function(m, a){ return AWG_A_MM2[a] ? AWG_A_MM2[a] + 'MM2' : m; });
   const re = /(\d{1,2})\s*([GX×])\s*(\d+(?:\.\d+)?)(?!\.?\d)(?!\s*[X×]\s*\d)\s*(MM2|MM)?/g; let m, b = null;
   while((m = re.exec(t))){ const x = { n:+m[1], g:m[2] === 'G', s:+m[3], mm:!!m[4] }; if(!b || (x.mm && !b.mm)) b = x; }
   const aw = /(?:(\d+)\s*[X×]\s*)?(\d+)\s*[X×]\s*(\d+)\s*AWG/.exec(t);
