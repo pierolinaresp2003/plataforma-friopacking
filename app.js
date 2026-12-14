@@ -19571,6 +19571,7 @@ function altLista(r){ let R; try{ R = tdBuscar(r.producto || ''); }catch(e){ R =
 // 2000X3000 MM y sensores), los de comunicación (RS-485, Ethernet) y los VFD quedan aparte, el N2XSY y el "APTANALLADO" tienen pantalla, INSTRUM. es
 // instrumentación, y en baja tensión el NLT (300 V) no se cruza con el NMT/vulcanizado.
 const CAB_SEC = new Set([0.25, 0.34, 0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500, 630]);
+const RX_CAB_1KV = /\b0?\s*[.,]?\s*6\s*[.,]?\s*[\/-]\s*1\s*[.,]?\s*KV\b|\b1\s*KV\b|\b1000\s*V\b|\bRZ1|\bN2X|\bNYY\b|AFUMEX|\bR[OV]Z?1?-?K\b/;   // cable de 0.6/1 kV (también lo usa cotVerif para los unipolares, v817)
 function cabAltClave(desc){ const s0 = sinAcentos(String(desc || '')).toUpperCase(); if(!RX_ES_CABLE.test(s0)) return null;
   const s = s0.replace(/²/g, '2').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d+)\s*AWG\b/g, function(m, a){ return AWG_A_MM2[a] ? AWG_A_MM2[a] + 'MM2' : m; });
   if(/\+/.test(s) || /\d\s*X\s*\d+(\.\d+)?\s*X\s*\d/.test(s)) return null;   // compuestos y pares
@@ -19580,7 +19581,7 @@ function cabAltClave(desc){ const s0 = sinAcentos(String(desc || '')).toUpperCas
   if(!(n >= 2) || n > 61 || !CAB_SEC.has(sec)) return null;
   const pant = /APANT|APTANAL|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b|\bN2XS/.test(s0);
   // Clase de tensión: un cable de 0.6/1 kV solo se reemplaza por otro de 0.6/1 kV (no por un vulcanizado de 500 V).
-  const kv = /\b0?\s*[.,]?\s*6\s*[.,]?\s*[\/-]\s*1\s*[.,]?\s*KV\b|\b1\s*KV\b|\b1000\s*V\b|\bRZ1|\bN2X|\bNYY\b|AFUMEX|\bR[OV]Z?1?-?K\b/.test(s0) ? '1' : '0';
+  const kv = RX_CAB_1KV.test(s0) ? '1' : '0';
   const cl = kv === '1' ? '1' : /VULCANIZ|\bNMT\b|\bTSJ/.test(s) ? 'M' : /\bNLT\b|\bNPT\b/.test(s) ? 'L' : '0';
   return n + '|' + sec + '|' + (pant ? (/INSTRUM/.test(s) ? 'PI' : 'P') : 'S') + '|' + cl; }
 function cabAltIdx(){ return appMemo('cabAltIdx', function(){ const M = new Map(), vis = new Set();
@@ -22474,7 +22475,9 @@ function cotSpec(t){ t = String(t || '').toUpperCase().replace(/MM²/g, 'MM2').r
   if(aw) return { n:+aw[2], g:false, s:+aw[3], u:'awg' };
   if(b) return { n:b.n, g:b.g, s:b.s, u:'mm2' };
   const d = /(\d{1,2})\s*([GX×])\s*0\.(\d)\.(\d)/.exec(t);   // "7G 0.1.5MM" se lee como 7G 1.5 mm²
-  return d ? { n:+d[1], g:d[2] === 'G', s:+(d[3] + '.' + d[4]), u:'mm2', duda:true } : null; }
+  if(d) return { n:+d[1], g:d[2] === 'G', s:+(d[3] + '.' + d[4]), u:'mm2', duda:true };
+  const u = RX_ES_CABLE.test(t) && !/\bPARES?\b|TR[IÍ]ADA/.test(t) ? /(?:^|[^\d.X×\/-])(\d+(?:\.\d+)?)\s*MM2\b/.exec(t) : null;   // solo la sección: "N2XOH 16 MM2" es 1×16 mm² y "TRIPOLAR … 10 MM2" 3×10 (v817)
+  return u ? { n:/TRIPOLAR/.test(t) ? 3 : /BIPOLAR/.test(t) ? 2 : 1, g:false, s:+u[1], u:'mm2' } : null; }
 function cotSpecTxt(x){ return x ? x.n + (x.g ? 'G ' : '×') + String(x.s) + (x.u === 'awg' ? ' AWG' : ' mm²') : ''; }
 function cotBlind(t){ return /APANTALL|PANTALLA|SHIELD|\bCY\b|LIYCY|YSLCY|\bOS\b|\bSTP\b|\bFTP\b/i.test(String(t || '')); }
 // Marca pedida (v644, 02.12.2026, Piero: "si el pedido pide una marca, solo cuentan las ofertas de esa marca… si es genérico compiten todas las marcas
@@ -22486,16 +22489,33 @@ function cotMarcas(){ if(cotMarcas._f === COTD.firma && cotMarcas._l) return cot
   COTD.pre.forEach(function(p){ const m = cotMarcaNorm(p.marca); if(m.length >= 3 && !COT_NO_MARCA.test(m)) S.add(m); }); cotMarcas._f = COTD.firma; return (cotMarcas._l = [...S]); }
 function cotMarcaPedida(desc){ const d = ' ' + cotMarcaNorm(desc) + ' '; return cotMarcas().find(function(m){ return d.indexOf(' ' + m + ' ') !== -1; }) || ''; }
 function cotOtraMarca(mp, marca){ const mo = cotMarcaNorm(marca); return !!(mp && mo && mo.indexOf(mp) === -1 && mp.indexOf(mo) === -1); }
-function cotVerif(desc, p){ const R = cotSpec(desc), O = cotSpec(p.descripcion), alt = cotEsAlt(p), A = { k:'alt', t:'Alternativa', why:p.obs || 'El proveedor lo marcó como alternativa' };
+// v817 (14.12.2026, Piero: "cables es lo más común que tiene estos casos… para cables es el caso más común"): más casos de cables que salían a revisar
+// sin motivo: el color (verde-amarillo no es amarillo) y los cables de red, que se comparan por categoría, blindaje (F/UTP…) y libre de halógeno.
+function cotColor(t){ const s = sinAcentos(String(t || '')).toUpperCase(); if(/VERDE\s*[\/-]?\s*(Y\s+)?AMARILL|AMAR(ILLO)?\s*[\/-]\s*VERDE|\bV\s*\/\s*A\b/.test(s)) return 'verde-amarillo';
+  const m = /\b(NEGRO|ROJO|AZUL|BLANCO|AMARILLO|VERDE|GRIS|MARRON|NARANJA|CELESTE)\b/.exec(s); return m ? m[1].toLowerCase() : ''; }
+function cotColorDif(a, b){ const x = cotColor(a), y = cotColor(b); return x && y && x !== y && !(x === 'amarillo' && y === 'verde-amarillo') ? 'pediste ' + x + ' y ofrece ' + y : ''; }   // la tierra pedida en amarillo acepta verde-amarillo
+function cotCat(t){ const s = sinAcentos(String(t || '')).toUpperCase(), c = /\bCAT(?:EGORIA)?\.?\s*(\d+A?)\b/.exec(s); if(!c) return null;
+  const b = /\b(S\/FTP|SF\/UTP|F\/FTP|F\/UTP|U\/FTP|U\/UTP|FTP|STP|UTP)\b/.exec(s);
+  return { c:c[1], b:b ? b[1] : '', lh:/LSZH|LSOH|LS0H|LIBRE\s*(DE\s*)?HALOGEN|HALOGEN\s*FREE/.test(s) }; }
+function cotVerif(desc, p){ const R = cotSpec(desc), O = cotSpec(p.descripcion), alt = cotEsAlt(p), cw = cotColorDif(desc, p.descripcion), A = { k:'alt', t:'Alternativa', why:p.obs || 'El proveedor lo marcó como alternativa' };
   // v645 (02.12.2026): en cables manda la lógica del cable equivalente (Piero: "el afumex 4x4 también es un reemplazo válido, sigue esa lógica para el resto
   // de cables"): mismos conductores, sección, pantalla y tensión es el mismo cable aunque sea otra marca o tipo (N2XOH por RZ1-K) o el proveedor lo
   // marque como alternativa. Por eso la marca pedida no aplica a cables.
-  const kc = cabAltClave(desc); if(kc && kc === cabAltClave(p.descripcion)) return { k:'ok', t:'Mismo cable', why:'Mismos conductores, sección, pantalla y tensión' + (alt ? ' (el proveedor lo marcó como alternativa)' : '') };
+  const kc = cabAltClave(desc); if(kc && kc === cabAltClave(p.descripcion)) return cw ? { k:'rev', t:'Revisar', why:'Mismo cable, pero ' + cw } : { k:'ok', t:'Mismo cable', why:'Mismos conductores, sección, pantalla y tensión' + (alt ? ' (el proveedor lo marcó como alternativa)' : '') };
   const mp = kc ? '' : cotMarcaPedida(desc); if(cotOtraMarca(mp, p.marca)) return { k:'alt', t:'Otra marca', why:'Pediste ' + mp + '; ofrece ' + cotMarcaNorm(p.marca) };   // v644
   if(!String(p.descripcion || '').trim()) return alt ? A : { k:'rev', t:'Revisar', why:'El proveedor no detalló qué producto ofrece' };
+  const CR = cotCat(desc), CO = CR && cotCat(p.descripcion);
+  if(CR && CO){ if(CR.c !== CO.c) return { k:'dif', t:'Distinto a lo pedido', why:'Pediste Cat ' + CR.c + '; ofrece Cat ' + CO.c };
+    if(alt) return A;
+    if(CR.b && CO.b && CR.b !== CO.b) return { k:'rev', t:'Revisar', why:'Misma categoría, pero pediste ' + CR.b + ' y ofrece ' + CO.b };
+    if(CR.lh && !CO.lh) return { k:'rev', t:'Revisar', why:'Pediste libre de halógeno y su descripción no lo indica' };
+    return { k:'ok', t:'Mismo producto', why:'Cat ' + CO.c + (CO.b || CR.b ? ' ' + (CO.b || CR.b) : '') + (CO.lh ? ' · libre de halógeno' : '') }; }
   if(R && O){
     if(R.u !== O.u || R.n !== O.n || Math.abs(R.s - O.s) > 1e-6) return { k:'dif', t:'Distinto a lo pedido', why:'Pediste ' + cotSpecTxt(R) + '; ofrece ' + cotSpecTxt(O) };
     if(alt) return A;
+    if(cw) return { k:'rev', t:'Revisar', why:'Mismo calibre, pero ' + cw };
+    const dU = sinAcentos(String(desc || '')).toUpperCase(), oU = sinAcentos(String(p.descripcion || '')).toUpperCase();
+    if(RX_ES_CABLE.test(dU) && RX_CAB_1KV.test(dU) && !RX_CAB_1KV.test(oU) && /\d\s*K?V\b/.test(oU)) return { k:'rev', t:'Revisar', why:'Mismo calibre, pero pediste 0.6/1 kV y ofrece otra tensión' };   // misma regla que el cable equivalente (v641)
     if(R.g !== O.g) return { k:'rev', t:'Revisar', why:'Mismo calibre, pero ' + (R.g ? 'pediste con tierra (G) y ofrece sin tierra (×)' : 'pediste sin tierra (×) y ofrece con tierra (G)') };
     if(cotBlind(desc) && !cotBlind(p.descripcion)) return { k:'rev', t:'Revisar', why:'Pediste apantallado y su descripción no lo indica' };
     return { k:'ok', t:'Mismo producto', why:cotSpecTxt(O) + (cotBlind(p.descripcion) ? ' · apantallado' : '') }; }
