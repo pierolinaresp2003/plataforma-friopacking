@@ -1439,11 +1439,11 @@ function dirFamTubo(nf, desc){ return /^ACCESORIO DE TUBERIA$/.test(sinAcentos(S
 // (0001-005, 0001-007, 0017-006) → «Serpentín»; intercambiadores de placas (0001-003) → «Intercambiador de calor»; splits (0001-006) → «Aire acondicionado».
 // v787 (14.12.2026, Piero: "dentro de Fabricación incluyeron fabricación eléctrica y metálica: Frioteam, Proyectos y Soluciones Eléctricas, Sertecin
 // y MMJ son eléctricos, los demás metálicos" · "Building es materiales de construcción civil"): por el proveedor.
-function dirFamProv(f, prov){ const F = sinAcentos(String(f || '')).toUpperCase().trim(), P = sinAcentos(String(prov || '')).toUpperCase();
+function dirFamProv(f, prov, desc){ const F = sinAcentos(String(f || '')).toUpperCase().trim(), P = sinAcentos(String(prov || '')).toUpperCase(), D = sinAcentos(String(desc || '')).toUpperCase();
   if(/BUILDING SYSTEMS/.test(P)) return 'MATERIALES DE CONSTRUCCIÓN CIVIL';
-  if(F === 'FABRICACION') return /FRIOTEAM|PROYECTOS Y SOLUCIONES ELECTRICAS|SERTECIN|\bMMJ\b/.test(P) ? 'FABRICACIÓN ELÉCTRICA' : 'FABRICACIÓN METÁLICA';
+  if(F === 'FABRICACION') return /FRIOTEAM|PROYECTOS Y SOLUCIONES ELECTRICAS|SERTECIN|\bMMJ\b/.test(P) || /TABLERO|ELECTRIC|\d+ ?VAC\b/.test(D) ? 'FABRICACIÓN ELÉCTRICA' : 'FABRICACIÓN METÁLICA';
   return f; }
-function dirFamNorm(nf, desc, ic, prov){ const f = dirFamProv(dirFamTubo(nf, desc), prov); if(!/^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim())) return f;
+function dirFamNorm(nf, desc, ic, prov){ const f = dirFamProv(dirFamTubo(nf, desc), prov, desc); if(!/^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim())) return f;
   const c = String(ic || '').trim().slice(0, 7), d = sinAcentos(String(desc || '')).toUpperCase().trim();
   if(/^(0001005|0001007|0017006)$/.test(c) || /^(SERPENTIN|SERPETIN|BATERIA)\b/.test(d)) return 'SERPENTÍN';
   if(c === '0001003' || /^INTERCAMBIADOR/.test(d)) return 'INTERCAMBIADOR DE CALOR';
@@ -2674,7 +2674,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=795';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=796';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
