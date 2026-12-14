@@ -1554,13 +1554,16 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     if(CB[r.cb] != null) p.cred.set(CB[r.cb], (p.cred.get(CB[r.cb]) || 0) + 1);
     if(r.oc) ocV.set(r.oc, (ocV.get(r.oc) || 0) + amt);
     if(r.a === Y) pyAmt.set(py, (pyAmt.get(py) || 0) + amt);
-    const k = [r.a, r.m, p.id, cat, py, og].join('|'), c = CO.get(k) || { k:k, y:r.a, m:r.m, sup:p.id, cat:cat, proj:py, origin:og, amt:0, ocs:new Set() };
+    // v822 (14.12.2026, Piero: "por qué sale hasta cierre noviembre y no hasta la fecha?… las mismas lógicas que usamos para reporte ejecutivo"): lo de
+    // años anteriores en el mes de corte después del día de corte va aparte (tl), así el Gerencial compara al mismo día, como el Resumen ejecutivo.
+    const tl = r.a < Y && r.m === M && md > mdC ? 1 : 0;
+    const k = [r.a, r.m, p.id, cat, py, og].join('|') + (tl ? '|tl' : ''), c = CO.get(k) || { k:k, y:r.a, m:r.m, sup:p.id, cat:cat, proj:py, origin:og, amt:0, ocs:new Set(), tl:tl };
     const oid = r.oc || ('L' + f + p.id), okm = OCK.get(oid) || OCK.set(oid, new Map()).get(oid); okm.set(k, (okm.get(k) || 0) + amt);   // v732
     c.amt += amt; c.ocs.add(r.oc || ('L' + f + p.id)); (c.sk || (c.sk = new Set())).add((r.oc || ('L' + f + p.id)) + '|' + (r.ic || r.pr || '')); CO.set(k, c); });   // v701: SKU = línea de OC (OC + código)
   const OCB = new Map(); OCK.forEach(function(m, oid){ let b = null, bv = -Infinity; m.forEach(function(v, kk){ if(v > bv){ bv = v; b = kk; } }); OCB.set(oid, b); });   // v732
   const compras = [...CO.values()].map(function(c){ const d = [];
     c.ocs.forEach(function(oc){ if(cic){ const v = cic.get(oc); if(v != null) d.push(v); return; } const o = OC.get(oc); if(o && o.cyc.length) d.push(o.cyc.reduce(function(a, b){ return a + b; }, 0) / o.cyc.length); });
-    return { y:c.y, m:c.m, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:[...c.ocs].filter(function(o){ return OCB.get(o) === c.k; }).length, sku:c.sk ? c.sk.size : 0, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null, cycN:d.length }; });
+    return { y:c.y, m:c.m, tl:c.tl || undefined, sup:c.sup, cat:c.cat, proj:c.proj, origin:c.origin, amt:r2(c.amt), orders:[...c.ocs].filter(function(o){ return OCB.get(o) === c.k; }).length, sku:c.sk ? c.sk.size : 0, cyc:d.length ? Math.round(d.reduce(function(a, b){ return a + b; }, 0) / d.length * 10) / 10 : null, cycN:d.length }; });
   const r4 = function(x){ return Math.round((+x || 0) * 10000) / 10000; };
   const comprasSub = [...CSB.values()].map(function(c){ return { y:c.y, md:c.md, fam:c.fam, sub:c.sub, amt:r2(c.amt) }; });   // v702
   const comprasFam = [...CF.values()].map(function(c){ return { y:c.y, md:c.md, fam:c.fam, cat:c.cat, sup:c.sup, o:c.o, amt:r2(c.amt), n:c.ocs.size }; });
@@ -2742,7 +2745,7 @@ setInterval(dirRefrescarYa, 30000); document.addEventListener('visibilitychange'
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=820';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=822';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   f.addEventListener('load', function(){ try{ ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ f.contentWindow.addEventListener(t, function(){ DIR_REF.ult = Date.now(); }, { capture:true, passive:true }); }); }catch(e){} });   // v820
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
