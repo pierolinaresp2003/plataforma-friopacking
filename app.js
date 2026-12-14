@@ -2207,7 +2207,7 @@ function dirResumenEjecutivo(d, S, H){
         const G = new Map(); L2.forEach(function(l){ const k = l.anio * 100 + l.mes, z = G.get(k) || G.set(k, { y:l.anio, m:l.mes, usd:0, at:0, fp:0, tipo:{}, depto:'' }).get(k);
           z.usd += +l.usd || 0; if(/^a tiempo/i.test(l.plazo || '')) z.at++; else if(l.plazo) z.fp++; const tk = l.tipo || 'OTRO'; z.tipo[tk] = (z.tipo[tk] || 0) + (+l.usd || 0); if(!z.depto && l.depto) z.depto = l.depto; });
         G.forEach(function(z){ const tp = Object.keys(z.tipo).sort(function(a, b){ return z.tipo[b] - z.tipo[a]; })[0];
-          OL.push({ os:String(o.osNumero || o.id), y:z.y, m:z.m, prov:dirProvSimple(o.proveedor) || tit(o.proveedor || 'Sin proveedor'), depto:z.depto || o.depto || '', cliente:o.cliente ? tit(o.cliente) : 'Sin cliente identificado', usd:r2(z.usd), tipo:tit(tp), at:z.at, fp:z.fp }); }); }); }
+          OL.push({ os:String(o.osNumero || o.id), y:z.y, m:z.m, prov:dirProvSimple(o.proveedor) || tit(o.proveedor || 'Sin proveedor'), depto:z.depto || o.depto || '', cliente:o.cliente ? tit(o.cliente) : 'Sin cliente identificado', usd:r2(z.usd), tipo:tit(tp), tu:z.tipo, at:z.at, fp:z.fp }); }); }); }
     const atP = function(g){ const a = sum(g, function(x){ return x.at || 0; }), f = sum(g, function(x){ return x.fp || 0; }); return a + f ? pc(a, a + f) : null; };
     // v793 (14.12.2026, Piero: "del link solo debes considerar lo que es 2026, compararlo con 2025; el 98 % que pones es el acumulado"): los %, los tops y
     // los totales son solo de 2026; 2025 se usa para comparar, al mismo corte (enero → último mes con datos de 2026).
@@ -2217,7 +2217,7 @@ function dirResumenEjecutivo(d, S, H){
     const anioDe = function(L){ const o = {}; ANI.forEach(function(y){ o[y] = r2(uS(L.filter(function(x){ return x.y === y && x.m <= LM; }))); }); return o; };
     const mensDe = function(L){ const o = {}; ANI.forEach(function(y){ o[y] = m12(L, y, function(x){ return x.usd; }); }); return o; };
     const topK = function(L, kf, n){ const t = uS(L), out = []; grpBy(L, kf).forEach(function(g, k){ out.push({ k:k, usd:r2(uS(g)), pct:pc(uS(g), t) }); }); return out.sort(function(a, b){ return b.usd - a.usd; }).slice(0, n); };
-    const ficha = function(kf, cf, n){ const out = [], TODO = grpBy(OL, kf); grpBy(OL26, kf).forEach(function(g, k){ const u = uS(g), gT = TODO.get(k) || g;
+    const ficha = function(kf, cf, n, A, A26){ A = A || OL; A26 = A26 || OL26; const out = [], TODO = grpBy(A, kf); grpBy(A26, kf).forEach(function(g, k){ const u = uS(g), gT = TODO.get(k) || g;
         out.push({ k:k, usd:r2(u), ord:g.length, pct:pc(u, TTn), anio:anioDe(gT), aTiempoPct:atP(g), mensual:mensDe(gT), tipos:topK(g, function(o){ return o.tipo; }, 5),
           mayores:g.slice().sort(function(a, b){ return b.usd - a.usd; }).slice(0, 3).map(function(o){ return { os:o.os, cliente:o.cliente, prov:o.prov, depto:o.depto || 'Sin destino', usd:o.usd }; }),
           cruce:cf ? topK(g, cf, 4) : [] }); });
@@ -2231,7 +2231,8 @@ function dirResumenEjecutivo(d, S, H){
       matriz:{ destinos:DT, filas:PT.map(function(pv){ const g = conD.filter(function(o){ return o.prov === pv; }); return { k:pv, celdas:DT.map(function(dk){ return r2(uS(g.filter(function(o){ return o.depto === dk; }))); }) }; }) },
       transportistasTop:ficha(function(o){ return o.prov; }, function(o){ return o.depto || 'Sin destino'; }, 10),
       destinosTop:ficha(function(o){ return o.depto || 'Sin destino identificado'; }, function(o){ return o.prov; }, 10),
-      tipos:ficha(function(o){ return o.tipo; }, null, 5),
+      /* v808 (Piero: "así debería ser 2026", como en la web de órdenes: 96.7 % proyecto · 1.7 % adicional · 1.5 % interno · 0.1 % garantía): el monto de cada tipo sale de sus líneas, no del tipo dominante de la orden */
+      tipos:(function(){ const sp = function(L){ const R = []; L.forEach(function(o){ const ks = o.tu ? Object.keys(o.tu).filter(function(t){ return o.tu[t]; }) : []; if(!ks.length){ R.push(o); return; } ks.forEach(function(t){ R.push(Object.assign({}, o, { tipo:tit(t), usd:r2(o.tu[t]) })); }); }); return R; }; return ficha(function(o){ return o.tipo; }, null, 5, sp(OL), sp(OL26)); })(),
       clientesTop:ficha(function(o){ return o.cliente; }, function(o){ return o.depto || 'Sin destino'; }, 10),
       topOrdenes:OL26.slice().sort(function(a, b){ return b.usd - a.usd; }).slice(0, 10).map(function(o){ return { os:o.os, prov:o.prov, cliente:o.cliente, depto:o.depto || 'Sin destino', usd:o.usd }; }) };
   }catch(e){ console.warn('resumen · transporte (órdenes)', e); }
@@ -2269,7 +2270,17 @@ function dirResumenEjecutivo(d, S, H){
     // están en ningún embarque del Centro de fletes van como «Sin embarque registrado».
     const MODO = new Map(); FLX.forEach(function(r){ if(!r) return; const md = String(r.modalidad || '').trim(); (String(r.ocs || r.oc || '').match(/\d{3,7}/g) || []).map(oK2).forEach(function(o){ if(md && !/^sin dato$/i.test(md) && !MODO.has(o)) MODO.set(o, md); }); });
     const PM = new Map(); let tot = 0, emb = 0; OCV.forEach(function(v, o){ tot += v; const md = MODO.get(o) || (EBO.size && [...EBO.values()].some(function(S2){ return S2.has(o); }) ? 'Sin modalidad' : 'Sin embarque registrado'); if(md !== 'Sin embarque registrado') emb += v; PM.set(md, (PM.get(md) || 0) + v); });
-    FLXv.total = r2(tot); FLXv.embarcado = r2(emb); FLXv.porMod = PM; FLXv.nOC = OCV.size; } }catch(e){ console.warn('resumen · valor de mercancía por OC', e); }
+    FLXv.total = r2(tot); FLXv.embarcado = r2(emb); FLXv.porMod = PM; FLXv.nOC = OCV.size;
+    /* v808 (Piero: "¿en qué estado están esas importaciones?"): las OC sin embarque en el link, con su estado según nuestra data:
+       recibida (recepción del material o seguimiento comex), en el seguimiento comex (en origen / en tránsito / arribo) o sin seguimiento */
+    try{ const RCB = new Map(); (d.materiales || []).forEach(function(m){ if(m && /^0002-/.test(m.poId || '') && m.receipt){ const f = String(m.receipt).slice(0, 10); if(!RCB.has(m.poId) || RCB.get(m.poId) < f) RCB.set(m.poId, f); } });
+      const CXO = new Map(); (d.comex || []).forEach(function(c){ (c.oc || []).forEach(function(o){ CXO.set(o, c); }); });
+      const INF = new Map(); L.forEach(function(x){ if(!x.co || !/^0002-/.test(x.co)) return; const z = INF.get(x.co) || INF.set(x.co, { p:x.p, c:x.c, f:x.f, py:x.py }).get(x.co); if(x.f && (!z.f || x.f < z.f)) z.f = x.f; });
+      const SE = [], EST = new Map(); OCV.forEach(function(v, o){ if((MODO.get(o) || ([...EBO.values()].some(function(S2){ return S2.has(o); }) ? 'x' : '')) ) return; const i = INF.get(o) || {}, cx = CXO.get(o);
+        const est = RCB.has(o) || (cx && cx.recibido) ? 'Recibida en almacén' : cx ? (/TR[AÁ]NSITO/i.test(cx.est) ? 'En tránsito' : /ORIGEN/i.test(cx.est) ? 'En origen' : /ARRIBO/i.test(cx.est) ? 'Arribó, por recibir' : 'En seguimiento comex') : 'Sin seguimiento de embarque';
+        SE.push({ oc:o, usd:r2(v), prov:i.p || '', pais:i.c || '', fecha:i.f ? String(i.f).slice(0, 10) : '', estado:est, recep:RCB.get(o) || (cx && cx.recepcion) || '', ref:cx ? cx.ref : '' });
+        const w = EST.get(est) || EST.set(est, { k:est, n:0, usd:0 }).get(est); w.n++; w.usd += v; });
+      SE.sort(function(x, y){ return y.usd - x.usd; }); FLXv.sinEmb = { n:SE.length, usd:r2(sum(SE, function(z){ return z.usd; })), estados:[...EST.values()].map(function(w){ return { k:w.k, n:w.n, usd:r2(w.usd) }; }).sort(function(x, y){ return y.usd - x.usd; }), filas:SE.slice(0, 40) }; }catch(e){ console.warn('resumen · OC sin embarque', e); } } }catch(e){ console.warn('resumen · valor de mercancía por OC', e); }
   const FLXn = new Set((FLX || []).filter(function(r){ return r && r._comp; }).map(function(r){ return r.embarque; })).size;
   let contenedores = null;
   let fletesK = null; if(DIR_FLETES && DIR_FLETES.length){ try{
@@ -2303,7 +2314,7 @@ function dirResumenEjecutivo(d, S, H){
     const MD = []; grpBy(L0, function(r){ return sd(r.modalidad) || 'Sin modalidad'; }).forEach(function(g, k){ const v = sum(g, function(r){ return nm(r.exw); }), f = sum(g, function(r){ return nm(r.flete_embarque); });
       MD.push({ k:k, n:g.length, pct:pc(g.length, nE), valor:r2(v), pctValor:pc(v, VX), flete:r2(f), pctFlete:pc(f, FX) }); }); MD.sort(function(a, b){ return b.n - a.n; });
     if(FLXv.total){ const VT2 = FLXv.total; MD.forEach(function(z){ z.valor = r2(FLXv.porMod.get(z.k) || 0); z.pctValor = pc(z.valor, VT2); }); const pe = FLXv.porMod.get('Sin embarque registrado') || 0; if(pe) MD.push({ k:'Sin embarque registrado', n:0, pct:0, valor:r2(pe), pctValor:pc(pe, VT2), flete:0, pctFlete:0 }); }   // v806
-    fletesK = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app), leído en vivo; valor de mercancía = OC de importación del año (nuestras compras)', leidoEl:CORTE, embarques:nE, valor:r2(FLXv.total || VX), ocsImport:FLXv.nOC || null, ticket:nE ? r2((FLXv.embarcado || VX) / nE) : 0, flete:r2(FX), fletePctValor:pc(FX, FLXv.total || VX),
+    fletesK = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app), leído en vivo; valor de mercancía = OC de importación del año (nuestras compras)', leidoEl:CORTE, embarques:nE, valor:r2(FLXv.total || VX), ocsImport:FLXv.nOC || null, sinEmbarque:FLXv.sinEmb || null, ticket:nE ? r2((FLXv.embarcado || VX) / nE) : 0, flete:r2(FX), fletePctValor:pc(FX, FLXv.total || VX),
       llegaron:lleg.length, enTransito:trn.length, porEmbarcar:nE - lleg.length - trn.length, ultimaLlegada:lleg.map(function(r){ return fe(r.f_lleg); }).sort().pop() || null, modalidad:MD,
       top10:L0.slice().sort(function(a, b){ return nm(b.exw) - nm(a.exw); }).slice(0, 10).map(function(r){ return { prov:sd(r.proveedor) || sd(r.prov) || '—', pais:sd(r.pais), ref:sd(r.seg_ref) || String(r.embarque), proyecto:sd(r.proyecto) || 'Stock', monto:r2(nm(r.exw)), modalidad:sd(r.modalidad) || 'Sin modalidad' }; }) };
   }catch(e){ console.warn('resumen · fletes', e); } }
@@ -2715,7 +2726,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=807';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=808';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
