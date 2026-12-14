@@ -2199,23 +2199,32 @@ function dirResumenEjecutivo(d, S, H){
     const OD = new Map(); OS2.forEach(function(r){ const k = r.doc || (r.a + '|' + r.m + '|' + r.pv); let o = OD.get(k);
       if(!o){ o = { os:String(r.doc || '').replace(/^OS\w*\s*\d{4}-0*/i, ''), y:r.a, m:r.m, prov:tit(r.pv || 'Sin proveedor'), depto:destinoOS(r.obs), cliente:cliDe(r.obs), usd:0 }; OD.set(k, o); }
       o.usd += /^S/i.test(String(r.mn || '')) ? (r.no || 0) / TC : (r.no || 0); if(!o.depto) o.depto = destinoOS(r.obs); });
-    const OL = [...OD.values()]; OL.forEach(function(o){ o.usd = r2(o.usd); o.tipo = o.depto ? 'Con destino' : 'Sin destino identificado'; });
+    let OL = [...OD.values()]; OL.forEach(function(o){ o.usd = r2(o.usd); o.tipo = o.depto ? 'Con destino' : 'Sin destino identificado'; });
+    // v789 (14.12.2026, Piero: "para esta información aliméntate de https://gestion-ordenes-friopacking.vercel.app/, solo para esa diapositiva"):
+    // si el link respondió, las OS de transporte salen de su tabla (una fila por OS y mes), con su tipo de orden, destino, cliente y si llegó a tiempo.
+    const TRL = DIR_TRANSP && DIR_TRANSP.length; if(TRL){ OL = [];
+      DIR_TRANSP.forEach(function(o){ const L2 = (o.lineas || []).filter(function(l){ return l.anio === Y - 1 || (l.anio === Y && l.mes <= MA); }); if(!L2.length) return;
+        const G = new Map(); L2.forEach(function(l){ const k = l.anio * 100 + l.mes, z = G.get(k) || G.set(k, { y:l.anio, m:l.mes, usd:0, at:0, fp:0, tipo:{}, depto:'' }).get(k);
+          z.usd += +l.usd || 0; if(/^a tiempo/i.test(l.plazo || '')) z.at++; else if(l.plazo) z.fp++; const tk = l.tipo || 'OTRO'; z.tipo[tk] = (z.tipo[tk] || 0) + (+l.usd || 0); if(!z.depto && l.depto) z.depto = l.depto; });
+        G.forEach(function(z){ const tp = Object.keys(z.tipo).sort(function(a, b){ return z.tipo[b] - z.tipo[a]; })[0];
+          OL.push({ os:String(o.osNumero || o.id), y:z.y, m:z.m, prov:dirProvSimple(o.proveedor) || tit(o.proveedor || 'Sin proveedor'), depto:z.depto || o.depto || '', cliente:o.cliente ? tit(o.cliente) : 'Sin cliente identificado', usd:r2(z.usd), tipo:tit(tp), at:z.at, fp:z.fp }); }); }); }
+    const atP = function(g){ const a = sum(g, function(x){ return x.at || 0; }), f = sum(g, function(x){ return x.fp || 0; }); return a + f ? pc(a, a + f) : null; };
     const ANI = [Y - 1, Y], TTn = sum(OL, function(o){ return o.usd; }), uS = function(L){ return sum(L, function(o){ return o.usd; }); };
     const m12 = function(L, y, f){ const a = []; for(let i = 1; i <= 12; i++) a.push(r2(sum(L.filter(function(o){ return o.y === y && o.m === i; }), f))); return a; };
     const anioDe = function(L){ const o = {}; ANI.forEach(function(y){ o[y] = r2(uS(L.filter(function(x){ return x.y === y; }))); }); return o; };
     const mensDe = function(L){ const o = {}; ANI.forEach(function(y){ o[y] = m12(L, y, function(x){ return x.usd; }); }); return o; };
     const topK = function(L, kf, n){ const t = uS(L), out = []; grpBy(L, kf).forEach(function(g, k){ out.push({ k:k, usd:r2(uS(g)), pct:pc(uS(g), t) }); }); return out.sort(function(a, b){ return b.usd - a.usd; }).slice(0, n); };
     const ficha = function(kf, cf, n){ const out = []; grpBy(OL, kf).forEach(function(g, k){ const u = uS(g);
-        out.push({ k:k, usd:r2(u), ord:g.length, pct:pc(u, TTn), anio:anioDe(g), aTiempoPct:null, mensual:mensDe(g), tipos:topK(g, function(o){ return o.tipo; }, 5),
+        out.push({ k:k, usd:r2(u), ord:g.length, pct:pc(u, TTn), anio:anioDe(g), aTiempoPct:atP(g), mensual:mensDe(g), tipos:topK(g, function(o){ return o.tipo; }, 5),
           mayores:g.slice().sort(function(a, b){ return b.usd - a.usd; }).slice(0, 3).map(function(o){ return { os:o.os, cliente:o.cliente, prov:o.prov, depto:o.depto || 'Sin destino', usd:o.usd }; }),
           cruce:cf ? topK(g, cf, 4) : [] }); });
       return out.sort(function(a, b){ return b.usd - a.usd; }).slice(0, n); };
     const conD = OL.filter(function(o){ return o.depto; }), DT = topK(conD, function(o){ return o.depto; }, 6).map(function(z){ return z.k; }), PT = topK(OL, function(o){ return o.prov; }, 8).map(function(z){ return z.k; });
-    transporteOrdenes = { fuente:'Consulta.xlsx · órdenes de servicio de transporte terrestre (Atendido/Aprobado), ' + (Y - 1) + ' completo y ' + Y + ' al ' + DDMM + '; destino según la observación de cada OS', leidoEl:CORTE,
+    transporteOrdenes = { fuente:TRL ? 'Gestión gerencial de órdenes (gestion-ordenes-friopacking.vercel.app) · órdenes de servicio de transporte, ' + (Y - 1) + ' completo y ' + Y + ' hasta ' + (MA) + '/' + Y : 'Consulta.xlsx · órdenes de servicio de transporte terrestre (Atendido/Aprobado), ' + (Y - 1) + ' completo y ' + Y + ' al ' + DDMM + '; destino según la observación de cada OS', leidoEl:CORTE,
       anios:ANI, ultimoMes:{ y:Y, m:CUT || MA }, total:r2(TTn), ordenes:OL.length, transportistas:new Set(OL.map(function(o){ return o.prov; })).size, destinos:new Set(conD.map(function(o){ return o.depto; })).size,
-      clientes:new Set(OL.map(function(o){ return o.cliente; }).filter(function(c){ return c !== 'Sin cliente identificado'; })).size, aTiempoPct:null, aTiempoN:null, fueraPlazoN:null,
+      clientes:new Set(OL.map(function(o){ return o.cliente; }).filter(function(c){ return c !== 'Sin cliente identificado'; })).size, aTiempoPct:TRL ? atP(OL) : null, aTiempoN:TRL ? sum(OL, function(x){ return x.at || 0; }) : null, fueraPlazoN:TRL ? sum(OL, function(x){ return x.fp || 0; }) : null,
       porAnio:ANI.map(function(y){ const g = OL.filter(function(o){ return o.y === y; }); return { y:y, usd:r2(uS(g)), ord:g.length }; }),
-      ordenesMes:(function(){ const o = {}; ANI.forEach(function(y){ o[y] = m12(OL, y, function(){ return 1; }); }); return o; })(), mensual:mensDe(OL), aTiempoAnio:{},
+      ordenesMes:(function(){ const o = {}; ANI.forEach(function(y){ o[y] = m12(OL, y, function(){ return 1; }); }); return o; })(), mensual:mensDe(OL), aTiempoAnio:(function(){ const o = {}; if(TRL) ANI.forEach(function(y){ o[y] = atP(OL.filter(function(x){ return x.y === y; })); }); return o; })(),
       matriz:{ destinos:DT, filas:PT.map(function(pv){ const g = conD.filter(function(o){ return o.prov === pv; }); return { k:pv, celdas:DT.map(function(dk){ return r2(uS(g.filter(function(o){ return o.depto === dk; }))); }) }; }) },
       transportistasTop:ficha(function(o){ return o.prov; }, function(o){ return o.depto || 'Sin destino'; }, 10),
       destinosTop:ficha(function(o){ return o.depto || 'Sin destino identificado'; }, function(o){ return o.prov; }, 10),
@@ -2637,9 +2646,19 @@ function dirFletesCargar(){
     const i = t.indexOf('const __DATA__='); if(i === -1) return null; const j = t.indexOf('];', i); if(j === -1) return null;
     const A = JSON.parse(t.slice(i + 15, j + 1)); DIR_FLETES = Array.isArray(A) && A.length ? A : null; return DIR_FLETES; }).catch(function(e){ console.warn('centro de fletes', e); return null; });
   return Promise.race([carga, new Promise(function(ok){ setTimeout(function(){ ok(null); }, 8000); })]); }
+// v789: Gestión gerencial de órdenes (OS de transporte) para la diapositiva de Transporte nacional del Resumen; se lee en vivo, no se copia al repo.
+const DIR_TRANSP_URL = 'https://gestion-ordenes-friopacking.vercel.app/';
+let DIR_TRANSP = null;
+function dirTranspCargar(){
+  const carga = fetch(DIR_TRANSP_URL).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+    const m = /id="data-transporte-historico">([\s\S]*?)<\/script>/.exec(t); if(!m || typeof DecompressionStream === 'undefined') return null;
+    const b = Uint8Array.from(atob(m[1].trim()), function(c){ return c.charCodeAt(0); });
+    return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }).then(function(x){
+    if(!x) return null; const A = JSON.parse(x); DIR_TRANSP = Array.isArray(A) && A.length ? A : null; return DIR_TRANSP; }).catch(function(e){ console.warn('gestión de órdenes', e); return null; });
+  return Promise.race([carga, new Promise(function(ok){ setTimeout(function(){ ok(null); }, 10000); })]); }
 function dirDatosGerencial(){
   if(DIR_DATOS) return DIR_DATOS;
-  const FP = dirFletesCargar();
+  const FP = Promise.all([dirFletesCargar(), dirTranspCargar()]);
   if(SNAP_ESTADO && SNAP_ESTADO.error && !appHayDatos()) loadPublishedSnapshot(true);
   DIR_DATOS = new Promise(function(ok, no){ let n = 0;
     (function esperar(){ n++;
@@ -2652,7 +2671,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=789';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=790';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
