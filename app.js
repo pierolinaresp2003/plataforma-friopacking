@@ -2064,7 +2064,7 @@ function dirResumenEjecutivo(d, S, H){
   OCc.forEach(function(z){ z.ocs.forEach(function(o){ (z.k === 'Nacional' ? vN : vI).push(o.v); }); });
   const pedidoOC = { unidad:'días hábiles · una cifra por OC · pedido → OC · OC emitidas del 01/01 al ' + DDMM, nacional:est(vN), internacional:est(vI),
     continentes:OCc.filter(function(z){ return z.k !== 'Nacional'; }).map(function(z){ return Object.assign({ k:z.k }, est(z.ocs.map(function(o){ return o.v; }))); }).sort(function(a, b){ return b.n - a.n; }),
-    total:est(vN.concat(vI)), meta:2 };
+    total:est(vN.concat(vI)), meta:3, metaInt:4 };   // v793 (14.12.2026, Piero: "la meta son 3 días hábiles; para internacional la meta son 4 días hábiles")
   // ---- OTIF (mismo periodo; las mismas cifras del KPI «Completas y a tiempo») ----
   const AM = d.atencionMensual || [], A26 = AM.filter(function(a){ return a.y === Y; }), A25 = AM.filter(function(a){ return a.y === Y - 1; });
   const sA = function(A, k){ return sum(A, function(a){ return a[k] || 0; }); }, N = sA(A26, 'n');
@@ -2671,7 +2671,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=792';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=793';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
