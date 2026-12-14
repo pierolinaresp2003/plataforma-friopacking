@@ -2500,7 +2500,7 @@ function dirResumenEjecutivo(d, S, H){
     const famMes = {}, mesDim = {}; for(let m2 = 1; m2 <= 12; m2++){ const g = L.filter(function(x){ return +String(x.f || '').slice(5, 7) === m2; }); if(!g.length) continue;
       famMes[m2] = objTop(g, fK, 10); mesDim[m2] = { pais:objTop(g, pK, 10), prov:objTop(g, vK, 10), prod:objTop(g, prodN, 10) }; }
     const totDim = { pais:objTop(L, pK, 10), prov:objTop(L, vK, 10), prod:objTop(L, prodN, 10) };
-    const porAlm = objTop(stk.filter(function(x){ return x._alm && x._alm !== 'Por recibir'; }), function(x){ return x._alm; }, 5);
+    const porAlm = objTop(stk.filter(function(x){ return x._alm; }), function(x){ return x._alm; }, 5);   // v799 (Piero: "al dar clic en Por recibir debe salir el detalle también")
     grpBy(stk.filter(function(x){ return x._alm && porAlm[x._alm]; }), function(x){ return x._alm; }).forEach(function(g, k){ porAlm[k].famProd = famProd(g); porAlm[k].famTipos = famTipos(g); });   // v768
     const PJ = []; grpBy(PL, function(x){ return x.py; }).forEach(function(g, id){ const t = usd(g), g25 = C25.filter(function(r){ return r.proj === id; }), F3 = tops(g, fK, t).slice(0, 3);
       PJ.push({ id:id, nombre:nomPy(id), cliente:(function(){ const c = gdCliDe(id) || ''; return c && !/^sin cliente/i.test(c) ? c : ''; })(), zona:depDe(id),   /* v797: cliente del proyecto (Piero: "aquí tiene que salir el nombre del cliente") */ usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(g.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(g), y25:r2(sum(g25, function(r){ return r.amt; })), fam:F3.map(function(z){ return { k:z.k, usd:z.usd, pct:z.pct }; }) }); });
@@ -2674,7 +2674,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=798';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=799';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
