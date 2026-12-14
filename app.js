@@ -1785,8 +1785,8 @@ function dirAbastecimiento(d, otL){
     return { c:r.codigo, d:r.descripcion || '', u:r.unidad || 'UND', f:dirNisFam(r.codigo, x.famU || x.fam || null), ica:r2(r.ica), lima:r2(r.lima), tru:r2(r.trujillo), cost:r.costoUnit > 0 ? Math.round(r.costoUnit * 10000) / 10000 : null,
       z:(function(){ const q = invZonaDe(x.famU || 'OTROS'); return q ? q.t : null; })() }; });   // v706: zona del almacén 3D de Lurín (Iniciativa futura del Directorio)
   // v811 (14.12.2026, Piero: "puerta, compresor, ventilador, eso pásalo a almacén Lurín"): estos materiales figuran en Ica pero se cuentan en Lurín
-  const A_LURIN = /PUERTA SECCIONAL SPIRAL|4NES-20RY|KT0003979/i;
-  d.inventario.forEach(function(it){ if(it.ica > 0 && A_LURIN.test(it.d)){ it.lima = r2(it.lima + it.ica); it.ica = 0; } });
+  const A_LURIN = /PUERTA SECCIONAL SPIRAL|4NES-20RY|4NES-14Y|KT0003979/i;   // v813: + compresor 4NES-14Y-40P ("quita ese otro compresor de Ica y pásalo a Lurín")
+  d.inventario.forEach(function(it){ if(it.ica > 0 && (A_LURIN.test(it.d) || /^\s*TABLERO/i.test(it.d))){   /* v813: los tableros tampoco están en Ica (Piero) */ it.lima = r2(it.lima + it.ica); it.ica = 0; } });
   const A = new Map(), PEN = [];
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
     const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0, incOt:0, amb:0 };
@@ -2729,7 +2729,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=812';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=813';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
