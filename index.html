@@ -5234,6 +5234,13 @@ html[data-theme="dark"] .cot-vk.ok{color:#5fc28f;} html[data-theme="dark"] .cot-
 .cotc .oc2-cods{font-size:18px;letter-spacing:-.01em;white-space:nowrap;} @media (max-width:760.98px){ .cotc .oc2-cods{font-size:15px;} .cotc-m{min-width:0;} .cotc-m b{font-size:15px;} } .cotc .oc2-prov{white-space:normal;line-height:1.3;}
 .cotc-m{min-width:104px;} .cotc-m b{font-size:17px;font-weight:900;color:var(--ink);white-space:nowrap;letter-spacing:-.01em;} .cotc.t-ok .cotc-m b,.cotc.t-cam .cotc-m b{color:var(--tn);}
 .cotc .oc2-pie span.ok{background:#ebf2ee;color:#1e7a45;} html[data-theme="dark"] .cotc .oc2-pie span.ok{background:rgba(30,138,79,.2);color:#5fc28f;}
+/* Registro de cotizaciones en filas (v815, 14.12.2026, Piero: "esto en lugar de ponerlo como tarjeta mejor ponlo como fila / no quites informacion"): una COT por fila con la misma información (respuestas · COT y estado · qué se cotizó, cliente y PRY · fecha, productos, OC y ahorro · monto) */
+.oc2-grid.cotc-grid{grid-template-columns:1fr;gap:6px;}
+.cotc{display:grid;grid-template-columns:48px minmax(0,1.15fr) minmax(0,1fr) 132px;align-items:center;column-gap:14px;row-gap:6px;border-radius:12px;padding:8px 14px 8px 17px;contain-intrinsic-size:auto 68px;}
+.cotc .oc2-h{display:contents;} .cotc .oc2-big{width:48px;height:48px;border-radius:12px;} .cotc .oc2-big b{font-size:19px;} .cotc .oc2-big small{font-size:8.5px;}
+.cotc .oc2-pie{grid-column:3;grid-row:1;} .cotc .cotc-m{grid-column:4;grid-row:1;align-items:flex-end;} .cotc .cotc-m small{text-align:right;max-width:none;}
+@media (max-width:1100px){ .cotc{grid-template-columns:48px minmax(0,1fr) 132px;} .cotc .oc2-pie{grid-column:2 / -1;grid-row:2;} .cotc .cotc-m{grid-column:3;} }
+@media (max-width:760.98px){ .cotc{grid-template-columns:44px minmax(0,1fr) auto;column-gap:10px;padding:8px 10px 8px 14px;} .cotc .oc2-big{width:44px;height:44px;} .cotc .oc2-pie{grid-column:1 / -1;} }
 /* Comparativa simple (v564) */
 .cot2-k{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
 .cot2-k > div{flex:0 1 auto;min-width:190px;max-width:440px;background:var(--surface-2);border-radius:14px;padding:11px 18px 12px;}
@@ -5933,7 +5940,7 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
 </div><!-- /app-shell -->
 
 
-<script src="app.js?v=814" charset="utf-8"></script>
+<script src="app.js?v=815" charset="utf-8"></script>
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
