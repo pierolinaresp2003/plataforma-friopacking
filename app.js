@@ -25262,7 +25262,9 @@ function impOrigen(a, L){ const n = new Map(); (L || []).forEach(function(x){ co
 const IMX_CALLAO = [-12.04, -77.16];
 // v692 (07.12.2026, Piero: "en comex debe verse el puerto Chancay y del Callao correspondiente a donde llegan así como Lurín"): puerto de llegada de
 // cada embarque marítimo: el del itinerario de su nave; si no, el que Camila escriba en el Seguimiento (Chancay o Callao); si no, el Callao.
-const IMX_PTO = { Chancay:[-11.58, -77.27], Callao:IMX_CALLAO };
+// v821 (14.12.2026, Piero: "chancay y callao no deberían salir en el mar sino como realmente es en tierra"): el contorno del mapa (1:110m) deja el Callao
+// en el mar; el puerto se dibuja en tierra, junto a la costa del mapa (Chancay -77.22, Callao -77.02); los barcos que esperan siguen frente a él (IMX_CALLAO).
+const IMX_PTO = { Chancay:[-11.58, -77.22], Callao:[-12.04, -77.02] };
 function impPuertoPe(x){ const nv = impNave(x), pe = nv && nv.s.escalas.find(function(z){ return z.pe; });
   if(pe && /^Chancay/i.test(pe.p)) return 'Chancay'; if(pe && /^Callao/i.test(pe.p)) return 'Callao';
   const e = (x && x.x && x.x.e) || (x && x.g && x.g.emb) || {}, t = sinAcentos([e.ob, e.rf, e.ds, e.mt, e.al, e.ag].join(' ')).toUpperCase();
@@ -25469,14 +25471,14 @@ function impMarcas(I, v, W){ const e = escapeHtml, s = W / v[2], u = 1 / s, sel 
   const oce = s < 5 ? [['Océano Pacífico', [-22, -128]], ['Océano Pacífico', [18, 160]], ['Océano Atlántico', [12, -36]]].map(function(o){ const p = impXY(o[1]); return `<text class="imx-oc" data-a="${p[0].toFixed(2)},${p[1].toFixed(2)}" transform="translate(${p[0].toFixed(2)} ${p[1].toFixed(2)}) scale(${u.toFixed(4)})">${o[0]}</text>`; }).join('') : '';
   const lu = impXY(IMX_LURIN), arr = I.filter(impEnPeru).length;
   const cd = `<g class="imx-cd${sel && sel.est === 'ar' ? ' on' : ''}" data-impais="e:ar" data-a="${lu[0].toFixed(3)},${lu[1].toFixed(3)}" transform="translate(${lu[0].toFixed(2)} ${lu[1].toFixed(2)}) scale(${u.toFixed(4)})"><title>Almacén principal · Lurín (Friopacking)${arr ? ' · ' + arr + ' en Perú, falta el ingreso · toca para verlos' : ''}</title><circle class="pu" r="12"/><rect x="-12" y="-12" width="24" height="24" rx="7"/><g transform="translate(-8.5 -8.5) scale(.7)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IMX_ICO.cd}</svg></g><text class="l" x="17" y="5">Lurín</text>${arr ? `<circle class="n" cx="11" cy="-12" r="8"/><text x="11" y="-9">${arr}</text>` : ''}</g>`;
-  // v692: puertos de llegada con cuántos embarques van a cada uno; a tamaño fijo y corridos al oeste (sobre el mar) para no tapar Lurín.
-  // Más al oeste si ahí está el abanico de barcos o Lurín: los dos puertos se corren juntos hasta quedar libres.
-  const PO = { Chancay:[-48, -26], Callao:[-52, 12] }, ocP = BG0.map(function(g){ const n = g.l.length, f = n > 1 && n <= 12;
+  // v692: puertos de llegada con cuántos embarques van a cada uno, a tamaño fijo. v821: en su sitio, en tierra; solo si ahí está el abanico de
+  // barcos o Lurín se corren juntos hacia el este (tierra adentro) hasta quedar libres.
+  const PO = { Chancay:[0, 0], Callao:[0, 0] }, ocP = BG0.map(function(g){ const n = g.l.length, f = n > 1 && n <= 12;
       return { c:f ? [g.l.reduce(function(a, b){ return a + b.q[0]; }, 0) / n, g.l.reduce(function(a, b){ return a + b.q[1]; }, 0) / n] : g.q, r:(f ? Math.max(26, 8.5 * n + 12) : 0) + 30 }; }).concat([{ c:scr(impXY(IMX_LURIN)), r:34 }]);
-  // Sin salirse de la pantalla (en el celular no hay espacio al oeste): si no cabe, más al sur, sobre el Pacífico.
+  // Sin salirse de la pantalla: si no cabe, más al sur.
   const Hs = v[3] ? v[3] * s : 1e9, libreP = function(dx, dy){ return Object.keys(PO).every(function(k){ const q = scr(impXY(IMX_PTO[k])), m = [q[0] + PO[k][0] + dx, q[1] + PO[k][1] + dy];
     return m[0] >= 72 && m[0] <= W - 30 && m[1] >= 64 && m[1] <= Hs - 24 && !ocP.some(function(c){ return Math.hypot(m[0] - c.c[0], m[1] - c.c[1]) < c.r; }); }); };
-  let dxy = null; for(let r = 0; r <= 50 && !dxy; r++) for(let i = r; i >= 0 && !dxy; i--) if(libreP(-8 * i, 8 * (r - i))) dxy = [-8 * i, 8 * (r - i)];
+  let dxy = null; for(let r = 0; r <= 50 && !dxy; r++) for(let i = r; i >= 0 && !dxy; i--) if(libreP(8 * i, 8 * (r - i))) dxy = [8 * i, 8 * (r - i)];
   dxy = dxy || [0, 0];
   const pto = Object.keys(IMX_PTO).map(function(k){ const q = impXY(IMX_PTO[k]), o = [PO[k][0] + dxy[0], PO[k][1] + dxy[1]], n = I.filter(function(x){ return impVaAPuerto(x, k); }).length, on = !!(sel && sel.pto === k);
     const ao = `data-a="${q[0].toFixed(3)},${q[1].toFixed(3)}" data-o="${o[0]},${o[1]}"`, d = [q[0] + o[0] * u, q[1] + o[1] * u], nom = k === 'Callao' ? 'Puerto del Callao' : 'Puerto de Chancay';
