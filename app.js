@@ -22343,6 +22343,20 @@ function appCotAbrir(){ const e = escapeHtml, L = appCotItems(); if(!L.length) r
 // Supabase con su código COT-AAAA-NNNN en el asunto, para guardar luego las respuestas y sus precios (25.11.2026, Piero).
 const COT_ENV = { ocup:false, f:'', cot:'', t:0 };   // el último COT registrado: uno solo por solicitud aunque se toque varias veces (26.11.2026)
 const COT_PARA = 'mlujan@grupofriopacking.pe', COT_CC = ['ccheca@friopacking.pe', 'msihuairo@friopacking.pe', 'jpomez@friopacking.pe', 'jaltamirano@friopacking.pe', 'plinares@friopacking.pe'];
+function cotItem(r){ return { cod:r.idProducto || '', desc:r.producto || '', cant:+r.cantPedido || 0, um:r.unidad || '', ped:r.codPedido || '', req:r.req || '', pry:r.idProyecto || '', sol:r.solicitante || '', oc:r.tipo === 'oc' ? r.codOrden || '' : '' }; }
+// v819 (14.12.2026, Piero: "al producto que ya tiene una cotización ahí pues no debería salir nuevamente otra cotización sino usar la numeración que ya
+// tiene"): si todos los productos elegidos ya están en una misma solicitud COT (la más reciente que no esté anulada), el correo sale con ese COT; a la
+// solicitud se le suman las líneas nuevas (pedido, req., PRY) y los proveedores nuevos en copia oculta. Si algún producto no tiene COT, se crea uno nuevo.
+async function cotReusar(L, bcc){ const k0 = function(x){ return String(x || '').trim(); }, cods = [...new Set(L.map(function(r){ return k0(r.idProducto); }).filter(Boolean))];
+  if(!cods.length || !COTD.ok) return '';
+  const s = COTD.sol.filter(function(x){ return x.estado !== 'anulada' && cods.every(function(c){ return (x.items || []).some(function(it){ return k0(it.cod) === c; }); }); })
+    .sort(function(a, b){ return String(b.creado || '').localeCompare(String(a.creado || '')); })[0]; if(!s) return '';
+  const it0 = s.items || [], ya = new Set(it0.map(function(it){ return [k0(it.cod), k0(it.ped), k0(it.req)].join('|'); }));
+  const nuevos = L.map(cotItem).filter(function(it){ return !ya.has([k0(it.cod), k0(it.ped), k0(it.req)].join('|')); });
+  const cco = [...new Set(String(s.cco || '').split(/[;,]/).concat(String(bcc || '').split(/[;,]/)).map(function(x){ return x.trim(); }).filter(function(x){ return /@/.test(x); }))].join(',');
+  if(nuevos.length || cco !== String(s.cco || '')){ try{ const r = await sbFetch('/rest/v1/fp_cotizaciones?cot=eq.' + encodeURIComponent(s.cot), { method:'PATCH', headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify({ items:it0.concat(nuevos), cco:cco }) });
+    if(r.ok){ s.items = it0.concat(nuevos); s.cco = cco; COTD.idx = null; } else appToast('Se usa ' + s.cot + ', pero no se pudo sumar este pedido a la solicitud.'); }catch(err){ appToast('Se usa ' + s.cot + ', pero no se pudo sumar este pedido a la solicitud.'); } }
+  return s.cot; }
 async function appCotCorreo(L, cats, bcc){ const e = escapeHtml, cod = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const cc = [...new Set(COT_CC.concat(L.map(function(r){ return crtCorreoSupervisor(r.solicitante || ''); })).map(function(x){ return String(x || '').trim().toLowerCase(); }).filter(function(x){ return /@/.test(x) && x !== COT_PARA; }))].join(',');
   const base = 'Solicitud de cotización · ' + (cats.length === 1 ? cats[0] : cats.slice(0, 2).join(', ') + (cats.length > 2 ? '…' : '')) + ' · Grupo Friopacking';
@@ -22368,8 +22382,9 @@ async function appCotCorreo(L, cats, bcc){ const e = escapeHtml, cod = function(
   const copia = crtCopiarHtml(html, T.join('\r\n')).then(function(){ return true; }, function(){ return false; });   // en el clic, antes de esperar a Supabase
   COT_ENV.ocup = true; try{
   let cot = COT_ENV.f === firma && Date.now() - COT_ENV.t < 36e5 ? COT_ENV.cot : '';
-  if(!cot){ try{ const r = await sbFetch('/rest/v1/rpc/fp_cot_crear', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ p:{ asunto:base, para:COT_PARA, cc:cc, cco:bcc,
-    items:L.map(function(r){ return { cod:r.idProducto || '', desc:r.producto || '', cant:+r.cantPedido || 0, um:r.unidad || '', ped:r.codPedido || '', req:r.req || '', pry:r.idProyecto || '', sol:r.solicitante || '', oc:r.tipo === 'oc' ? r.codOrden || '' : '' }; }) } }) }); if(r.ok) cot = String(await r.json() || ''); }catch(err){}
+  if(!cot){ cot = await cotReusar(L, bcc);   // v819: el producto que ya tiene COT usa esa numeración
+    if(!cot) try{ const r = await sbFetch('/rest/v1/rpc/fp_cot_crear', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ p:{ asunto:base, para:COT_PARA, cc:cc, cco:bcc,
+    items:L.map(cotItem) } }) }); if(r.ok) cot = String(await r.json() || ''); }catch(err){}
     if(cot){ Object.assign(COT_ENV, { f:firma, cot:cot, t:Date.now() }); COTD.t = 0; } else appToast('No se pudo registrar la solicitud: el correo sale sin código COT.'); }
   const copiado = await copia, asunto = (cot ? cot + ' · ' : '') + base;
   let url = 'mailto:' + COT_PARA + '?cc=' + encodeURIComponent(cc) + '&bcc=' + encodeURIComponent(bcc) + '&subject=' + encodeURIComponent(asunto);
