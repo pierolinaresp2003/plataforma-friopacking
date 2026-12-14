@@ -2731,11 +2731,20 @@ function dirDatosGerencial(){
       setTimeout(esperar, 400); })(); });
   return DIR_DATOS; }
 window.dirDatosGerencial = dirDatosGerencial;
+// v820 (14.12.2026, Piero: "que gerencial actualice sus datos también"): con el Gerencial abierto, una publicación nueva se aplicaba a la app pero el
+// Directorio seguía con los datos de cuando se abrió. Ahora se vuelven a armar y el Directorio se recarga cuando nadie lo está usando (3 min sin tocarlo
+// o la pestaña en segundo plano), para no sacar a nadie de la diapositiva en plena presentación.
+const DIR_REF = { pend:false, ult:Date.now() };
+function dirRefrescar(){ DIR_DATOS = null; DIR_REF.pend = true; dirRefrescarYa(); }
+function dirRefrescarYa(){ const f = document.getElementById('dirMarco'); if(!DIR_REF.pend || !f) return; if(!document.hidden && Date.now() - DIR_REF.ult < 180000) return;
+  DIR_REF.pend = false; try{ f.contentWindow.location.reload(); }catch(e){} }
+setInterval(dirRefrescarYa, 30000); document.addEventListener('visibilitychange', dirRefrescarYa);
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=814';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=820';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
+  f.addEventListener('load', function(){ try{ ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ f.contentWindow.addEventListener(t, function(){ DIR_REF.ult = Date.now(); }, { capture:true, passive:true }); }); }catch(e){} });   // v820
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
   if(!DATA){ return; }
@@ -2840,7 +2849,8 @@ async function loadPublishedSnapshot(manual){
     if(!snap){ SNAP_ESTADO = { error:'el archivo publicado no se pudo descomprimir' }; return; }
     const mae = pMae ? await pMae : null; if(mae) appMaestrosAplicar(snap, mae);
     if(pAg) await pAg; if(pRes) await pRes;
-    await appCeder(); loadFromSnapshot(snap); if(GD_MODO) GD_SNAP = snap; SNAP_ESTADO = 'ok';   // v631: el Directorio lo usa
+    const gdAntes = GD_SNAP; await appCeder(); loadFromSnapshot(snap); if(GD_MODO) GD_SNAP = snap; SNAP_ESTADO = 'ok';   // v631: el Directorio lo usa
+    if(GD_MODO && gdAntes && gdAntes !== snap) dirRefrescar();   // v820: publicación nueva con el Gerencial abierto
     appAgAplicar();   // OC enviadas por agencia fuera de los indicadores del comprador desde el inicio, sin recalcular dos veces
   }catch(e){
     SNAP_ESTADO = { error:(e && e.message) || String(e) };
