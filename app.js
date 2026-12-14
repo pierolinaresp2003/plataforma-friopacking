@@ -2265,10 +2265,34 @@ function dirResumenEjecutivo(d, S, H){
     const VE = new Map(); EBO.forEach(function(S2, e){ let v = 0, hay = false; S2.forEach(function(o){ if(OCV.has(o)){ hay = true; v += OCV.get(o) / (OCN.get(o) || 1); } }); if(hay) VE.set(e, r2(v)); if(hay) FLXv.conOC++; else FLXv.sinOC++; });
     FLX.forEach(function(r){ if(r && VE.has(r.embarque)){ r.exw_link = r.exw; r.exw = VE.get(r.embarque); } }); } }catch(e){ console.warn('resumen · valor de mercancía por OC', e); }
   const FLXn = new Set((FLX || []).filter(function(r){ return r && r._comp; }).map(function(r){ return r.embarque; })).size;
+  let contenedores = null;
   let fletesK = null; if(DIR_FLETES && DIR_FLETES.length){ try{
     const EB = new Map(); FLX.forEach(function(r){ if(r && r.embarque != null && !EB.has(r.embarque)) EB.set(r.embarque, r); }); const L0 = [...EB.values()];
     const nm = function(v){ return +v || 0; }, fe = function(v){ v = String(v || ''); return /^\d{4}-\d\d-\d\d/.test(v) ? v.slice(0, 10) : ''; }, sd = function(v){ v = String(v == null ? '' : v).trim(); return !v || /^(sin dato|n\/d|pendiente)$/i.test(v) ? '' : v; };
     const VX = sum(L0, function(r){ return nm(r.exw); }), FX = sum(L0, function(r){ return nm(r.flete_embarque); }), nE = L0.length;
+    // v805 (14.12.2026, Piero: en Comercio exterior · cumplimiento "quita eso y pon estas fotos de la plataforma de Camila"): contenedores por país de
+    // origen, puerto de salida y tipo de contenedor, puerto de entrada a Perú (Callao / Chancay) y flete por agente de carga y por naviera, del Centro de fletes.
+    try{ const nC = function(r){ return nm(r.cont40) + nm(r.cont20); }, EC = L0.filter(function(r){ return nC(r) > 0; }), TC2 = sum(EC, nC);
+      const tt = function(v){ return String(v || '').toLowerCase().replace(/(^|[\s-])(\S)/g, function(m, a, b){ return a + b.toUpperCase(); }); };
+      const tipo = function(t){ t = String(t || '').toUpperCase(); return /20/.test(t) && /40/.test(t) ? 'Sin tipo' : /^20/.test(t) ? '20DV' : /HC/.test(t) ? '40HC' : /40/.test(t) ? '40DV' : 'Sin tipo'; };
+      const ent = function(r){ const d = String(r.puerto_dest || '').toUpperCase(); return /CHANCAY/.test(d) ? 'Chancay' : /CALLAO/.test(d) ? 'Callao' : 'Otro'; };
+      const MP = new Map(); EC.forEach(function(r){ const k = sd(r.pais) || 'Sin país', z = MP.get(k) || MP.set(k, { k:k, n:0, Callao:0, Chancay:0, Otro:0 }).get(k); z.n += nC(r); z[ent(r)] += nC(r); });
+      const paises = [...MP.values()].sort(function(a, b){ return b.n - a.n; }); paises.forEach(function(z){ z.pct = pc(z.n, TC2); });
+      const MQ = new Map(); EC.forEach(function(r){ const k = tt(sd(r.puerto) || 'Sin puerto'), z = MQ.get(k) || MQ.set(k, { k:k, n:0, '20DV':0, '40DV':0, '40HC':0, 'Sin tipo':0 }).get(k); z.n += nC(r); z[tipo(r.tipo_cont)] += nC(r); });
+      let puertos = [...MQ.values()].sort(function(a, b){ return b.n - a.n; });
+      if(puertos.length > 8){ const o = { k:'Otros', n:0, '20DV':0, '40DV':0, '40HC':0, 'Sin tipo':0 }; puertos.slice(7).forEach(function(z){ ['n', '20DV', '40DV', '40HC', 'Sin tipo'].forEach(function(c){ o[c] += z[c]; }); }); puertos = puertos.slice(0, 7).concat([o]); }
+      const fl = function(rows, kf){ const M2 = new Map(), T2 = sum(rows, function(r){ return nm(r.flete_asignado); }); rows.forEach(function(r){ const k = kf(r); if(!k) return; const z = M2.get(k) || M2.set(k, { k:k, flete:0, e:new Set() }).get(k); z.flete += nm(r.flete_asignado); z.e.add(r.embarque); });
+        return { n:M2.size, filas:[...M2.values()].map(function(z){ return { k:z.k, flete:r2(z.flete), pct:pc(z.flete, T2), n:z.e.size }; }).sort(function(a, b){ return b.flete - a.flete; }).slice(0, 10) }; };
+      const NB = function(v){ v = sd(v).toUpperCase().trim(); return v && !/^(N\/?A|NINGUN[AO]|-)$/.test(v) ? v : ''; };
+      contenedores = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app)', total:TC2, embarques:EC.length, paises:paises,
+        entrada:{ Callao:sum(paises, function(z){ return z.Callao; }), Chancay:sum(paises, function(z){ return z.Chancay; }), Otro:sum(paises, function(z){ return z.Otro; }) }, puertos:puertos,
+        mejorMes:paises.slice(0, 5).map(function(z){ const G = EC.filter(function(r){ return (sd(r.pais) || 'Sin país') === z.k; }), M3 = {};   // v805 (Piero: "también muéstralo en la diapositiva"): mejor mes por país
+          G.forEach(function(r){ const m = +r.mes || +String(r.fecha || '').slice(5, 7); if(!m) return; const w = M3[m] || (M3[m] = { m:m, f:0, n:0 }); w.f += nm(r.flete_embarque); w.n += nC(r); });
+          const ms = Object.keys(M3).map(function(k){ const w = M3[k]; return { m:w.m, p:Math.round(w.f / w.n), n:w.n }; }).sort(function(x, y){ return x.m - y.m; });
+          const fT = sum(G, function(r){ return nm(r.flete_embarque); }), nT = sum(G, nC), bar = ms.slice().sort(function(x, y){ return x.p - y.p; });
+          return { k:z.k, n:z.n, prom:nT ? Math.round(fT / nT) : 0, meses:ms, barato:bar[0] || null, caro:bar.length > 1 ? bar[bar.length - 1] : null }; }),
+        agentes:fl(FLX.filter(Boolean), function(r){ return NB(r.forwarder); }), navieras:fl(FLX.filter(function(r){ return r && /^MAR/i.test(String(r.modalidad || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')); }), function(r){ return NB(r.naviera); }) };
+    }catch(e){ console.warn('resumen · contenedores', e); contenedores = null; }
     const lleg = L0.filter(function(r){ return fe(r.f_lleg); }), trn = L0.filter(function(r){ return !fe(r.f_lleg) && fe(r.f_emb); });
     const MD = []; grpBy(L0, function(r){ return sd(r.modalidad) || 'Sin modalidad'; }).forEach(function(g, k){ const v = sum(g, function(r){ return nm(r.exw); }), f = sum(g, function(r){ return nm(r.flete_embarque); });
       MD.push({ k:k, n:g.length, pct:pc(g.length, nE), valor:r2(v), pctValor:pc(v, VX), flete:r2(f), pctFlete:pc(f, FX) }); }); MD.sort(function(a, b){ return b.n - a.n; });
@@ -2619,7 +2643,7 @@ function dirResumenEjecutivo(d, S, H){
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
-    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles, devolObra:devolObra, pedRep:pedRep, transporteOrdenes:transporteOrdenes, fletes:fletesK };
+    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles, devolObra:devolObra, pedRep:pedRep, contenedores:contenedores, transporteOrdenes:transporteOrdenes, fletes:fletesK };
 }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
@@ -2684,7 +2708,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=804';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=805';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
