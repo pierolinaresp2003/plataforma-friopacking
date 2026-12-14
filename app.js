@@ -2086,7 +2086,7 @@ function dirResumenEjecutivo(d, S, H){
   const dd = function(a, b){ return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); };
   const mas = function(f, n){ const x = new Date(f + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const ok = [], ta = [], ve = [];
-  (d.materiales || []).forEach(function(m){ if(m.poId === 'Sin OC' || !m.committed || /^0002-/.test(m.poId)) return;   // v798: solo OC nacionales (la 0002 es importación) const lim = mas(m.committed.slice(0, 10), 7), rr = m.receipt ? m.receipt.slice(0, 10) : null;
+  (d.materiales || []).forEach(function(m){ if(m.poId === 'Sin OC' || !m.committed || /^0002-/.test(m.poId)) return; /* v798: solo OC nacionales (la 0002 es importación) */ const lim = mas(m.committed.slice(0, 10), 7), rr = m.receipt ? m.receipt.slice(0, 10) : null;
     if(rr && rr <= lim) ok.push(m); else if(rr) ta.push(dd(lim, rr)); else if(lim < CORTE) ve.push(dd(lim, CORTE)); });
   const RG = [['1–7 días', 1, 7], ['8–15 días', 8, 15], ['16–30 días', 16, 30], ['Más de 30 días', 31, 1e9]];
   const rg = function(V){ return RG.map(function(z){ const n = V.filter(function(v){ return v >= z[1] && v <= z[2]; }).length; return { k:z[0], n:n, pct:pc(n, V.length) }; }); };
@@ -2674,7 +2674,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=800';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=801';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
