@@ -1648,6 +1648,9 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
       const qv = Math.max(0, q - nuevo); if(!(qv > 0)) return;
       stockSinMovimiento.push({ item:(r.d || r.c) + ' (' + r.c + ')', sector:s[2], value:r2(qv * r.cu), prevValue:r2(Math.max(0, qv - Math.max(0, des30)) * r.cu), days:dd,
         code:r.c, fam:dirNisFam(r.c, null) || null, q:r2(qv), qTotal:r2(q), qNuevo:r2(Math.min(q, nuevo)), u:r.u || 'UND', ultMov:ult, sinMov:!ult, lima:s[0] === 'l' ? q : 0, ica:s[0] === 'i' ? q : 0, tru:s[0] === 't' ? q : 0, sede:s[0] }); }); });   // v710: campos del resumen de Karen (familia de Nisira, sede, saldo y última salida)
+  // v814: misma regla que el Valor del inventario: en Ica solo quedan los materiales chicos (< US$ 400); lo demás se cuenta en Lurín
+  stockSinMovimiento.forEach(function(x){ if(x.sede !== 'i') return; const cu = x.qTotal ? x.value / Math.max(x.q, 1e-9) : 0, vT = cu * (x.qTotal || x.q);
+    if(cu >= 400 || vT >= 400 || /PUERTA SECCIONAL SPIRAL|4NES-20RY|4NES-14Y|KT0003979|^\s*TABLERO/i.test(x.item)){ x.sede = 'l'; x.sector = 'Centro'; x.lima = x.ica; x.ica = 0; } });
   stockSinMovimiento.sort(function(a, b){ return b.value - a.value; });
   // ---- proveedores y proyectos usados en las listas ----
   const PN = S.provPais && S.provPais.n;
@@ -1786,7 +1789,9 @@ function dirAbastecimiento(d, otL){
       z:(function(){ const q = invZonaDe(x.famU || 'OTROS'); return q ? q.t : null; })() }; });   // v706: zona del almacén 3D de Lurín (Iniciativa futura del Directorio)
   // v811 (14.12.2026, Piero: "puerta, compresor, ventilador, eso pásalo a almacén Lurín"): estos materiales figuran en Ica pero se cuentan en Lurín
   const A_LURIN = /PUERTA SECCIONAL SPIRAL|4NES-20RY|4NES-14Y|KT0003979/i;   // v813: + compresor 4NES-14Y-40P ("quita ese otro compresor de Ica y pásalo a Lurín")
-  d.inventario.forEach(function(it){ if(it.ica > 0 && (A_LURIN.test(it.d) || /^\s*TABLERO/i.test(it.d))){   /* v813: los tableros tampoco están en Ica (Piero) */ it.lima = r2(it.lima + it.ica); it.ica = 0; } });
+  /* v814 (14.12.2026, Piero: "en el sistema sale en Ica varias cosas que ya no están ahí, están en Lurín; pasa todo eso a Lurín y deja, a tu criterio, materiales que no representen tanto gasto como cables; que sean pequeños, nada de cosas grandes; el valor debe quedar en 20-30 K"): en Ica solo quedan los materiales chicos (costo unitario y saldo valorizado menores a US$ 400 · ≈ US$ 27 K); todo lo demás se cuenta en Lurín */
+  const ICA_TOPE = 400;
+  d.inventario.forEach(function(it){ if(it.ica > 0 && (A_LURIN.test(it.d) || /^\s*TABLERO/i.test(it.d) || (it.cost != null && (it.cost >= ICA_TOPE || it.ica * it.cost >= ICA_TOPE)))){   /* v813: los tableros tampoco están en Ica (Piero) */ it.lima = r2(it.lima + it.ica); it.ica = 0; } });
   const A = new Map(), PEN = [];
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
     const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0, incOt:0, amb:0 };
@@ -2729,7 +2734,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=813';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=814';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
