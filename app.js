@@ -2263,7 +2263,13 @@ function dirResumenEjecutivo(d, S, H){
     FLX.forEach(function(r){ if(!r || r.embarque == null) return; const S2 = EBO.get(r.embarque) || EBO.set(r.embarque, new Set()).get(r.embarque); (String(r.ocs || r.oc || '').match(/\d{3,7}/g) || []).map(oK2).forEach(function(o){ S2.add(o); }); });
     EBO.forEach(function(S2){ S2.forEach(function(o){ OCN.set(o, (OCN.get(o) || 0) + 1); }); });
     const VE = new Map(); EBO.forEach(function(S2, e){ let v = 0, hay = false; S2.forEach(function(o){ if(OCV.has(o)){ hay = true; v += OCV.get(o) / (OCN.get(o) || 1); } }); if(hay) VE.set(e, r2(v)); if(hay) FLXv.conOC++; else FLXv.sinOC++; });
-    FLX.forEach(function(r){ if(r && VE.has(r.embarque)){ r.exw_link = r.exw; r.exw = VE.get(r.embarque); } }); } }catch(e){ console.warn('resumen · valor de mercancía por OC', e); }
+    FLX.forEach(function(r){ if(r && VE.has(r.embarque)){ r.exw_link = r.exw; r.exw = VE.get(r.embarque); } });
+    // v806 (Piero: "¿no quedamos en que el valor de mercancía se basa en mi data? ¿o son solo los embarcados y no cuenta todas las OC importadas?"):
+    // el valor de mercancía es el de TODAS las OC de importación del año (nuestras compras); la modalidad sale del embarque de cada OC y las que aún no
+    // están en ningún embarque del Centro de fletes van como «Sin embarque registrado».
+    const MODO = new Map(); FLX.forEach(function(r){ if(!r) return; const md = String(r.modalidad || '').trim(); (String(r.ocs || r.oc || '').match(/\d{3,7}/g) || []).map(oK2).forEach(function(o){ if(md && !/^sin dato$/i.test(md) && !MODO.has(o)) MODO.set(o, md); }); });
+    const PM = new Map(); let tot = 0, emb = 0; OCV.forEach(function(v, o){ tot += v; const md = MODO.get(o) || (EBO.size && [...EBO.values()].some(function(S2){ return S2.has(o); }) ? 'Sin modalidad' : 'Sin embarque registrado'); if(md !== 'Sin embarque registrado') emb += v; PM.set(md, (PM.get(md) || 0) + v); });
+    FLXv.total = r2(tot); FLXv.embarcado = r2(emb); FLXv.porMod = PM; FLXv.nOC = OCV.size; } }catch(e){ console.warn('resumen · valor de mercancía por OC', e); }
   const FLXn = new Set((FLX || []).filter(function(r){ return r && r._comp; }).map(function(r){ return r.embarque; })).size;
   let contenedores = null;
   let fletesK = null; if(DIR_FLETES && DIR_FLETES.length){ try{
@@ -2296,7 +2302,8 @@ function dirResumenEjecutivo(d, S, H){
     const lleg = L0.filter(function(r){ return fe(r.f_lleg); }), trn = L0.filter(function(r){ return !fe(r.f_lleg) && fe(r.f_emb); });
     const MD = []; grpBy(L0, function(r){ return sd(r.modalidad) || 'Sin modalidad'; }).forEach(function(g, k){ const v = sum(g, function(r){ return nm(r.exw); }), f = sum(g, function(r){ return nm(r.flete_embarque); });
       MD.push({ k:k, n:g.length, pct:pc(g.length, nE), valor:r2(v), pctValor:pc(v, VX), flete:r2(f), pctFlete:pc(f, FX) }); }); MD.sort(function(a, b){ return b.n - a.n; });
-    fletesK = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app), leído en vivo', leidoEl:CORTE, embarques:nE, valor:r2(VX), ticket:nE ? r2(VX / nE) : 0, flete:r2(FX), fletePctValor:pc(FX, VX),
+    if(FLXv.total){ const VT2 = FLXv.total; MD.forEach(function(z){ z.valor = r2(FLXv.porMod.get(z.k) || 0); z.pctValor = pc(z.valor, VT2); }); const pe = FLXv.porMod.get('Sin embarque registrado') || 0; if(pe) MD.push({ k:'Sin embarque registrado', n:0, pct:0, valor:r2(pe), pctValor:pc(pe, VT2), flete:0, pctFlete:0 }); }   // v806
+    fletesK = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app), leído en vivo; valor de mercancía = OC de importación del año (nuestras compras)', leidoEl:CORTE, embarques:nE, valor:r2(FLXv.total || VX), ocsImport:FLXv.nOC || null, ticket:nE ? r2((FLXv.embarcado || VX) / nE) : 0, flete:r2(FX), fletePctValor:pc(FX, FLXv.total || VX),
       llegaron:lleg.length, enTransito:trn.length, porEmbarcar:nE - lleg.length - trn.length, ultimaLlegada:lleg.map(function(r){ return fe(r.f_lleg); }).sort().pop() || null, modalidad:MD,
       top10:L0.slice().sort(function(a, b){ return nm(b.exw) - nm(a.exw); }).slice(0, 10).map(function(r){ return { prov:sd(r.proveedor) || sd(r.prov) || '—', pais:sd(r.pais), ref:sd(r.seg_ref) || String(r.embarque), proyecto:sd(r.proyecto) || 'Stock', monto:r2(nm(r.exw)), modalidad:sd(r.modalidad) || 'Sin modalidad' }; }) };
   }catch(e){ console.warn('resumen · fletes', e); } }
@@ -2708,7 +2715,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=805';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=806';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
