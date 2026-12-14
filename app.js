@@ -2254,6 +2254,16 @@ function dirResumenEjecutivo(d, S, H){
         pon('etd_plan', db.etd, 'seguimiento'); pon('eta', db.eta, 'seguimiento'); }
       if(!vac(r.modalidad)) r.modalidad = mdN(r.modalidad);
       if(fx.length) r._comp = fx; return r; }); })();
+  // v804 (14.12.2026, Piero: "el valor de mercancía ¿no debería salir de las OC? eso se alimenta de mi data, no de la plataforma"): el valor de cada
+  // embarque = lo que suman en nuestras compras las OC de importación del embarque (si una OC va en varios embarques, se reparte en partes iguales).
+  // Si ninguna de sus OC está en las compras del año, queda el valor EXW del link.
+  let FLXv = { conOC:0, sinOC:0 }; try{ if(FLX && FLX.length){
+    const OCV = new Map(); L.forEach(function(x){ if(x.co && /^0002-/.test(x.co)) OCV.set(x.co, (OCV.get(x.co) || 0) + (+x.a || 0)); });
+    const oK2 = function(k){ return '0002-' + String(k).padStart(7, '0'); }, EBO = new Map(), OCN = new Map();
+    FLX.forEach(function(r){ if(!r || r.embarque == null) return; const S2 = EBO.get(r.embarque) || EBO.set(r.embarque, new Set()).get(r.embarque); (String(r.ocs || r.oc || '').match(/\d{3,7}/g) || []).map(oK2).forEach(function(o){ S2.add(o); }); });
+    EBO.forEach(function(S2){ S2.forEach(function(o){ OCN.set(o, (OCN.get(o) || 0) + 1); }); });
+    const VE = new Map(); EBO.forEach(function(S2, e){ let v = 0, hay = false; S2.forEach(function(o){ if(OCV.has(o)){ hay = true; v += OCV.get(o) / (OCN.get(o) || 1); } }); if(hay) VE.set(e, r2(v)); if(hay) FLXv.conOC++; else FLXv.sinOC++; });
+    FLX.forEach(function(r){ if(r && VE.has(r.embarque)){ r.exw_link = r.exw; r.exw = VE.get(r.embarque); } }); } }catch(e){ console.warn('resumen · valor de mercancía por OC', e); }
   const FLXn = new Set((FLX || []).filter(function(r){ return r && r._comp; }).map(function(r){ return r.embarque; })).size;
   let fletesK = null; if(DIR_FLETES && DIR_FLETES.length){ try{
     const EB = new Map(); FLX.forEach(function(r){ if(r && r.embarque != null && !EB.has(r.embarque)) EB.set(r.embarque, r); }); const L0 = [...EB.values()];
@@ -2674,7 +2684,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=803';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=804';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
