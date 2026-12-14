@@ -1434,7 +1434,15 @@ function dirNisFam(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOG
 function dirFamTubo(nf, desc){ return /^ACCESORIO DE TUBERIA$/.test(sinAcentos(String(nf || '')).toUpperCase().trim()) && /^(TUBERIA|TUBO)\b/.test(sinAcentos(String(desc || '')).toUpperCase().trim()) ? 'TUBERÍA' : nf; }
 // v784 (11.12.2026, Piero: "que se junte evaporador y enfriador en una familia"): Evaporador y Enfriador son una sola familia
 // en el Directorio y el Resumen ejecutivo (también en la comparación con 2025, que sale de comprasFam).
-function dirFamNorm(nf, desc){ const f = dirFamTubo(nf, desc); return /^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim()) ? 'EVAPORADOR Y ENFRIADOR' : f; }
+// v786 (Piero: "el serpentín no cuenta como evaporador ni enfriador · esas cosas son los detalles de las familias que falta mejorar"): dentro de
+// Evaporador y Enfriador, por la subfamilia de Nisira (código: 4 dígitos de familia + 3 de subfamilia) o la descripción: serpentines y baterías
+// (0001-005, 0001-007, 0017-006) → «Serpentín»; intercambiadores de placas (0001-003) → «Intercambiador de calor»; splits (0001-006) → «Aire acondicionado».
+function dirFamNorm(nf, desc, ic){ const f = dirFamTubo(nf, desc); if(!/^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim())) return f;
+  const c = String(ic || '').trim().slice(0, 7), d = sinAcentos(String(desc || '')).toUpperCase().trim();
+  if(/^(0001005|0001007|0017006)$/.test(c) || /^(SERPENTIN|SERPETIN|BATERIA)\b/.test(d)) return 'SERPENTÍN';
+  if(c === '0001003' || /^INTERCAMBIADOR/.test(d)) return 'INTERCAMBIADOR DE CALOR';
+  if(c === '0001006' || /^(EVAPORADORA SPLIT|EVAP\. PARED|COND\. PARED|SPLIT)/.test(d)) return 'AIRE ACONDICIONADO';
+  return 'EVAPORADOR Y ENFRIADOR'; }
 function dirNisSub(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c && c[1] >= 0) return CAT_SUB[c[1]];
   const ps = !c && /^\d{12}$/.test(k) ? dirNisPref().s.get(k.slice(0, 7)) : null; return ps != null ? CAT_SUB[ps] : (alt || 'Sin subfamilia'); }   // v736
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
@@ -1516,7 +1524,7 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const og = r.og === 'importado' || /^0002-/.test(r.co || '') ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;   // v717: 0002 = importación
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
-    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamNorm(dirNisFam(r.ic, fam), r.pr), cat = dirCat(nf);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
+    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamNorm(dirNisFam(r.ic, fam), r.pr, r.ic), cat = dirCat(nf);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
     // v732 (10.12.2026, Piero: "las puertas y productos así… esos no cuentan como stock"): paneles y puertas nunca son stock; van a su
     // proyecto (el del pedido o el de la OC) o, si no tienen, a proyectos por identificar (que también es proyecto).
     const ppF = /PANEL|PUERTA/.test(nf);
@@ -1936,7 +1944,7 @@ function dirResumenEjecutivo(d, S, H){
   const famDe = H.fam || function(){ return 'SIN FAMILIA'; };
   // v772 (11.12.2026, Piero: "la familia 'útiles de oficina' se debe llamar como 'otros'"): en el Resumen la familia se muestra como «Otros»;
   // x._otro guarda que es útiles de oficina (la categoría no cambia: sale de x.k).
-  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamNorm(famDe(x.ic) || 'SIN FAMILIA', x.d); x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
+  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamNorm(famDe(x.ic) || 'SIN FAMILIA', x.d, x.ic); x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
   const PROV = new Map(); (d.proveedores || []).forEach(function(p){ if(!PROV.has(p.name)) PROV.set(p.name, p.id); });
   const T = usd(L), nac = L.filter(function(x){ return x.o === 'l'; }), inte = L.filter(function(x){ return x.o === 'x'; });
   // ---- compras ----
@@ -1997,11 +2005,14 @@ function dirResumenEjecutivo(d, S, H){
     // v742 (Piero: "¿por qué sale proyecto por identificar? eso ya lo habíamos resuelto"): sin zona del proyecto, la de la sucursal donde ingresó (Lurín centro, Ica sur, Trujillo norte)
     const ZS = { 'Lurín':'CENTRO', 'Ica':'SUR', 'Trujillo':'NORTE' };
     const zonaDe = function(x){ let z = ''; try{ z = otifZona(x.py === 'PRY-POR-IDENTIFICAR' ? '' : x.py, '', ''); }catch(e){} if(!z) z = ZS[sedeDe(x)] || ''; return ZN[z] || 'Por recibir (sin zona aún)'; };
-    destino.stock.cascada = { niveles:['Sede', 'Familia', 'Proveedor'], filas:casc(stk, sedeDe, famProv) };
+    // v786 (11.12.2026, Piero: "para Ica o Trujillo no se compró nada para stock, ojo con eso, solo stock en Lurín"): lo comprado para stock va a Lurín
+    // (o «Por recibir» si la OC aún no ingresa); si el kardex lo muestra entrando en Ica o Trujillo, igual cuenta como Lurín.
+    const sedeStk = function(x){ const z = sedeDe(x); return /^Por recibir/.test(z) ? z : 'Lurín'; };
+    destino.stock.cascada = { niveles:['Sede', 'Familia', 'Proveedor'], filas:casc(stk, sedeStk, famProv) };
     // v756 (Piero: "¿acá por qué sale vacío?"): Destino → Stock pide en qué almacén ingresó lo comprado y los 5 productos principales de cada familia
-    const AL = [], tS = usd(stk); grpBy(stk, function(x){ const z = sedeDe(x); return (x._alm = /^Por recibir/.test(z) ? 'Por recibir' : z); }).forEach(function(g, k){ AL.push({ k:k, usd:r2(usd(g)), pct:pc(usd(g), tS), ocs:ocs(g) }); });
+    const AL = [], tS = usd(stk); grpBy(stk, function(x){ const z = sedeStk(x); return (x._alm = /^Por recibir/.test(z) ? 'Por recibir' : z); }).forEach(function(g, k){ AL.push({ k:k, usd:r2(usd(g)), pct:pc(usd(g), tS), ocs:ocs(g) }); });
     AL.sort(function(a, b){ return (a.k === 'Por recibir') - (b.k === 'Por recibir') || b.usd - a.usd; });
-    destino.stock.almacenes = AL; destino.stock.almCriterio = 'Almacén donde ingresó cada línea de OC para stock (Reporte Almacen · Ingresos). Por recibir = OC aún sin ingreso al almacén.';
+    destino.stock.almacenes = AL; destino.stock.almCriterio = 'Lo comprado para stock va al almacén de Lurín (no se compra stock para Ica ni Trujillo). Por recibir = OC aún sin ingreso al almacén (Reporte Almacen · Ingresos).';
     destino.proyectos.cascada = { niveles:['Zona', 'Familia', 'Proveedor'], filas:casc(pry, zonaDe, famProv) };
   }catch(e){ console.warn('resumen ejecutivo · cascada de destino', e); }
   // ---- equipos, suministros y servicios ----
@@ -2483,7 +2494,7 @@ function dirResumenEjecutivo(d, S, H){
   // v754 (10.12.2026, Piero: "acá mejor que vaya el valor de devoluciones que hemos estado trabajando, y que al hacer click salga el detalle"):
   // devoluciones de obra al almacén (salidas S02, y S80/S81 hacia una sucursal, de la hoja Movimientos), proyectos 2024 en adelante, igual que
   // Gerencial → Compras → Proyectos y pedidos → Devoluciones. Costo = importe de la salida (Nisira) o cantidad × costo unitario.
-  let devolObra = null; try{
+  let devolObra = null, cliPyR = null; try{
     const DVR = ((ALMACEN_DATA && ALMACEN_DATA.devol) || []).filter(function(x){ return x && x[4] && gdPry24(x[0]); }), md = String(CORTE).slice(5, 10);
     const en = function(x, y, tramo){ const f = String(x[4]).slice(0, 10); return f.slice(0, 4) === String(y) && f <= CORTE && (!tramo || f.slice(5, 10) <= md); };
     const R26 = DVR.filter(function(x){ return en(x, Y); }), R25 = DVR.filter(function(x){ return en(x, Y - 1, true); }), R25c = DVR.filter(function(x){ return en(x, Y - 1); });
@@ -2508,7 +2519,7 @@ function dirResumenEjecutivo(d, S, H){
     const CLK = new Map(); try{ const KSc = (S && S.almacen && S.almacen.kst) || [];
       ((S && S.almacen && S.almacen.rows) || []).forEach(function(r){ (r.kmv || []).forEach(function(m){ if(!m[9] || !m[6]) return; const t = String(KSc[m[9] - 1] || '').replace(/\s+/g, '').toUpperCase(), c = String(KSc[m[6] - 1] || '').trim();
         if(/^PR[YD]\d{4}-\d+$/.test(t) && c && !/FRIOPACKING|FRIOTEAM/i.test(c) && !CLK.has(t)) CLK.set(t, dirProvSimple(c)); }); }); }catch(e){}
-    const cliPy = function(id){ if(!id) return ''; const g = gdCliDe(id) || ''; return g && !/^sin cliente/i.test(g) ? g : (CLK.get(String(id).replace(/\s+/g, '').toUpperCase()) || g); };
+    const cliPy = function(id){ if(!id) return ''; const g = gdCliDe(id) || ''; return g && !/^sin cliente/i.test(g) ? g : (CLK.get(String(id).replace(/\s+/g, '').toUpperCase()) || g); }; cliPyR = cliPy;
     const AM = (ALMACEN_DATA && ALMACEN_DATA.almMov) || {}, SDC = { 'Lurín':'LIM', 'Ica':'ICA', 'Trujillo':'TRU' };
     let salDe, desdeMov = null;
     // v778 (Piero: "esto no sigue en almacén, revísalo bien"): si el índice de salidas vino vacío (se armó sin las devoluciones), se usan los movimientos
@@ -2528,6 +2539,45 @@ function dirResumenEjecutivo(d, S, H){
       compraProyectos:r2(cpP), pctCompra:cpP ? pc(U(R26), cpP) : null, corte:CORTE,
       criterio:'Devoluciones de obra al almacén: salidas por devolución de proyecto (S02, y S80/S81 hacia una sucursal) de la hoja Movimientos de Reporte Almacen, proyectos 2024 en adelante; una devolución = un documento por proyecto. Costo en US$ = importe de la salida (Nisira) o, si viene en 0, cantidad × costo unitario. Es lo mismo de Gerencial → Compras → Proyectos y pedidos → Devoluciones. % de lo comprado = costo devuelto ÷ compras ' + Y + ' con destino a proyectos.' };
   }catch(e){ console.warn('resumen · devoluciones de obra', e); devolObra = null; }
+  // v786 (11.12.2026, Piero: "quita «Los 3 materiales de mayor valor» y en lugar de eso haz una tarjeta así como la de devoluciones que sea para
+  // pedidos repetitivos por cliente - proyecto"): el mismo código pedido otra vez para el mismo proyecto (Reporte Maestro). Cada pedido de Nisira
+  // (o el requerimiento, si aún no tiene pedido) es una vez; los del mismo día cuentan juntos. Desde la segunda fecha es una repetición.
+  // US$ = cantidad repetida × último precio unitario del código (compras de la plataforma). Sin servicios ni anulados; proyectos 2024 en adelante.
+  let pedRep = null; try{
+    const isoR = function(v){ return v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : String(v || '').slice(0, 10); };
+    const PU = new Map(); (d.precios || []).forEach(function(p){ if(!p || !p.c || !(p.q > 0) || !(p.usd > 0)) return; const o = PU.get(p.c); if(!o || p.y > o.y) PU.set(p.c, { y:p.y, u:p.usd / p.q }); });
+    const SERV = /^(SERVICIO|VIATICO|GASTOS? |FLETE|TRANSPORTE|ALQUILER|MOVILIDAD|HOSPEDAJE|ALIMENTACION|MANO DE OBRA)/;
+    const UV = new Map();
+    getReqRows().forEach(function(r){
+      const py = String(r.idProyecto || '').trim(), cod = String(r.idProducto || '').trim(); if(!cod || !gdPry24(py)) return;
+      if(/anul/i.test(r.estado || '') || /anul/i.test(r.estadoPedido || '')) return;
+      if(SERV.test(sinAcentos(String(r.producto || '')).toUpperCase().trim()) || /^SER/i.test(String(r.unidad || '').trim())) return;
+      const ped = String(r.codPedido || '').trim(), vez = ped ? 'P' + ped : 'R' + (r.codRequerimiento || ''), f = isoR(ped ? (r.fPedido || r.fReq) : r.fReq); if(!f) return;
+      const k = py + '|' + cod, M2 = UV.get(k) || UV.set(k, new Map()).get(k);
+      const z = M2.get(vez) || M2.set(vez, { f:f, q:new Map(), doc:ped || String(r.codRequerimiento || ''), d:r.producto || cod, u:r.unidad || '' }).get(vez); if(f < z.f) z.f = f;
+      const qq = +(ped && r.cantPedido != null ? r.cantPedido : r.cantidad) || 0, rk = String(r.codRequerimiento || vez); if(qq > (z.q.get(rk) || 0)) z.q.set(rk, qq); });
+    const REP = [];
+    UV.forEach(function(M2, k){ if(M2.size < 2) return; const FD = new Map();
+      M2.forEach(function(z){ let q = 0; z.q.forEach(function(v){ q += v; }); const w = FD.get(z.f) || FD.set(z.f, { f:z.f, q:0, docs:[], d:z.d, u:z.u }).get(z.f); w.q += q; w.docs.push(z.doc); });
+      const V = [...FD.values()].sort(function(a, b){ return a.f < b.f ? -1 : 1; }); if(V.length < 2) return;
+      const i = k.indexOf('|'), py = k.slice(0, i), cod = k.slice(i + 1), pu = (PU.get(cod) || {}).u || 0;
+      for(let j = 1; j < V.length; j++) REP.push({ py:py, cod:cod, d:V[0].d, u:V[0].u, f:V[j].f, q:r2(V[j].q), usd:r2(V[j].q * pu), docs:V[j].docs, f0:V[0].f, sp:!pu }); });
+    const mdR = String(CORTE).slice(5, 10), enR = function(x, y, tramo){ return x.f.slice(0, 4) === String(y) && x.f <= CORTE && (!tramo || x.f.slice(5, 10) <= mdR); };
+    const P26 = REP.filter(function(x){ return enR(x, Y); }), P25 = REP.filter(function(x){ return enR(x, Y - 1, true); }), P25c = REP.filter(function(x){ return enR(x, Y - 1); });
+    const uR = function(G){ return r2(sum(G, function(x){ return x.usd; })); }, cods = function(G){ return new Set(G.map(function(x){ return x.py + '|' + x.cod; })).size; };
+    const totR = function(G){ return { usd:uR(G), n:G.length, cods:cods(G), proyectos:new Set(G.map(function(x){ return x.py; })).size }; };
+    const cliR = function(id){ return (cliPyR ? cliPyR(id) : gdCliDe(id)) || 'Sin cliente'; };
+    const filas = function(G){ const o = []; grpBy(G, function(x){ return x.cod; }).forEach(function(H, cod){ H.sort(function(a, b){ return a.f < b.f ? -1 : 1; });
+        o.push({ cod:cod, k:dirProdSimple(H[0].d) || H[0].d, u:H[0].u, veces:H.length + 1, q:r2(sum(H, function(x){ return x.q; })), usd:uR(H), f0:H[0].f0, fs:H.map(function(x){ return x.f; }).slice(0, 6), sp:H.some(function(x){ return x.sp; }) }); });
+      return o.sort(function(a, b){ return b.usd - a.usd || b.veces - a.veces; }); };
+    const porCliR = []; grpBy(P26, function(x){ return cliR(x.py); }).forEach(function(G, k){ const pys = [];
+      grpBy(G, function(x){ return x.py; }).forEach(function(H, id){ pys.push({ k:id, nom:PYI[id] && PYI[id].n ? tit(PYI[id].n) : '', usd:uR(H), n:H.length, cods:cods(H), rs:filas(H).slice(0, 25) }); });
+      pys.sort(function(a, b){ return b.usd - a.usd || b.n - a.n; });
+      porCliR.push({ k:k, usd:uR(G), n:G.length, cods:cods(G), proyectos:pys.length, py:pys.slice(0, 15) }); });
+    porCliR.sort(function(a, b){ return b.usd - a.usd || b.n - a.n; });
+    pedRep = { y26:totR(P26), y25:totR(P25), y25c:totR(P25c), clientes:porCliR.slice(0, 20), sinPrecio:P26.filter(function(x){ return x.sp; }).length, corte:CORTE,
+      criterio:'Pedidos repetitivos: el mismo código pedido otra vez para el mismo proyecto (Reporte Maestro, proyectos 2024 en adelante, sin servicios ni anulados). Cada pedido de Nisira (o el requerimiento, si aún no tiene pedido) es una vez; los pedidos del mismo día cuentan como una sola vez. Desde la segunda fecha, cada vez es una repetición y se cuenta en el año en que se pidió. US$ = cantidad pedida otra vez × último precio unitario del código en las compras de la plataforma (sin precio: no suma). Cliente = el del proyecto en el maestro o, si no está, el del kardex.' };
+  }catch(e){ console.warn('resumen · pedidos repetitivos', e); pedRep = null; }
   // v779 (11.12.2026, Piero: "en lugar de «Ruta en Perú» pon en pequeño esa imagen del mapa"): el mapa de Comex › Ubicación de naves (países de
   // origen, rutas y puertos), con el mundo entero a lo ancho y las marcas a la escala de un mapa chico
   let mapaNaves = null; try{ const I = impItems(); if(I.length){ const W = 560, H = 270, y0 = impXY([78, 0])[1], y1 = impXY([-56, 0])[1], sc = Math.min(W / 1000, H / (y1 - y0)), cy = (y0 + y1) / 2;
@@ -2539,7 +2589,7 @@ function dirResumenEjecutivo(d, S, H){
       periodo:Y + ': 01/01 → ' + DDMM + ' (día de corte). Referencia ' + (Y - 1) + ': mismo tramo (01/01 → ' + DDMM + ') y cierre completo. Promedio mensual y mes más alto con los meses cerrados.',
       avisoPaisLocal:ext ? Math.round(ext) + ' US$ de OC nacionales corresponden a proveedores con domicilio fuera de Perú; se mantienen como nacionales (serie 0001).' : 'Todas las OC nacionales son de proveedores con domicilio en Perú.' },
     compras:compras, monedas:{ nacional:monL(nac), internacional:monL(inte), total:monL(L) }, origen:origen, paises:paises, destino:destino, equipos:equipos, catalogoEquipos:catalogoEquipos,
-    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles, devolObra:devolObra, transporteOrdenes:transporteOrdenes, fletes:fletesK };
+    pedidoOC:pedidoOC, otif:otif, recepciones:recepciones, comex:comex, transporteNacional:transporteNacional, pendientes:pendientes, localExtranjero:Math.round(ext), ...V740, perfiles:perfiles, devolObra:devolObra, pedRep:pedRep, transporteOrdenes:transporteOrdenes, fletes:fletesK };
 }
 function dirArmar(){
   const S = GD_SNAP || buildSnapshot();
@@ -2594,7 +2644,7 @@ window.dirDatosGerencial = dirDatosGerencial;
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=785';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=786';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
 async function publishSnapshot(){
