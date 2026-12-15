@@ -194,7 +194,11 @@ let PEDIDO_SIN_REQ_PEND = [];
 function psrEstadoArreglar(){ const est = new Map(), pon = function(r){ const e = String(r.estadoOrden || ''); if(r.codOrden && e && !/atendido/i.test(e)) est.set(r.codOrden, e); };
   PEDIDO_SIN_REQ_ROWS.forEach(pon); PEDIDO_SIN_REQ_PEND.forEach(pon); try{ getReqRows().forEach(pon); }catch(err){}
   const fix = function(r, q){ if(/atendido/i.test(r.estadoOrden || '') && !(r[q] > 0) && !r.fRecep && est.has(r.codOrden)) r.estadoOrden = est.get(r.codOrden); };
-  PEDIDO_SIN_REQ_ROWS.forEach(function(r){ fix(r, 'cantRecepcion'); }); PEDIDO_SIN_REQ_PEND.forEach(function(r){ fix(r, 'cantRecep'); }); }
+  PEDIDO_SIN_REQ_ROWS.forEach(function(r){ fix(r, 'cantRecepcion'); }); PEDIDO_SIN_REQ_PEND.forEach(function(r){ fix(r, 'cantRecep'); });
+  // OC anulada en Nisira (v852, 15.12.2026, Piero: "esta está anulada, la oc que corresponde es la 12665 que ya está aprobada, por qué sale distinto??"):
+  // PedidoSinReq puede seguir trayendo la OC anulada como "Pendiente (Sin Aprobar)"; R.EOC trae el estado real, y manda.
+  if(typeof TOT_OC !== 'undefined' && TOT_OC && TOT_OC.size){ const anu = function(r){ const t = r && r.codOrden && TOT_OC.get(r.codOrden); if(t && /anul/i.test(t[2] || '') && !/anul/i.test(r.estadoOrden || '')) r.estadoOrden = 'Anulado'; };
+    PEDIDO_SIN_REQ_ROWS.forEach(anu); PEDIDO_SIN_REQ_PEND.forEach(anu); try{ getReqRows().forEach(anu); getProcesoRows().forEach(anu); }catch(err){} } }
 // ---------- Datos del proyecto (07.10.2026, Piero) ----------
 // La columna F de Reporte Maestro se llamaba "NombreProyecto" pero siempre trajo el CLIENTE; ahora se llama
 // "NombreCliente". Lo que la plataforma guarda como "proyecto" (py) es ese cliente. El proyecto real llega en
@@ -5228,7 +5232,7 @@ function processREOCFormaPago(wb, filename){
     if(jTc !== -1 && esTc(r[jTc])){ const tc = +String(r[jTc]).trim().replace(',', '.'), oc = doc.replace(/^\S+\s+(?=\d{4}-)/, ''), f = col.fecha !== -1 ? +r[col.fecha] || 0 : 0;
       tcs.set(oc, tc); if(!ult || f >= ult.f) ult = { tc:tc, f:f }; }
   }
-  FORMAPAGO_MAP = map; TC_OC = tcs.size ? tcs : TC_OC; if(ult) TC_ULT = ult; TOT_OC = tot.size ? tot : TOT_OC;
+  FORMAPAGO_MAP = map; TC_OC = tcs.size ? tcs : TC_OC; if(ult) TC_ULT = ult; TOT_OC = tot.size ? tot : TOT_OC; try{ psrEstadoArreglar(); }catch(err){}   // v852: las anuladas según R.EOC
   return { ok:true, message: map.size.toLocaleString('es-PE', { maximumFractionDigits:2 }) + " formas de pago reconocidas (desde 2026)." };
 }
 
