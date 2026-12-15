@@ -25827,7 +25827,7 @@ async function appGenerarImagenes(hojas, cfg){
   const unaOk = function(i){ return !!(navigator.canShare && navigator.canShare({ files:[archivos[i]] })); };
   appListaAbrir('🖼️ ' + escapeHtml(cfg.titulo), n + ' imagen' + (n === 1 ? '' : 'es') + ' · ' + escapeHtml(cfg.sub || ''),
     `<div class="imp-imgs-acc">${puedeCompartir ? '<button type="button" class="ini-link" data-impimgcomp="1">📤 Compartir las ' + n + ' (WhatsApp)</button>' : ''}<button type="button" class="ini-link" data-impimgdesc="1">🗜️ Descargar las ${n} en ZIP</button>${cfg.texto ? '<button type="button" class="ini-link" data-impimgcarp="1">🗂️ Todas en orden para WhatsApp Web</button>' : ''}</div>
-    ${cfg.texto ? '<p class="imp-img-x">Para mandarlas todas juntas y sin descripción desde WhatsApp Web: toca <b>Todas en orden para WhatsApp Web</b> y elige una carpeta (ahí se crea una nueva con las fotos numeradas). Luego en el chat: 📎 › Fotos y videos › abre esa carpeta › Ctrl+A › Abrir › Enviar.</p>' : ''}
+    ${cfg.texto ? '<p class="imp-img-x">Para mandarlas todas juntas y sin descripción desde WhatsApp Web: toca <b>Todas en orden para WhatsApp Web</b> y elige una carpeta (ahí se crea una nueva con las fotos numeradas). Luego en el chat: 📎 › <b>Fotos y videos</b> (no Documento) › abre esa carpeta › Ctrl+A › Abrir › Enviar.</p>' : ''}
     ${L.map(function(x, i){ const tx = cfg.texto ? cfg.texto(i) : '';   // v826: con cfg.texto, cada foto con su descripción y sus botones para mandarla sola
       const wa = tx ? `<p class="imp-img-x">${escapeHtml(tx).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p><div class="imp-img-wa">${unaOk(i) ? `<button type="button" class="ini-link" data-impimgwa="${i}">📤 Enviar a WhatsApp</button>` : ''}${navigator.clipboard && window.ClipboardItem ? `<button type="button" class="ini-link" data-impimgcp="${i}">📋 Copiar foto</button>` : ''}<button type="button" class="ini-link" data-impimgtx="${i}">📝 Copiar texto</button></div>` : '';
       return `<div class="imp-img"><div class="imp-img-t"><b>Imagen ${i + 1} de ${n}</b><span>${escapeHtml(x.sec)}</span><button type="button" class="ini-link" data-impimg="${i}">⬇️ Descargar</button></div>${wa}<img src="${x.url}" alt="Imagen ${i + 1} de ${n}"${cfg.ancho < 600 ? ` style="max-width:${cfg.ancho}px"` : ''}></div>`; }).join('')}`);
@@ -25850,12 +25850,16 @@ async function appGenerarImagenes(hojas, cfg){
   // Todas en orden y sin descripción para WhatsApp Web (v829, 15.12.2026, Piero: "no me permite poner todas estas en whatsapp web ordenadas como
   // para enviar no más ya sin descripción en cada foto / que haya una opción para eso"): en una carpeta nueva dentro de la que elija, numeradas;
   // en WhatsApp Web se adjuntan todas con Ctrl+A y salen en ese orden. Sin ese permiso del navegador, se bajan una por una, numeradas.
-  const enCarpeta = async function(){ const F = ordenadas();
-    if(!window.showDirectoryPicker){ F.forEach(function(f, i){ setTimeout(function(){ descargarBlob(f.blob, f.nombre); }, i * 400); }); appToast('Bajando las ' + n + ' fotos numeradas en orden…'); return; }
+  // En JPG (v830, Piero: "sale como png"): WhatsApp Web las manda como fotos y no como archivos PNG; además pesan menos.
+  const aJpg = async function(b){ const im = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+    const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0); return new Promise(function(ok){ cv.toBlob(ok, 'image/jpeg', 0.92); }); };
+  const enCarpeta = async function(){ const F = ordenadas(), jpg = async function(){ for(const f of F){ f.blob = await aJpg(f.blob); f.nombre = f.nombre.replace(/\.png$/, '.jpg'); } };
+    if(!window.showDirectoryPicker){ await jpg(); F.forEach(function(f, i){ setTimeout(function(){ descargarBlob(f.blob, f.nombre); }, i * 400); }); appToast('Bajando las ' + n + ' fotos numeradas en orden…'); return; }
     let d; try{ d = await window.showDirectoryPicker({ id:'fpwa', mode:'readwrite' }); }catch(err){ return; }   // canceló
-    try{ const h = new Date(), sub = await d.getDirectoryHandle(base + ' ' + String(h.getHours()).padStart(2, '0') + 'h' + String(h.getMinutes()).padStart(2, '0'), { create:true });
+    appToast('Guardando las ' + n + ' fotos…');
+    try{ await jpg(); const h = new Date(), sub = await d.getDirectoryHandle(base + ' ' + String(h.getHours()).padStart(2, '0') + 'h' + String(h.getMinutes()).padStart(2, '0'), { create:true });
       for(const f of F){ const w = await (await sub.getFileHandle(f.nombre, { create:true })).createWritable(); await w.write(f.blob); await w.close(); }
-      appToast('✔ ' + n + ' fotos en la carpeta "' + sub.name + '": en WhatsApp Web, 📎 › Fotos y videos › esa carpeta › Ctrl+A › Abrir'); }
+      appToast('✔ ' + n + ' fotos en la carpeta "' + sub.name + '": en WhatsApp Web, 📎 › Fotos y videos (no Documento) › esa carpeta › Ctrl+A › Abrir'); }
     catch(err){ console.error(err); appToast('No se pudieron guardar en esa carpeta: elige otra.'); } };
   const bk = panel.querySelector('[data-impimgcarp]'); if(bk) bk.addEventListener('click', function(ev){ ev.stopPropagation(); enCarpeta(); });
   const bd = panel.querySelector('[data-impimgdesc]'); if(bd) bd.addEventListener('click', function(ev){ ev.stopPropagation(); todas(); });
