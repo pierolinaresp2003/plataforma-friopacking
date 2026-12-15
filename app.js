@@ -23308,8 +23308,20 @@ async function copPagoEnviar(){ const to = document.getElementById('copTo').valu
   await copAbrirCorreo(to, cc, as, html); const pie = document.getElementById('copPie'); if(pie) pie.innerHTML = '<span class="cop-ok">✅ Correo abierto en Outlook</span><button type="button" class="rsv-b" data-rsvx="1">Listo</button>'; }
 // ---- Seguimiento por OC (REG. y fecha de entrega corregida), en fp_oc_meta ----
 async function copMetaGuardar(oc, cambios){ const m = Object.assign({}, APP_COP.meta[oc] || { oc:oc }, cambios, { oc:oc, por:copYo(), actualizado:new Date().toISOString() }); APP_COP.meta[oc] = m; APP_COP.v++;
-  try{ const r = await sbFetch('/rest/v1/fp_oc_meta?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([{ oc:oc, reg:!!m.reg, fent_manual:m.fent_manual || null, obs:m.obs || null, por:m.por, actualizado:m.actualizado }]) });
+  try{ const r = await sbFetch('/rest/v1/fp_oc_meta?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([{ oc:oc, reg:!!m.reg, fent_manual:m.fent_manual || null, obs:m.obs || null, urgente:!!m.urgente, urgente_motivo:m.urgente_motivo || null, por:m.por, actualizado:m.actualizado }]) });
     if(!r.ok) throw new Error(r.status); }catch(err){ appToast('No se pudo guardar en Supabase (' + (err.message || err) + ').'); } copRefrescar(); }
+// OC urgente (v833, 15.12.2026, Piero: "en 'compras' en el filtro de cada comprador debes añadir una opción para que puedan colocar si una oc es
+// urgente o no" y "que estas urgentes marcadas salgan primero en el reporte con la observación del motivo"): el ⚡ de la fila de la OC pide el motivo;
+// queda en fp_oc_meta (urgente, urgente_motivo) para todos.
+function copUrgAbrir(oc){ const e = escapeHtml, me = APP_COP.meta[oc] || {};
+  const f = rsvModal(`<header><div><small>OC ${e(oc)}</small><h3>¿Es urgente?</h3><p>Las OC urgentes salen primero, con su motivo, en las fotos de OC sin aprobar.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <label class="rsv-lbl">Motivo de la urgencia<textarea id="copUrgMot" rows="3" placeholder="Ej.: el cliente arranca la planta el 18/12">${e(me.urgente_motivo || '')}</textarea></label>
+    <footer>${me.urgente ? '<button type="button" class="rsv-b" data-copurgq="1">Ya no es urgente</button>' : ''}<button type="button" class="rsv-b ok" data-copurgg="1">${me.urgente ? 'Guardar' : '⚡ Marcar urgente'}</button></footer>`);
+  const t = f.querySelector('#copUrgMot'); if(t) t.focus();
+  f.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copurgg],[data-copurgq]'); if(!b) return;
+    const si = !!b.dataset.copurgg, mot = si ? t.value.trim() : '';
+    if(si && !mot){ appToast('Escribe el motivo de la urgencia.'); t.focus(); return; }
+    rsvCerrar(); copMetaGuardar(oc, { urgente:si, urgente_motivo:mot || null }); appToast(si ? '⚡ OC marcada como urgente' : 'La OC ya no está marcada como urgente'); }); }
 // ---- OPD (Orden de Pago fuera de Nisira Compras): Solicitada → Aprobada → OPD recibida → Enviada → Entregada ----
 function copOpdAbiertas(){ return APP_COP.opd.filter(function(o){ return o.estado !== 'Anulada' && o.estado !== 'Entregada'; }); }
 function copOpdDias(o){ const d0 = function(s){ return s ? Math.max(0, Math.round((Date.parse(copHoy() + 'T12:00:00Z') - Date.parse(s + 'T12:00:00Z')) / 864e5)) : null; };
@@ -23448,6 +23460,8 @@ function copAcc(oc, s){ const e = escapeHtml, fin = ['ent', 'cer', 'anu'].indexO
     + `<button type="button" class="oc2-ag" data-coppago="${e(oc)}" title="Solicitud de pago a Tesorería" aria-label="Solicitud de pago">${ic('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>')}</button>`)
 ; }
 function copEnFiltro(x, k){ const s = copEstDe(x)[0]; return k === 'ab' ? x.st === 'venc' || x.st === 'luego' || x.st === 'ag' : k === 'sa' ? s === 'sa' : k === 'venc' ? x.st === 'venc' && s !== 'sa' : k === 'cam' ? x.st === 'luego' && s !== 'sa' : k === 'ag' ? x.st === 'ag' || x.st === 'agr' : k === 'ent' ? x.st === 'ent' : true; }
+// Monto de cada OC (sin IGV, en su moneda): la lista de Compras y las fotos de OC sin aprobar (v833).
+function copMontos(){ return appMemo('copMonto', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { v:0, m:copMon(r.moneda) }).get(r.codOrden); x.v += +r.montoNativo || 0; }); return m; }); }
 function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k = APP_COP.est || 'ab', c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const pry = appMemo('copPryOc', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(r.codOrden && r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) && !m.has(r.codOrden)) m.set(r.codOrden, [r.idProyecto, r.proyecto || '']); }); return m; });
   const n = function(x){ return I.filter(function(y){ return copEnFiltro(y, x); }).length; };
@@ -23466,7 +23480,7 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k 
   const off = copEstOff().filter(function(k){ return cnt[k]; }), fk = off.length, nk = Object.keys(cnt).length; if(fk) L = L.filter(function(x){ return off.indexOf(x.s[0]) === -1; });
   const tope = APP_COP.tope || 150, total = L.length; L = L.slice(0, tope);
   // Monto de cada OC (sin IGV, en su moneda) y Comprador solo cuando se ve a todos (v590, 27.11.2026, Piero: "no coloques al comprador cuando se está filtrando su cara").
-  const monto = appMemo('copMonto', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { v:0, m:copMon(r.moneda) }).get(r.codOrden); x.v += +r.montoNativo || 0; }); return m; });
+  const monto = copMontos();
   const conComp = !APP_NC.per;
   // Responsable del requerimiento de cada OC (v598, Piero: "el responsable también debe salir ahí como columna").
   const resp = appMemo('copResp', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ const n = String(r.codRequerimiento ? (r.responsableReq || r.responsable || '') : '').trim(); if(!r.codOrden || !n) return;
@@ -23482,7 +23496,7 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k 
       : s[0] === 'prc' ? `<button type="button" class="cop-est k-${s[0]}" data-ocrec="${e(oc)}" title="Ver la ficha de recojo">${s[1]}</button>` : `<i class="cop-est k-${s[0]}">${s[1]}</i>`;
     const l = resp.get(oc) || [];
     return `<tr class="skt-f cop-f k-${s[0]}"><td class="est">${chip}</td>
-      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button></td>
+      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ent ? '' : `<button type="button" class="cop-urgm${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" title="${e(me.urgente ? 'Urgente' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para cambiar' : 'Marcar como urgente (sale primero, con su motivo, en las fotos de OC sin aprobar)')}">⚡${me.urgente ? ' Urgente' : ''}</button>`}</td>
       <td class="prov"><span title="${e(o.prov || '')}">${e(appImpNombre(o.prov || '—'))}</span></td>
       <td class="pyn"><span title="${e(cli || '')}">${e(cli || 'Stock / sin proyecto')}</span>${p ? `<small class="pry">${e(p[0])}</small>` : ''}</td>
       <td>${l.length ? `<span class="ctb-sol" title="${e(l.map(titleCase).join(' · '))}">${avR(l[0])}<span>${e(l[0])}${l.length > 1 ? ` <em class="cop-mas">+${l.length - 1}</em>` : ''}</span></span>` : '—'}</td>
@@ -23506,12 +23520,13 @@ function copVisSeg(){ const v = APP_NC.vista || 'lista', b = function(k, t, extr
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
   return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${copVisSeg()}${APP_NC.vista === 'res' ? '' : `<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
-      ${APP_NC.vista === 'lista' ? ncPerFiltro(I) + `<button type="button" class="imx-ib" data-pcres="1" title="Resumen del comprador en imágenes: reporte de compras, aviso de entrega y pedidos sin OC" aria-label="Resumen del comprador en imágenes">${ncSvg(NC_ICO.res)}</button>` : ''}<span class="cop-ico">${APP_NC.vista === 'lista' ? INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar el status general en Excel') : ''}${copOps(true)}</span></div></div>
+      ${APP_NC.vista === 'lista' ? ncPerFiltro(I) + `<button type="button" class="imx-ib" data-pcres="1" title="Resumen del comprador en imágenes: reporte de compras, aviso de entrega y pedidos sin OC" aria-label="Resumen del comprador en imágenes">${ncSvg(NC_ICO.res)}</button>${PCW_BTN.replace('data-pcwa="1"', 'data-ocsawa="1"').replace('los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'las OC sin aprobar de cada comprador (las urgentes primero, con su motivo)').replace('Fotos de pedidos sin OC por comprador', 'Fotos de OC sin aprobar por comprador')}` : ''}<span class="cop-ico">${APP_NC.vista === 'lista' ? INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar el status general en Excel') : ''}${copOps(true)}</span></div></div>
     <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : copListaHtml(D)}</div></div>`; }
-document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copvis],[data-copmarca],[data-copconf],[data-copssoma],[data-copeml],[data-copmas],[data-copestf],[data-copestv],[data-copest],[data-copopdf],[data-copmail],[data-coppago],[data-copurg],[data-copurgok],[data-copmod],[data-copcopiar],[data-copenviar],[data-coppagoenv],[data-copopdnueva],[data-copopdsave],[data-copopdrec],[data-coprecsave],[data-copopdenv],[data-copopdpago],[data-copdoc],[data-copfeb]');
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copvis],[data-copmarca],[data-copconf],[data-copssoma],[data-copeml],[data-copmas],[data-copestf],[data-copestv],[data-copest],[data-copopdf],[data-copmail],[data-coppago],[data-copurg],[data-copurgok],[data-copmod],[data-copcopiar],[data-copenviar],[data-coppagoenv],[data-copopdnueva],[data-copopdsave],[data-copopdrec],[data-coprecsave],[data-copopdenv],[data-copopdpago],[data-copdoc],[data-copfeb],[data-copurgm]');
   if(!b) return; const d = b.dataset;
   if(d.copvis){ APP_NC.vista = d.copvis; try{ localStorage.setItem('fp-cop-vista', d.copvis); }catch(err){} APP_NC.d = ''; APP_NC.foco = ''; if(d.copvis !== 'mapa') APP_NC.est = ''; return appRenderInicio(); }
   if(d.copest){ APP_COP.est = d.copest; return copRefrescar(); }
+  if(d.copurgm) return copUrgAbrir(d.copurgm);
   if(d.copmarca){ if(!APP_CORREO.m[d.copmarca]) return copMailConfirmar(); appCorreoToggle({ dataset:{ correo:d.copmarca } }); b.textContent = '✓ Ya se envió'; copRefrescar(); return; }
   if(d.copconf) return copMailConfirmar();
   if(d.copssoma){ copSsoma().then(function(x){ if(x) copPdfBajar(x, 'CARTILLA_SSOMA_FRIOPACKING.pdf'); else appToast('Todavía no hay cartilla SSOMA guardada.'); }); return; }
@@ -25931,8 +25946,58 @@ function skuOcTransito(){
 // cotizado). El mismo código repetido en un pedido va en una sola fila con la cantidad sumada ("8 líneas").
 const PCW = { ancho:1280, alto:860 };
 const PCW_BTN = `<button type="button" class="imx-ib" data-pcwa="1" title="Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción" aria-label="Fotos de pedidos sin OC por comprador">${ncSvg('<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17"/><circle cx="8" cy="11" r="1.6"/><path d="m17 17-4-4-7 7"/>')}</button>`;
-async function appPcFotosWa(){
-  const e = escapeHtml, c = appIndCorte(), hoy = new Date(), cc = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
+// Compradores en el orden del daily; los demás, el que tiene más primero.
+function pcwOrden(M){ return [...M.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (ia === -1) - (ib === -1) || ia - ib || M.get(b).length - M.get(a).length; }); }
+// Arma las fotos (v833: común a los pedidos sin OC y a las OC sin aprobar). cfg: { tit, nota, que, th, P:[{ k, kpi:[[n, 'etiqueta'], …], res,
+// G:[{ izq(sigue), f:[filas], fila(x), cls }] }] }: por comprador, sus bloques; a la izquierda de cada bloque lo que va una sola vez, a la derecha sus filas.
+async function pcwFotos(cfg){
+  const e = escapeHtml, c = appIndCorte();
+  const nomDe = function(k){ return String(PD_PERSONAS[k] || k); };
+  const avDe = function(k){ const f = dciFotoDe(k); return f ? `<span class="pci-av"><img src="${e(f)}" alt=""></span>` : `<span class="pci-av" style="background:${appDailyColor(k)}">${e(dciIni(nomDe(k)))}</span>`; };
+  const kpi = function(p){ return `<div class="pcw-kpi">${p.kpi.map(function(x){ return `<span><b>${appN(x[0])}</b>${e(x[1])}</span>`; }).join('')}</div>`; };
+  const bloque = function(g, fs, sigue){ return `<div class="pcw-ped${g.cls ? ' ' + g.cls : ''}">${g.izq(sigue)}<div class="pcw-fs">${fs.map(g.fila).join('')}</div></div>`; };
+  // Todas del mismo tamaño (v831, Piero: "mira cómo cambia el tamaño de lo que se ve, puedes hacer que todo sea uniforme? respecto a las tablas"):
+  // WhatsApp ajusta cada foto a la pantalla, así que una foto más baja se veía con la letra más grande; ahora todas miden PCW.alto (la tabla se
+  // estira hasta abajo y la portada llena la foto). Al medir (med) la hoja va sin altura fija.
+  const hoja = function(p, cuerpo, i, n, med){
+    return `<div class="pcw-hoja${med ? '' : ' pcw-fija'}"${med ? '' : ` style="height:${PCW.alto}px"`}><div class="pci-cab">${avDe(p.k)}<div><b>${e(nomDe(p.k))}</b><span>${e(cfg.tit)} · corte ${e(rqFecha(c))} · ${e(cfg.nota)}</span></div>
+      ${kpi(p)}${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
+      <div class="pcw-tab"><div class="pcw-th">${cfg.th}</div>
+      <div class="pcw-lista">${cuerpo}</div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : ''}</span></div></div>`; };
+  const portada = function(p, n){
+    return `<div class="pcw-hoja pcw-port pcw-fija" style="height:${PCW.alto}px"><div class="pcw-pt">${avDe(p.k)}<div><small>${e(cfg.tit)} · corte ${e(rqFecha(c))}</small><h2>${e(nomDe(p.k))}</h2>
+      ${kpi(p)}
+      <p>Sigue${n === 1 ? '' : 'n'} ${n} foto${n === 1 ? '' : 's'} con sus ${e(cfg.que)}, ${e(cfg.nota)} ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
+  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
+  const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
+  try{
+    cfg.P.forEach(function(p){ const G = p.G, nom = nomDe(p.k);
+      // Se arma la hoja con todo y se mide cada bloque (su parte izquierda y cada fila); luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
+      caja.innerHTML = hoja(p, G.map(function(g){ return bloque(g, g.f, false); }).join(''), 1, 2, true);
+      const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
+      const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped');
+      G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto), s = hf.reduce(function(a, x){ return a + x; }, 0);
+        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, -1).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s); });
+      const T = []; let cur; const nueva = function(){ cur = { h:0, bl:[] }; T.push(cur); }; nueva();
+      G.forEach(function(g){ let b = null;
+        g.f.forEach(function(x, j){ const hj = g.hf[j];
+          if(!b){ if(cur.bl.length && cur.h + g.pad + Math.max(g.L, hj) > libre) nueva(); b = { g:g, f:[], s:0, h:0, sigue:j > 0 }; cur.bl.push(b); }
+          else if(cur.h - b.h + g.pad + Math.max(g.L, b.s + hj) > libre){ nueva(); b = { g:g, f:[], s:0, h:0, sigue:true }; cur.bl.push(b); }
+          const nh = g.pad + Math.max(g.L, b.s + hj); cur.h += nh - b.h; b.h = nh; b.s += hj; b.f.push(x); }); });
+      // Primero la portada del comprador y luego sus pedidos (v828, Piero: "para que esté bien separado en un grupo… primero puedes poner una foto de
+      // 'Piero Linares' y luego de eso que vengan los pedidos pendientes"): el resumen va en la portada y en su descripción.
+      const n = T.length;
+      hojas.push(portada(p, n));
+      meta.push({ sec:nom + ' · portada', texto:'*' + nom + '* · ' + cfg.tit + '\n' + p.res + '\nSigue' + (n === 1 ? '' : 'n') + ' ' + n + ' foto' + (n === 1 ? '' : 's') + ' · corte ' + rqFecha(c) });
+      T.forEach(function(t, i){
+        hojas.push(hoja(p, t.bl.map(function(b){ return bloque(b.g, b.f, b.sigue); }).join(''), i + 1, n));
+        meta.push({ sec:nom + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''), texto:'*' + nom + '* · ' + cfg.tit + (n > 1 ? ' (' + (i + 1) + ' de ' + n + ')' : '') }); }); });
+  } finally{ caja.remove(); }
+  return appGenerarImagenes(hojas, { caja:'pcw-caja', hoja:'.pcw-hoja', ancho:PCW.ancho, nombre:cfg.tit + ' ' + isoDay(c), titulo:cfg.tit + ' por comprador', sub:'corte ' + rqFecha(c),
+    sec:function(el, i){ return meta[i].sec; }, texto:function(i){ return meta[i].texto; } });
+}
+function appPcFotosWa(){
+  const e = escapeHtml, hoy = new Date(), cc = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const p0 = APP_PC.persona, q0 = APP_PC.q, n0 = APP_NC.per; let D;
   APP_PC.persona = ''; APP_PC.q = ''; APP_NC.per = '';   // todos los SKU sin OC, sin el buscador
   try{ D = appPendComprasHtml('datos', true); } finally{ APP_PC.persona = p0; APP_PC.q = q0; APP_NC.per = n0; }
@@ -25940,12 +26005,9 @@ async function appPcFotosWa(){
   const sel = APP_PC.skuPer, M = new Map();
   D.items.forEach(function(r){ const k = r.persona || '-'; if(k === '-' || (sel && k !== sel)) return; if(!M.has(k)) M.set(k, []); M.get(k).push(r); });   // sin "Sin asignar"
   if(!M.size){ appToast('✅ No hay pedidos sin OC de los compradores.'); return; }
-  const ks = [...M.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (ia === -1) - (ib === -1) || ia - ib || M.get(b).length - M.get(a).length; });
   const ocT = skuOcTransito(), dhDe = function(r){ return r.fPedido ? Math.max(0, busdayCount(r.fPedido, hoy) || 0) : 0; };
-  const nomDe = function(k){ return String(PD_PERSONAS[k] || k); };
-  const avDe = function(k){ const f = dciFotoDe(k); return f ? `<span class="pci-av"><img src="${e(f)}" alt=""></span>` : `<span class="pci-av" style="background:${appDailyColor(k)}">${e(dciIni(nomDe(k)))}</span>`; };
   const pedK = function(r){ return r.rsv ? 'rsv|' + (r.req || '') : String(r.codPedido || ''); };
-  // Un bloque por pedido (del más antiguo al más nuevo) y, dentro, una fila por código (las líneas repetidas, sumadas).
+  // Un bloque por pedido y, dentro, una fila por código (las líneas repetidas, sumadas).
   // Del más reciente al más antiguo (v832, Piero: "ordénalo de más reciente a más antiguo"). En un parcial se guarda cuánto ya se compró (pq), de
   // cuánto (pt) y en qué OC; la cantidad de la fila es lo que falta.
   const pedidos = function(l){ const G = []; l.forEach(function(r){ const k = pedK(r), u = G[G.length - 1]; if(u && u.k === k) u.l.push(r); else G.push({ k:k, l:[r] }); });
@@ -25968,46 +26030,50 @@ async function appPcFotosWa(){
     return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}${par ? ' · ' + par : ''}</i></span>
       <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.pt ? `<i>${[x.pt ? 'falta' : '', x.n > 1 ? x.n + ' líneas' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
       <span class="s">${seg || '—'}</span></div>`; };
-  const bloque = function(l, fs, sigue){ return `<div class="pcw-ped">${izq(l, sigue)}<div class="pcw-fs">${fs.map(fila).join('')}</div></div>`; };
-  // Todas del mismo tamaño (v831, Piero: "mira cómo cambia el tamaño de lo que se ve, puedes hacer que todo sea uniforme? respecto a las tablas"):
-  // WhatsApp ajusta cada foto a la pantalla, así que una foto más baja se veía con la letra más grande; ahora todas miden PCW.alto (la tabla se
-  // estira hasta abajo y la portada llena la foto). Al medir (med) la hoja va sin altura fija.
-  const hoja = function(k, R, cuerpo, i, n, med){
-    return `<div class="pcw-hoja${med ? '' : ' pcw-fija'}"${med ? '' : ` style="height:${PCW.alto}px"`}><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))} · el más reciente primero</span></div>
-      <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
-      <div class="pcw-tab"><div class="pcw-th"><span>Espera</span><span>Pedido</span><span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Avance</span></div></div>
-      <div class="pcw-lista">${cuerpo}</div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : ''}</span></div></div>`; };
-  const portada = function(k, R, n){
-    return `<div class="pcw-hoja pcw-port pcw-fija" style="height:${PCW.alto}px"><div class="pcw-pt">${avDe(k)}<div><small>Pedidos sin OC · corte ${e(rqFecha(c))}</small><h2>${e(nomDe(k))}</h2>
-      <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>
-      <p>Sigue${n === 1 ? '' : 'n'} ${n} foto${n === 1 ? '' : 's'} con sus pedidos, el más reciente primero ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
-  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
-  const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
-  try{
-    ks.forEach(function(k){ const l = M.get(k), G = pedidos(l), R = { sku:l.length, ped:G.length, dmx:Math.max.apply(null, l.map(dhDe)) };
-      // Se arma la hoja con todo y se mide cada pedido (su columna izquierda y cada fila); luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
-      caja.innerHTML = hoja(k, R, G.map(function(g){ return bloque(g.l, g.f, false); }).join(''), 1, 2, true);
-      const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
-      const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped');
-      G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto), s = hf.reduce(function(a, x){ return a + x; }, 0);
-        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, 3).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s); });
-      const T = []; let cur; const nueva = function(){ cur = { h:0, bl:[] }; T.push(cur); }; nueva();
-      G.forEach(function(g){ let b = null;
-        g.f.forEach(function(x, j){ const hj = g.hf[j];
-          if(!b){ if(cur.bl.length && cur.h + g.pad + Math.max(g.L, hj) > libre) nueva(); b = { g:g, f:[], s:0, h:0, sigue:j > 0 }; cur.bl.push(b); }
-          else if(cur.h - b.h + g.pad + Math.max(g.L, b.s + hj) > libre){ nueva(); b = { g:g, f:[], s:0, h:0, sigue:true }; cur.bl.push(b); }
-          const nh = g.pad + Math.max(g.L, b.s + hj); cur.h += nh - b.h; b.h = nh; b.s += hj; b.f.push(x); }); });
-      // Primero la portada del comprador y luego sus pedidos (v828, Piero: "para que esté bien separado en un grupo… primero puedes poner una foto de
-      // 'Piero Linares' y luego de eso que vengan los pedidos pendientes"): el resumen va en la portada y en su descripción.
-      const n = T.length;
-      hojas.push(portada(k, R, n));
-      meta.push({ sec:nomDe(k) + ' · portada', texto:'*' + nomDe(k) + '* · Pedidos sin OC\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nSigue' + (n === 1 ? '' : 'n') + ' ' + n + ' foto' + (n === 1 ? '' : 's') + ' · corte ' + rqFecha(c) });
-      T.forEach(function(t, i){
-        hojas.push(hoja(k, R, t.bl.map(function(b){ return bloque(b.g.l, b.f, b.sigue); }).join(''), i + 1, n));
-        meta.push({ sec:nomDe(k) + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''), texto:'*' + nomDe(k) + '* · pedidos sin OC' + (n > 1 ? ' (' + (i + 1) + ' de ' + n + ')' : '') }); }); });
-  } finally{ caja.remove(); }
-  return appGenerarImagenes(hojas, { caja:'pcw-caja', hoja:'.pcw-hoja', ancho:PCW.ancho, nombre:'Pedidos sin OC ' + isoDay(c), titulo:'Pedidos sin OC por comprador', sub:'corte ' + rqFecha(c),
-    sec:function(el, i){ return meta[i].sec; }, texto:function(i){ return meta[i].texto; } });
+  return pcwFotos({ tit:'Pedidos sin OC', nota:'el más reciente primero', que:'pedidos',
+    th:'<span>Espera</span><span>Pedido</span><span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Avance</span></div>',
+    P:pcwOrden(M).map(function(k){ const l = M.get(k), G = pedidos(l), dmx = Math.max.apply(null, l.map(dhDe));
+      return { k:k, kpi:[[l.length, 'SKU'], [G.length, G.length === 1 ? 'pedido' : 'pedidos'], [dmx, 'd.h. el más antiguo']],
+        res:appN(l.length) + ' SKU en ' + appN(G.length) + ' pedido' + (G.length === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(dmx) + ' d.h.',
+        G:G.map(function(g){ return { izq:function(sigue){ return izq(g.l, sigue); }, f:g.f, fila:fila }; }) }; }) });
+}
+// OC sin aprobar de cada comprador, para WhatsApp (v833, 15.12.2026, Piero: "para compras podemos hacer uno igual que indique las oc que faltan aprobar?
+// solo esas" y "que estas urgentes marcadas salgan primero en el reporte con la observación del motivo de por qué son urgentes"): las mismas fotos
+// (portada y tabla), un bloque por OC con sus ítems; primero las urgentes con su motivo y luego la más reciente. Con una cara elegida en Compras, solo esa persona.
+const OCSA_MAX = 6;   // ítems de cada OC en la foto; los demás se cuentan ("+ 12 ítems más")
+function appOcSaFotosWa(){
+  const e = escapeHtml, hoy = new Date(), cc = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
+  const p0 = APP_PC.persona, q0 = APP_PC.q, n0 = APP_NC.per; let D;
+  APP_PC.persona = ''; APP_PC.q = ''; APP_NC.per = '';   // todas las OC, sin el buscador
+  try{ D = appPendComprasHtml('datos', true); } finally{ APP_PC.persona = p0; APP_PC.q = q0; APP_NC.per = n0; }
+  const sel = n0, M = new Map(), S = new Set();
+  ncItems(D).forEach(function(x){ const o = x.o, k = o.persona || '-'; if(copEstDe(x)[0] !== 'sa' || k === '-' || (sel && k !== sel) || S.has(o.oc)) return;
+    S.add(o.oc); if(!M.has(k)) M.set(k, []); M.get(k).push(o); });
+  if(!M.size){ appToast('✅ No hay OC sin aprobar de los compradores.'); return; }
+  const lin = new Map(); polarLineasOC().forEach(function(r){ if(!S.has(r.codOrden)) return; if(!lin.has(r.codOrden)) lin.set(r.codOrden, []); lin.get(r.codOrden).push(r); });
+  const monto = copMontos(), mt = function(o){ return APP_COP.meta[o.oc] || {}; }, dhDe = function(o){ return o.fo ? Math.max(0, busdayCount(o.fo, hoy) || 0) : 0; };
+  const izq = function(o, sigue){ const dh = dhDe(o), u = mt(o).urgente, l = lin.get(o.oc) || [], m = monto.get(o.oc);
+    const pr = (l.find(function(x){ return x.idProyecto && !/^SIN PROYECTO/i.test(x.idProyecto); }) || {}).idProyecto || '';
+    const cli = [...(o.prys || [])].map(appImpNombre).filter(function(x){ return x && !/^stock \/ sin proyecto$/i.test(x); })[0] || 'Stock / sin proyecto';
+    const rs = l.map(function(x){ return String(x.codRequerimiento ? (x.responsableReq || x.responsable || '') : '').trim(); }).filter(Boolean)[0] || '';
+    return `<div class="pcw-dh ${u ? 'urg' : dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${u ? '<i>⚡</i>' : ''}<b>${dh}</b>d.h.</div>
+      <div class="pcw-pi"><b>${e(cc(o.oc))}${sigue ? ' <small>(sigue)</small>' : ''}</b><span>emitida ${appDDMM(o.fo)}</span><strong>${m ? e(copMonto(m.v, m.m)) : '—'}</strong></div>
+      <div class="pcw-pc"><b>${e(polarCorta(appImpNombre(o.prov || '—'), 25))}</b><span>${e(polarCorta(cli, 34))}</span><span>${e([pr, rs ? titleCase(rs).split(' ').slice(0, 2).join(' ') : ''].filter(Boolean).join(' · ') || '—')}</span></div>`; };
+  const fila = function(x){
+    if(x.urg) return `<div class="pcw-f pcw-urgf"><b>⚡ Urgente</b>${x.urg === true ? '' : ' · ' + e(x.urg)}</div>`;
+    if(x.mas != null) return `<div class="pcw-f pcw-mas">${x.mas ? '+ ' + appN(x.mas) + ' ítem' + (x.mas === 1 ? '' : 's') + ' más' : 'Sin el detalle de los ítems en el Reporte Maestro'}</div>`;
+    const r = x.r, q = +(r.cantOrden != null ? r.cantOrden : r.cantidadOrden) || 0;
+    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}</i></span><b class="q">${appN(q, 2)} <small>${e(r.unidad || '')}</small></b>
+      <span class="s">${r.precioUnit != null ? e(copMonto(r.precioUnit, copMon(r.moneda))) : '—'}</span></div>`; };
+  return pcwFotos({ tit:'OC sin aprobar', nota:'urgentes primero, luego la más reciente', que:'OC',
+    th:'<span>Espera</span><span>OC · monto</span><span>Proveedor · cliente · PRY</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Precio unit.</span></div>',
+    P:pcwOrden(M).map(function(k){ const L = M.get(k).sort(function(a, b){ return (mt(b).urgente ? 1 : 0) - (mt(a).urgente ? 1 : 0) || (b.fo || 0) - (a.fo || 0); });
+      const nu = L.filter(function(o){ return mt(o).urgente; }).length, dmx = Math.max.apply(null, L.map(dhDe));
+      return { k:k, kpi:[[L.length, 'OC sin aprobar'], [nu, nu === 1 ? 'urgente' : 'urgentes'], [dmx, 'd.h. la más antigua']],
+        res:appN(L.length) + ' OC sin aprobar' + (nu ? ' · ' + appN(nu) + ' urgente' + (nu === 1 ? '' : 's') : '') + ' · la más antigua hace ' + appN(dmx) + ' d.h.',
+        G:L.map(function(o){ const me = mt(o), l = lin.get(o.oc) || [], f = l.slice(0, OCSA_MAX).map(function(r){ return { r:r }; });
+          if(l.length > OCSA_MAX) f.push({ mas:l.length - OCSA_MAX }); if(!l.length) f.push({ mas:0 }); if(me.urgente) f.unshift({ urg:me.urgente_motivo || true });
+          return { izq:function(sigue){ return izq(o, sigue); }, f:f, fila:fila, cls:me.urgente ? 'urg' : '' }; }) }; }) });
 }
 // Reporte de Almacén en 5 imágenes (formato del reporte semanal de Katherine).
 function appAlmImagenes(){
@@ -29289,7 +29355,8 @@ function appClickInicio(e){
   if(b.dataset.gpsub){ APP_GP.sub = b.dataset.gpsub; return appRenderInicio(); }
   if(b.dataset.pcsub){ APP_PC.sub = b.dataset.pcsub; return appRenderInicio(); }
   if(b.dataset.pcimg){ appPcImagenes(); return; }
-  if(b.dataset.pcwa){ appPcFotosWa(); return; }   // v826: fotos de pedidos sin OC por comprador, para WhatsApp
+  if(b.dataset.pcwa){ appPcFotosWa(); return; }
+  if(b.dataset.ocsawa){ appOcSaFotosWa(); return; }   // v833: fotos de OC sin aprobar por comprador   // v826: fotos de pedidos sin OC por comprador, para WhatsApp
   if(b.dataset.pcres){ APP_NC.vista = 'res'; try{ localStorage.setItem('fp-cop-vista', 'res'); }catch(err){} appRenderInicio(); return; }   // v679: abre el módulo Resumen
   if(b.dataset.supsel){ const p = b.dataset.supsel.split('|'); if(p[0] === 'cli'){ APP_SUP.cli = p[1]; APP_SUP.pry = ''; } else { APP_SUP.pry = p[1]; const g = supGrupos().l.find(function(x){ return x.id === p[1]; }); if(g && !APP_SUP.cli) APP_SUP.cli = g.cli; } return appRenderInicio(); }
   // Excel con el estado de todos los productos de lo filtrado (03.11.2026, Piero: "en la vista supervisor también descargar en
