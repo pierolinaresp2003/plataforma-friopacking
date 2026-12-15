@@ -22600,7 +22600,11 @@ function cotPrecioRef(cod, ofertas){ cod = String(cod || '').trim();
 function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75;
   const usd = function(v){ return v == null || isNaN(v) ? '—' : 'US$ ' + v.toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 }); };
   // El mismo código en varias líneas (mismo pedido o varios) va en una sola fila con la cantidad SUMADA (v578, 27.11.2026, Piero: "son 4 líneas que se deben juntar").
-  const its = []; (s.items || []).forEach(function(it){ const k = String(it.cod || '').trim(); if(!k) return; const x = its.find(function(y){ return y.cod === k; }); if(x) x.cant += +it.cant || 0; else its.push({ cod:k, desc:it.desc || k, cant:+it.cant || 0, um:it.um || '' }); });
+  // v824 (15.12.2026, Piero: "que también en la primera columna salga el nombre de cliente con pry codigo abajo y el nombre del supervisor para saber a quién
+  // consultarle"): cada producto junta los PRY y los supervisores (sol) de sus líneas.
+  const its = []; (s.items || []).forEach(function(it){ const k = String(it.cod || '').trim(); if(!k) return; const x = its.find(function(y){ return y.cod === k; });
+    const ad = function(z){ [['prys', it.pry], ['sols', it.sol]].forEach(function(w){ const v = String(w[1] || '').trim(); if(v && z[w[0]].indexOf(v) === -1) z[w[0]].push(v); }); return z; };
+    if(x){ x.cant += +it.cant || 0; ad(x); } else its.push(ad({ cod:k, desc:it.desc || k, cant:+it.cant || 0, um:it.um || '', prys:[], sols:[] })); });
   const um = function(it){ return String(it.um || '').toLowerCase(); }, nomIt = function(it){ const R = cotSpec(it.desc); return R ? 'el ' + cotSpecTxt(R) : polarCorta(it.desc, 30); };
   // Última oferta de cada proveedor por código, solo de esta COT; su PDF es el de la oferta más reciente
   const provK = function(p){ return String(p.ruc || p.proveedor || '').toUpperCase(); }, PV = new Map(), C = new Map();
@@ -22661,7 +22665,7 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
   const KG = cotCierre(s), conOc = function(pv){ return KG.F.some(function(x){ return x.gan && provK(x.gan.p) === pv.k; }); };   // el proveedor con el que se cerró (30.11.2026)
   const th = P.map(function(pv){ return `<th class="c${conOc(pv) ? ' gana' : ''}" style="width:${(62 / Math.max(1, P.length)).toFixed(2)}%"><span>${e(pv.nom)}</span>${conOc(pv) ? '<i class="cot2-ocb">Se cerró con este</i>' : ''}${cotPdfA(pv.arc, 'PDF')}</th>`; }).join('');
   const filas = F.map(function(f, i){ const it = f.it, E = espDe(f);
-    return `<tr><td><button type="button" class="cot2-p" data-cotdet="${i}"><b>${e(polarCorta(it.desc, 55))}</b><small>${appN(it.cant)} ${e(um(it))}</small></button></td>
+    return `<tr><td><button type="button" class="cot2-p" data-cotdet="${i}"><b>${e(polarCorta(it.desc, 55))}</b><small>${appN(it.cant)} ${e(um(it))}</small>${it.prys.length ? `<small class="cot2-cli">${e([...new Set(it.prys.map(function(y){ return gdCliDe(y, ''); }))].join(', '))}</small><small>${e(it.prys.join(', '))}</small>` : ''}${it.sols.length ? `<small>Supervisor: ${e(it.sols.map(titleCase).join(', '))}</small>` : ''}</button></td>
       <td class="c esp"${E.A && (E.A.nac.n || E.A.imp.n) ? ` title="${e([E.A.nac.n ? 'Nacional (último año): ' + usd(E.A.nac.v) : '', E.A.imp.n ? 'Importado nacionalizado ×1.2 (2 años): ' + usd(E.A.imp.v) : ''].filter(Boolean).join(' · '))}"` : ''}>${E.v != null ? espH(E) + `<small>${E.deMer ? 'según ofertas de hoy' : 'según la última OC' + (ocImp ? ' · FOB' : '')}</small>` : '—'}</td>
       <td class="c ult">${f.uc ? `<button type="button" class="cot-cel cot2-ult ocv-it-c" data-sku="${e(it.cod)}" title="${e((f.uc.prov || '') + ' · ' + fmtDate(f.uc.f) + ' · toca para ver el historial de compras')}">${f.ucU ? (f.uc.mon === 'S/' ? cotMonHtml(f.uc.pu, f.ucU) : usd(f.ucU)) : 'Sin precio'}${f.uc.prov ? `<small>${e(gdCorto(f.uc.prov) || f.uc.prov)}</small>` : ''}<small>${e(fmtDate(f.uc.f))}</small>${f.ucImp && !ocImp ? '<small>importada · ×1.2</small>' : !f.ucImp && ocImp ? '<small>nacional · ÷1.2 (a FOB)</small>' : ''}</button>` : '—'}</td>
       ${f.cel.map(function(c){ if(!c) return '<td class="c vac">—</td>'; const q = +c.p.cantidad;
