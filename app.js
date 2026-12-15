@@ -1183,6 +1183,7 @@ function buildSnapshot(){
     ventaPry: PRY_VENTA || undefined,   // Tabla_R.PRY: lo facturado por mes (v634)
     homolog: HOM_GRUPOS || undefined,   // homologación del maestro de artículos (v641)
     tcOC: TC_OC ? Object.fromEntries(TC_OC) : undefined, tcUlt: TC_ULT || undefined,   // tipo de cambio de cada OC (v649)
+    totOC: TOT_OC ? Object.fromEntries(TOT_OC) : undefined,   // total de las OC no atendidas según R.EOC (v844)
     filename: DATA.filename,
     corte: DATA.corte ? DATA.corte.toISOString() : null,
     excluded: DATA.excluded,
@@ -2879,6 +2880,7 @@ function loadFromSnapshot(snap){
   if(snap.ventaPry) PRY_VENTA = snap.ventaPry;
   if(snap.homolog) HOM_GRUPOS = snap.homolog;   // v641
   if(snap.tcOC){ TC_OC = new Map(Object.entries(snap.tcOC)); TC_ULT = snap.tcUlt || TC_ULT; }   // v649
+  if(snap.totOC) TOT_OC = new Map(Object.entries(snap.totOC));   // v844
   const isLegacyProcesoSnapshot = !(snap.procesoSchemaVersion >= 2);
   if(isLegacyProcesoSnapshot && snap.proceso && snap.proceso.rows && snap.proceso.rows.length){
     console.warn('Snapshot publicado con un formato antiguo de "proceso" (sin procesoSchemaVersion >= 2) — se ignoró el campo "rp" heredado de cada fila y se usó JCENTENO por defecto para el Indicador 1. Vuelve a publicar ("Guardar y compartir") con el archivo actual para actualizar el link.');
@@ -5180,6 +5182,9 @@ function processConsulta(wb, filename){
 let FORMAPAGO_MAP = null; // Map<Documento, formaPagoTexto> | null
 // Tipo de cambio de cada OC según Nisira (R.EOC) y el más reciente (v649, 02.12.2026, Piero: "usar el tipo de cambio de la fecha de la OC… en vez del 3.375 fijo").
 let TC_OC = null, TC_ULT = null;   // Map<'0001-0012650', tc> · { tc, f }
+// Total de cada OC según R.EOC (v844, 15.12.2026, Piero: "esto sí tiene precio, por qué sale 0??"): las OC sin aprobar todavía no traen precio en el
+// Reporte Maestro ni en PedidoSinReq; R.EOC sí trae el total. Map<'0001-0012629', [total, moneda, estado]> (solo las que no están atendidas).
+let TOT_OC = null;
 function tcOcDe(oc){ const k = String(oc || '').trim().replace(/^\S+\s+(?=\d{4}-)/, ''); return (TC_OC && TC_OC.get(k)) || null; }
 function tcHoy(){ return (TC_ULT && TC_ULT.tc) || (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75; }
 
@@ -5203,7 +5208,7 @@ function processREOCFormaPago(wb, filename){
     FORMAPAGO_MAP = null;
     return { ok:false, message: 'encontré la hoja "R.EOC" pero no reconocí sus columnas en las primeras 15 filas.' };
   }
-  const col = { documento: findCol(headerRow, ["Documento"]), formaPago: findCol(headerRow, ["Forma_pago"]), fecha: findCol(headerRow, ["Fecha"]) };
+  const col = { documento: findCol(headerRow, ["Documento"]), formaPago: findCol(headerRow, ["Forma_pago"]), fecha: findCol(headerRow, ["Fecha"]), total: findCol(headerRow, ["Total"]), mon: findCol(headerRow, ["Mon_dsc"]), est: findCol(headerRow, ["Est_dsc"]) };
   // v649 (02.12.2026): desde el 30.11.2026 los encabezados de R.EOC quedaron corridos respecto a los datos (la forma de pago cae bajo "Color" y el tipo de
   // cambio bajo "Idusuarioc"). Por eso la forma de pago y el tipo de cambio de cada OC se ubican por su contenido y no por el nombre del encabezado.
   const datos = rows.slice(headerRowIdx + 1).filter(r => r && !r.every(c => c == null || c === "")), muestra = datos.slice(0, 400);
@@ -5212,16 +5217,18 @@ function processREOCFormaPago(wb, filename){
   const esFp = function(v){ return /CONTADO|CR[EÉ]DITO|ANTICIPO|D[IÍ]AS|CONTRA ENTREGA|LETRA/i.test(String(v == null ? '' : v)); };
   const esTc = function(v){ const t = String(v == null ? '' : v).trim(); return /^\d+([.,]\d+)?$/.test(t) && +t.replace(',', '.') > 2.5 && +t.replace(',', '.') < 5; };
   const jFp = col.formaPago !== -1 && muestra.filter(r => esFp(r[col.formaPago])).length >= muestra.length * 0.3 ? col.formaPago : porContenido(esFp, 0.3), jTc = porContenido(esTc, 0.5);
-  const map = new Map(), tcs = new Map(); let ult = null;
+  const map = new Map(), tcs = new Map(), tot = new Map(); let ult = null;
   for(const r of datos){
     const doc = col.documento!==-1 ? (r[col.documento]||"").toString().trim() : "";
     if(!doc) continue;
     const fp = jFp!==-1 ? (r[jFp]||"").toString().trim() : "";
     if(fp) map.set(doc, fp);
+    if(col.total !== -1 && /^OC/i.test(doc)){ const v = +r[col.total], est = col.est !== -1 ? String(r[col.est] || '').trim() : '', mn = col.mon !== -1 ? String(r[col.mon] || '') : '';
+      if(v > 0 && !/atendid/i.test(est)) tot.set(doc.replace(/^\S+\s+(?=\d{4}-)/, ''), [Math.round(v * 100) / 100, /sol/i.test(mn) ? 'S/' : /euro/i.test(mn) ? '€' : 'US$', est]); }
     if(jTc !== -1 && esTc(r[jTc])){ const tc = +String(r[jTc]).trim().replace(',', '.'), oc = doc.replace(/^\S+\s+(?=\d{4}-)/, ''), f = col.fecha !== -1 ? +r[col.fecha] || 0 : 0;
       tcs.set(oc, tc); if(!ult || f >= ult.f) ult = { tc:tc, f:f }; }
   }
-  FORMAPAGO_MAP = map; TC_OC = tcs.size ? tcs : TC_OC; if(ult) TC_ULT = ult;
+  FORMAPAGO_MAP = map; TC_OC = tcs.size ? tcs : TC_OC; if(ult) TC_ULT = ult; TOT_OC = tot.size ? tot : TOT_OC;
   return { ok:true, message: map.size.toLocaleString('es-PE', { maximumFractionDigits:2 }) + " formas de pago reconocidas (desde 2026)." };
 }
 
@@ -16853,9 +16860,13 @@ const OTIF_META = 15;
 // si el proyecto no trae departamento, el código PRY escrito en el nombre, la zona del cliente o la sede de la salida (Trujillo norte,
 // Ica sur); si nada de eso, centro. Así ningún ítem queda sin zona.
 const OTIF_META_ZONA = { CENTRO:15, SUR:20, NORTE:25 };
+// Zona fija por cliente cuando el departamento de Nisira no es el de la obra (v844, 15.12.2026, Piero: "jrm por ejemplo es huachipa, sería zona centro").
+const ZONA_CLI_FIJA = [[/J\.?\s*R\.?\s*M\b/i, 'CENTRO']];
+function zonaCliFija(cli){ const c = String(cli || ''), x = c && ZONA_CLI_FIJA.find(function(z){ return z[0].test(c); }); return x ? x[1] : ''; }
 function otifZona(idPry, cli, sede){
   const ok = function(z){ return z === 'NORTE' || z === 'CENTRO' || z === 'SUR' ? z : ''; }, id = String(idPry || '').trim(), c = String(cli || '').trim();
   let z = /^(ALMACEN|STOCK|SIN)/i.test(id) || /^(ALMACEN GENERAL|STOCK|SIN PROYECTO)/i.test(c) ? 'CENTRO' : '';
+  if(!z) z = zonaCliFija(c) || zonaCliFija((pryInfo(id) || {}).cl);
   if(!z){ const pi = pryInfo(id); if(pi && pi.dep) z = ok(pmZona(pi.dep)); }
   if(!z){ const m = /PR([YD])\s*-?\s*(\d{4})\s*-?\s*(\d{4,7})/i.exec(id + ' ' + c); if(m){ const pi = pryInfo('PR' + m[1].toUpperCase() + m[2] + '-' + m[3].padStart(7, '0')); if(pi && pi.dep) z = ok(pmZona(pi.dep)); } }
   if(!z && c){ try{ z = ok(rqZonaCli().get(appImpNombre(c)) || ''); }catch(e){} }
@@ -18918,7 +18929,8 @@ function palEstado(p){ return palSalio(p) ? 'salio' : p.estado === 'listo' ? 'li
 // departamento del proyecto (Norte/Centro/Sur); si el proyecto no lo trae, la zona del cliente; si tampoco, "Sin zona".
 const DESP_ZONAS = [['NORTE', 'Norte'], ['CENTRO', 'Centro'], ['SUR', 'Sur'], ['', 'Sin zona']];
 function despZona(pry, cli){ if(/^(SIN|ALMACEN)/i.test(String(pry || '')) || /^(SIN PROYECTO|STOCK)/i.test(String(cli || ''))) return '';   // compra de almacén: no va a obra
-  const pi = pry ? pryInfo(pry) : null, z = pi && pi.dep ? pmZona(pi.dep) : ''; if(z && z !== 'OTRAS') return z;
+  const pi = pry ? pryInfo(pry) : null, zf = zonaCliFija(cli) || zonaCliFija(pi && pi.cl); if(zf) return zf;
+  const z = pi && pi.dep ? pmZona(pi.dep) : ''; if(z && z !== 'OTRAS') return z;
   const zc = cli ? rqZonaCli().get(cli) || rqZonaCli().get(appImpNombre(cli)) || '' : ''; return ['NORTE', 'CENTRO', 'SUR'].indexOf(zc) !== -1 ? zc : ''; }
 let DESP_ZN = {};   // cuántos hay por zona en la vista actual (para el filtro)
 function despPorZona(L, zonaDe, pinta){ DESP_ZN = { '':L.length, NORTE:0, CENTRO:0, SUR:0, SIN:0 };
@@ -23469,7 +23481,9 @@ function copAcc(oc, s){ const e = escapeHtml, fin = ['ent', 'cer', 'anu'].indexO
 ; }
 function copEnFiltro(x, k){ const s = copEstDe(x)[0]; return k === 'ab' ? x.st === 'venc' || x.st === 'luego' || x.st === 'ag' : k === 'sa' ? s === 'sa' : k === 'venc' ? x.st === 'venc' && s !== 'sa' : k === 'cam' ? x.st === 'luego' && s !== 'sa' : k === 'ag' ? x.st === 'ag' || x.st === 'agr' : k === 'ent' ? x.st === 'ent' : true; }
 // Monto de cada OC (sin IGV, en su moneda): la lista de Compras y las fotos de OC sin aprobar (v833).
-function copMontos(){ return appMemo('copMonto', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { v:0, m:copMon(r.moneda) }).get(r.codOrden); x.v += +r.montoNativo || 0; }); return m; }); }
+function copMontos(){ return appMemo('copMonto' + (TOT_OC ? TOT_OC.size : 0), function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { v:0, m:copMon(r.moneda) }).get(r.codOrden); x.v += +r.montoNativo || 0; });
+  if(TOT_OC) TOT_OC.forEach(function(t, oc){ const x = m.get(oc); if(!x || !(x.v > 0)) m.set(oc, { v:t[0], m:t[1] }); });   // v844: sin precio en el Maestro, el total de R.EOC
+  return m; }); }
 function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k = APP_COP.est || 'ab', c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const pry = appMemo('copPryOc', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(r.codOrden && r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) && !m.has(r.codOrden)) m.set(r.codOrden, [r.idProyecto, r.proyecto || '']); }); return m; });
   const n = function(x){ return I.filter(function(y){ return copEnFiltro(y, x); }).length; };
@@ -26039,7 +26053,7 @@ function appPcFotosWa(){
   const pryDe = function(r){ return r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : ''; };
   const grupos = function(l){ const M2 = new Map();
     l.forEach(function(r){ const cli = cliDe(r), pr = pryDe(r), k = cli ? cli + '|' + pr : '', fp = r.fPedido ? +r.fPedido : 0;
-      if(!M2.has(k)){ const z = cli ? despZona(pr, r.proyecto) : 'LURIN'; M2.set(k, { cli:cli, pr:pr, zona:ZN[z] && z !== 'SIN' ? z : 'SIN', sols:[], m:new Map(), f0:0 }); }
+      if(!M2.has(k)){ const z = cli ? otifZona(pr, r.proyecto, '') : 'LURIN'; M2.set(k, { cli:cli, pr:pr, zona:ZN[z] && z !== 'SIN' ? z : 'SIN', sols:[], m:new Map(), f0:0 }); }
       const g = M2.get(k); if(fp > g.f0) g.f0 = fp; if(r.solicitante && g.sols.indexOf(r.solicitante) === -1) g.sols.push(r.solicitante);
       const kp = String(r.idProducto || r.producto || '') + '|' + (r.unidad || '');
       if(!g.m.has(kp)) g.m.set(kp, { r:r, q:0, n:0, hay:false, pq:0, pt:0, ocs:[], peds:new Map(), f0:0 }); const x = g.m.get(kp);
