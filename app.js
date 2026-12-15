@@ -22431,7 +22431,10 @@ function cotPen(p){ return /PEN|S\/|SOL/i.test((p && p.moneda) || ''); }
 // La oferta en su moneda y, si es en soles, el equivalente en US$ en pequeño (v649, Piero: "mostrar cada cotización en su moneda").
 function cotN2(v){ return Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
 function cotMonHtml(sol, usd){ return sol != null ? 'S/ ' + cotN2(sol) + '<small class="cot-usd">US$ ' + cotN2(usd) + '</small>' : 'US$ ' + cotN2(usd); }
-function cotNat(p, v){ return cotMonHtml(cotPen(p) ? +p.precio_unit : null, v); }
+// El precio de cada oferta con los decimales que puso el proveedor, de 2 a 4 (v837, 15.12.2026, Piero: "puedes considerar los decimales que usan en
+// cotización? por ejemplo… 3.7109"); los totales y el US$ convertido de una oferta en soles siguen con 2.
+function cotN4(v){ return Number(v || 0).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:4 }); }
+function cotNat(p, v){ const s = cotPen(p) ? +p.precio_unit : null; return s != null ? 'S/ ' + cotN4(s) + '<small class="cot-usd">US$ ' + cotN2(v) + '</small>' : 'US$ ' + cotN4(v); }
 // Qué respondió cada proveedor de una COT (26.11.2026, Piero: "las respuestas que guarda son correos… no tienen la cotización"): con precio,
 // Cotizó; si no, lo último que dijo (sin stock, no cotiza, en proceso); el resto, sin respuesta. Se une por el dominio del correo.
 const COT_EST = { cotizo:['Cotizó', 'ok'], en_proceso:['En proceso', 'pr'], sin_stock:['Sin stock', 'no'], no_cotiza:['No cotiza', 'no'], otro:['Respondió', 'ot'] };
