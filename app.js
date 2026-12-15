@@ -26053,21 +26053,22 @@ function appPcFotosWa(){
   const cliDe = function(r){ return /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || ''); };
   const pryDe = function(r){ return r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : ''; };
   const grupos = function(l){ const M2 = new Map();
-    l.forEach(function(r){ const cli = cliDe(r), pr = pryDe(r), k = cli ? cli + '|' + pr : '', fp = r.fPedido ? +r.fPedido : 0;
-      if(!M2.has(k)){ const z = cli ? otifZona(/^PR[YD]/i.test(pr) ? pr : '', r.proyecto, '') : 'LURIN'; M2.set(k, { cli:cli, pr:pr, zona:ZN[z] && z !== 'SIN' ? z : 'SIN', sols:[], m:new Map(), f0:0 }); }
-      const g = M2.get(k); if(fp > g.f0) g.f0 = fp; if(r.solicitante && g.sols.indexOf(r.solicitante) === -1) g.sols.push(r.solicitante);
-      const kp = String(r.idProducto || r.producto || '') + '|' + (r.unidad || '');
-      if(!g.m.has(kp)) g.m.set(kp, { r:r, q:0, n:0, hay:false, pq:0, pt:0, ocs:[], peds:new Map(), f0:0 }); const x = g.m.get(kp);
+    // Un bloque por cliente (v851, Piero: "estos sí son mismo cliente, por qué se separa en proyecto y repite el cliente?"): sus PRY van listados en el bloque y,
+    // si tiene más de uno, cada producto dice de qué PRY es.
+    l.forEach(function(r){ const cli = cliDe(r), pr = pryDe(r), k = cli, fp = r.fPedido ? +r.fPedido : 0;
+      if(!M2.has(k)){ M2.set(k, { cli:cli, prs:[], zona:'SIN', sols:[], m:new Map(), f0:0 }); }
+      const g = M2.get(k); if(fp > g.f0) g.f0 = fp; if(r.solicitante && g.sols.indexOf(r.solicitante) === -1) g.sols.push(r.solicitante); if(pr && g.prs.indexOf(pr) === -1) g.prs.push(pr);
+      const kp = String(r.idProducto || r.producto || '') + '|' + (r.unidad || '') + '|' + pr;
+      if(!g.m.has(kp)) g.m.set(kp, { r:r, pr:pr, q:0, n:0, hay:false, pq:0, pt:0, ocs:[], peds:new Map(), f0:0 }); const x = g.m.get(kp);
       x.q += +r.cantPedido || 0; x.n++; if(r.cantPedido != null) x.hay = true; if(fp > x.f0) x.f0 = fp; if(!x.peds.has(pedK(r))) x.peds.set(pedK(r), r);
       if(r.parcial){ x.pq += +r.parcial.q || 0; x.pt += +r.parcial.total || 0; (r.parcial.ocs || []).forEach(function(o){ if(x.ocs.indexOf(o) === -1) x.ocs.push(o); }); } });
-    const G = [...M2.values()]; G.forEach(function(g){ g.f = [...g.m.values()].sort(function(a, b){ return b.f0 - a.f0; }); });
-    // Un cliente en una sola zona (v849, Piero: "inversiones san juan de luz… por qué lo estás colocando en ambos"): lo que va a "Almacén General" o sin PRY
-    // toma la zona de un proyecto (PRY) del mismo cliente.
-    const zCli = new Map(); G.forEach(function(g){ if(g.cli && /^PR[YD]/i.test(g.pr) && !zCli.has(g.cli)) zCli.set(g.cli, g.zona); });
-    G.forEach(function(g){ if(g.cli && !/^PR[YD]/i.test(g.pr) && zCli.has(g.cli)) g.zona = zCli.get(g.cli); });
+    const G = [...M2.values()]; G.forEach(function(g){ g.f = [...g.m.values()].sort(function(a, b){ return b.f0 - a.f0; }); g.prs.sort(function(a, b){ return /^PR[YD]/i.test(b) - /^PR[YD]/i.test(a); });
+      // Un cliente en una sola zona (v849): la de su proyecto (PRY); lo de "Almacén General" o sin PRY no cambia la zona del cliente.
+      const z = g.cli ? otifZona(g.prs.find(function(p){ return /^PR[YD]/i.test(p); }) || '', g.f[0].r.proyecto, '') : 'LURIN'; g.zona = ZN[z] && z !== 'SIN' ? z : 'SIN';
+      g.varios = g.prs.length > 1; g.f.forEach(function(x){ x.g = g; }); });
     return G.sort(function(a, b){ return ZO.indexOf(a.zona) - ZO.indexOf(b.zona) || b.f0 - a.f0; }); };
   const izq = function(g, sigue){ const s = g.sols.map(function(x){ return titleCase(x).split(' ').slice(0, 2).join(' '); });
-    return `<div class="pcw-pc"><b>${e(polarCorta(g.cli || 'Stock / sin proyecto', 60))}</b><span>${e(g.pr || (g.cli ? 'Sin PRY' : 'Pedidos directos y de stock'))}${sigue ? ' · <small>sigue</small>' : ''}</span>${s.length ? `<span>${e(s[0] + (s.length > 1 ? ' +' + (s.length - 1) : ''))}</span>` : ''}</div>`; };
+    return `<div class="pcw-pc"><b>${e(polarCorta(g.cli || 'Stock / sin proyecto', 60))}</b><span>${e(g.prs.length ? g.prs.map(function(p){ return /^PR[YD]/i.test(p) ? p : titleCase(p); }).join(' · ') : (g.cli ? 'Sin PRY' : 'Pedidos directos y de stock'))}${sigue ? ' · <small>sigue</small>' : ''}</span>${s.length ? `<span>${e(s[0] + (s.length > 1 ? ' +' + (s.length - 1) : ''))}</span>` : ''}</div>`; };
   const pedCel = function(x){ const L = [...x.peds.values()].sort(function(a, b){ return (b.fPedido || 0) - (a.fPedido || 0); });
     return L.slice(0, 3).map(function(r){ const dh = dhDe(r); return `<span class="pcw-pd"><b>${r.rsv ? 'Reserva' : e(cc(r.codPedido))}</b>${r.req ? '' : '<small>Directo</small>'}<em class="${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${dh} d.h.</em></span>`; }).join('')
       + (L.length > 3 ? `<i>+ ${L.length - 3} pedidos más</i>` : ''); };
@@ -26078,7 +26079,7 @@ function appPcFotosWa(){
     const seg = (os.length ? `<em class="tr">${imp ? 'Se está importando' : 'OC en camino'}</em><i>OC ${e(cc(os[0].oc))}${os.length > 1 ? ' +' + (os.length - 1) : ''}</i>` : '') + (cots.length ? `<em class="ct">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</em>` : '');
     const par = x.pt ? `<em class="pp">ya se compró ${appN(x.pq, 2)} de ${appN(x.pt, 2)}${x.ocs.length ? ' (OC ' + x.ocs.map(cc).join(', ') + ')' : ''}</em>` : '';
     const rqs = [...new Set([...x.peds.values()].map(function(y){ return y.req ? cc(y.req) : ''; }).filter(Boolean))];   // v843: req. a la derecha del código
-    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}${rqs.length ? ' · Req. ' + e(rqs.join(', ')) : ''}${par ? ' · ' + par : ''}</i></span><span class="p">${pedCel(x)}</span>
+    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}${rqs.length ? ' · Req. ' + e(rqs.join(', ')) : ''}${x.g && x.g.varios && x.pr ? ' · ' + e(/^PR[YD]/i.test(x.pr) ? x.pr : titleCase(x.pr)) : ''}${par ? ' · ' + par : ''}</i></span><span class="p">${pedCel(x)}</span>
       <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.pt ? `<i>${[x.pt ? 'falta' : '', x.n > 1 ? x.n + ' líneas' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
       <span class="s">${seg || '—'}</span></div>`; };
   return pcwFotos({ tit:'Pedidos sin OC', nota:'por zona y cliente, el más reciente primero', que:'pedidos', cls:'pcw-cl',
