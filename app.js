@@ -26083,7 +26083,7 @@ function appPcFotosWa(){
       return { k:k, kpi:[[l.length, 'SKU'], [nP, nP === 1 ? 'pedido' : 'pedidos'], [dmx, 'd.h. el más antiguo']],
         res:appN(l.length) + ' SKU en ' + appN(nP) + ' pedido' + (nP === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(dmx) + ' d.h.',
         G:G.map(function(g){ return { izq:function(sigue){ return izq(g, sigue); }, f:g.f, fila:fila, zona:g.zona, zcol:ZN[g.zona][1],
-          zv:function(sigue){ return `<span>${e(ZN[g.zona][0].split(' ·')[0])}${sigue ? ' (sigue)' : ''}</span>`; },
+          zv:function(){ return `<span>${e(ZN[g.zona][0].split(' ·')[0])}</span>`; },   // solo el nombre: entra en la franja aunque el proyecto sea de una fila (v847)
           zh:function(sigue){ const z = ZN[g.zona], c = zc[g.zona]; return `<i style="background:${z[1]}"></i><b>${e(z[0])}</b><span>${sigue ? '(sigue)' : appN(c.c) + (c.c === 1 ? ' cliente' : ' clientes') + ' · ' + appN(c.s) + ' SKU'}</span>`; } }; }) }; }) });
 }
 // OC sin aprobar de cada comprador, para WhatsApp (v833, 15.12.2026, Piero: "para compras podemos hacer uno igual que indique las oc que faltan aprobar?
