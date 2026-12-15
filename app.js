@@ -25948,6 +25948,10 @@ async function appPcFotosWa(){
       <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
       <div class="pcw-tab"><div class="pcw-th"><span>Espera</span><span>Pedido</span><span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Avance</span></div></div>
       <div class="pcw-lista">${cuerpo}</div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : ''}</span></div></div>`; };
+  const portada = function(k, R, n){
+    return `<div class="pcw-hoja pcw-port"><div class="pcw-pt">${avDe(k)}<div><small>Pedidos sin OC · corte ${e(rqFecha(c))}</small><h2>${e(nomDe(k))}</h2>
+      <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>
+      <p>Siguen ${n} foto${n === 1 ? '' : 's'} con sus pedidos, el más antiguo primero ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
   const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
   try{
@@ -25964,10 +25968,14 @@ async function appPcFotosWa(){
           if(!b){ if(cur.bl.length && cur.h + g.pad + Math.max(g.L, hj) > libre) nueva(); b = { g:g, f:[], s:0, h:0, sigue:j > 0 }; cur.bl.push(b); }
           else if(cur.h - b.h + g.pad + Math.max(g.L, b.s + hj) > libre){ nueva(); b = { g:g, f:[], s:0, h:0, sigue:true }; cur.bl.push(b); }
           const nh = g.pad + Math.max(g.L, b.s + hj); cur.h += nh - b.h; b.h = nh; b.s += hj; b.f.push(x); }); });
-      T.forEach(function(t, i){ const n = T.length;
+      // Primero la portada del comprador y luego sus pedidos (v828, Piero: "para que esté bien separado en un grupo… primero puedes poner una foto de
+      // 'Piero Linares' y luego de eso que vengan los pedidos pendientes"): el resumen va en la portada y en su descripción.
+      const n = T.length;
+      hojas.push(portada(k, R, n));
+      meta.push({ sec:nomDe(k) + ' · portada', texto:'*' + nomDe(k) + '* · Pedidos sin OC\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nSiguen ' + n + ' foto' + (n === 1 ? '' : 's') + ' · corte ' + rqFecha(c) });
+      T.forEach(function(t, i){
         hojas.push(hoja(k, R, t.bl.map(function(b){ return bloque(b.g.l, b.f, b.sigue); }).join(''), i + 1, n));
-        meta.push({ sec:nomDe(k) + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''),
-          texto:'*Pedidos sin OC · ' + nomDe(k) + '*' + (n > 1 ? ' (foto ' + (i + 1) + ' de ' + n + ')' : '') + '\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nCorte ' + rqFecha(c) }); }); });
+        meta.push({ sec:nomDe(k) + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''), texto:'*' + nomDe(k) + '* · pedidos sin OC' + (n > 1 ? ' (' + (i + 1) + ' de ' + n + ')' : '') }); }); });
   } finally{ caja.remove(); }
   return appGenerarImagenes(hojas, { caja:'pcw-caja', hoja:'.pcw-hoja', ancho:PCW.ancho, nombre:'Pedidos sin OC ' + isoDay(c), titulo:'Pedidos sin OC por comprador', sub:'corte ' + rqFecha(c),
     sec:function(el, i){ return meta[i].sec; }, texto:function(i){ return meta[i].texto; } });
