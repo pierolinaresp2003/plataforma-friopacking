@@ -13716,7 +13716,10 @@ const PD_PERSONAS = {
   JPOMEZ:'José Pomez', MLUJAN:'Manuel Luján', PLINARES:'Piero Linares', JCENTENO:'Javier Centeno',
   KALBUJAR:'Katherine Albujar', CMORA:'Camila Mora', JCASARINO:'José Casarino', MCONDORI:'Marycarmen Condori',
 };
-function pdPersona(v){
+// Recordado (v838, velocidad): se pregunta miles de veces por los mismos nombres.
+const PD_PER_M = new Map();
+function pdPersona(v){ const k = String(v || ''); let c = PD_PER_M.get(k); if(c === undefined){ c = pdPersonaCalc(k); PD_PER_M.set(k, c); } return c; }
+function pdPersonaCalc(v){
   const n = sinAcentos(String(v||'')).toUpperCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
   if(!n) return '';
   if(PD_PERSONAS[n]) return n;
@@ -13837,21 +13840,22 @@ function pdDesignado(r){ const M = appMemo('pdDesig', function(){ const prod = n
 const PD_PARCIAL_DESDE = new Date(Date.UTC(2026, 0, 1));
 function pdFilasCalc(){
   const out = [], parc = new Map();
-  getReqRows().forEach(function(r){
-    const base = { req: r.codRequerimiento, proyecto: r.proyecto, idProyecto: r.idProyecto, solicitante: r.responsable, obs: r.obs, familia: r.familia,
+  // La fila base se arma solo cuando se usa (v838, velocidad): antes se armaba para cada línea del Reporte Maestro.
+  const bs = function(r){ return { req: r.codRequerimiento, proyecto: r.proyecto, idProyecto: r.idProyecto, solicitante: r.responsable, obs: r.obs, familia: r.familia,
       idProducto: r.idProducto, producto: r.producto, unidad: r.unidad, codPedido: r.codPedido,
       fPedido: r.fPedido, cantPedido: r.cantPedido, codOrden: r.codOrden, estadoOrden: r.estadoOrden, fAprob: r.fAprob,
       proveedor: r.proveedor, cantOrden: r.cantOrden, cantRecep: r.cantRecep, fOrden: r.fOrden,
-      fCompromiso: r.fCompromiso, estructura: r.estructura, tareaPry: r.tareaPry, presVenta: r.presVenta, presCosto: r.presCosto, fReq: r.fReq, estadoPedido: r.estadoPedido };
-    if(pdOcPendiente(r)) out.push(Object.assign({ tipo:'oc', persona: pdPersona(r.usuarioCompras) }, base));
-    else if(pdPedidoAbierto(r)) out.push(Object.assign({ tipo:'ped', persona: pdPersona(r.responsablePedido) }, base));
+      fCompromiso: r.fCompromiso, estructura: r.estructura, tareaPry: r.tareaPry, presVenta: r.presVenta, presCosto: r.presCosto, fReq: r.fReq, estadoPedido: r.estadoPedido }; };
+  getReqRows().forEach(function(r){
+    if(pdOcPendiente(r)) out.push(Object.assign({ tipo:'oc', persona: pdPersona(r.usuarioCompras) }, bs(r)));
+    else if(pdPedidoAbierto(r)) out.push(Object.assign({ tipo:'ped', persona: pdPersona(r.responsablePedido) }, bs(r)));
     // OC parcial (10.11.2026, Piero: "uno que generé parcial y no lo estás considerando"): si la OC cubre solo parte del
     // pedido y el pedido sigue Pendiente en Nisira, lo que falta también va en "SKU sin OC", con la OC parcial a la vista.
     // También "Atendido Parcial" (18.11.2026, Piero: "por qué desapareció el de Agroberries 4G2.5 de 1133 m"); solo pedidos desde 2026.
     // Por requerimiento + pedido + producto (19.11.2026, Piero: "¿y el 4G2.5 de 2500 m?"): con dos líneas del mismo producto Nisira cruza
     // los estados (la de 16,050 con OC sale "Pendiente" y la de 2,500 sin OC sale "Con orden de compra"). Se cuenta todo junto: lo pedido
     // (cada línea una vez) menos lo que tienen las OC (cada OC una vez); lo que falta va primero a las líneas sin OC y el resto como parcial.
-    if(r.codPedido){ const gk = r.codRequerimiento + '|' + r.codPedido + '|' + r.idProducto; (parc.get(gk) || parc.set(gk, []).get(gk)).push({ r:r, base:base }); }
+    if(r.codPedido){ const gk = r.codRequerimiento + '|' + r.codPedido + '|' + r.idProducto; (parc.get(gk) || parc.set(gk, []).get(gk)).push({ r:r }); }
   });
   parc.forEach(function(rows){
     const ep = function(r){ return String(r.estadoPedido || '').trim().toLowerCase(); }, conOC = function(r){ return r.codOrden && !/anul/i.test(r.estadoOrden || ''); };
@@ -13879,10 +13883,10 @@ function pdFilasCalc(){
     const cerrado = function(r){ return pedidoCerradoManual({ codPedido:r.codPedido, idProducto:r.idProducto, cantidadPedido:r.cantPedido }); };
     lin.filter(function(l){ return !l.oc; }).sort(function(a, b){ return b.q - a.q; }).forEach(function(l){ if(falta <= 1e-6) return;
       if(l.pend){ falta -= l.q; return; }   // ya está en la lista (línea Pendiente sin OC)
-      const r = l.x.r; if(l.q > falta + 1e-6 || cerrado(r)) return; out.push(Object.assign({ tipo:'ped', persona: pdPersona(r.responsablePedido) }, l.x.base)); falta -= l.q; });
+      const r = l.x.r; if(l.q > falta + 1e-6 || cerrado(r)) return; out.push(Object.assign({ tipo:'ped', persona: pdPersona(r.responsablePedido) }, bs(l.x.r))); falta -= l.q; });
     const lo = lin.filter(function(l){ return l.oc; }).sort(function(a, b){ return b.q - a.q; })[0]; if(falta <= 1e-6 || !lo || cerrado(lo.x.r)) return;
     const r = lo.x.r;
-    out.push(Object.assign({ tipo:'ped', persona: pdPersona(r.responsablePedido) }, lo.x.base, { codOrden:'', cantPedido:Math.round(falta * 1000) / 1000, parcial:{ q:ocTot, total:lo.q, ocs:ocs } })); });
+    out.push(Object.assign({ tipo:'ped', persona: pdPersona(r.responsablePedido) }, bs(lo.x.r), { codOrden:'', cantPedido:Math.round(falta * 1000) / 1000, parcial:{ q:ocTot, total:lo.q, ocs:ocs } })); });
   // Lo que faltó al validar una reserva (19.11.2026, Piero: "el resto que no está pase directo a Compras, como que viene de las reservas;
   // se debe regularizar el pedido en Nisira porque no lo tienen en almacén"). Mientras el ítem no tenga pedido en Nisira; con el pedido
   // entra como cualquier pedido sin OC. Va al comprador designado para ese producto.
@@ -16746,8 +16750,9 @@ function appPrecalentar(){ const sig = (APP.vista || '') + '|' + (RQ.filas || []
   if(v === 'super' || v === 'gerencia' || v === 'gerencial') T.push(function(){ pmDatos(); });
   if(v !== 'compras' && v !== 'gerencia') T.push(function(){ appInvIndice(); invFamResumen(); });
   // En trozos más chicos (18.11.2026): el índice de inventario, cada año y su clasificación de equipos por separado, para no trabar un toque.
-  const cqClasif = function(a){ if(GASTO_DATA && GASTO_DATA.rows) cqDatos(a).forEach(function(x){ if(x._cq === undefined) x._cq = cqTipo(x); }); };
-  if(v === 'compras') T.push(function(){ pdFilas(); }, function(){ appEntregadas(); }, function(){ appInvIndice(); }, function(){ if(GASTO_DATA && GASTO_DATA.rows) cqDatos(y); }, function(){ cqClasif(y); }, function(){ if(GASTO_DATA && GASTO_DATA.rows) cqDatos(y - 1); }, function(){ cqClasif(y - 1); });
+  // Sin "Compras por familia" (v838, 15.12.2026, Piero: "optimiza todo el app por favor, está muy lenta… la parte de logística"): esa pantalla salió
+  // de Compras en v781 y su cálculo (~1 s en una PC lenta) se seguía adelantando al abrir; ahora se arma solo si alguien la abre.
+  if(v === 'compras') T.push(function(){ pdFilas(); }, function(){ appEntregadas(); }, function(){ appInvIndice(); });
   if(v === 'almacen') T.push(function(){ supRsvMapa(); }, function(){ regDatos(); });
   // Sin estorbar (26.11.2026): si se tocó la pantalla hace menos de 1,2 s, espera; así un cálculo adelantado no traba el toque.
   let i = 0; (function paso(){ ric(function(){ if(appPrecalentar._s !== sig) return; if(Date.now() - APP_TOQUE < 1200) return setTimeout(paso, 700); try{ T[i](); }catch(e){} i++; if(i < T.length) paso(); }, { timeout:4000 }); })(); }
@@ -30262,11 +30267,14 @@ function polarReservadoProyecto(idPry){
 // quedaba una sola. Las filas que solo cambian en la salida a obra son la misma línea con varias salidas. Por OC + producto + req.: una fila por
 // línea con cantidad (las de recepción siguiente, sin cantidad, no cuentan si hay alguna con cantidad). Contra Consulta.xlsx nunca suma de más.
 const OC_SAL = ['fSalida', 'cantSalida', 'docSalida', 'sedeSalida', 'fObra', 'cantObra', 'docObra', 'responsableSalida', 'd6'];
+// Velocidad (v838): la clave sin los campos de salida se arma copiando la fila sin ellos y JSON.stringify nativo (antes una función por cada campo).
+const OC_SAL_S = new Set(OC_SAL);
+function ocSinSal(r){ const o = {}; for(const k in r) if(!OC_SAL_S.has(k)) o[k] = r[k]; return o; }
 function ocLineasReales(filas){ const G = new Map(), out = [];
   filas.forEach(function(r){ if(!r.codOrden) return; const k = r.codOrden + '|' + r.idProducto + '|' + (r.codRequerimiento || ''), g = G.get(k); if(g) g.push(r); else G.set(k, [r]); });
   G.forEach(function(g){ const q = g.filter(function(r){ return +(r.cantOrden != null ? r.cantOrden : r.cantidadOrden) > 0; });
     if(q.length < 2){ out.push(q[0] || g[0]); return; }
-    const L = new Map(); q.forEach(function(r){ const ls = JSON.stringify(r, function(c, v){ return OC_SAL.indexOf(c) !== -1 ? undefined : v; }), fs = JSON.stringify(r), l = L.get(ls) || { r:r, n:new Map() };
+    const L = new Map(); q.forEach(function(r){ const ls = JSON.stringify(ocSinSal(r)), fs = JSON.stringify(r), l = L.get(ls) || { r:r, n:new Map() };
       L.set(ls, l); l.n.set(fs, (l.n.get(fs) || 0) + 1); });
     L.forEach(function(l){ const m = Math.max.apply(null, [...l.n.values()]); for(let i = 0; i < m; i++) out.push(l.r); }); });
   return out; }
