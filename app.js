@@ -26054,13 +26054,17 @@ function appPcFotosWa(){
   const pryDe = function(r){ return r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : ''; };
   const grupos = function(l){ const M2 = new Map();
     l.forEach(function(r){ const cli = cliDe(r), pr = pryDe(r), k = cli ? cli + '|' + pr : '', fp = r.fPedido ? +r.fPedido : 0;
-      if(!M2.has(k)){ const z = cli ? otifZona(pr, r.proyecto, '') : 'LURIN'; M2.set(k, { cli:cli, pr:pr, zona:ZN[z] && z !== 'SIN' ? z : 'SIN', sols:[], m:new Map(), f0:0 }); }
+      if(!M2.has(k)){ const z = cli ? otifZona(/^PR[YD]/i.test(pr) ? pr : '', r.proyecto, '') : 'LURIN'; M2.set(k, { cli:cli, pr:pr, zona:ZN[z] && z !== 'SIN' ? z : 'SIN', sols:[], m:new Map(), f0:0 }); }
       const g = M2.get(k); if(fp > g.f0) g.f0 = fp; if(r.solicitante && g.sols.indexOf(r.solicitante) === -1) g.sols.push(r.solicitante);
       const kp = String(r.idProducto || r.producto || '') + '|' + (r.unidad || '');
       if(!g.m.has(kp)) g.m.set(kp, { r:r, q:0, n:0, hay:false, pq:0, pt:0, ocs:[], peds:new Map(), f0:0 }); const x = g.m.get(kp);
       x.q += +r.cantPedido || 0; x.n++; if(r.cantPedido != null) x.hay = true; if(fp > x.f0) x.f0 = fp; if(!x.peds.has(pedK(r))) x.peds.set(pedK(r), r);
       if(r.parcial){ x.pq += +r.parcial.q || 0; x.pt += +r.parcial.total || 0; (r.parcial.ocs || []).forEach(function(o){ if(x.ocs.indexOf(o) === -1) x.ocs.push(o); }); } });
     const G = [...M2.values()]; G.forEach(function(g){ g.f = [...g.m.values()].sort(function(a, b){ return b.f0 - a.f0; }); });
+    // Un cliente en una sola zona (v849, Piero: "inversiones san juan de luz… por qué lo estás colocando en ambos"): lo que va a "Almacén General" o sin PRY
+    // toma la zona de un proyecto (PRY) del mismo cliente.
+    const zCli = new Map(); G.forEach(function(g){ if(g.cli && /^PR[YD]/i.test(g.pr) && !zCli.has(g.cli)) zCli.set(g.cli, g.zona); });
+    G.forEach(function(g){ if(g.cli && !/^PR[YD]/i.test(g.pr) && zCli.has(g.cli)) g.zona = zCli.get(g.cli); });
     return G.sort(function(a, b){ return ZO.indexOf(a.zona) - ZO.indexOf(b.zona) || b.f0 - a.f0; }); };
   const izq = function(g, sigue){ const s = g.sols.map(function(x){ return titleCase(x).split(' ').slice(0, 2).join(' '); });
     return `<div class="pcw-pc"><b>${e(polarCorta(g.cli || 'Stock / sin proyecto', 60))}</b><span>${e(g.pr || (g.cli ? 'Sin PRY' : 'Pedidos directos y de stock'))}${sigue ? ' · <small>sigue</small>' : ''}</span>${s.length ? `<span>${e(s[0] + (s.length > 1 ? ' +' + (s.length - 1) : ''))}</span>` : ''}</div>`; };
