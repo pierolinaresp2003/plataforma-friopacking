@@ -26125,11 +26125,12 @@ function appOcSaFotosWa(){
   const fila = function(x){
     if(x.urg) return `<div class="pcw-f pcw-urgf"><b>⚡ Urgente</b>${x.urg === true ? '' : ' · ' + e(x.urg)}</div>`;
     if(x.mas != null) return `<div class="pcw-f pcw-mas">${x.mas ? '+ ' + appN(x.mas) + ' ítem' + (x.mas === 1 ? '' : 's') + ' más' : 'Sin el detalle de los ítems en el Reporte Maestro'}</div>`;
-    const r = x.r, pu = x.n === 1 && r.precioUnit != null ? r.precioUnit : !x.sinV && x.q > 0 ? x.v / x.q : null;
+    const r = x.r, t = TOT_OC && (lin.get(r.codOrden) || []).length === 1 ? TOT_OC.get(r.codOrden) : null;   // v850: OC de una sola línea sin precio → total de R.EOC ÷ cantidad
+    const pu = x.n === 1 && r.precioUnit != null ? r.precioUnit : !x.sinV && x.q > 0 && x.v > 0 ? x.v / x.q : t && x.q > 0 ? t[0] / x.q : null;
     // Al lado del código, su requerimiento o "Pedido directo" (v836, Piero: "que también se pueda ver el requerimiento correspondiente… al lado del código
     // para saber si es req o pedido directo").
     return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')} · ${x.reqs.length ? 'Req. ' + e(x.reqs.join(', ')) : 'Pedido directo'}</i></span><b class="q">${appN(x.q, 2)} <small>${e(r.unidad || '')}</small>${x.n > 1 ? `<i>${x.n} líneas</i>` : ''}</b>
-      <span class="s">${pu != null ? e(copMonto(pu, copMon(r.moneda))) : '—'}</span></div>`; };
+      <span class="s">${pu != null ? e(copMonto(pu, t && !(x.v > 0) ? t[1] : copMon(r.moneda))) : '—'}</span></div>`; };
   const L = [].concat.apply([], [...M.values()]).sort(function(a, b){ return (mt(b).urgente ? 1 : 0) - (mt(a).urgente ? 1 : 0) || (a.fo || 9e15) - (b.fo || 9e15); });
   const nu = L.filter(function(o){ return mt(o).urgente; }).length, dmx = Math.max.apply(null, L.map(dhDe));
   return pcwFotos({ tit:'OC sin aprobar', sub:sel ? String(PD_PERSONAS[sel] || sel) : 'Todos los compradores', nota:'urgentes y más antiguas primero', que:'OC', cls:'pcw-oc', portada:false,
