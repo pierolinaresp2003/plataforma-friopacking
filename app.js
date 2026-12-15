@@ -26080,7 +26080,8 @@ function appOcSaFotosWa(){
   const nu = L.filter(function(o){ return mt(o).urgente; }).length, dmx = Math.max.apply(null, L.map(dhDe));
   return pcwFotos({ tit:'OC sin aprobar', sub:sel ? String(PD_PERSONAS[sel] || sel) : 'Todos los compradores', nota:'urgentes y más antiguas primero', que:'OC', cls:'pcw-oc', portada:false,
     th:'<span>Espera</span><span>Comprador</span><span>OC · monto</span><span>Proveedor · cliente · PRY</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Precio unit.</span></div>',
-    P:[{ k:'', nom:'OC sin aprobar', av:'<span class="pci-av pcw-avoc">OC</span>', kpi:[[L.length, 'OC sin aprobar'], [nu, nu === 1 ? 'urgente' : 'urgentes'], [dmx, 'd.h. la más antigua']],
+    P:[{ k:'', nom:'OC sin aprobar', av:pcwAv('MLUJAN'),   // la foto de Manuel (v835, Piero: "acá pon la foto de manuel")
+      kpi:[[L.length, 'OC sin aprobar'], [nu, nu === 1 ? 'urgente' : 'urgentes'], [dmx, 'd.h. la más antigua']],
       res:appN(L.length) + ' OC sin aprobar' + (nu ? ' · ' + appN(nu) + ' urgente' + (nu === 1 ? '' : 's') : '') + ' · la más antigua hace ' + appN(dmx) + ' d.h.',
       G:L.map(function(o){ const me = mt(o), l = lin.get(o.oc) || [], f = l.slice(0, OCSA_MAX);
         if(l.length > OCSA_MAX) f.push({ mas:l.length - OCSA_MAX }); if(!l.length) f.push({ mas:0 }); if(me.urgente) f.unshift({ urg:me.urgente_motivo || true });
