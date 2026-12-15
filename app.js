@@ -25946,33 +25946,41 @@ async function appPcFotosWa(){
   const avDe = function(k){ const f = dciFotoDe(k); return f ? `<span class="pci-av"><img src="${e(f)}" alt=""></span>` : `<span class="pci-av" style="background:${appDailyColor(k)}">${e(dciIni(nomDe(k)))}</span>`; };
   const pedK = function(r){ return r.rsv ? 'rsv|' + (r.req || '') : String(r.codPedido || ''); };
   // Un bloque por pedido (del más antiguo al más nuevo) y, dentro, una fila por código (las líneas repetidas, sumadas).
+  // Del más reciente al más antiguo (v832, Piero: "ordénalo de más reciente a más antiguo"). En un parcial se guarda cuánto ya se compró (pq), de
+  // cuánto (pt) y en qué OC; la cantidad de la fila es lo que falta.
   const pedidos = function(l){ const G = []; l.forEach(function(r){ const k = pedK(r), u = G[G.length - 1]; if(u && u.k === k) u.l.push(r); else G.push({ k:k, l:[r] }); });
-    G.forEach(function(g){ const m = new Map(); g.l.forEach(function(r){ const k = String(r.idProducto || r.producto || '') + '|' + (r.unidad || ''), x = m.get(k);
-      if(x){ x.q += +r.cantPedido || 0; x.n++; if(r.cantPedido != null) x.hay = true; if(r.parcial) x.par = true; } else m.set(k, { r:r, q:+r.cantPedido || 0, n:1, hay:r.cantPedido != null, par:!!r.parcial }); });
-      g.f = [...m.values()]; }); return G; };
+    G.forEach(function(g){ const m = new Map(); g.l.forEach(function(r){ const k = String(r.idProducto || r.producto || '') + '|' + (r.unidad || '');
+      if(!m.has(k)) m.set(k, { r:r, q:0, n:0, hay:false, pq:0, pt:0, ocs:[] }); const x = m.get(k);
+      x.q += +r.cantPedido || 0; x.n++; if(r.cantPedido != null) x.hay = true;
+      if(r.parcial){ x.pq += +r.parcial.q || 0; x.pt += +r.parcial.total || 0; (r.parcial.ocs || []).forEach(function(o){ if(x.ocs.indexOf(o) === -1) x.ocs.push(o); }); } });
+      g.f = [...m.values()]; }); return G.reverse(); };
   const izq = function(l, sigue){ const r = l[0], dh = dhDe(r), pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
     const reqs = [...new Set(l.map(function(x){ return cc(x.req); }).filter(Boolean))];
     return `<div class="pcw-dh ${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}"><b>${dh}</b>d.h.</div>
       <div class="pcw-pi"><b>${r.rsv ? 'Reserva' : e(cc(r.codPedido))}${sigue ? ' <small>(sigue)</small>' : ''}</b><span>${appDDMM(r.fPedido)} · ${reqs.length ? 'Req. ' + e(reqs[0]) + (reqs.length > 1 ? ' +' + (reqs.length - 1) : '') : 'Directo'}</span></div>
-      <div class="pcw-pc"><b>${e(cli || 'Stock / sin proyecto')}</b><span>${e([pryId, r.solicitante ? titleCase(r.solicitante).split(' ').slice(0, 2).join(' ') : ''].filter(Boolean).join(' · ') || '—')}</span></div>`; };
-  const fila = function(x){ const r = x.r, os = ocT.get(String(r.idProducto || '').trim()) || [], cots = cotDePedido(r);
-    const seg = (os.length ? `<em class="tr">En tránsito</em><i>OC ${e(cc(os[0].oc))}${os.length > 1 ? ' +' + (os.length - 1) : ''}</i>` : '') + (cots.length ? `<em class="ct">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</em>` : '');
-    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}</i></span>
-      <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.par ? `<i>${[x.n > 1 ? x.n + ' líneas' : '', x.par ? 'parcial' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
+      <div class="pcw-pc"><b>${e(polarCorta(cli || 'Stock / sin proyecto', 25))}</b><span>${e([pryId, r.solicitante ? titleCase(r.solicitante).split(' ').slice(0, 2).join(' ') : ''].filter(Boolean).join(' · ') || '—')}</span></div>`; };
+  // En tránsito (v832, Piero: "si está en tránsito, colocar como 'se está importando este producto'"): con una OC de importación (0002-) dice que se
+  // está importando; con una OC nacional sin requerimiento, que hay una OC en camino. Parcial (Piero: "que el detalle sea más claro de 'parcial'
+  // cuánto se compró? cuánto falta?"): debajo del producto, cuánto ya se compró, de cuánto y en qué OC; la cantidad es lo que falta.
+  const fila = function(x){ const r = x.r, os = ocT.get(String(r.idProducto || '').trim()) || [], cots = cotDePedido(r), imp = os.length && /^0002-/.test(os[0].oc);
+    const seg = (os.length ? `<em class="tr">${imp ? 'Se está importando' : 'OC en camino'}</em><i>OC ${e(cc(os[0].oc))}${os.length > 1 ? ' +' + (os.length - 1) : ''}</i>` : '') + (cots.length ? `<em class="ct">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</em>` : '');
+    const par = x.pt ? `<em class="pp">ya se compró ${appN(x.pq, 2)} de ${appN(x.pt, 2)}${x.ocs.length ? ' (OC ' + x.ocs.map(cc).join(', ') + ')' : ''}</em>` : '';
+    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}${par ? ' · ' + par : ''}</i></span>
+      <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.pt ? `<i>${[x.pt ? 'falta' : '', x.n > 1 ? x.n + ' líneas' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
       <span class="s">${seg || '—'}</span></div>`; };
   const bloque = function(l, fs, sigue){ return `<div class="pcw-ped">${izq(l, sigue)}<div class="pcw-fs">${fs.map(fila).join('')}</div></div>`; };
   // Todas del mismo tamaño (v831, Piero: "mira cómo cambia el tamaño de lo que se ve, puedes hacer que todo sea uniforme? respecto a las tablas"):
   // WhatsApp ajusta cada foto a la pantalla, así que una foto más baja se veía con la letra más grande; ahora todas miden PCW.alto (la tabla se
   // estira hasta abajo y la portada llena la foto). Al medir (med) la hoja va sin altura fija.
   const hoja = function(k, R, cuerpo, i, n, med){
-    return `<div class="pcw-hoja${med ? '' : ' pcw-fija'}"${med ? '' : ` style="height:${PCW.alto}px"`}><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))} · el más antiguo primero</span></div>
+    return `<div class="pcw-hoja${med ? '' : ' pcw-fija'}"${med ? '' : ` style="height:${PCW.alto}px"`}><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))} · el más reciente primero</span></div>
       <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
       <div class="pcw-tab"><div class="pcw-th"><span>Espera</span><span>Pedido</span><span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Avance</span></div></div>
       <div class="pcw-lista">${cuerpo}</div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : ''}</span></div></div>`; };
   const portada = function(k, R, n){
     return `<div class="pcw-hoja pcw-port pcw-fija" style="height:${PCW.alto}px"><div class="pcw-pt">${avDe(k)}<div><small>Pedidos sin OC · corte ${e(rqFecha(c))}</small><h2>${e(nomDe(k))}</h2>
       <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>
-      <p>Sigue${n === 1 ? '' : 'n'} ${n} foto${n === 1 ? '' : 's'} con sus pedidos, el más antiguo primero ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
+      <p>Sigue${n === 1 ? '' : 'n'} ${n} foto${n === 1 ? '' : 's'} con sus pedidos, el más reciente primero ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
   const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
   try{
