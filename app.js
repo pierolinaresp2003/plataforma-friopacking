@@ -25848,20 +25848,20 @@ async function appGenerarImagenes(hojas, cfg){
   const archivos = L.map(function(x){ return new File([x.blob], x.nombre, { type:'image/png' }); });
   const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files:archivos }));
   const unaOk = function(i){ return !!(navigator.canShare && navigator.canShare({ files:[archivos[i]] })); };
-  appListaAbrir('🖼️ ' + escapeHtml(cfg.titulo), n + ' imagen' + (n === 1 ? '' : 'es') + ' · ' + escapeHtml(cfg.sub || ''),
-    `<div class="imp-imgs-acc">${puedeCompartir ? '<button type="button" class="ini-link" data-impimgcomp="1">📤 Compartir las ' + n + ' (WhatsApp)</button>' : ''}<button type="button" class="ini-link" data-impimgdesc="1">🗜️ Descargar las ${n} en ZIP</button>${cfg.texto ? '<button type="button" class="ini-link" data-impimgcarp="1">🗂️ Todas en orden para WhatsApp Web</button>' : ''}</div>
-    ${cfg.texto ? '<p class="imp-img-x">Para mandarlas todas juntas y sin descripción desde WhatsApp Web: toca <b>Todas en orden para WhatsApp Web</b> y elige una carpeta (ahí se crea una nueva con las fotos numeradas). Luego en el chat: 📎 › <b>Fotos y videos</b> (no Documento) › abre esa carpeta › Ctrl+A › Abrir › Enviar.</p>' : ''}
-    ${L.map(function(x, i){ const tx = cfg.texto ? cfg.texto(i) : '';   // v826: con cfg.texto, cada foto con su descripción y sus botones para mandarla sola
-      const wa = tx ? `<p class="imp-img-x">${escapeHtml(tx).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p><div class="imp-img-wa">${unaOk(i) ? `<button type="button" class="ini-link" data-impimgwa="${i}">📤 Enviar a WhatsApp</button>` : ''}${navigator.clipboard && window.ClipboardItem ? `<button type="button" class="ini-link" data-impimgcp="${i}">📋 Copiar foto</button>` : ''}<button type="button" class="ini-link" data-impimgtx="${i}">📝 Copiar texto</button></div>` : '';
-      return `<div class="imp-img"><div class="imp-img-t"><b>Imagen ${i + 1} de ${n}</b><span>${escapeHtml(x.sec)}</span><button type="button" class="ini-link" data-impimg="${i}">⬇️ Descargar</button></div>${wa}<img src="${x.url}" alt="Imagen ${i + 1} de ${n}"${cfg.ancho < 600 ? ` style="max-width:${cfg.ancho}px"` : ''}></div>`; }).join('')}`);
+  // Solo las imágenes (v842, 15.12.2026, Piero: "todo este estilo de vista previa está feo / solo quiero que salgan las imágenes"): sin textos ni
+  // botones por foto; al tocar una foto se manda sola con su descripción (celular) o se copia para pegarla en el chat (PC). Arriba, solo íconos.
+  const IC = { comp:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
+    zip:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>', carp:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' };
+  const ib = function(k, d, t){ return `<button type="button" class="imx-ib" ${d}="1" title="${t}" aria-label="${t}">${ncSvg(IC[k])}</button>`; };
+  const clic = RQ_MQ.matches ? 'Toca para enviarla' : 'Clic para copiarla y pegarla en el chat';
+  appListaAbrir(escapeHtml(cfg.titulo), n + ' imagen' + (n === 1 ? '' : 'es') + ' · ' + escapeHtml(cfg.sub || ''),
+    `<div class="imp-imgs-acc ico">${puedeCompartir ? ib('comp', 'data-impimgcomp', 'Compartir las ' + n) : ''}${cfg.texto ? ib('carp', 'data-impimgcarp', 'Todas en orden para WhatsApp Web') : ''}${ib('zip', 'data-impimgdesc', 'Descargar las ' + n + ' en ZIP')}</div>
+    ${L.map(function(x, i){ return `<img class="imp-img-s" data-impimgv="${i}" src="${x.url}" alt="Imagen ${i + 1} de ${n}" title="${clic}"${cfg.ancho < 600 ? ` style="max-width:${cfg.ancho}px"` : ''}>`; }).join('')}`);
   const panel = document.getElementById('appOC'); panel.classList.add('ancho');   // en la PC, a pantalla completa
-  panel.querySelectorAll('[data-impimg]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation(); const x = L[+b.dataset.impimg]; descargarBlob(x.blob, x.nombre); }); });
-  // v826: una foto con su descripción (en el celular se elige el grupo de WhatsApp; en la PC, copiar la foto y pegarla en el chat).
-  panel.querySelectorAll('[data-impimgwa]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation(); const i = +b.dataset.impimgwa; navigator.share({ files:[archivos[i]], text:cfg.texto(i) }).catch(function(){}); }); });
-  panel.querySelectorAll('[data-impimgcp]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation();
-    navigator.clipboard.write([new ClipboardItem({ 'image/png':L[+b.dataset.impimgcp].blob })]).then(function(){ appToast('📋 Foto copiada: pégala en el chat de WhatsApp'); }, function(){ appToast('No se pudo copiar la foto: descárgala.'); }); }); });
-  panel.querySelectorAll('[data-impimgtx]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation(); const t = cfg.texto(+b.dataset.impimgtx);
-    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ appToast('📋 Texto copiado'); }, function(){ window.prompt('Copia el texto:', t); }); else window.prompt('Copia el texto:', t); }); });
+  panel.querySelectorAll('[data-impimgv]').forEach(function(im){ im.addEventListener('click', function(ev){ ev.stopPropagation(); const i = +im.dataset.impimgv, x = L[i];
+    if(RQ_MQ.matches && unaOk(i)) navigator.share(cfg.texto ? { files:[archivos[i]], text:cfg.texto(i) } : { files:[archivos[i]] }).catch(function(){});
+    else if(navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png':x.blob })]).then(function(){ appToast('Foto copiada: pégala en el chat'); }, function(){ descargarBlob(x.blob, x.nombre); });
+    else descargarBlob(x.blob, x.nombre); }); });
   // Todas juntas en un ZIP: "Reporte CD Lurin ... .zip" con "01 - Resumen ejecutivo.png", "02 - ..." adentro.
   // Con cfg.carpeta, cada imagen va a su carpeta dentro del ZIP y se numera dentro de ella (Pendientes de Compras).
   const base = sinAcentos(cfg.nombre).replace(/[\\/:*?"<>|]/g, '-');
@@ -25966,6 +25966,9 @@ async function pcwFotos(cfg){
   const nomDe = function(k){ return String(PD_PERSONAS[k] || k); }, avDe = pcwAv;
   const kpi = function(p){ return `<div class="pcw-kpi">${p.kpi.map(function(x){ return `<span><b>${appN(x[0])}</b>${e(x[1])}</span>`; }).join('')}</div>`; };
   const bloque = function(g, fs, sigue, cab){ return (cab ? `<div class="pcw-zh">${cab}</div>` : '') + `<div class="pcw-ped${g.cls ? ' ' + g.cls : ''}">${g.izq(sigue)}<div class="pcw-fs">${fs.map(g.fila).join('')}</div></div>`; };
+  // Zona en vertical (v842, Piero: "la parte de pendientes por zona debe estar dividido verticalmente no un título que diga la zona"): una franja de color
+  // a la izquierda con el nombre de la zona y, a su lado, cada proyecto en su propia tarjeta.
+  const zw = function(g, inner, sigue){ return `<div class="pcw-zg" style="--zc:${g.zcol}"><div class="pcw-zv">${g.zv(sigue)}</div><div class="pcw-zb">${inner}</div></div>`; };
   // Todas del mismo tamaño (v831, Piero: "mira cómo cambia el tamaño de lo que se ve, puedes hacer que todo sea uniforme? respecto a las tablas"):
   // WhatsApp ajusta cada foto a la pantalla, así que una foto más baja se veía con la letra más grande; ahora todas miden PCW.alto (la tabla se
   // estira hasta abajo y la portada llena la foto). Al medir (med) la hoja va sin altura fija.
@@ -25985,11 +25988,11 @@ async function pcwFotos(cfg){
       // Se arma la hoja con todo y se mide cada bloque (su parte izquierda y cada fila); luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
       // Con zonas (g.zona, v839): la cabecera de la zona va al empezar la zona y arriba de cada foto que sigue con ella; se mide una para reservar su alto.
       const conZ = G.some(function(g){ return g.zona; });
-      caja.innerHTML = hoja(p, G.map(function(g){ return bloque(g, g.f, false); }).join('') + (conZ ? '<div class="pcw-zh"><i></i><b>Zona</b></div>' : ''), 1, 2, true);
+      caja.innerHTML = hoja(p, G.map(function(g){ const b = bloque(g, g.f, false); return conZ ? zw(g, b, false) : b; }).join(''), 1, 2, true);
       const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
-      const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped'), zh = L.querySelector('.pcw-zh'), hZ = zh ? alto(zh) : 0;
+      const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped'), zg = L.querySelector('.pcw-zg'), hZ = zg ? alto(zg) - alto(zg.querySelector('.pcw-ped')) + 12 : 0;
       G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto), s = hf.reduce(function(a, x){ return a + x; }, 0);
-        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, -1).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s); });
+        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, -1).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s) + (conZ ? 8 : 0); });
       const T = []; let cur; const nueva = function(){ cur = { h:0, bl:[], z:null }; T.push(cur); }; nueva(); const zVis = new Set();
       const cabZ = function(g){ return g.zona && cur.z !== g.zona ? hZ : 0; };
       const abre = function(g, sigue){ const ch = cabZ(g); cur.h += ch; const b = { g:g, f:[], s:0, h:0, sigue:sigue, cab:ch ? (zVis.has(g.zona) ? 2 : 1) : 0 }; if(g.zona){ zVis.add(g.zona); cur.z = g.zona; } cur.bl.push(b); return b; };
@@ -26004,8 +26007,12 @@ async function pcwFotos(cfg){
       const n = T.length, port = cfg.portada !== false;
       if(port){ hojas.push(portada(p, n));
         meta.push({ sec:nom + ' · portada', texto:'*' + nom + '* · ' + cfg.tit + '\n' + p.res + '\nSigue' + (n === 1 ? '' : 'n') + ' ' + n + ' foto' + (n === 1 ? '' : 's') + ' · corte ' + rqFecha(c) }); }
-      T.forEach(function(t, i){ const de = n > 1 ? ' (' + (i + 1) + ' de ' + n + ')' : '';
-        hojas.push(hoja(p, t.bl.map(function(b){ return bloque(b.g, b.f, b.sigue, b.cab ? b.g.zh(b.cab === 2) : ''); }).join(''), i + 1, n));
+      const zSeen = new Set();
+      T.forEach(function(t, i){ const de = n > 1 ? ' (' + (i + 1) + ' de ' + n + ')' : ''; let cuerpo;
+        if(conZ){ const gr = []; t.bl.forEach(function(b){ const u = gr[gr.length - 1]; if(u && u.g.zona === b.g.zona) u.l.push(b); else gr.push({ g:b.g, sigue:zSeen.has(b.g.zona), l:[b] }); zSeen.add(b.g.zona); });
+          cuerpo = gr.map(function(x){ return zw(x.g, x.l.map(function(b){ return bloque(b.g, b.f, b.sigue); }).join(''), x.sigue); }).join(''); }
+        else cuerpo = t.bl.map(function(b){ return bloque(b.g, b.f, b.sigue, b.cab ? b.g.zh(b.cab === 2) : ''); }).join('');
+        hojas.push(hoja(p, cuerpo, i + 1, n));
         meta.push({ sec:nom + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''), texto:port ? '*' + nom + '* · ' + cfg.tit + de : '*' + nom + '*' + de + (i ? '' : '\n' + p.res + '\nCorte ' + rqFecha(c)) }); }); });
   } finally{ caja.remove(); }
   return appGenerarImagenes(hojas, { caja:'pcw-caja', hoja:'.pcw-hoja', ancho:PCW.ancho, nombre:cfg.tit + ' ' + isoDay(c), titulo:cfg.tit + ' por comprador', sub:'corte ' + rqFecha(c),
@@ -26060,7 +26067,8 @@ function appPcFotosWa(){
       G.forEach(function(g){ const z = zc[g.zona] || (zc[g.zona] = { c:0, s:0 }); z.c++; z.s += g.f.length; });
       return { k:k, kpi:[[l.length, 'SKU'], [nP, nP === 1 ? 'pedido' : 'pedidos'], [dmx, 'd.h. el más antiguo']],
         res:appN(l.length) + ' SKU en ' + appN(nP) + ' pedido' + (nP === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(dmx) + ' d.h.',
-        G:G.map(function(g){ return { izq:function(sigue){ return izq(g, sigue); }, f:g.f, fila:fila, zona:g.zona,
+        G:G.map(function(g){ return { izq:function(sigue){ return izq(g, sigue); }, f:g.f, fila:fila, zona:g.zona, zcol:ZN[g.zona][1],
+          zv:function(sigue){ return `<span>${e(ZN[g.zona][0].split(' ·')[0])}${sigue ? ' (sigue)' : ''}</span>`; },
           zh:function(sigue){ const z = ZN[g.zona], c = zc[g.zona]; return `<i style="background:${z[1]}"></i><b>${e(z[0])}</b><span>${sigue ? '(sigue)' : appN(c.c) + (c.c === 1 ? ' cliente' : ' clientes') + ' · ' + appN(c.s) + ' SKU'}</span>`; } }; }) }; }) });
 }
 // OC sin aprobar de cada comprador, para WhatsApp (v833, 15.12.2026, Piero: "para compras podemos hacer uno igual que indique las oc que faltan aprobar?
