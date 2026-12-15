@@ -25961,21 +25961,24 @@ async function appPcFotosWa(){
       <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.par ? `<i>${[x.n > 1 ? x.n + ' líneas' : '', x.par ? 'parcial' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
       <span class="s">${seg || '—'}</span></div>`; };
   const bloque = function(l, fs, sigue){ return `<div class="pcw-ped">${izq(l, sigue)}<div class="pcw-fs">${fs.map(fila).join('')}</div></div>`; };
-  const hoja = function(k, R, cuerpo, i, n){
-    return `<div class="pcw-hoja"><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))} · el más antiguo primero</span></div>
+  // Todas del mismo tamaño (v831, Piero: "mira cómo cambia el tamaño de lo que se ve, puedes hacer que todo sea uniforme? respecto a las tablas"):
+  // WhatsApp ajusta cada foto a la pantalla, así que una foto más baja se veía con la letra más grande; ahora todas miden PCW.alto (la tabla se
+  // estira hasta abajo y la portada llena la foto). Al medir (med) la hoja va sin altura fija.
+  const hoja = function(k, R, cuerpo, i, n, med){
+    return `<div class="pcw-hoja${med ? '' : ' pcw-fija'}"${med ? '' : ` style="height:${PCW.alto}px"`}><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))} · el más antiguo primero</span></div>
       <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
       <div class="pcw-tab"><div class="pcw-th"><span>Espera</span><span>Pedido</span><span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Avance</span></div></div>
       <div class="pcw-lista">${cuerpo}</div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : ''}</span></div></div>`; };
   const portada = function(k, R, n){
-    return `<div class="pcw-hoja pcw-port"><div class="pcw-pt">${avDe(k)}<div><small>Pedidos sin OC · corte ${e(rqFecha(c))}</small><h2>${e(nomDe(k))}</h2>
+    return `<div class="pcw-hoja pcw-port pcw-fija" style="height:${PCW.alto}px"><div class="pcw-pt">${avDe(k)}<div><small>Pedidos sin OC · corte ${e(rqFecha(c))}</small><h2>${e(nomDe(k))}</h2>
       <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>
-      <p>Siguen ${n} foto${n === 1 ? '' : 's'} con sus pedidos, el más antiguo primero ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
+      <p>Sigue${n === 1 ? '' : 'n'} ${n} foto${n === 1 ? '' : 's'} con sus pedidos, el más antiguo primero ›</p></div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span></span></div></div>`; };
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
   const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
   try{
     ks.forEach(function(k){ const l = M.get(k), G = pedidos(l), R = { sku:l.length, ped:G.length, dmx:Math.max.apply(null, l.map(dhDe)) };
       // Se arma la hoja con todo y se mide cada pedido (su columna izquierda y cada fila); luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
-      caja.innerHTML = hoja(k, R, G.map(function(g){ return bloque(g.l, g.f, false); }).join(''), 1, 2);
+      caja.innerHTML = hoja(k, R, G.map(function(g){ return bloque(g.l, g.f, false); }).join(''), 1, 2, true);
       const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
       const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped');
       G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto), s = hf.reduce(function(a, x){ return a + x; }, 0);
@@ -25990,7 +25993,7 @@ async function appPcFotosWa(){
       // 'Piero Linares' y luego de eso que vengan los pedidos pendientes"): el resumen va en la portada y en su descripción.
       const n = T.length;
       hojas.push(portada(k, R, n));
-      meta.push({ sec:nomDe(k) + ' · portada', texto:'*' + nomDe(k) + '* · Pedidos sin OC\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nSiguen ' + n + ' foto' + (n === 1 ? '' : 's') + ' · corte ' + rqFecha(c) });
+      meta.push({ sec:nomDe(k) + ' · portada', texto:'*' + nomDe(k) + '* · Pedidos sin OC\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nSigue' + (n === 1 ? '' : 'n') + ' ' + n + ' foto' + (n === 1 ? '' : 's') + ' · corte ' + rqFecha(c) });
       T.forEach(function(t, i){
         hojas.push(hoja(k, R, t.bl.map(function(b){ return bloque(b.g.l, b.f, b.sigue); }).join(''), i + 1, n));
         meta.push({ sec:nomDe(k) + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''), texto:'*' + nomDe(k) + '* · pedidos sin OC' + (n > 1 ? ' (' + (i + 1) + ' de ' + n + ')' : '') }); }); });
