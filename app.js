@@ -26004,9 +26004,10 @@ async function pcwFotos(cfg){
       const conZ = G.some(function(g){ return g.zona; });
       caja.innerHTML = hoja(p, G.map(function(g){ const b = bloque(g, g.f, false); return conZ ? zw(g, b, false) : b; }).join(''), 1, 2, true);
       const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
-      const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped'), zg = L.querySelector('.pcw-zg'), hZ = zg ? alto(zg) - alto(zg.querySelector('.pcw-ped')) + 12 : 0;
+      const cs = getComputedStyle(L), padL = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0), gapB = parseFloat(cs.rowGap) || 0;   // v848: lista con tarjetas (relleno y separación)
+      const libre = PCW.alto - (alto(H) - alto(L)) - 4 - padL, bl = L.querySelectorAll('.pcw-ped'), zg = L.querySelector('.pcw-zg'), hZ = zg ? alto(zg) - alto(zg.querySelector('.pcw-ped')) + 12 : 0;
       G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto), s = hf.reduce(function(a, x){ return a + x; }, 0);
-        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, -1).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s) + (conZ ? 8 : 0); });
+        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, -1).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s) + (conZ ? 8 : gapB); });
       const T = []; let cur; const nueva = function(){ cur = { h:0, bl:[], z:null }; T.push(cur); }; nueva(); const zVis = new Set();
       const cabZ = function(g){ return g.zona && cur.z !== g.zona ? hZ : 0; };
       const abre = function(g, sigue){ const ch = cabZ(g); cur.h += ch; const b = { g:g, f:[], s:0, h:0, sigue:sigue, cab:ch ? (zVis.has(g.zona) ? 2 : 1) : 0 }; if(g.zona){ zVis.add(g.zona); cur.z = g.zona; } cur.bl.push(b); return b; };
