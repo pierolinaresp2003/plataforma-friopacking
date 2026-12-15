@@ -21603,12 +21603,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   // OC abiertas de cada código (v566, Piero: "en tránsito… al hacer click salga el detalle de la OC"): la más reciente primero.
   // En tránsito = OC abiertas SIN requerimiento (stock), no finalizadas y con algo por llegar (v610, 30.11.2026, Piero: "traía OC finalizadas…
   // los que ya tienen un requerimiento no se consideran en tránsito").
-  const ocT = appMemo('ctbOcTr2' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length + '|' + Object.keys(OC_FIN || {}).length, function(){ const M = new Map();
-    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || x.codRequerimiento || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '') || !ocDelAnio(x)) return;   // solo OC de este año (v621)
-      const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
-      const k = String(x.idProducto).trim(), l = M.get(k) || [], o = l.find(function(y){ return y.oc === x.codOrden; });
-      if(o) o.q += f; else l.push({ oc:x.codOrden, f:x.fOrden, q:f }); M.set(k, l); });
-    M.forEach(function(l){ l.sort(function(a, b){ return (b.f || 0) - (a.f || 0); }); }); return M; });
+  const ocT = skuOcTransito();
   // Orden de columnas de Piero (v587-588, 27.11.2026): Pedido, Fecha pedido, ID proyecto, Cliente, Responsable, Código, Descripción, Cantidad, Unidad,
   // Requerimiento, Fecha requerimiento, En tránsito. Con una persona elegida no van "Resp. pedido" ni "Estado" (Piero: "cuando se filtra por persona eso no va").
   const todosP = !APP_PC.skuPer;
@@ -25898,55 +25893,79 @@ function appPcImagenes(){
   return appGenerarImagenes(hojas, { caja:'pci-caja', hoja:'.pci-hoja', ancho:720, nombre:'Pendientes ' + nomP + ' ' + isoDay(c), titulo:'Pendientes de ' + nomP, sub:'corte ' + rqFecha(c),
     sec:function(el, i){ return meta[i].sec; }, carpeta:function(i){ return meta[i].carpeta; } });
 }
+// OC abiertas sin requerimiento (en tránsito) por código, la más reciente primero: la columna "En tránsito" de la tabla de SKU sin OC y de las
+// fotos para WhatsApp (v827: sacada de skuTablaCarolina para no repetirla).
+function skuOcTransito(){
+  return appMemo('ctbOcTr2' + getProcesoRows().length + '|' + (PEDIDO_SIN_REQ_ROWS || []).length + '|' + Object.keys(OC_FIN || {}).length, function(){ const M = new Map();
+    polarLineasOC().forEach(function(x){ if(!x.idProducto || !x.codOrden || x.codRequerimiento || ocFinalizada(x.codOrden) || !pdOcAbierta(x) || /anul|sin aprobar/i.test(x.estadoOrden || '') || !ocDelAnio(x)) return;   // solo OC de este año (v621)
+      const q = +(x.cantOrden != null ? x.cantOrden : x.cantidadOrden) || 0, rc = +(x.cantRecep != null ? x.cantRecep : x.cantRecepcion) || 0, f = q - rc; if(f <= 0.001) return;
+      const k = String(x.idProducto).trim(), l = M.get(k) || [], o = l.find(function(y){ return y.oc === x.codOrden; });
+      if(o) o.q += f; else l.push({ oc:x.codOrden, f:x.fOrden, q:f }); M.set(k, l); });
+    M.forEach(function(l){ l.sort(function(a, b){ return (b.f || 0) - (a.f || 0); }); }); return M; });
+}
 // Fotos de los pedidos sin OC de cada comprador, para WhatsApp (v826, 15.12.2026, Piero: "de aqui de pendientes quiero un icono (botón) que genere
 // fotos simples de los pedidos pendientes que tiene cada uno / cada comprador una foto… en fotos separadas con descripcion cada mensaje" y "la foto
-// que genere debe ser legible en whatsapp en una sola foto, si fuera el caso que no se puede entonces haces más de una"): hoja angosta como la
-// pantalla del celular y con letra grande; lo que no entra en una foto sigue en la siguiente (se mide, no se adivina). Cada foto trae su
-// descripción para enviarla con ella. Con una cara elegida arriba, solo esa persona.
-const PCW = { ancho:500, alto:980 };
+// que genere debe ser legible en whatsapp en una sola foto, si fuera el caso que no se puede entonces haces más de una"): lo que no entra en una
+// foto sigue en la siguiente (se mide, no se adivina). Cada foto trae su descripción para enviarla con ella. Con una cara elegida arriba, solo esa persona.
+// Horizontal (v827, Piero: "no me gusta el diseño vertical, debe ser horizontal para ver bien todo / e ignora las que son 'sin asignar' / el diseño
+// debe tener esa información relevante pero de forma amigable a la vista"): una tabla ancha como la de la pantalla; la espera, el pedido y el cliente
+// (con su PRY y supervisor) una sola vez por pedido y, a su lado, sus productos (descripción con el código, cantidad y si ya está en tránsito o
+// cotizado). El mismo código repetido en un pedido va en una sola fila con la cantidad sumada ("8 líneas").
+const PCW = { ancho:1280, alto:860 };
 const PCW_BTN = `<button type="button" class="imx-ib" data-pcwa="1" title="Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción" aria-label="Fotos de pedidos sin OC por comprador">${ncSvg('<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17"/><circle cx="8" cy="11" r="1.6"/><path d="m17 17-4-4-7 7"/>')}</button>`;
 async function appPcFotosWa(){
   const e = escapeHtml, c = appIndCorte(), hoy = new Date(), cc = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const p0 = APP_PC.persona, q0 = APP_PC.q, n0 = APP_NC.per; let D;
   APP_PC.persona = ''; APP_PC.q = ''; APP_NC.per = '';   // todos los SKU sin OC, sin el buscador
   try{ D = appPendComprasHtml('datos', true); } finally{ APP_PC.persona = p0; APP_PC.q = q0; APP_NC.per = n0; }
+  cotCargar();   // las COT de cada pedido
   const sel = APP_PC.skuPer, M = new Map();
-  D.items.forEach(function(r){ const k = r.persona || '-'; if(sel && k !== sel) return; if(!M.has(k)) M.set(k, []); M.get(k).push(r); });
-  if(!M.size){ appToast('✅ No hay pedidos sin OC.'); return; }
-  const ks = [...M.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (a === '-') - (b === '-') || (ia === -1) - (ib === -1) || ia - ib || M.get(b).length - M.get(a).length; });
-  const dhDe = function(r){ return r.fPedido ? Math.max(0, busdayCount(r.fPedido, hoy) || 0) : 0; };
-  const nomDe = function(k){ return k === '-' ? 'Sin asignar' : String(PD_PERSONAS[k] || k); };
-  const avDe = function(k){ const f = k === '-' ? '' : dciFotoDe(k); return f ? `<span class="pci-av"><img src="${e(f)}" alt=""></span>` : `<span class="pci-av" style="background:${k === '-' ? '#98a2b3' : appDailyColor(k)}">${e(k === '-' ? '?' : dciIni(nomDe(k)))}</span>`; };
+  D.items.forEach(function(r){ const k = r.persona || '-'; if(k === '-' || (sel && k !== sel)) return; if(!M.has(k)) M.set(k, []); M.get(k).push(r); });   // sin "Sin asignar"
+  if(!M.size){ appToast('✅ No hay pedidos sin OC de los compradores.'); return; }
+  const ks = [...M.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (ia === -1) - (ib === -1) || ia - ib || M.get(b).length - M.get(a).length; });
+  const ocT = skuOcTransito(), dhDe = function(r){ return r.fPedido ? Math.max(0, busdayCount(r.fPedido, hoy) || 0) : 0; };
+  const nomDe = function(k){ return String(PD_PERSONAS[k] || k); };
+  const avDe = function(k){ const f = dciFotoDe(k); return f ? `<span class="pci-av"><img src="${e(f)}" alt=""></span>` : `<span class="pci-av" style="background:${appDailyColor(k)}">${e(dciIni(nomDe(k)))}</span>`; };
   const pedK = function(r){ return r.rsv ? 'rsv|' + (r.req || '') : String(r.codPedido || ''); };
-  // Un bloque por pedido (vienen del más antiguo al más nuevo): el pedido y su espera; debajo el cliente, el PRY y el supervisor; luego sus SKU.
-  const pedidos = function(l){ const G = []; l.forEach(function(r){ const k = pedK(r), u = G[G.length - 1]; if(u && u.k === k) u.l.push(r); else G.push({ k:k, l:[r] }); }); return G; };
-  const cabPed = function(r, sigue){ const dh = dhDe(r), pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
-    return `<div class="pcw-ph"><div><b>${r.rsv ? 'Reserva' : 'Ped. ' + e(cc(r.codPedido))}${r.req ? ' · Req. ' + e(cc(r.req)) : ' · Directo'}${sigue ? ' <small>(sigue)</small>' : ''}</b>
-      <span>${e([cli || 'Stock', pryId, r.solicitante ? 'Sup. ' + titleCase(r.solicitante).split(' ').slice(0, 2).join(' ') : ''].filter(Boolean).join(' · '))}</span></div><em class="${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${dh}<small>d.h.</small></em></div>`; };
-  const filaP = function(r){ return `<div class="pcw-f"><span>${e(r.producto || r.idProducto || '—')}</span><b>${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'} <small>${e(r.unidad || '')}</small>${r.parcial ? '<i>parcial</i>' : ''}</b></div>`; };
-  const bloque = function(l, sigue){ return `<div class="pcw-ped">${cabPed(l[0], sigue)}${l.map(filaP).join('')}</div>`; };
+  // Un bloque por pedido (del más antiguo al más nuevo) y, dentro, una fila por código (las líneas repetidas, sumadas).
+  const pedidos = function(l){ const G = []; l.forEach(function(r){ const k = pedK(r), u = G[G.length - 1]; if(u && u.k === k) u.l.push(r); else G.push({ k:k, l:[r] }); });
+    G.forEach(function(g){ const m = new Map(); g.l.forEach(function(r){ const k = String(r.idProducto || r.producto || '') + '|' + (r.unidad || ''), x = m.get(k);
+      if(x){ x.q += +r.cantPedido || 0; x.n++; if(r.cantPedido != null) x.hay = true; if(r.parcial) x.par = true; } else m.set(k, { r:r, q:+r.cantPedido || 0, n:1, hay:r.cantPedido != null, par:!!r.parcial }); });
+      g.f = [...m.values()]; }); return G; };
+  const izq = function(l, sigue){ const r = l[0], dh = dhDe(r), pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
+    const reqs = [...new Set(l.map(function(x){ return cc(x.req); }).filter(Boolean))];
+    return `<div class="pcw-dh ${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}"><b>${dh}</b>d.h.</div>
+      <div class="pcw-pi"><b>${r.rsv ? 'Reserva' : e(cc(r.codPedido))}${sigue ? ' <small>(sigue)</small>' : ''}</b><span>${appDDMM(r.fPedido)} · ${reqs.length ? 'Req. ' + e(reqs[0]) + (reqs.length > 1 ? ' +' + (reqs.length - 1) : '') : 'Directo'}</span></div>
+      <div class="pcw-pc"><b>${e(cli || 'Stock / sin proyecto')}</b><span>${e([pryId, r.solicitante ? titleCase(r.solicitante).split(' ').slice(0, 2).join(' ') : ''].filter(Boolean).join(' · ') || '—')}</span></div>`; };
+  const fila = function(x){ const r = x.r, os = ocT.get(String(r.idProducto || '').trim()) || [], cots = cotDePedido(r);
+    const seg = (os.length ? `<em class="tr">En tránsito</em><i>OC ${e(cc(os[0].oc))}${os.length > 1 ? ' +' + (os.length - 1) : ''}</i>` : '') + (cots.length ? `<em class="ct">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</em>` : '');
+    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}</i></span>
+      <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.par ? `<i>${[x.n > 1 ? x.n + ' líneas' : '', x.par ? 'parcial' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
+      <span class="s">${seg || '—'}</span></div>`; };
+  const bloque = function(l, fs, sigue){ return `<div class="pcw-ped">${izq(l, sigue)}<div class="pcw-fs">${fs.map(fila).join('')}</div></div>`; };
   const hoja = function(k, R, cuerpo, i, n){
-    return `<div class="pcw-hoja"><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))}</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
-      <div class="pcw-res"><span><b>${appN(R.sku)}</b> SKU</span><span><b>${appN(R.ped)}</b> pedido${R.ped === 1 ? '' : 's'}</span><span>el más antiguo <b>${appN(R.dmx)}</b> d.h.</span></div>
-      <div class="pcw-lista">${cuerpo}</div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : 'El más antiguo primero'}</span></div></div>`; };
+    return `<div class="pcw-hoja"><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))} · el más antiguo primero</span></div>
+      <div class="pcw-kpi"><span><b>${appN(R.sku)}</b>SKU</span><span><b>${appN(R.ped)}</b>pedido${R.ped === 1 ? '' : 's'}</span><span><b>${appN(R.dmx)}</b>d.h. el más antiguo</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
+      <div class="pcw-tab"><div class="pcw-th"><span>Espera</span><span>Pedido</span><span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Avance</span></div></div>
+      <div class="pcw-lista">${cuerpo}</div></div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : ''}</span></div></div>`; };
   try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
   const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
   try{
     ks.forEach(function(k){ const l = M.get(k), G = pedidos(l), R = { sku:l.length, ped:G.length, dmx:Math.max.apply(null, l.map(dhDe)) };
-      // Se arma la hoja con todo y se mide cada bloque y cada fila; luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
-      caja.innerHTML = hoja(k, R, G.map(function(g){ return bloque(g.l, false); }).join(''), 1, 2);
+      // Se arma la hoja con todo y se mide cada pedido (su columna izquierda y cada fila); luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
+      caja.innerHTML = hoja(k, R, G.map(function(g){ return bloque(g.l, g.f, false); }).join(''), 1, 2);
       const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
-      const gap = parseFloat(getComputedStyle(L).rowGap) || 0, libre = PCW.alto - (alto(H) - alto(L)) - 6, bl = L.querySelectorAll('.pcw-ped');   // 6: holgura por el "(sigue)"
-      G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto); g.hf = hf; g.base = alto(bl[i]) - hf.reduce(function(a, x){ return a + x; }, 0); });
+      const libre = PCW.alto - (alto(H) - alto(L)) - 4, bl = L.querySelectorAll('.pcw-ped');
+      G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto), s = hf.reduce(function(a, x){ return a + x; }, 0);
+        g.hf = hf; g.L = Math.max.apply(null, [...bl[i].children].slice(0, 3).map(alto)); g.pad = alto(bl[i]) - Math.max(g.L, s); });
       const T = []; let cur; const nueva = function(){ cur = { h:0, bl:[] }; T.push(cur); }; nueva();
       G.forEach(function(g){ let b = null;
-        g.l.forEach(function(r, j){
-          if(!b && cur.bl.length && cur.h + gap + g.base + g.hf[j] > libre) nueva();
-          else if(b && cur.h + g.hf[j] > libre){ nueva(); b = null; }
-          if(!b){ cur.h += (cur.bl.length ? gap : 0) + g.base; b = { l:[], sigue:j > 0 }; cur.bl.push(b); }
-          b.l.push(r); cur.h += g.hf[j]; }); });
+        g.f.forEach(function(x, j){ const hj = g.hf[j];
+          if(!b){ if(cur.bl.length && cur.h + g.pad + Math.max(g.L, hj) > libre) nueva(); b = { g:g, f:[], s:0, h:0, sigue:j > 0 }; cur.bl.push(b); }
+          else if(cur.h - b.h + g.pad + Math.max(g.L, b.s + hj) > libre){ nueva(); b = { g:g, f:[], s:0, h:0, sigue:true }; cur.bl.push(b); }
+          const nh = g.pad + Math.max(g.L, b.s + hj); cur.h += nh - b.h; b.h = nh; b.s += hj; b.f.push(x); }); });
       T.forEach(function(t, i){ const n = T.length;
-        hojas.push(hoja(k, R, t.bl.map(function(b){ return bloque(b.l, b.sigue); }).join(''), i + 1, n));
+        hojas.push(hoja(k, R, t.bl.map(function(b){ return bloque(b.g.l, b.f, b.sigue); }).join(''), i + 1, n));
         meta.push({ sec:nomDe(k) + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''),
           texto:'*Pedidos sin OC · ' + nomDe(k) + '*' + (n > 1 ? ' (foto ' + (i + 1) + ' de ' + n + ')' : '') + '\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nCorte ' + rqFecha(c) }); }); });
   } finally{ caja.remove(); }
