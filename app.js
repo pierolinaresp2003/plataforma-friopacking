@@ -15024,15 +15024,20 @@ function appLanzador(forzar){
   const go = sv('<path d="M9 5l7 7-7 7"/>');
   const fecha0 = new Date().toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' }), fecha = fecha0.charAt(0).toUpperCase() + fecha0.slice(1);
   const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = pzResumenYa();
+  const gdA = function(i, nom, desc){ return '<a class="pz-mod pz-gerencial" href="' + GD_LINK + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico.gerencial || '') + '</span><span class="pz-tx"><b>' + escapeHtml(nom) + '</b><span>' + escapeHtml(desc) + '</span></span><span class="pz-go">' + go + '</span></a>'; };
   const fila = function(k, i, grupo){ const v = APP_VISTAS[k] || { nombre:'Logística' };
-    if(k === 'gerencial') return '<a class="pz-mod pz-gerencial" href="' + GD_LINK + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico[k] || '') + '</span><span class="pz-tx"><b>' + escapeHtml(v.nombre) + '</b><span>' + escapeHtml(ext[k] || 'Resumen de todo Logistica') + '</span></span><span class="pz-go">' + go + '</span></a>';
+    if(k === 'gerencial' && !grupo) return gdA(i, v.nombre, ext[k] || 'Resumen de todo Logistica');
     return `<button type="button" class="pz-mod pz-${k}" ${grupo ? 'data-lzgrupo="1"' : `data-lzv="${k}"`} style="--i:${i}"><span class="pz-ic">${ico[k] || ''}</span><span class="pz-tx"><b>${escapeHtml(v.nombre)}</b><span>${escapeHtml(ext[k] || v.desc || 'Compras, Comex y Almacén')}</span></span>
       <span class="pz-go">${go}</span></button>`; };
   // Gerencia (15.10.2026, Piero): primero Gerencial y abajo "Logística", que abre Compras, Comex y Almacén (18.11.2026).
+  // v825 (15.12.2026, Piero: "en gerencial que haya un desglose de 2026 que es lo que ya tenemos de reporte ejecutivo y gerencial y otro de 2027 que aún no
+  // incluya nada porque eso lo vamos a crear"): Gerencial se abre como Logística: 2026 lleva al Resumen ejecutivo y Gerencial de hoy; 2027 aún vacío.
+  const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, '2026', 'Resumen ejecutivo y Gerencial')}`
+    + `<div class="pz-mod pz-gerencial" aria-disabled="true" style="--i:${i + 2};opacity:.6;cursor:default"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>2027</b><span>Por crear · aún sin contenido</span></span></div></div></div>`; };
   const resto = vs.filter(function(k){ return k !== 'gerencial'; });
   const filas = vs.indexOf('gerencial') !== -1 && resto.length
-    ? fila('gerencial', 0) + `<div class="lz-grupo">${fila('logistica', 1, true)}<div class="lz-subs">${resto.map(function(k, i){ return fila(k, i + 2); }).join('')}</div></div>`
-    : vs.map(function(k, i){ return fila(k, i); }).join('');
+    ? gerG(0) + `<div class="lz-grupo">${fila('logistica', 1, true)}<div class="lz-subs">${resto.map(function(k, i){ return fila(k, i + 2); }).join('')}</div></div>`
+    : vs.map(function(k, i){ return k === 'gerencial' ? gerG(i) : fila(k, i); }).join('');
   const oper = !!APP.usuario && APP.usuario.tipo === 'operario';   // el operario no ve el resumen de Compras/Almacén (25.11.2026, Piero)
   const hoy = R && R.linea && !oper ? R.linea : (appHayDatos() ? (oper ? '' : 'Elige un módulo para empezar.') : SNAP_ESTADO && SNAP_ESTADO.error
     ? 'No pude cargar los datos (' + escapeHtml(/failed to fetch|networkerror|load failed/i.test(SNAP_ESTADO.error) ? 'sin conexión con el servidor' : SNAP_ESTADO.error) + '). <button type="button" class="pz-reint" data-lzreint="1">Reintentar</button>' : 'Cargando lo importante de hoy…');
