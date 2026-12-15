@@ -26062,7 +26062,7 @@ function appPcFotosWa(){
     const G = [...M2.values()]; G.forEach(function(g){ g.f = [...g.m.values()].sort(function(a, b){ return b.f0 - a.f0; }); });
     return G.sort(function(a, b){ return ZO.indexOf(a.zona) - ZO.indexOf(b.zona) || b.f0 - a.f0; }); };
   const izq = function(g, sigue){ const s = g.sols.map(function(x){ return titleCase(x).split(' ').slice(0, 2).join(' '); });
-    return `<div class="pcw-pc"><b>${e(polarCorta(g.cli || 'Stock / sin proyecto', 25))}</b><span>${e(g.pr || (g.cli ? 'Sin PRY' : 'Pedidos directos y de stock'))}${sigue ? ' · <small>sigue</small>' : ''}</span>${s.length ? `<span>${e(s[0] + (s.length > 1 ? ' +' + (s.length - 1) : ''))}</span>` : ''}</div>`; };
+    return `<div class="pcw-pc"><b>${e(polarCorta(g.cli || 'Stock / sin proyecto', 60))}</b><span>${e(g.pr || (g.cli ? 'Sin PRY' : 'Pedidos directos y de stock'))}${sigue ? ' · <small>sigue</small>' : ''}</span>${s.length ? `<span>${e(s[0] + (s.length > 1 ? ' +' + (s.length - 1) : ''))}</span>` : ''}</div>`; };
   const pedCel = function(x){ const L = [...x.peds.values()].sort(function(a, b){ return (b.fPedido || 0) - (a.fPedido || 0); });
     return L.slice(0, 3).map(function(r){ const dh = dhDe(r); return `<span class="pcw-pd"><b>${r.rsv ? 'Reserva' : e(cc(r.codPedido))}</b>${r.req ? '' : '<small>Directo</small>'}<em class="${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${dh} d.h.</em></span>`; }).join('')
       + (L.length > 3 ? `<i>+ ${L.length - 3} pedidos más</i>` : ''); };
