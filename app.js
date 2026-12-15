@@ -26050,7 +26050,7 @@ function appPcFotosWa(){
   const izq = function(g, sigue){ const s = g.sols.map(function(x){ return titleCase(x).split(' ').slice(0, 2).join(' '); });
     return `<div class="pcw-pc"><b>${e(polarCorta(g.cli || 'Stock / sin proyecto', 25))}</b><span>${e(g.pr || (g.cli ? 'Sin PRY' : 'Pedidos directos y de stock'))}${sigue ? ' · <small>sigue</small>' : ''}</span>${s.length ? `<span>${e(s[0] + (s.length > 1 ? ' +' + (s.length - 1) : ''))}</span>` : ''}</div>`; };
   const pedCel = function(x){ const L = [...x.peds.values()].sort(function(a, b){ return (b.fPedido || 0) - (a.fPedido || 0); });
-    return L.slice(0, 3).map(function(r){ const dh = dhDe(r); return `<span class="pcw-pd"><b>${r.rsv ? 'Reserva' : e(cc(r.codPedido))}</b><small>${r.req ? 'R. ' + e(cc(r.req)) : 'Directo'}</small><em class="${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${dh} d.h.</em></span>`; }).join('')
+    return L.slice(0, 3).map(function(r){ const dh = dhDe(r); return `<span class="pcw-pd"><b>${r.rsv ? 'Reserva' : e(cc(r.codPedido))}</b>${r.req ? '' : '<small>Directo</small>'}<em class="${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${dh} d.h.</em></span>`; }).join('')
       + (L.length > 3 ? `<i>+ ${L.length - 3} pedidos más</i>` : ''); };
   // En tránsito (v832, Piero: "si está en tránsito, colocar como 'se está importando este producto'"): con una OC de importación (0002-) dice que se
   // está importando; con una OC nacional sin requerimiento, que hay una OC en camino. Parcial (Piero: "que el detalle sea más claro de 'parcial'
@@ -26058,11 +26058,12 @@ function appPcFotosWa(){
   const fila = function(x){ const r = x.r, os = ocT.get(String(r.idProducto || '').trim()) || [], cots = cotDePedido(r), imp = os.length && /^0002-/.test(os[0].oc);
     const seg = (os.length ? `<em class="tr">${imp ? 'Se está importando' : 'OC en camino'}</em><i>OC ${e(cc(os[0].oc))}${os.length > 1 ? ' +' + (os.length - 1) : ''}</i>` : '') + (cots.length ? `<em class="ct">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</em>` : '');
     const par = x.pt ? `<em class="pp">ya se compró ${appN(x.pq, 2)} de ${appN(x.pt, 2)}${x.ocs.length ? ' (OC ' + x.ocs.map(cc).join(', ') + ')' : ''}</em>` : '';
-    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}${par ? ' · ' + par : ''}</i></span><span class="p">${pedCel(x)}</span>
+    const rqs = [...new Set([...x.peds.values()].map(function(y){ return y.req ? cc(y.req) : ''; }).filter(Boolean))];   // v843: req. a la derecha del código
+    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')}${rqs.length ? ' · Req. ' + e(rqs.join(', ')) : ''}${par ? ' · ' + par : ''}</i></span><span class="p">${pedCel(x)}</span>
       <b class="q">${x.hay ? appN(x.q, 2) : '—'} <small>${e(r.unidad || '')}</small>${x.n > 1 || x.pt ? `<i>${[x.pt ? 'falta' : '', x.n > 1 ? x.n + ' líneas' : ''].filter(Boolean).join(' · ')}</i>` : ''}</b>
       <span class="s">${seg || '—'}</span></div>`; };
   return pcwFotos({ tit:'Pedidos sin OC', nota:'por zona y cliente, el más reciente primero', que:'pedidos', cls:'pcw-cl',
-    th:'<span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código</span><span class="p">Pedido · req. · espera</span><span class="q">Cantidad</span><span class="s">Avance</span></div>',
+    th:'<span>Cliente · PRY · supervisor</span><div class="pcw-row"><span>Descripción · código · req.</span><span class="p">Pedido · espera</span><span class="q">Cantidad</span><span class="s">Avance</span></div>',
     P:pcwOrden(M).map(function(k){ const l = M.get(k), G = grupos(l), nP = new Set(l.map(pedK)).size, dmx = Math.max.apply(null, l.map(dhDe)), zc = {};
       G.forEach(function(g){ const z = zc[g.zona] || (zc[g.zona] = { c:0, s:0 }); z.c++; z.s += g.f.length; });
       return { k:k, kpi:[[l.length, 'SKU'], [nP, nP === 1 ? 'pedido' : 'pedidos'], [dmx, 'd.h. el más antiguo']],
