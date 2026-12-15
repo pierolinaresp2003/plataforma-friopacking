@@ -23001,8 +23001,8 @@ const COP_AGENCIAS = ['Shalom', 'Olva', 'CIVA', 'Soyuz', 'Movil Tours', 'Flores'
 const COP_OPD_EST = ['Solicitada', 'Aprobada', 'OPD recibida', 'Enviada', 'Entregada', 'Anulada'];
 const COP_RUC_FP = '20494691524';
 const APP_COP = { v:0, est:'ab', opdEst:'ab', opd:[], meta:{}, t:0, cargando:false, ok:false, firma:'', m:null };
-try{ APP_NC.vista = localStorage.getItem('fp-cop-vista') || 'mapa'; }catch(err){ APP_NC.vista = 'mapa'; }
-if(['mapa', 'lista', 'opd', 'res'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'mapa';
+try{ APP_NC.vista = localStorage.getItem('fp-cop-vista') || 'lista'; }catch(err){ APP_NC.vista = 'lista'; }
+if(['lista', 'opd', 'res'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'lista';   // sin mapa (v823, 15.12.2026, Piero: "quita el mapa de aqui por favor")
 async function copCargar(forzar){ if(!sbSesion() || APP_COP.cargando || (!forzar && Date.now() - APP_COP.t < 60000)) return; APP_COP.cargando = true; let cambio = false;
   try{ const a = await sbFetch('/rest/v1/fp_opd?select=*&order=created_at.desc&limit=3000'), b = await sbFetch('/rest/v1/fp_oc_meta?select=*&limit=50000');
     const opd = a.ok ? await a.json() : [], met = b.ok ? await b.json() : []; APP_COP.ok = a.ok;
@@ -23497,8 +23497,8 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k 
   return (q ? `<div class="cop-chs"><span class="cop-q">“${e(q)}”: ${appN(total)} OC</span></div>` : '')
     + (L.length || fk ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb">${th}${cuerpo}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(total)}${total > tope ? ` · <button type="button" class="ini-link" data-copmas="1">Ver más (${appN(total - tope)} restantes) ›</button>` : ''}</div></div></div>`
       : `<div class="ini-vacio">${q ? 'No hay OC con "' + e(q) + '".' : '✅ Nada en este estado.'}${copEstOff().length ? ' <button type="button" class="ini-link" data-copestv="">Quitar el filtro de estado</button>' : ''}</div>`); }
-function copVisSeg(){ const v = APP_NC.vista || 'mapa', b = function(k, t, extra){ return `<button type="button" data-copvis="${k}" class="${v === k ? 'on' : ''}">${t}${extra || ''}</button>`; };
-  return `<div class="rsvm-seg cop-vis">${b('mapa', '🗺 Mapa')}${b('lista', '☰ Lista')}${b('opd', '📄 OPD', ' <b>' + appN(copOpdAbiertas().length) + '</b>')}${b('res', '📊 Resumen')}</div>`; }
+function copVisSeg(){ const v = APP_NC.vista || 'lista', b = function(k, t, extra){ return `<button type="button" data-copvis="${k}" class="${v === k ? 'on' : ''}">${t}${extra || ''}</button>`; };
+  return `<div class="rsvm-seg cop-vis">${b('lista', '☰ Lista')}${b('opd', '📄 OPD', ' <b>' + appN(copOpdAbiertas().length) + '</b>')}${b('res', '📊 Resumen')}</div>`; }
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
   return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${copVisSeg()}${APP_NC.vista === 'res' ? '' : `<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
