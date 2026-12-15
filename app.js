@@ -22971,7 +22971,7 @@ function ncSkuPer(items){ const e = escapeHtml, n = new Map(); items.forEach(fun
   return `<div class="ncs-per">${b('', '<span class="skt-av sin">👥</span>', 'Todos', items.length)}${ks.map(function(k){ return b(k, ncAv(k === '-' ? '' : k), k === '-' ? 'Sin asignar' : String(PD_PERSONAS[k] || k), n.get(k)); }).join('')}</div>`; }
 function ncSkuVista(D, lista){ const e = escapeHtml;
   return `<div class="ncs"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}<label class="pmm-q ncs-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_PC.mod === 'osa' ? 'Buscar OC, producto, proveedor, pedido o cliente' : 'Buscar SKU, producto, pedido, req., familia o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>
-      ${APP_PC.mod === 'osa' ? '' : INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el listado para cotizar (agrupado por familia)')}${TUT_BTN}</div>${NCM.rep || ''}</div>
+      ${APP_PC.mod === 'osa' ? '' : INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el listado para cotizar (agrupado por familia)')}${APP_PC.mod === 'osa' ? '' : PCW_BTN}${TUT_BTN}</div>${NCM.rep || ''}</div>
     <div id="pcLista">${lista}</div>${ncCotBarra()}</div>`; }
 // Tutorial de cómo cotizar (v625, 30.11.2026, Piero: "lo subes al app para que salga arriba como un tutorial cuando se entre a pendientes con un
 // icono de pregunta"): el video va en Supabase (bucket privado compras, tutoriales/cotizar.mp4), no en el repositorio público; se baja con la sesión.
@@ -25829,11 +25829,20 @@ async function appGenerarImagenes(hojas, cfg){
   const L = APP_IMP_IMGS, n = L.length;
   const archivos = L.map(function(x){ return new File([x.blob], x.nombre, { type:'image/png' }); });
   const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files:archivos }));
+  const unaOk = function(i){ return !!(navigator.canShare && navigator.canShare({ files:[archivos[i]] })); };
   appListaAbrir('🖼️ ' + escapeHtml(cfg.titulo), n + ' imagen' + (n === 1 ? '' : 'es') + ' · ' + escapeHtml(cfg.sub || ''),
     `<div class="imp-imgs-acc">${puedeCompartir ? '<button type="button" class="ini-link" data-impimgcomp="1">📤 Compartir las ' + n + ' (WhatsApp)</button>' : ''}<button type="button" class="ini-link" data-impimgdesc="1">🗜️ Descargar las ${n} en ZIP</button></div>
-    ${L.map(function(x, i){ return `<div class="imp-img"><div class="imp-img-t"><b>Imagen ${i + 1} de ${n}</b><span>${escapeHtml(x.sec)}</span><button type="button" class="ini-link" data-impimg="${i}">⬇️ Descargar</button></div><img src="${x.url}" alt="Imagen ${i + 1} de ${n}"></div>`; }).join('')}`);
+    ${L.map(function(x, i){ const tx = cfg.texto ? cfg.texto(i) : '';   // v826: con cfg.texto, cada foto con su descripción y sus botones para mandarla sola
+      const wa = tx ? `<p class="imp-img-x">${escapeHtml(tx).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p><div class="imp-img-wa">${unaOk(i) ? `<button type="button" class="ini-link" data-impimgwa="${i}">📤 Enviar a WhatsApp</button>` : ''}${navigator.clipboard && window.ClipboardItem ? `<button type="button" class="ini-link" data-impimgcp="${i}">📋 Copiar foto</button>` : ''}<button type="button" class="ini-link" data-impimgtx="${i}">📝 Copiar texto</button></div>` : '';
+      return `<div class="imp-img"><div class="imp-img-t"><b>Imagen ${i + 1} de ${n}</b><span>${escapeHtml(x.sec)}</span><button type="button" class="ini-link" data-impimg="${i}">⬇️ Descargar</button></div>${wa}<img src="${x.url}" alt="Imagen ${i + 1} de ${n}"${cfg.ancho < 600 ? ` style="max-width:${cfg.ancho}px"` : ''}></div>`; }).join('')}`);
   const panel = document.getElementById('appOC'); panel.classList.add('ancho');   // en la PC, a pantalla completa
   panel.querySelectorAll('[data-impimg]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation(); const x = L[+b.dataset.impimg]; descargarBlob(x.blob, x.nombre); }); });
+  // v826: una foto con su descripción (en el celular se elige el grupo de WhatsApp; en la PC, copiar la foto y pegarla en el chat).
+  panel.querySelectorAll('[data-impimgwa]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation(); const i = +b.dataset.impimgwa; navigator.share({ files:[archivos[i]], text:cfg.texto(i) }).catch(function(){}); }); });
+  panel.querySelectorAll('[data-impimgcp]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation();
+    navigator.clipboard.write([new ClipboardItem({ 'image/png':L[+b.dataset.impimgcp].blob })]).then(function(){ appToast('📋 Foto copiada: pégala en el chat de WhatsApp'); }, function(){ appToast('No se pudo copiar la foto: descárgala.'); }); }); });
+  panel.querySelectorAll('[data-impimgtx]').forEach(function(b){ b.addEventListener('click', function(ev){ ev.stopPropagation(); const t = cfg.texto(+b.dataset.impimgtx);
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ appToast('📋 Texto copiado'); }, function(){ window.prompt('Copia el texto:', t); }); else window.prompt('Copia el texto:', t); }); });
   // Todas juntas en un ZIP: "Reporte CD Lurin ... .zip" con "01 - Resumen ejecutivo.png", "02 - ..." adentro.
   // Con cfg.carpeta, cada imagen va a su carpeta dentro del ZIP y se numera dentro de ella (Pendientes de Compras).
   const todas = function(){ const base = sinAcentos(cfg.nombre).replace(/[\\/:*?"<>|]/g, '-'), nCarp = {};
@@ -25843,7 +25852,7 @@ async function appGenerarImagenes(hojas, cfg){
   const bd = panel.querySelector('[data-impimgdesc]'); if(bd) bd.addEventListener('click', function(ev){ ev.stopPropagation(); todas(); });
   const bc = panel.querySelector('[data-impimgcomp]'); if(bc) bc.addEventListener('click', function(ev){ ev.stopPropagation();
     navigator.share({ files:archivos, title:cfg.nombre }).catch(function(){}); });
-  if(!RQ_MQ.matches) todas();   // en la PC se descargan solas
+  if(!RQ_MQ.matches && !cfg.texto) todas();   // en la PC se descargan solas (las de WhatsApp no: se mandan una por una)
   appToast(n + ' imagen' + (n === 1 ? '' : 'es') + ' lista' + (n === 1 ? '' : 's') + ' ✔');
 }
 async function appImpPdf(){
@@ -25888,6 +25897,61 @@ function appPcImagenes(){
   });
   return appGenerarImagenes(hojas, { caja:'pci-caja', hoja:'.pci-hoja', ancho:720, nombre:'Pendientes ' + nomP + ' ' + isoDay(c), titulo:'Pendientes de ' + nomP, sub:'corte ' + rqFecha(c),
     sec:function(el, i){ return meta[i].sec; }, carpeta:function(i){ return meta[i].carpeta; } });
+}
+// Fotos de los pedidos sin OC de cada comprador, para WhatsApp (v826, 15.12.2026, Piero: "de aqui de pendientes quiero un icono (botón) que genere
+// fotos simples de los pedidos pendientes que tiene cada uno / cada comprador una foto… en fotos separadas con descripcion cada mensaje" y "la foto
+// que genere debe ser legible en whatsapp en una sola foto, si fuera el caso que no se puede entonces haces más de una"): hoja angosta como la
+// pantalla del celular y con letra grande; lo que no entra en una foto sigue en la siguiente (se mide, no se adivina). Cada foto trae su
+// descripción para enviarla con ella. Con una cara elegida arriba, solo esa persona.
+const PCW = { ancho:500, alto:980 };
+const PCW_BTN = `<button type="button" class="imx-ib" data-pcwa="1" title="Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción" aria-label="Fotos de pedidos sin OC por comprador">${ncSvg('<rect x="3" y="6" width="14" height="14" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17"/><circle cx="8" cy="11" r="1.6"/><path d="m17 17-4-4-7 7"/>')}</button>`;
+async function appPcFotosWa(){
+  const e = escapeHtml, c = appIndCorte(), hoy = new Date(), cc = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
+  const p0 = APP_PC.persona, q0 = APP_PC.q, n0 = APP_NC.per; let D;
+  APP_PC.persona = ''; APP_PC.q = ''; APP_NC.per = '';   // todos los SKU sin OC, sin el buscador
+  try{ D = appPendComprasHtml('datos', true); } finally{ APP_PC.persona = p0; APP_PC.q = q0; APP_NC.per = n0; }
+  const sel = APP_PC.skuPer, M = new Map();
+  D.items.forEach(function(r){ const k = r.persona || '-'; if(sel && k !== sel) return; if(!M.has(k)) M.set(k, []); M.get(k).push(r); });
+  if(!M.size){ appToast('✅ No hay pedidos sin OC.'); return; }
+  const ks = [...M.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (a === '-') - (b === '-') || (ia === -1) - (ib === -1) || ia - ib || M.get(b).length - M.get(a).length; });
+  const dhDe = function(r){ return r.fPedido ? Math.max(0, busdayCount(r.fPedido, hoy) || 0) : 0; };
+  const nomDe = function(k){ return k === '-' ? 'Sin asignar' : String(PD_PERSONAS[k] || k); };
+  const avDe = function(k){ const f = k === '-' ? '' : dciFotoDe(k); return f ? `<span class="pci-av"><img src="${e(f)}" alt=""></span>` : `<span class="pci-av" style="background:${k === '-' ? '#98a2b3' : appDailyColor(k)}">${e(k === '-' ? '?' : dciIni(nomDe(k)))}</span>`; };
+  const pedK = function(r){ return r.rsv ? 'rsv|' + (r.req || '') : String(r.codPedido || ''); };
+  // Un bloque por pedido (vienen del más antiguo al más nuevo): el pedido y su espera; debajo el cliente, el PRY y el supervisor; luego sus SKU.
+  const pedidos = function(l){ const G = []; l.forEach(function(r){ const k = pedK(r), u = G[G.length - 1]; if(u && u.k === k) u.l.push(r); else G.push({ k:k, l:[r] }); }); return G; };
+  const cabPed = function(r, sigue){ const dh = dhDe(r), pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
+    return `<div class="pcw-ph"><div><b>${r.rsv ? 'Reserva' : 'Ped. ' + e(cc(r.codPedido))}${r.req ? ' · Req. ' + e(cc(r.req)) : ' · Directo'}${sigue ? ' <small>(sigue)</small>' : ''}</b>
+      <span>${e([cli || 'Stock', pryId, r.solicitante ? 'Sup. ' + titleCase(r.solicitante).split(' ').slice(0, 2).join(' ') : ''].filter(Boolean).join(' · '))}</span></div><em class="${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}">${dh}<small>d.h.</small></em></div>`; };
+  const filaP = function(r){ return `<div class="pcw-f"><span>${e(r.producto || r.idProducto || '—')}</span><b>${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'} <small>${e(r.unidad || '')}</small>${r.parcial ? '<i>parcial</i>' : ''}</b></div>`; };
+  const bloque = function(l, sigue){ return `<div class="pcw-ped">${cabPed(l[0], sigue)}${l.map(filaP).join('')}</div>`; };
+  const hoja = function(k, R, cuerpo, i, n){
+    return `<div class="pcw-hoja"><div class="pci-cab">${avDe(k)}<div><b>${e(nomDe(k))}</b><span>Pedidos sin OC · corte ${e(rqFecha(c))}</span></div>${n > 1 ? `<em>${i} / ${n}</em>` : ''}</div>
+      <div class="pcw-res"><span><b>${appN(R.sku)}</b> SKU</span><span><b>${appN(R.ped)}</b> pedido${R.ped === 1 ? '' : 's'}</span><span>el más antiguo <b>${appN(R.dmx)}</b> d.h.</span></div>
+      <div class="pcw-lista">${cuerpo}</div><div class="pci-pie"><span>Grupo Friopacking · Compras</span><span>${n > 1 ? 'Foto ' + i + ' de ' + n : 'El más antiguo primero'}</span></div></div>`; };
+  try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(err){}
+  const hojas = [], meta = [], caja = document.createElement('div'); caja.className = 'pcw-caja'; document.body.appendChild(caja);
+  try{
+    ks.forEach(function(k){ const l = M.get(k), G = pedidos(l), R = { sku:l.length, ped:G.length, dmx:Math.max.apply(null, l.map(dhDe)) };
+      // Se arma la hoja con todo y se mide cada bloque y cada fila; luego se reparte en fotos de hasta PCW.alto px sin cortar una fila.
+      caja.innerHTML = hoja(k, R, G.map(function(g){ return bloque(g.l, false); }).join(''), 1, 2);
+      const H = caja.firstElementChild, L = H.querySelector('.pcw-lista'), alto = function(x){ return x.getBoundingClientRect().height; };
+      const gap = parseFloat(getComputedStyle(L).rowGap) || 0, libre = PCW.alto - (alto(H) - alto(L)) - 6, bl = L.querySelectorAll('.pcw-ped');   // 6: holgura por el "(sigue)"
+      G.forEach(function(g, i){ const hf = [...bl[i].querySelectorAll('.pcw-f')].map(alto); g.hf = hf; g.base = alto(bl[i]) - hf.reduce(function(a, x){ return a + x; }, 0); });
+      const T = []; let cur; const nueva = function(){ cur = { h:0, bl:[] }; T.push(cur); }; nueva();
+      G.forEach(function(g){ let b = null;
+        g.l.forEach(function(r, j){
+          if(!b && cur.bl.length && cur.h + gap + g.base + g.hf[j] > libre) nueva();
+          else if(b && cur.h + g.hf[j] > libre){ nueva(); b = null; }
+          if(!b){ cur.h += (cur.bl.length ? gap : 0) + g.base; b = { l:[], sigue:j > 0 }; cur.bl.push(b); }
+          b.l.push(r); cur.h += g.hf[j]; }); });
+      T.forEach(function(t, i){ const n = T.length;
+        hojas.push(hoja(k, R, t.bl.map(function(b){ return bloque(b.l, b.sigue); }).join(''), i + 1, n));
+        meta.push({ sec:nomDe(k) + (n > 1 ? ' · ' + (i + 1) + ' de ' + n : ''),
+          texto:'*Pedidos sin OC · ' + nomDe(k) + '*' + (n > 1 ? ' (foto ' + (i + 1) + ' de ' + n + ')' : '') + '\n' + appN(R.sku) + ' SKU en ' + appN(R.ped) + ' pedido' + (R.ped === 1 ? '' : 's') + ' · el más antiguo hace ' + appN(R.dmx) + ' d.h.\nCorte ' + rqFecha(c) }); }); });
+  } finally{ caja.remove(); }
+  return appGenerarImagenes(hojas, { caja:'pcw-caja', hoja:'.pcw-hoja', ancho:PCW.ancho, nombre:'Pedidos sin OC ' + isoDay(c), titulo:'Pedidos sin OC por comprador', sub:'corte ' + rqFecha(c),
+    sec:function(el, i){ return meta[i].sec; }, texto:function(i){ return meta[i].texto; } });
 }
 // Reporte de Almacén en 5 imágenes (formato del reporte semanal de Katherine).
 function appAlmImagenes(){
@@ -29169,6 +29233,7 @@ function appClickInicio(e){
   if(b.dataset.gpsub){ APP_GP.sub = b.dataset.gpsub; return appRenderInicio(); }
   if(b.dataset.pcsub){ APP_PC.sub = b.dataset.pcsub; return appRenderInicio(); }
   if(b.dataset.pcimg){ appPcImagenes(); return; }
+  if(b.dataset.pcwa){ appPcFotosWa(); return; }   // v826: fotos de pedidos sin OC por comprador, para WhatsApp
   if(b.dataset.pcres){ APP_NC.vista = 'res'; try{ localStorage.setItem('fp-cop-vista', 'res'); }catch(err){} appRenderInicio(); return; }   // v679: abre el módulo Resumen
   if(b.dataset.supsel){ const p = b.dataset.supsel.split('|'); if(p[0] === 'cli'){ APP_SUP.cli = p[1]; APP_SUP.pry = ''; } else { APP_SUP.pry = p[1]; const g = supGrupos().l.find(function(x){ return x.id === p[1]; }); if(g && !APP_SUP.cli) APP_SUP.cli = g.cli; } return appRenderInicio(); }
   // Excel con el estado de todos los productos de lo filtrado (03.11.2026, Piero: "en la vista supervisor también descargar en
