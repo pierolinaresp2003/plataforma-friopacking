@@ -21075,7 +21075,7 @@ function appInvFamiliaHtml(){
   return invParetoHtml({ label:APP_INV.fam, rows:appInvFamRows(APP_INV.fam) }, true);
 }
 function appInvKdxHtml(){   // el gráfico lo pone appInvKdxPintar después de poner el HTML (ver appRenderInicio)
-  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Ficha del SKU: costo, proveedores y precios">📦 Ficha SKU</button></div><div class="kx-chart"></div></div>`;   // v876
+  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Historial de compras: costo, proveedores y precios">📦 Historial de compras</button></div><div class="kx-chart"></div></div>`;   // v876
 }
 function appInvKdxPintar(){
   const cont = document.getElementById('appKdx'); if(!cont) return;
