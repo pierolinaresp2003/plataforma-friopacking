@@ -23603,7 +23603,7 @@ function copVisSeg(){ const v = APP_NC.vista || 'lista', b = function(k, t, extr
   return `<div class="rsvm-seg cop-vis">${b('lista', '☰ Lista')}${b('res', '📊 Resumen')}${b('opd', '📄 OPD', ' <b>' + appN(copOpdAbiertas().length) + '</b>')}</div>`; }
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
-  return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${APP_NC.vista === 'lista' ? ncPerFiltro(I) : ''}${copVisSeg()}${APP_NC.vista === 'res' ? '' : `<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
+  return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${APP_NC.vista === 'lista' ? ncPerFiltro(I) : APP_NC.vista === 'res' ? cresPerFiltro() : ''}${copVisSeg()}${APP_NC.vista === 'res' ? cresFechas() : `<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
       <span class="cop-ico">${APP_NC.vista === 'lista' ? `${PCW_BTN.replace('data-pcwa="1"', 'data-ocsawa="1"').replace('los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'las OC sin aprobar de cada comprador (las urgentes primero, con su motivo)').replace('Fotos de pedidos sin OC por comprador', 'Fotos de OC sin aprobar por comprador')}` : ''}${copOps(true)}</span></div></div>
     <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : copListaHtml(D)}</div></div>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copvis],[data-copmarca],[data-copconf],[data-copssoma],[data-copeml],[data-copmas],[data-copestf],[data-copestv],[data-copest],[data-copopdf],[data-copmail],[data-coppago],[data-copurg],[data-copurgok],[data-copmod],[data-copcopiar],[data-copenviar],[data-coppagoenv],[data-copopdnueva],[data-copopdsave],[data-copopdrec],[data-coprecsave],[data-copopdenv],[data-copopdpago],[data-copdoc],[data-copfeb],[data-copurgm]');
@@ -27034,18 +27034,21 @@ async function appCmpImagenes(cod){
 const APP_CRES = { cod:'', det:'', R:null, esp:0 };
 function cresF(d){ if(!d) return '—'; let s = ''; try{ s = typeof d === 'string' ? d.slice(0, 10) : isoDay(d instanceof Date ? d : new Date(d)); }catch(err){ return '—'; }
   return s && s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—'; }
+// v866 (Piero: "resumen que salga el icono en el mismo lugar por persona y lo de la fecha arriba en lugar de la barra de búsqueda").
+function cresCod(){ let cod = APP_CRES.cod || pdPersona(APP_NC.per || APP_PC.persona || ''); if(APP_DAILY_COMPRAS.indexOf(cod) === -1) cod = APP_DAILY_COMPRAS[0] || ''; return APP_CRES.cod = cod; }
+function cresPerFiltro(){ const e = escapeHtml, cod = cresCod(), nom = function(k){ return String(PD_PERSONAS[k] || k); };
+  return `<div class="pmm-ley-w ncm-perw"><button type="button" class="pmm-ley-b ncm-perb${cod ? ' sel' : ''}" data-pmley="1" title="${cod ? 'Resumen de ' + e(nom(cod)) + ' · toca para cambiar' : 'Elegir comprador'}" aria-label="Elegir comprador">${cod ? ncAv(cod) : ncSvg(NC_ICO.gente)}</button>
+    <aside class="pmm-ley ncm-perl"><b>Resumen de</b>${APP_DAILY_COMPRAS.map(function(k){ return `<button type="button" data-cresq="${e(k)}" class="${cod === k ? 'on' : ''}">${ncAv(k)}<span>${e(nom(k))}</span></button>`; }).join('')}</aside></div>`; }
+function cresFechas(){ const e = escapeHtml, st = APP_F.indicadores; return `<div class="cres-cus"><label>Desde <input type="date" id="cresDesde" value="${e(st.desde || '')}"></label><label>Hasta <input type="date" id="cresHasta" value="${e(st.hasta || '')}"></label></div>`; }
 function cresHtml(){ const e = escapeHtml, st = APP_F.indicadores;
-  let cod = APP_CRES.cod || pdPersona(APP_NC.per || APP_PC.persona || '');
-  if(APP_DAILY_COMPRAS.indexOf(cod) === -1) cod = APP_DAILY_COMPRAS[0] || ''; APP_CRES.cod = cod;
+  const cod = cresCod();
   // v691 (07.12.2026, Piero: "en las fechas solo pon fecha inicio y fin… quita semana actual, semana pasada, etc."): siempre Desde/Hasta; lo que
   // estaba elegido (por defecto la semana pasada) pasa a esas dos fechas, sin pasar del corte de los datos.
   if(st.per !== 'custom' || (!st.desde && !st.hasta)){ const r0 = appFRango(st.per && st.per !== 'custom' ? st : { per:'semanaAnt' }), c0 = isoDay(appIndCorte());
     st.per = 'custom'; st.desde = r0 ? appIndIso(r0.desde) : ''; st.hasta = r0 ? (appIndIso(r0.hasta) > c0 ? c0 : appIndIso(r0.hasta)) : ''; }
   if(!COTD.ok){ cotCargar(); if(!APP_CRES.esp){ APP_CRES.esp = 1; (async function(){ for(let i = 0; i < 60 && !COTD.ok; i++) await new Promise(function(ok){ setTimeout(ok, 250); });
     APP_CRES.esp = 0; if(COTD.ok && APP_NC.vista === 'res') cresRefrescar(); })(); } }
-  const barra = `<div class="cres-bar"><div class="cres-caras">${APP_DAILY_COMPRAS.map(function(c){ const nm = PD_PERSONAS[c] || c; return `<button type="button" data-cresq="${e(c)}" class="${c === cod ? 'on' : ''}" title="${e(nm)}" aria-label="${e(nm)}">${dciFoto(c, 'cres-cara')}</button>`; }).join('')}</div>
-    <div class="cres-cus"><label>Desde <input type="date" id="cresDesde" value="${e(st.desde || '')}"></label><label>Hasta <input type="date" id="cresHasta" value="${e(st.hasta || '')}"></label></div>
-    <button type="button" class="rsv-b ok cres-img" data-cresimg="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar imágenes</button></div>`;
+  const barra = `<div class="cres-bar"><button type="button" class="rsv-b ok cres-img" data-cresimg="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar imágenes</button></div>`;
   if(!cod) return `<div class="cres">${barra}<div class="ini-vacio">No hay compradores configurados.</div></div>`;
   const r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
   const R0 = appCmpRep(cod, desde, hasta), R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;
@@ -27128,7 +27131,7 @@ function cresDet(R, k){ const e = escapeHtml, n = function(v){ return Math.round
   }
   return `<div class="cres-det"><header><h3>${tit}</h3><button type="button" data-cresdet="" aria-label="Cerrar detalle">×</button></header>${body}</div>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-cresq],[data-cresimg],[data-cresdet],.cres [data-cres]'); if(!b) return; const d = b.dataset;
-  if(d.cresq){ APP_CRES.cod = d.cresq; APP_CRES.det = ''; return cresRefrescar(); }
+  if(d.cresq){ APP_CRES.cod = d.cresq; APP_CRES.det = ''; return appRenderInicio(); }   // v866: también cambia la cara de arriba
   if(d.cresimg){ return appCmpImagenes(APP_CRES.cod); }
   if('cresdet' in d){ APP_CRES.det = ''; const x = document.getElementById('cresDet'); if(x) x.innerHTML = ''; return cresMarcar(); }
   if(d.cres && APP_CRES.R){ APP_CRES.det = d.cres; const x = document.getElementById('cresDet'); if(x){ x.innerHTML = cresDet(APP_CRES.R, d.cres); x.scrollIntoView({ behavior:'smooth', block:'start' }); } cresMarcar(); } });
