@@ -23976,7 +23976,7 @@ function appSkuCorreo(el, abrir){
 
 // v876 (16.12.2026, Piero: "al hacer click en el código de producto que te lleve al kardex directamente… dentro del kardex una opción para ver el
 // costo del SKU… renueva la ficha SKU para que visualmente sea más simple… que se abra como un pop up grande").
-function appSkuKardex(cod){ const v = appVistaConInv(); if(!v) return appSkuAbrir(cod);
+function appSkuKardex(cod){ const v = appVistaConInv(); if(!v) return skuFichaPop(cod);
   const d = { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, sku:cod }; try{ appOCCerrar(); }catch(err){}
   if(v !== APP.vista) appElegirVista(v); appAbrirInv(cod); if(APP_INV.kdx) APP_INV.desde = Object.assign(d, { kdx:APP_INV.kdx }); }
 // v878 (Piero: "al scrollear… se mueve lo de atrás y no debería ser así… que salga en grande Lurín Ica Trujillo En camino arriba y abajo último costo…
@@ -24029,6 +24029,9 @@ document.addEventListener('click', function(ev){ const b = ev.target.closest && 
 function appVistaConInv(){ const t = function(v){ return ((APP_VISTAS[v] || {}).tabs || []).some(function(x){ return x[0] === 'inventario'; }); };
   return t(APP.vista) ? APP.vista : (appVistasPermitidas().find(t) || ''); }
 function appSkuAbrir(cod, ped, req, soloProd){   // soloProd: desde una OC, sin buscar un pedido pendiente del código
+  // v879 (Piero: "cuando se retrocede de kardex te lleva a «ficha del sku»… esa página ya no debería existir"): todo lo que abría la ficha abre el kardex
+  // (y, sin Inventario en la vista, el Historial de compras); «atrás» vuelve a la página de origen.
+  return appSkuKardex(cod);
   const fila = (!soloProd && (pdFilas().find(function(r){ return r.idProducto === cod && r.codPedido === ped && (!req || r.req === req); })
     || pdFilas().find(function(r){ return r.idProducto === cod; })))
     || (function(){ const a = (typeof rqStockDe === 'function' && rqStockDe(cod)) || {}, h = appSkuHistorial(cod)[0] || {};   // desde Leo, sin pedido pendiente
