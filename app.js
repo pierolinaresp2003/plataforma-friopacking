@@ -18678,6 +18678,7 @@ const REG_AG_CIUD = [['NORTE', /\b(TUMBES|ZORRITOS|PIURA|SULLANA|TALARA|PAITA|CH
   ['SUR', /\b(ICA|PISCO|CHINCHA|NAZCA|NASCA|PALPA|AREQUIPA|MAJES|CAMANA|MOQUEGUA|ILO|TACNA|CUSCO|PUNO|JULIACA|AYACUCHO)\b/],
   ['CENTRO', /\b(LIMA|CALLAO|HUACHO|HUARAL|BARRANCA|CANETE|HUANCAYO|HUANUCO|PASCO|TARMA)\b/]];
 function regAgZona(x){ const t = sinAcentos(String((x.a && x.a.agencia) || '').toUpperCase()), c = REG_AG_CIUD.find(function(z){ return z[1].test(t); }); if(c) return c[0];
+  const zf = x.inf ? [...x.inf.clis].map(zonaCliFija).filter(Boolean)[0] : ''; if(zf) return zf;   // v853: J.R.M. (Huachipa) = Centro, aunque Nisira diga Ica
   const Z = x.inf ? [...x.inf.zonas] : []; if(Z.length === 1) return Z[0];
   if(x.inf){ const zc = new Set([...x.inf.clis].map(function(cl){ return rqZonaCli().get(cl) || ''; }).filter(Boolean)); if(zc.size === 1) return [...zc][0]; }
   return ''; }
