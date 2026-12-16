@@ -21649,20 +21649,21 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
         if(os.length) return `<button type="button" class="ctb-si" data-oc="${e(os[0].oc)}" title="${e('En tránsito (sin requerimiento): ' + os.map(function(o){ return 'OC ' + c0(o.oc) + ' · ' + appN(o.q, 2) + ' ' + (r.unidad || ''); }).join(', ') + ' · toca para ver la OC')}">Sí${os.length > 1 ? ' · ' + os.length : ''}</button>`;
         return '—'; })()}</td>
       ${todosP ? `<td><i class="ctb-est">${e(est)}</i></td>` : ''}
+      <td class="ob">${String(r.obs || '').trim() ? `<span title="${e(String(r.obs).trim())}">${e(String(r.obs).trim())}</span>` : '—'}</td>
       <td class="cz">${cotIcono(r)}${cots.length ? `<small>${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</td></tr>`; };
   return `<div class="skt cot ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
     <th class="ck"><span class="skt-x${todos ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${todos}" title="Elegir todos para cotizar"></span></th>
     <th>Pedido</th><th>Fecha pedido</th>${todosP ? '<th>Resp. pedido</th>' : ''}<th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th>Código</th><th>Descripción</th>
-    <th class="n">Cantidad</th><th>Unidad</th><th>Requerimiento</th><th>Fecha requerimiento</th><th class="c">En tránsito</th>${todosP ? '<th>Estado</th>' : ''}<th class="cz">Cotiz.</th></tr></thead>
+    <th class="n">Cantidad</th><th>Unidad</th><th>Requerimiento</th><th>Fecha requerimiento</th><th class="c">En tránsito</th>${todosP ? '<th>Estado</th>' : ''}<th class="ob">Observación req.</th><th class="cz">Cotiz.</th></tr></thead>
     ${(function(){   // un bloque por familia general (v578): la familia con el pedido más reciente primero; dentro, el más reciente primero
       const G = new Map(); L.forEach(function(r){ const f = skuFamCC(r); if(!G.has(f)) G.set(f, []); G.get(f).push(r); });
       return [...G.entries()].sort(function(a, b){ return (a[0] === 'Otros productos') - (b[0] === 'Otros productos'); }).map(function(g){ const on = g[1].every(function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; });
         return `<tbody class="skt-blk ctb-g" style="--fam:${appColorFamilia(g[0])}"><tr class="ctb-gh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${on}" title="Elegir toda la familia para cotizar"></span></td>
-          <td colspan="${todosP ? 15 : 13}"><div class="ctb-ghd"><i></i><b>${e(g[0])}</b><span>${appN(g[1].length)} SKU</span></div></td></tr>${(function(){
+          <td colspan="${todosP ? 16 : 14}"><div class="ctb-ghd"><i></i><b>${e(g[0])}</b><span>${appN(g[1].length)} SKU</span></div></td></tr>${(function(){
             const S = new Map(); if(subCab && g[0] === 'Cables y material eléctrico') g[1].forEach(function(r){ const t = subDe(r); if(!S.has(t)) S.set(t, []); S.get(t).push(r); });
             if(S.size < 2) return g[1].map(function(r){ return fila(r); }).join('');
             return [...S.entries()].sort(function(a, b){ return (/^Otr/.test(a[0]) - /^Otr/.test(b[0])) || b[1].length - a[1].length || a[0].localeCompare(b[0]); }).map(function(s, j){ const sid = 'cs' + j, on = s[1].every(enCot);
-              return `<tr class="ctb-sh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselsub="${sid}" role="checkbox" aria-checked="${on}" title="Elegir todo ${e(s[0])} para cotizar"></span></td><td colspan="${todosP ? 15 : 13}"><div class="ctb-shd"><b>${e(s[0])}</b><span>${appN(s[1].length)} SKU</span></div></td></tr>`
+              return `<tr class="ctb-sh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselsub="${sid}" role="checkbox" aria-checked="${on}" title="Elegir todo ${e(s[0])} para cotizar"></span></td><td colspan="${todosP ? 16 : 14}"><div class="ctb-shd"><b>${e(s[0])}</b><span>${appN(s[1].length)} SKU</span></div></td></tr>`
                 + s[1].map(function(r){ return fila(r, sid); }).join(''); }).join(''); })()}</tbody>`; }).join(''); })()}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(L.length)}</div></div></div>`; }
 function skuVistaCarolina(){ const yo = String((APP.usuario || {}).correo || '').split('@')[0].toUpperCase(); const L = ['CCHECA', 'MSIHUAIRO', 'JALTAMIRANO', 'JPOMEZ', 'MLUJAN', 'PLINARES']; return L.indexOf(APP_PC.skuPer) !== -1 || (!APP_PC.skuPer && L.indexOf(yo) !== -1); }   // Carolina y Melissa (v566); Jaime, José y Manuel (v587); Piero (v589)
 function appPendComprasHtml(soloLista, sinCaras){
