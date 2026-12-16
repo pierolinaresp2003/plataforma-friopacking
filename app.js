@@ -4,6 +4,14 @@
 
 (function(){
 
+// v873 (Piero: "sale así mira mal… yo creo que es por lo que lo hiciste chiquito"): html2canvas no entiende el zoom del 75% (v871) y
+// descuadraba el texto de las fotos. Mientras se arma la imagen, la página vuelve al 100%; al terminar (todas las fotos seguidas) regresa al 75%.
+let H2C_N = 0, H2C_T = 0;
+function h2cSinZoom(el, o){ const h = document.documentElement; clearTimeout(H2C_T); H2C_N++; h.style.zoom = '1'; h.style.setProperty('--zm', '1');
+  o = Object.assign({}, o); const oc = o.onclone;
+  o.onclone = function(doc, cl){ doc.documentElement.style.zoom = '1'; doc.documentElement.style.setProperty('--zm', '1'); return oc ? oc(doc, cl) : undefined; };
+  return html2canvas(el, o).finally(function(){ if(--H2C_N <= 0){ H2C_N = 0; H2C_T = setTimeout(function(){ if(!H2C_N){ h.style.zoom = ''; h.style.removeProperty('--zm'); } }, 400); } }); }
+
 // ---------- Feriados Perú (agregar más años aquí si hace falta) ----------
 const FERIADOS = new Set([
   "2026-01-01","2026-04-02","2026-04-03","2026-05-01","2026-06-07","2026-06-29",
@@ -8689,7 +8697,7 @@ async function downloadSectionImage(sectionId, filenamePrefix, btn){
   try{
     await new Promise(r=>setTimeout(r, 50));
     const bg = (getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#eff4fb').trim();
-    const canvas = await html2canvas(el, { backgroundColor: bg, scale: 2 });
+    const canvas = await h2cSinZoom(el, { backgroundColor: bg, scale: 2 });
     const link = document.createElement('a');
     link.download = filenamePrefix + '-' + new Date().toISOString().slice(0,10) + '.png';
     link.href = canvas.toDataURL('image/png');
@@ -9204,7 +9212,7 @@ async function downloadProImage(buildFn, filenamePrefix, btn, renderFn){
   try{
     await new Promise(r=>setTimeout(r, 50));
     const target = host.querySelector('#proImgInner');
-    const canvas = await html2canvas(target, { backgroundColor: '#eff4fb', scale: 2 });
+    const canvas = await h2cSinZoom(target, { backgroundColor: '#eff4fb', scale: 2 });
     const link = document.createElement('a');
     link.download = filenamePrefix + '-' + new Date().toISOString().slice(0,10) + '.png';
     link.href = canvas.toDataURL('image/png');
@@ -10520,7 +10528,7 @@ async function generarPartesEnZip(btn, partes, base, escala){
       btn.textContent = '⏳ Imagen ' + (i+1) + ' de ' + partes.length + '...';
       host.innerHTML = partes[i];
       await new Promise(r=>setTimeout(r, 80));
-      const canvas = await html2canvas(host.querySelector('#proImgInner'), { backgroundColor: '#eff4fb', scale: escala || 2 });
+      const canvas = await h2cSinZoom(host.querySelector('#proImgInner'), { backgroundColor: '#eff4fb', scale: escala || 2 });
       const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
       imagenes.push({ nombre: base + '-' + (i+1) + '-de-' + partes.length + '.png', blob });
     }
@@ -24217,7 +24225,7 @@ async function appPanelPdf(){
     }; };
     // 1) Medir. 2) Fotografiar por tramos: una sola foto de un panel muy largo (cientos de filas) pasa el
     // tamaño máximo de imagen del navegador y sale en blanco (06.10.2026, detalle de OTIF).
-    await html2canvas(el, { backgroundColor: fondo, scale: 1, height: 1, windowWidth: ancho, windowHeight: winH, onclone: prep(true) });
+    await h2cSinZoom(el, { backgroundColor: fondo, scale: 1, height: 1, windowWidth: ancho, windowHeight: winH, onclone: prep(true) });
     cortes.push(alto); cortes.sort(function(a,b){ return a - b; });
     const pdf = new JsPDF({ unit:'mm', format:'a4', orientation:'portrait' });
     const mx = 10, w = 190, hPag = 277 - 8, maxCss = Math.floor(hPag * ancho / w);
@@ -24234,7 +24242,7 @@ async function appPanelPdf(){
     for(const t of tramos){
       const y1 = paginas[t.p[t.p.length - 1]][1];
       if(tramos.length > 1) appToast('Preparando el PDF… página ' + (t.p[0] + 1) + ' de ' + paginas.length);
-      const canvas = await html2canvas(el, { backgroundColor: fondo, scale: escala, y: t.y0, height: y1 - t.y0, windowWidth: ancho, windowHeight: winH, onclone: prep(false) });
+      const canvas = await h2cSinZoom(el, { backgroundColor: fondo, scale: escala, y: t.y0, height: y1 - t.y0, windowWidth: ancho, windowHeight: winH, onclone: prep(false) });
       const pxMm = canvas.width / w;
       t.p.forEach(function(i){
         const p = paginas[i];
@@ -25915,7 +25923,7 @@ async function appGenerarImagenes(hojas, cfg){
     for(let i = 0; i < n; i++){
       if(n > 1) appToast('Preparando las imágenes… ' + (i + 1) + ' de ' + n);
       const W = cfg.ancho, H = Math.ceil(els[i].getBoundingClientRect().height);
-      const c = await html2canvas(els[i], { backgroundColor:'#ffffff', scale:2, width:W, height:H, windowWidth:W, onclone:function(doc){ doc.documentElement.removeAttribute('data-theme'); const x = doc.querySelector('.' + cfg.caja); if(x) appPdfColores(x, doc.defaultView || window); } });
+      const c = await h2cSinZoom(els[i], { backgroundColor:'#ffffff', scale:2, width:W, height:H, windowWidth:W, onclone:function(doc){ doc.documentElement.removeAttribute('data-theme'); const x = doc.querySelector('.' + cfg.caja); if(x) appPdfColores(x, doc.defaultView || window); } });
       const blob = await new Promise(function(ok){ c.toBlob(ok, 'image/png'); });
       APP_IMP_IMGS.push({ blob:blob, url:URL.createObjectURL(blob), sec:cfg.sec ? cfg.sec(els[i], i) : '', nombre:sinAcentos(cfg.nombre) + ' (' + (i + 1) + ' de ' + n + ').png' });   // sin tildes: algunos navegadores descartan el nombre
     }
@@ -27473,7 +27481,7 @@ function rptDciSerie(t){ const W = rptSemanas(), v = W.map(function(){ return 0;
     else if(x.es === 'Finalizada'){ const j = en(String(x.ff || x.dia || '').slice(0, 10)); if(j >= 0) v[j]++; } });
   return v; }
 // Ícono de WhatsApp: la tarjeta como imagen; se comparte en el celular y se descarga en la PC. "Reporte completo": todas en orden.
-function rptCaptura(el){ return html2canvas(el, { scale:2, backgroundColor:getComputedStyle(el).backgroundColor || '#ffffff',
+function rptCaptura(el){ return h2cSinZoom(el, { scale:2, backgroundColor:getComputedStyle(el).backgroundColor || '#ffffff',
   onclone:function(doc){ const c = doc.getElementById(el.id); if(c && c.querySelector('.gx-wrap')){ c.style.width = 'max-content'; c.style.maxWidth = 'none'; c.querySelectorAll('.gx-wrap').forEach(function(w){ w.style.overflow = 'visible'; }); } }, ignoreElements:function(x){ return x.classList && (x.classList.contains('rpt-wa') || x.classList.contains('rpt-foto') || x.classList.contains('rpt-fotos') || x.classList.contains('rpt-chips')); } })
   .then(function(cv){ return new Promise(function(ok){ cv.toBlob(ok, 'image/png'); }); }); }
 function rptNombre(el, i){ const t = (el.querySelector('.rpt-h b') || {}).textContent || 'Reporte'; return (i != null ? String(i + 1).padStart(2, '0') + ' - ' : '') + sinAcentos(t.replace(/^\W+/, '')).replace(/[\\/:*?"<>|·]/g, '-').trim() + ' - ' + isoDay(new Date()) + '.png'; }
