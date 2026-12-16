@@ -16773,7 +16773,7 @@ function appPrecalentar(){ const sig = (APP.vista || '') + '|' + (RQ.filas || []
   // En trozos más chicos (18.11.2026): el índice de inventario, cada año y su clasificación de equipos por separado, para no trabar un toque.
   // Sin "Compras por familia" (v838, 15.12.2026, Piero: "optimiza todo el app por favor, está muy lenta… la parte de logística"): esa pantalla salió
   // de Compras en v781 y su cálculo (~1 s en una PC lenta) se seguía adelantando al abrir; ahora se arma solo si alguien la abre.
-  if(v === 'compras') T.push(function(){ pdFilas(); }, function(){ appEntregadas(); }, function(){ appInvIndice(); });
+  if(v === 'compras') T.push(function(){ pdFilas(); }, function(){ appEntregadas(); }, function(){ appInvIndice(); }, function(){ cresCalentar(); }, function(){ if(COTD.ok) appPantallaHtml('cotreg'); });   // v887
   if(v === 'almacen') T.push(function(){ supRsvMapa(); }, function(){ regDatos(); });
   // Sin estorbar (26.11.2026): si se tocó la pantalla hace menos de 1,2 s, espera; así un cálculo adelantado no traba el toque.
   let i = 0; (function paso(){ ric(function(){ if(appPrecalentar._s !== sig) return; if(Date.now() - APP_TOQUE < 1200) return setTimeout(paso, 700); try{ T[i](); }catch(e){} i++; if(i < T.length) paso(); }, { timeout:4000 }); })(); }
@@ -27130,12 +27130,21 @@ function cresHtml(){ const e = escapeHtml, st = APP_F.indicadores;
   const r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
   const R0 = appCmpRep(cod, desde, hasta), R = st.per === 'custom' && st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;
   APP_CRES.R = R; let H = [];
-  try{ H = cmpHojas(R, true); }catch(err){ console.error(err); return `<div class="cres">${barra}<div class="ini-vacio">No se pudo armar el resumen: ${e(err.message || String(err))}</div></div>`; }
+  try{ H = cresHojasMemo(cod, desde, hasta, R); }catch(err){ console.error(err); return `<div class="cres">${barra}<div class="ini-vacio">No se pudo armar el resumen: ${e(err.message || String(err))}</div></div>`; }
   const tit = ['Reporte de compras', 'Volumen de pedidos', 'Gestión de compras', 'Zona y familia', 'Pedidos pendientes'];
   setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cresAjustar(t); }, 0);   // v685 · v691: a lo ancho
   return `<div class="cres">${barra}
     <div class="cres-hojas">${H.map(function(h, i){ return `<div class="cres-col"><span class="cres-ht">${tit[i]}</span><div class="cres-h"><div class="cres-esc">${h}</div></div></div>`; }).join('')}</div>
     <div id="cresDet">${APP_CRES.det ? cresDet(R, APP_CRES.det) : ''}</div></div>`; }
+// v887 (Piero: "optimiza todo el app, está lenta"; medido en su PC: abrir Resumen la 1.ª vez trababa ~1.3 s y Cotizaciones ~0.6 s): las 5 hojas
+// quedan guardadas por comprador, fechas y cotizaciones, y se adelantan en un rato libre (appPrecalentar) junto con la pantalla de Cotizaciones.
+function cresHojasMemo(cod, desde, hasta, R){ return appMemo('cresHojas:' + cod + '|' + desde + '|' + hasta + '|' + R.P.hasta + '|' + (COTD.ok ? COTD.firma : 'x'), function(){ return cmpHojas(R, true); }); }
+function cresCalentar(){ if(!COTD.ok) return; const st0 = APP_F.indicadores, cod = cresCod(); if(!cod) return;
+  let st = st0; if(st0.per !== 'custom' || (!st0.desde && !st0.hasta)){ const r0 = appFRango(st0.per && st0.per !== 'custom' ? st0 : { per:'semanaAnt' }), c0 = isoDay(appIndCorte());
+    st = { per:'custom', desde:r0 ? appIndIso(r0.desde) : '', hasta:r0 ? (appIndIso(r0.hasta) > c0 ? c0 : appIndIso(r0.hasta)) : '' }; }
+  const r = appFRango(st), desde = r ? appIndIso(r.desde) : '2026-01-01', hasta = r ? appIndIso(r.hasta) : isoDay(appIndCorte());
+  const R0 = appCmpRep(cod, desde, hasta), R = st.hasta && st.hasta > R0.P.hasta ? Object.assign({}, R0, { P:{ desde:R0.P.desde, hasta:st.hasta } }) : R0;
+  cresHojasMemo(cod, desde, hasta, R); }
 function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); cresAjustar(t); } }
 // v691 (07.12.2026, Piero: "ponlo a lo largo de la pantalla que no quede ese espacio vacío de la derecha"): la escala de las hojas sale del ancho
 // disponible (4 por fila en la PC; 2 o 1 en pantallas angostas) y se recalcula al cambiar el tamaño de la ventana.
