@@ -946,6 +946,7 @@ async function sbMaestrosLeer(){ if(!sbSesion()) return null; const r = await sb
   const M = {}; (await r.json()).forEach(function(x){ M[x.clave] = x; }); return M; }
 // El Excel guardado aparte manda si es más nuevo que la última publicación o si la publicación no lo trae.
 function appMaestrosAplicar(snap, M){ const pub = Date.parse(snap.publishedAt || '') || 0, vale = function(k, actual){ const x = M[k]; return !!(x && x.datos && (!actual || (Date.parse(x.actualizado) || 0) > pub)); };
+  if(M.cobre && M.cobre.datos && M.cobre.datos.m) COBRE = M.cobre.datos;   // v854: precio del cobre (LME, promedio mensual)
   if(M.areas && M.areas.datos && Object.keys(M.areas.datos).length) snap.areas = M.areas.datos;
   if(M.provNombres && M.provNombres.datos && M.provNombres.datos.n) snap.provNombres = M.provNombres.datos;   // v757
   if(vale('embarques', snap.embarques && snap.embarques.rows && snap.embarques.rows.length) && M.embarques.datos.rows) snap.embarques = M.embarques.datos;
@@ -22792,6 +22793,29 @@ function gastoPorOc(){ const R = (GASTO_DATA && GASTO_DATA.rows) || []; return a
     const g = L.get(c) || { oc:String(r.oc).trim(), cod:c, q:0, u:0, pen:true, f:Date.UTC(r.anio, (r.mes || 1) - 1, r.dia || 1) };
     g.q += +r.cantidad; g.u += pen ? (r.montoNativo || 0) / (tcOcDe(r.oc) || TC) : (r.montoPEN || 0) / TC; g.pen = g.pen && pen; L.set(c, g); });   // como en cotCierre: US$ sin IGV
   return M; }); }
+// Precio esperado de un ítem (v854, 16.12.2026, Piero: "¿puedes poner cuánto varía en base al precio esperado? debe considerar el análisis del mercado,
+// precio del cobre, tiempo que ha pasado desde la última compra, historial de precios"). En US$ sin IGV:
+//  · Historial: la última OC del mismo código y mismo origen (nacional con nacional, importada con importada) de los últimos 3 años.
+//  · Tiempo y cobre: si el producto lleva cobre (cables ~60 %, cobre desnudo o tubo ~85 %, cables de datos ~30 %), esa parte se mueve con el cobre
+//    LME (promedio del mes de esa compra contra el del mes de esta OC); el resto, con la variación anual de precios de su familia por los años pasados.
+//  · Mercado: la mediana de la última oferta de cada proveedor en las COT del año; pesa 50 % con 2 o más proveedores y 30 % con uno solo.
+// Sin historial queda el mercado; sin ninguno, no hay esperado. Si el precio queda fuera de 1/3 a 3 veces lo esperado no se compara (otra unidad o error).
+let COBRE = null;   // fp_maestro «cobre»: { m:{ 'AAAA-MM': US$/t }, fuente, act }
+function cobreMes(t){ if(!COBRE || !COBRE.m) return null; const d = new Date(t); for(let i = 0; i < 6; i++){ const k = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  if(COBRE.m[k] > 0) return { k:k, v:+COBRE.m[k] }; d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); } return null; }
+function cobrePeso(desc, fam){ const t = sinAcentos(String(desc || '').toUpperCase()), f = sinAcentos(String(fam || '').toUpperCase());
+  if(/COBRE DESNUDO|C\/COBRE|ALAMBRE DE COBRE|BARRA DE COBRE|PLATINA DE COBRE|TUBO DE COBRE|TUBERIA DE COBRE/.test(t)) return 0.85;
+  if(/CABLE|CONDUCTOR|ALIMENTADOR|NHX|NH-?80|N2XOH|THW|RZ1|NLT|NMT|VFD|APANTALLAD|UNIPOLAR|TRIPOLAR/.test(t) || /CABLE/.test(f)) return /CAT\.? ?[56]|UTP|FTP|FIBRA|MODBUS|ETHERNET|COMUNICACION/.test(t) ? 0.3 : 0.6;
+  return 0; }
+function precioEsperado(cod, desc, puU, f, imp, oc){ cod = String(cod || '').trim(); if(!cod || !(puU > 0)) return null; f = f || Date.now(); const dia = 864e5, ko = cotNk(oc || '');
+  const PR = cotPrecioRefM(cod), a0 = (PR.C || []).find(function(x){ return x.pu > 0 && cotNk(x.oc) !== ko && x.f <= f && !!x.imp === !!imp && f - x.f <= 3 * 365 * dia; });
+  let hist = null, cu = null; const y = a0 ? Math.max(0, (f - a0.f) / (365 * dia)) : 0, fam = Math.pow(1 + (PR.tasa || 0), y);
+  if(a0){ const w = cobrePeso(desc, PR.fam), c0 = w ? cobreMes(a0.f) : null, c1 = w ? cobreMes(f) : null;
+    if(c0 && c1){ cu = { w:w, de:c0, a:c1, r:c1.v / c0.v }; hist = a0.pu * (w * cu.r + (1 - w) * fam); } else hist = a0.pu * fam; }
+  const mk = cotMercado({ cod:cod, desc:desc || '' }), mer = mk.n >= 1 && mk.v > 0 ? mk.v : null;
+  let esp = null; if(hist != null && mer != null){ const wm = mk.n >= 2 ? 0.5 : 0.3; esp = hist * (1 - wm) + mer * wm; } else esp = hist != null ? hist : mer;
+  if(!(esp > 0)) return null; const z = puU / esp; if(!(z > 1 / 3 && z < 3)) return null;
+  return { esp:esp, v:z - 1, a0:a0 || null, y:y, hist:hist, cu:cu, tasa:PR.tasa, mer:mk }; }
 function cotPrecioRefM(c){ return appMemo('cotPR|' + c + '|' + ((GASTO_DATA && GASTO_DATA.rows) || []).length, function(){ return cotPrecioRef(c); }); }
 // Una línea sin COT: pu en US$ sin IGV, f = fecha de la OC
 // v680 (04.12.2026, Piero: "eso del ahorro en base al último precio de compra da unos números medio raros, por ahora mejor no lo coloques"): apagado
@@ -26104,6 +26128,7 @@ function appPcFotosWa(){
 // sola lista / aquí van primero los más antiguos"): sin portadas; las urgentes siguen primero y luego la más antigua.
 const OCSA_MAX = 6;   // ítems de cada OC en la foto; los demás se cuentan ("+ 12 ítems más")
 function appOcSaFotosWa(){
+  try{ cotCargar(); }catch(err){}   // v854: las ofertas de las COT para el precio de mercado
   const e = escapeHtml, hoy = new Date(), cc = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const p0 = APP_PC.persona, q0 = APP_PC.q, n0 = APP_NC.per; let D;
   APP_PC.persona = ''; APP_PC.q = ''; APP_NC.per = '';   // todas las OC, sin el buscador
@@ -26133,14 +26158,22 @@ function appOcSaFotosWa(){
     if(x.mas != null) return `<div class="pcw-f pcw-mas">${x.mas ? '+ ' + appN(x.mas) + ' ítem' + (x.mas === 1 ? '' : 's') + ' más' : 'Sin el detalle de los ítems en el Reporte Maestro'}</div>`;
     const r = x.r, t = TOT_OC && (lin.get(r.codOrden) || []).length === 1 ? TOT_OC.get(r.codOrden) : null;   // v850: OC de una sola línea sin precio → total de R.EOC ÷ cantidad
     const pu = x.n === 1 && r.precioUnit != null ? r.precioUnit : !x.sinV && x.q > 0 && x.v > 0 ? x.v / x.q : t && x.q > 0 ? t[0] / x.q : null;
+    // Variación contra el precio esperado (v854, ver precioEsperado): en el precio, el % y el color; debajo del producto, de dónde sale lo esperado.
+    const mon = t && !(x.v > 0) ? t[1] : copMon(r.moneda), tcx = tcOcDe(r.codOrden) || tcHoy(), aMon = function(v){ return mon === 'S/' ? v * tcx : v; };
+    const pe = pu != null && mon !== '€' ? precioEsperado(r.idProducto, r.producto, mon === 'S/' ? pu / tcx : pu, r.fOrden ? +r.fOrden : Date.now(), /^0002-/.test(String(r.codOrden || '')), r.codOrden) : null;
+    const pc = function(v){ return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(1).replace(/\.0$/, '') + '%'; }, fc = function(t0){ const d = new Date(t0); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCFullYear()).slice(2); };
+    const hace = function(yy){ const m = Math.round(yy * 12); return m < 1 ? 'este mes' : m < 24 ? 'hace ' + m + (m === 1 ? ' mes' : ' meses') : 'hace ' + (Math.round(yy * 10) / 10) + ' años'; };
+    const peCls = pe ? (pe.v > 0.03 ? 'up' : pe.v < -0.03 ? 'dn' : 'eq') : '';
+    const peTxt = pe ? 'Esperado ' + copMonto(aMon(pe.esp), mon) + ': ' + [pe.a0 ? 'últ. OC ' + fc(pe.a0.f) + ' a ' + copMonto(aMon(pe.a0.pu), mon) + ' (' + hace(pe.y) + ')' : 'sin compras previas',
+      pe.cu ? 'cobre ' + pc(pe.cu.r - 1) : pe.a0 && pe.tasa ? 'precios de la familia ' + pc(pe.tasa) + '/año' : '', pe.mer.n ? 'mercado ' + copMonto(aMon(pe.mer.v), mon) + ' (' + pe.mer.n + ' prov.)' : ''].filter(Boolean).join(' · ') : '';
     // Al lado del código, su requerimiento o "Pedido directo" (v836, Piero: "que también se pueda ver el requerimiento correspondiente… al lado del código
     // para saber si es req o pedido directo").
-    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')} · ${x.reqs.length ? 'Req. ' + e(x.reqs.join(', ')) : 'Pedido directo'}</i></span><b class="q">${appN(x.q, 2)} <small>${e(r.unidad || '')}</small>${x.n > 1 ? `<i>${x.n} líneas</i>` : ''}</b>
-      <span class="s">${pu != null ? e(copMonto(pu, t && !(x.v > 0) ? t[1] : copMon(r.moneda))) : '—'}</span></div>`; };
+    return `<div class="pcw-f pcw-row"><span class="d">${e(r.producto || '—')}<i>${e(r.idProducto || '—')} · ${x.reqs.length ? 'Req. ' + e(x.reqs.join(', ')) : 'Pedido directo'}</i>${peTxt ? `<i class="pe">${e(peTxt)}</i>` : ''}</span><b class="q">${appN(x.q, 2)} <small>${e(r.unidad || '')}</small>${x.n > 1 ? `<i>${x.n} líneas</i>` : ''}</b>
+      <span class="s">${pu != null ? e(copMonto(pu, mon)) : '—'}${pe ? `<i class="pv ${peCls}">${peCls === 'eq' ? 'En línea' : pc(pe.v)} vs esperado</i>` : ''}</span></div>`; };
   const L = [].concat.apply([], [...M.values()]).sort(function(a, b){ return (mt(b).urgente ? 1 : 0) - (mt(a).urgente ? 1 : 0) || (a.fo || 9e15) - (b.fo || 9e15); });
   const nu = L.filter(function(o){ return mt(o).urgente; }).length, dmx = Math.max.apply(null, L.map(dhDe));
   return pcwFotos({ tit:'OC sin aprobar', sub:sel ? String(PD_PERSONAS[sel] || sel) : 'Todos los compradores', nota:'urgentes y más antiguas primero', que:'OC', cls:'pcw-oc', portada:false,
-    th:'<span>Espera</span><span>Comprador</span><span>OC · monto</span><span>Proveedor · cliente · PRY</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Precio unit.</span></div>',
+    th:'<span>Espera</span><span>Comprador</span><span>OC · monto</span><span>Proveedor · cliente · PRY</span><div class="pcw-row"><span>Descripción · código</span><span class="q">Cantidad</span><span class="s">Precio unit. · vs esperado</span></div>',
     P:[{ k:'', nom:'OC sin aprobar', av:pcwAv('MLUJAN'),   // la foto de Manuel (v835, Piero: "acá pon la foto de manuel")
       kpi:[[L.length, 'OC sin aprobar'], [nu, nu === 1 ? 'urgente' : 'urgentes'], [dmx, 'd.h. la más antigua']],
       res:appN(L.length) + ' OC sin aprobar' + (nu ? ' · ' + appN(nu) + ' urgente' + (nu === 1 ? '' : 's') : '') + ' · la más antigua hace ' + appN(dmx) + ' d.h.',
