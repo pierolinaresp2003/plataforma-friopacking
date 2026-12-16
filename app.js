@@ -21650,7 +21650,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
     return `<tr class="skt-f${on ? ' sel' : ''}"${sid ? ` data-sub="${sid}"` : ''}><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ck)}" role="checkbox" aria-checked="${on}" title="Elegir para cotizar"></span></td>
       <td class="b">${r.rsv ? 'Reserva' : e(r.codPedido || '—')}</td><td class="nw">${fch(r.fPedido)}</td>${todosP ? `<td class="nw">${e(PD_PERSONAS[r.persona] || r.persona || '—')}</td>` : ''}
       <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span title="${e(cli)}">${e(cli)}</span></td>
-      <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${av(r.solicitante)}<span>${e(r.solicitante)}</span></span>` : '—'}</td>
+      <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${av(r.solicitante)}<span>${e(ctbNomCorto(r.solicitante))}</span></span>` : '—'}</td>
       <td><button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="Ver su kardex"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button></td>
       <td class="desc"><button type="button" class="ctb-desc" ${sku} title="${e(r.producto || '')}">${e(r.producto || '—')}</button></td>
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
@@ -21675,6 +21675,8 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
             return [...S.entries()].sort(function(a, b){ return (/^Otr/.test(a[0]) - /^Otr/.test(b[0])) || b[1].length - a[1].length || a[0].localeCompare(b[0]); }).map(function(s, j){ const sid = 'cs' + j, on = s[1].every(enCot);
               return `<tr class="ctb-sh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselsub="${sid}" role="checkbox" aria-checked="${on}" title="Elegir todo ${e(s[0])} para cotizar"></span></td><td colspan="${todosP ? 16 : 14}"><div class="ctb-shd"><b>${e(s[0])}</b><span>${appN(s[1].length)} SKU</span></div></td></tr>`
                 + s[1].map(function(r){ return fila(r, sid); }).join(''); }).join(''); })()}</tbody>`; }).join(''); })()}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(L.length)}</div></div></div>`; }
+// v886 (Piero: "lo mismo para el nombre de supervisor… pon un nombre y apellido no más, el resto irá en el detalle"): nombre + apellido paterno.
+function ctbNomCorto(s){ const w = String(s || '').trim().split(/\s+/).filter(Boolean); return w.length >= 4 ? w[0] + ' ' + w[2] : w.length === 3 ? w[0] + ' ' + w[1] : w.join(' '); }
 function skuVistaCarolina(){ const yo = String((APP.usuario || {}).correo || '').split('@')[0].toUpperCase(); const L = ['CCHECA', 'MSIHUAIRO', 'JALTAMIRANO', 'JPOMEZ', 'MLUJAN', 'PLINARES']; return L.indexOf(APP_PC.skuPer) !== -1 || (!APP_PC.skuPer && L.indexOf(yo) !== -1); }   // Carolina y Melissa (v566); Jaime, José y Manuel (v587); Piero (v589)
 function appPendComprasHtml(soloLista, sinCaras){
   // Memoria de los datos (v587, 27.11.2026, Piero: "se laguea el app en compras"): misma llave que la pantalla + los recojos.
