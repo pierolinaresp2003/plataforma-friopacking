@@ -22648,21 +22648,24 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     const best = pool.length ? pool.reduce(function(m, c){ return c.v < m.v ? c : m; }) : null; if(best && !best.alt) best.pv.gana++;
     const avg = pool.length ? pool.reduce(function(a, c){ return a + c.v; }, 0) / pool.length : null;   // promedio de las ofertas comparables (v567)
     const med = pool.length ? cotMed(pool.map(function(c){ return c.v; })) : null;   // v642: la mediana, para que una oferta disparada no infle el ahorro
-    return { it:it, uc:uc, ucU:ucU, ucImp:ucImp, cel:cel, best:best, avg:avg, med:med }; });
+    // v856: la misma referencia sin sesgo que el ahorro de la OC (cotRefSinSesgo con el precio esperado por historial)
+    let pe = null; try{ pe = best ? precioEsperado(it.cod, it.desc, best.v, Date.now(), ocImp) : null; }catch(err){}
+    const R0 = pool.length ? cotRefSinSesgo(pool.map(function(c){ return c.v; }), pe && pe.hist > 0 ? pe.hist : null) : null;
+    return { it:it, uc:uc, ucU:ucU, ucImp:ucImp, cel:cel, best:best, avg:avg, med:med, ref:R0 ? R0.ref : med, rt:R0 ? R0.rt : 'med' }; });
   const cub = F.filter(function(f){ return f.best; }), combo = cub.reduce(function(a, f){ return a + f.best.v * (f.it.cant || 0); }, 0);
   const comp = cub.filter(function(f){ return f.ucU; }), comboC = comp.reduce(function(a, f){ return a + f.best.v * (f.it.cant || 0); }, 0), ultC = comp.reduce(function(a, f){ return a + f.ucU * (f.it.cant || 0); }, 0);
   const RS = cotRespuestas(s), inv = String(s.cco || '').split(/[;,]/).filter(function(x){ return /@/.test(x); }).length;
   const dU = comp.length && ultC ? (comboC - ultC) / ultC * 100 : null;
   // Ahorro frente al promedio (v567, 26.11.2026, Piero: "que arriba salga también el ahorro que se estaría haciendo al realizar un promedio de precios"):
   // lo que cuesta cada producto al precio promedio de sus ofertas menos lo que cuesta a la mejor oferta.
-  const aho = cub.reduce(function(a, f){ return a + (f.med - f.best.v) * (f.it.cant || 0); }, 0), ahoB = cub.reduce(function(a, f){ return a + f.med * (f.it.cant || 0); }, 0);   // v642: frente a la mediana
+  const aho = cub.reduce(function(a, f){ return a + Math.max(0, f.ref - f.best.v) * (f.it.cant || 0); }, 0), ahoB = cub.reduce(function(a, f){ return a + f.ref * (f.it.cant || 0); }, 0);   // v856: frente a la referencia sin sesgo
   // v656 (02.12.2026, Piero: "el precio esperado lo colocas en dólares cuando todo está en soles"): si todas las ofertas son en soles, la comparativa va en
   // soles (US$ en pequeño): lo más barato, el ahorro y el precio esperado (si la última OC fue en soles, con el TC de esa OC; si no, con el TC de hoy).
   const enS = P.some(function(pv){ return pv.n; }) && P.every(function(pv){ return !pv.n || pv.pen; }), comboS = enS ? cub.reduce(function(a, f){ return a + (+f.best.p.precio_unit || 0) * (f.it.cant || 0); }, 0) : 0;
   const rS = enS && combo > 0 ? comboS / combo : tcHoy(), monK = function(u){ return enS ? 'S/ ' + cotN2(u * rS) : usd(u); };
   const espH = function(E){ if(!enS) return usd(E.v); const u = E.A && E.A.ult; return cotMonHtml(E.v * (!E.deMer && u && /S\//.test(String(u.mon || '')) ? (tcOcDe(u.oc) || tcHoy()) : tcHoy()), E.v); };
   const kpis = `<div class="cot2-k"><div class="cot2-best"><small>Comprando lo más barato</small><b>${cub.length ? (enS ? 'S/ ' + cotN2(comboS) : usd(combo)) : '—'}</b><span>${cub.length ? (enS ? usd(combo) + ' · ' : '') + (cub.length === its.length ? 'los ' + appN(its.length) + ' productos' : appN(cub.length) + ' de ' + appN(its.length) + ' productos') + (dU != null && Math.abs(dU) >= 0.1 ? ' · ' + Math.abs(dU).toFixed(1) + ' % ' + (dU < 0 ? 'menos' : 'más') + ' que la última compra' : '') : 'aún sin precios'}</span></div>
-    ${cub.length && aho > 0.005 ? `<div class="cot2-aho"><small>Ahorro frente a la mediana</small><b>${monK(aho)}</b><span>${(aho / ahoB * 100).toFixed(1)} % menos que pagar la mediana ofertada</span></div>` : ''}
+    ${cub.length && aho > 0.005 ? `<div class="cot2-aho"><small>Ahorro frente a la referencia</small><b>${monK(aho)}</b><span>${(aho / ahoB * 100).toFixed(1)} % menos que la referencia${cub.some(function(f){ return f.rt === 'esp'; }) ? ' (precio esperado o mediana, la menor)' : ' (mediana de las ofertas)'}</span></div>` : ''}
     <div><small>Respondieron</small><b>${appN(RS.n)} de ${appN(Math.max(inv, RS.inv))}</b><span>${appN(P.length)} con precio</span></div></div>`;
   // Pocos avisos, en palabras
   const L = []; try{
@@ -22754,10 +22757,18 @@ function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|'
     // Referencia del ahorro (v642, 02.12.2026, Piero: "aunque solo sea a 1 proveedor, igual de alguna forma se debería medir la oferta"): con 2 o más
     // ofertas comparables, su mediana; con una sola, el precio de mercado (mediana de la última oferta de cada proveedor en las COT del año), si no
     // la compra anterior y, si tampoco hay, su propia oferta (lo que se negoció por debajo de lo ofertado). La cantidad es la de la OC.
-    const med = cotMed(vs), q = g && g.q ? g.q : (it.cant || 0); let ref = med, rt = 'med', rn = pool.length;
-    if(pool.length < 2){ const mk = cotMercado(it); if(mk.n >= 2){ ref = mk.v; rt = 'mer'; rn = mk.n; } else if(ant){ ref = ant.esp; rt = 'ant'; rn = 1; } else { ref = gan ? gan.v : vs[0]; rt = 'ofe'; rn = 1; } }
+    const med = cotMed(vs), q = g && g.q ? g.q : (it.cant || 0); let ref = med, rt = 'med', rn = pool.length, exc = 0;
+    // Referencia sin sesgo (v856, 16.12.2026, Piero: "la otra cotización tiene precio alto y el ahorro por eso sale muy alto… no está sesgada la información?" y
+    // "la idea es que el ahorro sea coherente, que tenga sentido, no que esté inflado ni se perjudique"). esp = precio esperado solo con historial (última OC
+    // del mismo origen + metal LME + variación de la familia), sin el mercado, para que la misma oferta cara no lo suba.
+    //  · 1 o 2 ofertas: el menor entre la mediana de las ofertas y el precio esperado.
+    //  · 3 o más: la mediana sin las ofertas que pasan en más de 30 % a la más baja o al precio esperado.
+    //  · Sin precio esperado (producto nuevo): la mediana, y con una sola oferta lo de antes (mercado, compra anterior o su oferta).
+    let pe = null; try{ pe = precioEsperado(it.cod, it.desc, pu, fOC, curImp, o.oc); }catch(err){} const esp = pe && pe.hist > 0 ? pe.hist : null, best0 = Math.min.apply(null, vs);
+    if(pool.length >= 2 || esp){ const R0 = cotRefSinSesgo(vs, esp); ref = R0.ref; rt = R0.rt; rn = R0.rn; exc = R0.exc; }
+    else if(pool.length < 2){ const mk = cotMercado(it); if(mk.n >= 2){ ref = mk.v; rt = 'mer'; rn = mk.n; } else if(ant){ ref = ant.esp; rt = 'ant'; rn = 1; } else { ref = gan ? gan.v : vs[0]; rt = 'ofe'; rn = 1; } }
     if(gan && gan.alt){ ref = pu; rt = 'alt'; rn = 1; }   // v644: se compró otra marca o una alternativa: no es el mismo producto, no cuenta como ahorro
-    F.push({ it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, med:med, q:q, ref:ref, rt:rt, rn:rn, ant:ant || null, tc:tcO, pen:(g ? g.pen : !!(gan && cotPen(gan.p))) && pool.every(function(x){ return cotPen(x.p); }) }); });
+    F.push({ exc:exc, pe:rt === 'esp' ? pe : null, it:it, oc:o.oc, prov:gan ? gan.p.proveedor : prov, gan:gan, pu:pu, enOc:!!ocU, n:pool.length, best:Math.min.apply(null, vs), max:Math.max.apply(null, vs), avg:vs.reduce(function(a, v){ return a + v; }, 0) / vs.length, med:med, q:q, ref:ref, rt:rt, rn:rn, ant:ant || null, tc:tcO, pen:(g ? g.pen : !!(gan && cotPen(gan.p))) && pool.every(function(x){ return cotPen(x.p); }) }); });
   const S = function(f){ return F.reduce(function(a, x){ return a + f(x) * (x.q || 0); }, 0); }, FA = F.filter(function(x){ return x.ant; }), F2 = F.filter(function(x){ return x.n >= 2; });
   return { F:F, nIts:its.length, pag:S(function(x){ return x.pu; }), prom:S(function(x){ return x.avg; }), max:S(function(x){ return x.max; }), best:S(function(x){ return x.best; }),
     aho:S(function(x){ return x.ref - x.pu; }), refT:S(function(x){ return x.ref; }), pen:F.length > 0 && F.every(function(x){ return x.pen; }), rt:F.reduce(function(o, x){ o[x.rt] = (o[x.rt] || 0) + 1; return o; }, {}),
@@ -22767,8 +22778,13 @@ function cotCierre(s){ return appMemo('cotCie|' + s.cot + '|' + COTD.firma + '|'
 // El ahorro en una línea (v642): el ahorro neto contra la referencia de cada producto (ver cotCierre)
 const COT_REF = { med:'la mediana de las ofertas', mer:'el precio de mercado', ant:'el precio esperado (última OC)', esp:'el precio esperado', ofe:'su oferta', alt:'lo pedido' };
 function cotRefTxt(K){ const t = Object.keys(K.rt || {}); return t.length === 1 ? COT_REF[t[0]] : 'la referencia'; }
-function cotRefEtq(x){ return x.rt === 'med' ? 'mediana de ' + x.rn + ' ofertas' : x.rt === 'mer' ? 'mercado · ' + x.rn + ' proveedores' : x.rt === 'ant' ? 'esperado según la última OC' : x.rt === 'esp' ? 'precio esperado' : x.rt === 'alt' ? 'otra marca o alternativa: no cuenta' : 'su oferta (única)'; }
+function cotRefEtq(x){ return x.rt === 'med' ? 'mediana de ' + x.rn + ' oferta' + (x.rn === 1 ? '' : 's') + (x.exc ? ' (sin ' + x.exc + ' muy alta' + (x.exc === 1 ? '' : 's') + ')' : '') : x.rt === 'mer' ? 'mercado · ' + x.rn + ' proveedores' : x.rt === 'ant' ? 'esperado según la última OC' : x.rt === 'esp' ? 'precio esperado' : x.rt === 'alt' ? 'otra marca o alternativa: no cuenta' : 'su oferta (única)'; }
 function cotEsMejor(x){ return x.pu <= x.best * 1.005 + 0.005; }
+// Referencia del ahorro sin sesgo (v856): ver cotCierre. vs = ofertas comparables en US$, esp = precio esperado solo con historial (o null).
+function cotRefSinSesgo(vs, esp){ if(!vs || !vs.length) return null; const best = Math.min.apply(null, vs), med = cotMed(vs);
+  if(vs.length >= 3){ const lim = 1.3 * Math.min(best, esp || best), vf = vs.filter(function(v){ return v <= lim + 1e-9; }), v2 = vf.length ? vf : [best]; return { ref:cotMed(v2), rt:'med', rn:v2.length, exc:vs.length - v2.length }; }
+  if(esp && esp < med) return { ref:esp, rt:'esp', rn:1, exc:0 };
+  return { ref:med, rt:'med', rn:vs.length, exc:0 }; }
 function cotMed(l){ if(!l || !l.length) return null; const s = l.slice().sort(function(a, b){ return a - b; }), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }
 // Precio de mercado de un código: la última oferta comparable (mismo producto, sin alternativas) de cada proveedor en las COT del último año.
 function cotMercado(it){ const ci = cotIdx().C.get(it.cod), U = new Map(), lim = isoDay(new Date(Date.now() - 365 * 864e5));
