@@ -26704,7 +26704,7 @@ function appCmpRep(cod, desde, hasta){
     const en = function(d){ return d && d >= desde && d <= hasta; }, O = new Map(), duenio = new Map(), cond = new Map();
     polarLineasOC().forEach(function(r){ if(r.codOrden && r.condiciones && !cond.has(r.codOrden)) cond.set(r.codOrden, r.condiciones); });
     appDailyFilas().forEach(function(r){
-      if(!r.codOrden || !r.usuarioCompras || /anul/i.test(r.estadoOrden || '') || pdEstadoOC(r) === 'Sin aprobar') return;   // v652: solo OC aprobadas (Piero: "no consideres las OC que aún no han sido aprobadas")
+      if(!r.codOrden || !r.usuarioCompras || /anul/i.test(r.estadoOrden || '')) return;   // v857 (16.12.2026, Piero: "solo para el ahorro son las aprobadas, para el resto no importa la aprobación"): entran también las sin aprobar (v652 las sacaba)
       const c = pdPersona(r.usuarioCompras); duenio.set(r.codOrden, c); if(c !== cod) return;
       const o = O.get(r.codOrden) || { co:r.codOrden, prov:r.proveedor || '', fo:isoDay(r.fOrden), fOrden:r.fOrden, fp:null, imp:r.origen === 'importado' || /^0002-/.test(r.codOrden), fx:r.fCompromiso, sku:new Set(), mon:monedaLabel(r.moneda), sum:0 };
       if(r.fPedido && (!o.fp || r.fPedido < o.fp)) o.fp = r.fPedido;
@@ -26768,7 +26768,7 @@ function cmpVolPed(R){ const cod = R.cod, desde = R.P.desde, hoy = isoDay(new Da
   return appMemo('cmpVol:' + cod + desde + hasta + '|' + R.corte, function(){
     const P = new Map(), K = new Set(), en = function(d){ return d && d >= desde && d <= R.P.hasta; };
     const ped = function(cp, fp, req, cl){ const k = cp || '—'; return P.get(k) || P.set(k, { cp:cp || '', fp:fp, req:new Set(), cl:new Set(), oc:new Set(), b:[], s:{ oc:0, pen:0 } }).get(k); };
-    appDailyFilas().forEach(function(r){ if(!r.codOrden || !r.usuarioCompras || /anul/i.test(r.estadoOrden || '') || pdEstadoOC(r) === 'Sin aprobar' || pdPersona(r.usuarioCompras) !== cod) return;
+    appDailyFilas().forEach(function(r){ if(!r.codOrden || !r.usuarioCompras || /anul/i.test(r.estadoOrden || '') || pdPersona(r.usuarioCompras) !== cod) return;   // v857: con las sin aprobar
       const fo = isoDay(r.fOrden); if(!en(fo)) return; const k = r.codOrden + '|' + (r.idProducto || r.producto || ''); if(K.has(k)) return; K.add(k);
       const p = ped(r.codPedido, isoDay(r.fPedido)); if(r.codRequerimiento) p.req.add(r.codRequerimiento); const cl = cmpCliNom(r.proyecto); if(cl) p.cl.add(cl); p.oc.add(r.codOrden); p.s.oc++; p.b.push(fo); });
     const S = (R.sin && R.sin.l) || [];
