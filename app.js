@@ -21075,7 +21075,7 @@ function appInvFamiliaHtml(){
   return invParetoHtml({ label:APP_INV.fam, rows:appInvFamRows(APP_INV.fam) }, true);
 }
 function appInvKdxHtml(){   // el gráfico lo pone appInvKdxPintar después de poner el HTML (ver appRenderInicio)
-  return `<div class="ini-card m-kx" id="appKdx"><h3 class="kx-title"></h3><div class="kx-chart"></div></div>`;
+  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Ficha del SKU: costo, proveedores y precios">📦 Ficha SKU</button></div><div class="kx-chart"></div></div>`;   // v876
 }
 function appInvKdxPintar(){
   const cont = document.getElementById('appKdx'); if(!cont) return;
@@ -21641,6 +21641,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   // Los cables de Piero siguen en subgrupos por tipo (v592, 27.11.2026, Piero: "mis cables que se sigan dividiendo en subgrupos"), cada uno con su casilla.
   const yo = String((APP.usuario || {}).correo || '').split('@')[0].toUpperCase(), subCab = APP_PC.skuPer === 'PLINARES' || (!APP_PC.skuPer && yo === 'PLINARES');
   const subDe = function(r){ return skuCategoria(r).split(' · ').slice(1).join(' · ') || 'Otros'; }, enCot = function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; };
+  const kdxOk = !!appVistaConInv();   // v876: el código abre su kardex
   const fila = function(r, sid){ const ck = skuKey(r), on = APP_PC.cot.indexOf(ck) !== -1, cots = cotDePedido(r);
     const pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : String(r.proyecto || '');
     const tr = (appSkuStock(r.idProducto) || {}).transito || 0, est = r.rsv ? 'Por regularizar' : (r.estadoPedido || 'Pendiente');
@@ -21649,7 +21650,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
       <td class="b">${r.rsv ? 'Reserva' : e(r.codPedido || '—')}</td><td class="nw">${fch(r.fPedido)}</td>${todosP ? `<td class="nw">${e(PD_PERSONAS[r.persona] || r.persona || '—')}</td>` : ''}
       <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span>${e(cli)}</span></td>
       <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${av(r.solicitante)}<span>${e(r.solicitante)}</span></span>` : '—'}</td>
-      <td><button type="button" class="ctb-cod" ${sku} title="Ver la ficha del SKU">${e(r.idProducto || '—')}</button></td>
+      <td><button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="Ver su kardex"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button></td>
       <td class="desc"><button type="button" class="ctb-desc" ${sku} title="Ver la ficha del SKU">${e(r.producto || '—')}</button></td>
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
       <td class="nw">${r.req ? e(r.req) : 'Directo'}</td><td class="nw">${fch(r.fReq)}</td>
@@ -23972,6 +23973,47 @@ function appSkuCorreo(el, abrir){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ appToast('📋 Correo copiado'); }, function(){ window.prompt('Copia el correo:', txt); });
   else window.prompt('Copia el correo:', txt);
 }
+
+// v876 (16.12.2026, Piero: "al hacer click en el código de producto que te lleve al kardex directamente… dentro del kardex una opción para ver el
+// costo del SKU… renueva la ficha SKU para que visualmente sea más simple… que se abra como un pop up grande").
+function appSkuKardex(cod){ const v = appVistaConInv(); if(!v) return appSkuAbrir(cod);
+  const d = { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, sku:cod }; try{ appOCCerrar(); }catch(err){}
+  if(v !== APP.vista) appElegirVista(v); appAbrirInv(cod); if(APP_INV.kdx) APP_INV.desde = Object.assign(d, { kdx:APP_INV.kdx }); }
+function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = appSkuHistorial(cod), ult = hist[0];
+  const inv = (appInvIndice().items.find(function(x){ return x.r.codigo === cod; }) || {}).r || {};
+  const desc = inv.descripcion || (ult && ult.pr) || cod, um = e(inv.unidad || (ult && ult.um) || ''), fam = FAMILIA_BY_PRODUCTO[cod] || inv.familia || '';
+  const n = function(v){ return appN(Math.round((v || 0) * 100) / 100); }, fch = function(f){ return appDDMM(f) + '/' + String(f.getUTCFullYear()).slice(2); };
+  const mon = ult ? ult.mon : '', P = hist.filter(function(h){ return h.pu != null && h.mon === mon; });
+  const prom = P.length ? P.reduce(function(s, h){ return s + h.pu; }, 0) / P.length : null, min = P.length ? P.reduce(function(a, h){ return h.pu < a.pu ? h : a; }) : null;
+  const y0 = new Date().getUTCFullYear(), P12 = P.filter(function(h){ return h.f.getUTCFullYear() === y0; }), prom12 = P12.length ? P12.reduce(function(s, h){ return s + h.pu; }, 0) / P12.length : null;
+  const stT = (st.lima || 0) + (st.ica || 0) + (st.trujillo || 0), valor = ult && ult.pu != null ? stT * ult.pu : null;
+  const provs = (function(){ const m = new Map(); hist.forEach(function(h){ if(h.pu == null) return; const x = m.get(h.prov) || { prov:h.prov, n:0, ult:h, min:h }; x.n++; if(h.f > x.ult.f) x.ult = h; if(h.mon === x.min.mon && h.pu < x.min.pu) x.min = h; m.set(h.prov, x); });
+    return [...m.values()].sort(function(a, b){ return b.ult.f - a.ult.f; }); })();
+  const big = function(t, v, sub, cls){ return `<div class="skp-k ${cls || ''}"><span>${t}</span><b>${v}</b>${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
+  const html = `<div class="skp">
+    <header class="skp-cab"><div><small class="mono">${e(cod)}${fam ? ' · ' + e(fam) : ''}${um ? ' · ' + um : ''}</small><h3>${e(desc)}</h3></div><button type="button" class="skp-x" data-skpx="1" aria-label="Cerrar">×</button></header>
+    <section class="skp-costo"><h4>Costo del SKU <small>sin IGV</small></h4><div class="skp-ks">
+      ${big('Último costo', ult ? appSkuPrecio(ult.pu, ult.mon) : '—', ult ? e(polarCorta(ult.prov, 28)) + ' · ' + fch(ult.f) : 'sin compras', 'prin')}
+      ${big('Costo promedio', prom != null ? appSkuPrecio(prom, mon) : '—', P.length ? P.length + ' compra' + (P.length === 1 ? '' : 's') + (prom12 != null ? ' · ' + y0 + ': ' + appSkuPrecio(prom12, mon) : '') : '')}
+      ${big('Mejor costo', min ? appSkuPrecio(min.pu, mon) : '—', min ? e(polarCorta(min.prov, 28)) + ' · ' + fch(min.f) : '', 'mej')}
+      ${big('Valor del stock', valor != null ? appSkuPrecio(valor, mon) : '—', n(stT) + ' ' + um + ' al último costo')}
+    </div></section>
+    <section class="skp-stock"><div><span>Lurín</span><b>${n(st.lima)}</b></div><div><span>Ica</span><b>${n(st.ica)}</b></div><div><span>Trujillo</span><b>${n(st.trujillo)}</b></div><div class="${st.transito ? 'az' : ''}"><span>En camino</span><b>${n(st.transito)}</b></div><em>${um}</em></section>
+    ${hist.length ? `<section><h4>Evolución del costo</h4><div id="skuGraf" data-cod="${e(cod)}">${appSkuGrafico(cod, mon)}</div></section>` : ''}
+    <section><h4>Proveedores</h4>${provs.length ? `<div class="skp-pv">${provs.slice(0, 6).map(function(x){ const m = min && x.min === min;
+        return `<div class="${m ? 'mej' : ''}"><b>${e(x.prov)}</b><span>${x.n} compra${x.n === 1 ? '' : 's'}</span><span>Último <b>${appSkuPrecio(x.ult.pu, x.ult.mon)}</b></span><span>${fch(x.ult.f)} · OC <button type="button" class="m-link mono" data-skpoc="${e(x.ult.oc)}">${e(x.ult.oc.replace(/^000\d-0*/, ''))}</button></span></div>`; }).join('')}</div>`
+      : '<div class="ini-vacio">No hay compras de este código desde 2020.</div>'}</section>
+  </div>`;
+  rsvModal(html); const f = document.getElementById('rsvFondo'); if(!f) return; f.classList.add('skp-modal');
+  f.addEventListener('click', function(ev){ const b = ev.target.closest('button');
+    if(ev.target === f || (b && b.dataset.skpx)) return rsvCerrar();
+    if(b && b.dataset.skpoc){ rsvCerrar(); return appOCAbrir(b.dataset.skpoc); }
+    if(b && b.dataset.skumon){ const g = f.querySelector('#skuGraf'); if(g) g.innerHTML = appSkuGrafico(g.dataset.cod, b.dataset.skumon); return; }
+    const p = ev.target.closest('[data-skupt]'); if(p) appSkuTip(f, p.dataset.skupt); });
+  f.addEventListener('mouseover', function(ev){ const p = ev.target.closest('[data-skupt]'); if(p) appSkuTip(f, p.dataset.skupt); });
+  f.addEventListener('mouseleave', function(){ const t = f.querySelector('.sku-tip'); if(t) t.hidden = true; }, true); }
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-skukdxg],[data-skuficha]'); if(!b) return;
+  if(b.dataset.skukdxg) return appSkuKardex(b.dataset.skukdxg); if(b.dataset.skuficha) return skuFichaPop(b.dataset.skuficha); });
 // Vista donde está Inventario: la actual o, si no lo tiene (Compras), la primera permitida que lo tenga (Almacén).
 function appVistaConInv(){ const t = function(v){ return ((APP_VISTAS[v] || {}).tabs || []).some(function(x){ return x[0] === 'inventario'; }); };
   return t(APP.vista) ? APP.vista : (appVistasPermitidas().find(t) || ''); }
