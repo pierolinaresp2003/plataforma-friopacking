@@ -27057,7 +27057,7 @@ function cresHtml(){ const e = escapeHtml, st = APP_F.indicadores;
   try{ H = cmpHojas(R, true); }catch(err){ console.error(err); return `<div class="cres">${barra}<div class="ini-vacio">No se pudo armar el resumen: ${e(err.message || String(err))}</div></div>`; }
   const tit = ['Reporte de compras', 'Volumen de pedidos', 'Gestión de compras', 'Zona y familia', 'Pedidos pendientes'];
   setTimeout(function(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res') cresAjustar(t); }, 0);   // v685 · v691: a lo ancho
-  return `<div class="cres">${barra}<p class="cres-tip"><b>${e(R.nom)}</b> · ${e(almPerTxt(R))} · toca una tarjeta para ver su detalle.</p>
+  return `<div class="cres">${barra}
     <div class="cres-hojas">${H.map(function(h, i){ return `<div class="cres-col"><span class="cres-ht">${tit[i]}</span><div class="cres-h"><div class="cres-esc">${h}</div></div></div>`; }).join('')}</div>
     <div id="cresDet">${APP_CRES.det ? cresDet(R, APP_CRES.det) : ''}</div></div>`; }
 function cresRefrescar(){ const t = document.getElementById('copTabla'); if(t && APP_NC.vista === 'res'){ t.innerHTML = cresHtml(); cresMarcar(); cresAjustar(t); } }
