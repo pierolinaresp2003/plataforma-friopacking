@@ -21648,10 +21648,10 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
     const sku = `data-sku="${e(r.idProducto || '')}" data-skuped="${e(r.codPedido || '')}" data-skureq="${e(r.req || '')}"`;
     return `<tr class="skt-f${on ? ' sel' : ''}"${sid ? ` data-sub="${sid}"` : ''}><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ck)}" role="checkbox" aria-checked="${on}" title="Elegir para cotizar"></span></td>
       <td class="b">${r.rsv ? 'Reserva' : e(r.codPedido || '—')}</td><td class="nw">${fch(r.fPedido)}</td>${todosP ? `<td class="nw">${e(PD_PERSONAS[r.persona] || r.persona || '—')}</td>` : ''}
-      <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span>${e(cli)}</span></td>
+      <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span title="${e(cli)}">${e(cli)}</span></td>
       <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${av(r.solicitante)}<span>${e(r.solicitante)}</span></span>` : '—'}</td>
       <td><button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="Ver su kardex"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button></td>
-      <td class="desc"><button type="button" class="ctb-desc" ${sku} title="Ver la ficha del SKU">${e(r.producto || '—')}</button></td>
+      <td class="desc"><button type="button" class="ctb-desc" ${sku} title="${e(r.producto || '')}">${e(r.producto || '—')}</button></td>
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
       <td class="nw">${r.req ? e(r.req) : 'Directo'}</td><td class="nw">${fch(r.fReq)}</td>
       <td class="c">${(function(){ const os = ocT.get(String(r.idProducto || '').trim()) || [], c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
