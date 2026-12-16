@@ -14807,7 +14807,7 @@ function appAtrasInv(){
   const d = APP_INV.desde; APP_INV.desde = null;
   if(APP_INV.kdx && d && d.kdx === APP_INV.kdx){ APP_INV.kdx = ''; APP_INV.fam = '';
     appNavAtras = true; try{ if(d.v !== APP.vista){ APP.vista = d.v; try{ localStorage.setItem('fp-vista', d.v); }catch(err){} } appInicio(d.p || undefined); } finally{ appNavAtras = false; }
-    if(d.sku) appSkuAbrir(d.sku, null, null, true); return true; }
+    return true; }   // v882: sin reabrir la ficha (ya no existe; volvía a abrir el kardex y te dejaba en la misma página)
   if(APP_INV.kdx && APP_INV.desdeQ){ APP_INV.q = APP_INV.desdeQ; APP_INV.desdeQ = ''; APP_INV.kdx = ''; APP_INV.fam = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }   // vuelve a la búsqueda
   if(APP_INV.kdx){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
     const f = document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return true; }
