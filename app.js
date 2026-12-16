@@ -23996,33 +23996,42 @@ function skuEsperadoExpl(pe){ if(!pe) return ''; const e = escapeHtml, us = func
   if(pe.mer && pe.mer.n && pe.mer.v > 0) L.push(`<li><b>Mercado:</b> mediana de las últimas ofertas de ${pe.mer.n} proveedor${pe.mer.n === 1 ? '' : 'es'} en cotizaciones del último año: <b>${us(pe.mer.v)}</b>${pe.hist != null ? '; pesa el ' + (pe.mer.n >= 2 ? '50' : '30') + '% del resultado' : ''}.</li>`);
   L.push(`<li class="fin"><b>Precio esperado hoy: ${us(pe.esp)}</b> sin IGV. Es el mismo que usan la comparativa de cotizaciones (referencia sin sesgo) y el ahorro de las OC.</li>`);
   return `<ol class="skp-ex">${L.join('')}</ol>`; }
-function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = appSkuHistorial(cod), ult = hist[0]; if(typeof COTD !== 'undefined' && !COTD.ok) try{ cotCargar(); }catch(err){}
+// v880 (Piero: "tenía que tener igual el diseño… solo que se intercambia la parte de acá… ya no sale costo promedio, mejor costo ni precio esperado"):
+// el diseño de v877 (costo, evolución y proveedores) con el stock en grande arriba; en costo solo el último costo y el valor del stock.
+function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = appSkuHistorial(cod), ult = hist[0];
   const inv = (appInvIndice().items.find(function(x){ return x.r.codigo === cod; }) || {}).r || {};
   const desc = inv.descripcion || (ult && ult.pr) || cod, um = e(inv.unidad || (ult && ult.um) || ''), fam = FAMILIA_BY_PRODUCTO[cod] || inv.familia || '';
   const n = function(v){ return appN(Math.round((v || 0) * 100) / 100); }, fch = function(f){ return appDDMM(f) + '/' + String(f.getUTCFullYear()).slice(2); };
-  const mon = ult ? ult.mon : '', P = hist.filter(function(h){ return h.pu != null && h.mon === mon; });
-  const prom = P.length ? P.reduce(function(s, h){ return s + h.pu; }, 0) / P.length : null, min = P.length ? P.reduce(function(a, h){ return h.pu < a.pu ? h : a; }) : null;
-  const pe = skuEsperadoHoy(cod, desc, hist), tc = tcHoy(), espTxt = pe ? (mon === 'S/' ? 'S/ ' + cotN2(pe.esp * tc) : 'US$ ' + cotN2(pe.esp)) : '—';
-  const big = function(t, v, sub, cls, extra){ return `<div class="skp-k ${cls || ''}"${extra || ''}><span>${t}</span><b>${v}</b>${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
+  const mon = ult ? ult.mon : '', P = hist.filter(function(h){ return h.pu != null && h.mon === mon; }), min = P.length ? P.reduce(function(a, h){ return h.pu < a.pu ? h : a; }) : null;
+  const stT = (st.lima || 0) + (st.ica || 0) + (st.trujillo || 0), valor = ult && ult.pu != null ? stT * ult.pu : null;
+  const provs = (function(){ const m = new Map(); hist.forEach(function(h){ if(h.pu == null) return; const x = m.get(h.prov) || { prov:h.prov, n:0, ult:h, min:h }; x.n++; if(h.f > x.ult.f) x.ult = h; if(h.mon === x.min.mon && h.pu < x.min.pu) x.min = h; m.set(h.prov, x); });
+    return [...m.values()].sort(function(a, b){ return b.ult.f - a.ult.f; }); })();
+  const big = function(t, v, sub, cls){ return `<div class="skp-k ${cls || ''}"><span>${t}</span><b>${v}</b>${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
   const sd = function(t, v, cls){ return `<div class="skp-s ${cls || ''}"><span>${t}</span><b>${n(v)}</b><small>${um}</small></div>`; };
   const html = `<div class="skp">
-    <header class="skp-cab"><div><small class="mono">${e(cod)}${fam ? ' · ' + e(fam) : ''}</small><h3>${e(desc)}</h3></div><button type="button" class="skp-x" data-skpx="1" aria-label="Cerrar">×</button></header>
+    <header class="skp-cab"><div><small class="mono">${e(cod)}${fam ? ' · ' + e(fam) : ''}${um ? ' · ' + um : ''}</small><h3>${e(desc)}</h3></div><button type="button" class="skp-x" data-skpx="1" aria-label="Cerrar">×</button></header>
     <section class="skp-ss">${sd('Lurín', st.lima)}${sd('Ica', st.ica)}${sd('Trujillo', st.trujillo)}${sd('En camino', st.transito, st.transito ? 'az' : '')}</section>
-    <section><h4>Costo <small>sin IGV</small></h4><div class="skp-ks">
-      ${big('Último costo', ult ? appSkuPrecio(ult.pu, ult.mon) : '—', ult ? e(polarCorta(ult.prov, 28)) + ' · ' + fch(ult.f) + ' · OC ' + e(String(ult.oc || '').replace(/^000\d-0*/, '')) : 'sin compras', 'prin')}
-      ${big('Costo promedio', prom != null ? appSkuPrecio(prom, mon) : '—', P.length ? P.length + ' compra' + (P.length === 1 ? '' : 's') : '')}
-      ${big('Mejor costo', min ? appSkuPrecio(min.pu, mon) : '—', min ? e(polarCorta(min.prov, 28)) + ' · ' + fch(min.f) : '', 'mej')}
-      ${big('Precio esperado', espTxt, pe ? 'toca para ver cómo se calcula ›' : 'sin datos para calcularlo', 'esp' + (pe ? ' clic' : ''), pe ? ' data-skpesp="1" role="button" tabindex="0"' : '')}
-    </div><div class="skp-exw" hidden>${skuEsperadoExpl(pe)}${mon === 'S/' && pe ? '<small class="sku-nota">En soles al tipo de cambio de hoy (' + tc + ').</small>' : ''}</div></section>
+    <section><h4>Costo del SKU <small>sin IGV</small></h4><div class="skp-ks dos">
+      ${big('Último costo', ult ? appSkuPrecio(ult.pu, ult.mon) : '—', ult ? e(polarCorta(ult.prov, 28)) + ' · ' + fch(ult.f) : 'sin compras', 'prin')}
+      ${big('Valor del stock', valor != null ? appSkuPrecio(valor, mon) : '—', n(stT) + ' ' + um + ' al último costo')}
+    </div></section>
+    ${hist.length ? `<section><h4>Evolución del costo</h4><div id="skuGraf" data-cod="${e(cod)}">${appSkuGrafico(cod, mon)}</div></section>` : ''}
+    <section><h4>Proveedores</h4>${provs.length ? `<div class="skp-pv">${provs.slice(0, 6).map(function(x){ const m = min && x.min === min;
+        return `<div class="${m ? 'mej' : ''}"><b>${e(x.prov)}</b><span>${x.n} compra${x.n === 1 ? '' : 's'}</span><span>Último <b>${appSkuPrecio(x.ult.pu, x.ult.mon)}</b></span><span>${fch(x.ult.f)} · OC <button type="button" class="m-link mono" data-skpoc="${e(x.ult.oc)}">${e(x.ult.oc.replace(/^000\d-0*/, ''))}</button></span></div>`; }).join('')}</div>`
+      : '<div class="ini-vacio">No hay compras de este código desde 2020.</div>'}</section>
   </div>`;
   rsvModal(html); const f = document.getElementById('rsvFondo'); if(!f) return; f.classList.add('skp-modal');
   const H = document.documentElement, B = document.body, o0 = [H.style.overflow, B.style.overflow]; H.style.overflow = 'hidden'; B.style.overflow = 'hidden';
-  const cerrar = function(){ rsvCerrar(); H.style.overflow = o0[0]; B.style.overflow = o0[1]; };
-  new MutationObserver(function(_, ob){ if(!document.body.contains(f)){ H.style.overflow = o0[0]; B.style.overflow = o0[1]; ob.disconnect(); } }).observe(document.body, { childList:true });
+  const suelta = function(){ H.style.overflow = o0[0]; B.style.overflow = o0[1]; }, cerrar = function(){ rsvCerrar(); suelta(); };
+  new MutationObserver(function(_, ob){ if(!document.body.contains(f)){ suelta(); ob.disconnect(); } }).observe(document.body, { childList:true });
   f.addEventListener('wheel', function(ev){ const bx = f.querySelector('.rsv-box'); if(!bx || !bx.contains(ev.target) || bx.scrollHeight <= bx.clientHeight) ev.preventDefault(); }, { passive:false });
   f.addEventListener('click', function(ev){ const b = ev.target.closest('button');
     if(ev.target === f || (b && b.dataset.skpx)) return cerrar();
-    if(ev.target.closest('[data-skpesp]')){ const w = f.querySelector('.skp-exw'); if(w) w.hidden = !w.hidden; } }); }
+    if(b && b.dataset.skpoc){ cerrar(); return appOCAbrir(b.dataset.skpoc); }
+    if(b && b.dataset.skumon){ const g = f.querySelector('#skuGraf'); if(g) g.innerHTML = appSkuGrafico(g.dataset.cod, b.dataset.skumon); return; }
+    const p = ev.target.closest('[data-skupt]'); if(p) appSkuTip(f, p.dataset.skupt); });
+  f.addEventListener('mouseover', function(ev){ const p = ev.target.closest('[data-skupt]'); if(p) appSkuTip(f, p.dataset.skupt); });
+  f.addEventListener('mouseleave', function(){ const t = f.querySelector('.sku-tip'); if(t) t.hidden = true; }, true); }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-skukdxg],[data-skuficha]'); if(!b) return;
   if(b.dataset.skukdxg) return appSkuKardex(b.dataset.skukdxg); if(b.dataset.skuficha) return skuFichaPop(b.dataset.skuficha); });
 // Vista donde está Inventario: la actual o, si no lo tiene (Compras), la primera permitida que lo tenga (Almacén).
