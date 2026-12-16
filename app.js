@@ -23998,7 +23998,7 @@ function skuEsperadoExpl(pe){ if(!pe) return ''; const e = escapeHtml, us = func
   return `<ol class="skp-ex">${L.join('')}</ol>`; }
 // v880 (Piero: "tenía que tener igual el diseño… solo que se intercambia la parte de acá… ya no sale costo promedio, mejor costo ni precio esperado"):
 // el diseño de v877 (costo, evolución y proveedores) con el stock en grande arriba; en costo solo el último costo y el valor del stock.
-function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = appSkuHistorial(cod), ult = hist[0];
+function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = appSkuHistorial(cod), ult = hist[0]; if(typeof COTD !== 'undefined' && !COTD.ok) try{ cotCargar(); }catch(err){}
   const inv = (appInvIndice().items.find(function(x){ return x.r.codigo === cod; }) || {}).r || {};
   const desc = inv.descripcion || (ult && ult.pr) || cod, um = e(inv.unidad || (ult && ult.um) || ''), fam = FAMILIA_BY_PRODUCTO[cod] || inv.familia || '';
   const n = function(v){ return appN(Math.round((v || 0) * 100) / 100); }, fch = function(f){ return appDDMM(f) + '/' + String(f.getUTCFullYear()).slice(2); };
@@ -24006,15 +24006,14 @@ function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = a
   const stT = (st.lima || 0) + (st.ica || 0) + (st.trujillo || 0), valor = ult && ult.pu != null ? stT * ult.pu : null;
   const provs = (function(){ const m = new Map(); hist.forEach(function(h){ if(h.pu == null) return; const x = m.get(h.prov) || { prov:h.prov, n:0, ult:h, min:h }; x.n++; if(h.f > x.ult.f) x.ult = h; if(h.mon === x.min.mon && h.pu < x.min.pu) x.min = h; m.set(h.prov, x); });
     return [...m.values()].sort(function(a, b){ return b.ult.f - a.ult.f; }); })();
-  const big = function(t, v, sub, cls){ return `<div class="skp-k ${cls || ''}"><span>${t}</span><b>${v}</b>${sub ? '<small>' + sub + '</small>' : ''}</div>`; };
+  const prom = P.length ? P.reduce(function(s, h){ return s + h.pu; }, 0) / P.length : null, pe = skuEsperadoHoy(cod, desc, hist), tc = tcHoy(), espTxt = pe ? (mon === 'S/' ? 'S/ ' + cotN2(pe.esp * tc) : 'US$ ' + cotN2(pe.esp)) : '';
+  const ch = function(t, v, tip, cls){ return `<div class="skp-c ${cls || ''}"${tip ? ' title="' + e(tip) + '"' : ''}>${t} <b>${v}</b></div>`; };   // v881: el costo en fila chica
   const sd = function(t, v, cls){ return `<div class="skp-s ${cls || ''}"><span>${t}</span><b>${n(v)}</b><small>${um}</small></div>`; };
   const html = `<div class="skp">
     <header class="skp-cab"><div><small class="mono">${e(cod)}${fam ? ' · ' + e(fam) : ''}${um ? ' · ' + um : ''}</small><h3>${e(desc)}</h3></div><button type="button" class="skp-x" data-skpx="1" aria-label="Cerrar">×</button></header>
     <section class="skp-ss">${sd('Lurín', st.lima)}${sd('Ica', st.ica)}${sd('Trujillo', st.trujillo)}${sd('En camino', st.transito, st.transito ? 'az' : '')}</section>
-    <section><h4>Costo del SKU <small>sin IGV</small></h4><div class="skp-ks dos">
-      ${big('Último costo', ult ? appSkuPrecio(ult.pu, ult.mon) : '—', ult ? e(polarCorta(ult.prov, 28)) + ' · ' + fch(ult.f) : 'sin compras', 'prin')}
-      ${big('Valor del stock', valor != null ? appSkuPrecio(valor, mon) : '—', n(stT) + ' ' + um + ' al último costo')}
-    </div></section>
+    <section class="skp-cc">${ch('Último costo', ult ? appSkuPrecio(ult.pu, ult.mon) : '—', ult ? polarCorta(ult.prov, 40) + ' · ' + fch(ult.f) : '', 'prin')}${ch('Costo promedio', prom != null ? appSkuPrecio(prom, mon) : '—', P.length + ' compras')}${ch('Mejor costo', min ? appSkuPrecio(min.pu, mon) : '—', min ? polarCorta(min.prov, 40) + ' · ' + fch(min.f) : '', 'mej')}${ch('Valor del stock', valor != null ? appSkuPrecio(valor, mon) : '—', n(stT) + ' ' + (inv.unidad || '') + ' al último costo')}${pe ? `<button type="button" class="skp-c esp" data-skpesp="1" title="Cómo se calcula">Precio esperado <b>${espTxt}</b> ›</button>` : ''}<em>sin IGV</em></section>
+    <div class="skp-exw" hidden>${skuEsperadoExpl(pe)}${mon === 'S/' && pe ? '<small class="sku-nota">En soles al tipo de cambio de hoy (' + tc + ').</small>' : ''}</div>
     ${hist.length ? `<section><h4>Evolución del costo</h4><div id="skuGraf" data-cod="${e(cod)}">${appSkuGrafico(cod, mon)}</div></section>` : ''}
     <section><h4>Proveedores</h4>${provs.length ? `<div class="skp-pv">${provs.slice(0, 6).map(function(x){ const m = min && x.min === min;
         return `<div class="${m ? 'mej' : ''}"><b>${e(x.prov)}</b><span>${x.n} compra${x.n === 1 ? '' : 's'}</span><span>Último <b>${appSkuPrecio(x.ult.pu, x.ult.mon)}</b></span><span>${fch(x.ult.f)} · OC <button type="button" class="m-link mono" data-skpoc="${e(x.ult.oc)}">${e(x.ult.oc.replace(/^000\d-0*/, ''))}</button></span></div>`; }).join('')}</div>`
@@ -24029,6 +24028,7 @@ function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = a
     if(ev.target === f || (b && b.dataset.skpx)) return cerrar();
     if(b && b.dataset.skpoc){ cerrar(); return appOCAbrir(b.dataset.skpoc); }
     if(b && b.dataset.skumon){ const g = f.querySelector('#skuGraf'); if(g) g.innerHTML = appSkuGrafico(g.dataset.cod, b.dataset.skumon); return; }
+    if(b && b.dataset.skpesp){ const w = f.querySelector('.skp-exw'); if(w) w.hidden = !w.hidden; return; }
     const p = ev.target.closest('[data-skupt]'); if(p) appSkuTip(f, p.dataset.skupt); });
   f.addEventListener('mouseover', function(ev){ const p = ev.target.closest('[data-skupt]'); if(p) appSkuTip(f, p.dataset.skupt); });
   f.addEventListener('mouseleave', function(){ const t = f.querySelector('.sku-tip'); if(t) t.hidden = true; }, true); }
