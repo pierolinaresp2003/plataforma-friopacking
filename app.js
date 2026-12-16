@@ -21560,7 +21560,7 @@ function appEntregadas(){ return appMemo('entregadas', function(){
     if(!o.vistos.has(k)){ o.vistos.add(k); o.n++; o.txt.push(r.idProducto, r.producto, r.codRequerimiento, r.codPedido); }
     if(r.codPedido) o.peds.add(r.codPedido); if(r.codRequerimiento) o.reqs.add(r.codRequerimiento);
     if(pdOcPendiente({ codOrden:r.codOrden, estadoOrden:r.estadoOrden, cantOrden:q, cantRecep:qr, fRecep:r.fRecep })) o.pend = true;
-    if(/anul/i.test(r.estadoOrden || '')) o.anul = true;
+    if(/anul/i.test(r.estadoOrden || '')) o.anul = true; if(/atendido (completo|total)/i.test(r.estadoOrden || '')) o.atend = true;   // v859
     if(r.fRecep && (!o.fr || r.fRecep > o.fr)) o.fr = r.fRecep;
     if(!o.fo && r.fOrden) o.fo = r.fOrden; if(!o.fb && r.fAprob) o.fb = r.fAprob; if(!o.fx && r.fCompromiso) o.fx = r.fCompromiso; if(!o.prov && r.proveedor) o.prov = r.proveedor; if(!o.uc && r.usuarioCompras) o.uc = r.usuarioCompras;
     if(r.proyecto && !/^sin proyecto|^pedido directo/i.test(r.proyecto)) o.clis.add(appImpNombre(r.proyecto));
@@ -21570,7 +21570,7 @@ function appEntregadas(){ return appMemo('entregadas', function(){
   getReqRows().forEach(function(r){ add(r, r.cantOrden, r.cantRecep); });
   (PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){ if(!psrRepetida(r)) add(r, r.cantidadOrden, r.cantRecepcion); });
   const presu = appOCPresuMapa();
-  return [...M.values()].filter(function(o){ return o.anul || ((!o.pend || ocFinalizada(o.oc)) && (o.fr || ocFinalizada(o.oc))); }).map(function(o){
+  return [...M.values()].filter(function(o){ return o.anul || ((!o.pend || ocFinalizada(o.oc)) && (o.fr || ocFinalizada(o.oc) || o.atend)); }).map(function(o){   // v859: «Atendido completo» sin fecha de recepción también es entregada (con la fecha de la OC)
     o.persona = pdPersona(o.uc); o.fin = ocFinalizada(o.oc);
     o.f = o.fr || (o.fin && OC_FIN[o.oc].f ? fromIsoDay(String(OC_FIN[o.oc].f).slice(0, 10)) : null) || o.fo;
     o.atraso = o.fr && o.fx ? busdayCount(o.fx, o.fr) : null;
@@ -22000,7 +22000,8 @@ const NC_AGENCIAS = [[/SHALOM/, 'Shalom', [-12.0665, -77.0225], 'Av. México, La
 function ncAgLugar(nom){ const t = sinAcentos(String(nom || '')).toUpperCase(), a = NC_AGENCIAS.find(function(x){ return x[0].test(t); }), n = a ? a[1] : titleCase(nom || 'Agencia');
   const ll = a ? a[2] : [-12.0700 + (t.length % 7) * 0.002, -77.0250], dist = a && /Lince/.test(a[3]) ? 'LINCE' : 'LA VICTORIA';
   return { k:'AG|' + n, dep:'LIMA', prov:'LIMA', dist:dist, n:'Agencia ' + n, sub:(a ? 'Sede principal · ' : 'Ubicación aproximada · ') + ncNom(dist), p:rtXY(ll), lima:true, pk:'LIMA|' + dist, dir:a ? a[3] : '', sd:'LIM', ag:n }; }
-function ncItems(D){ const q = !!D.q, I = [], add = function(st, o){ if(ncImp(o.oc)) return; const ag = (st === 'ag' || st === 'agr') && APP_AG && APP_AG.m[o.oc];
+function ncItems(D, conImp){ const q = !!D.q, I = [], add = function(st, o){ if(ncImp(o.oc) && !(conImp && q)) return;   // v859: en la lista, al buscar, también las importaciones
+   const ag = (st === 'ag' || st === 'agr') && APP_AG && APP_AG.m[o.oc];
     I.push({ st:st, oc:o.oc, prov:o.prov, u:ag ? ncAgLugar(ag.agencia) : ncUbi(o.prov), per:o.persona || '', o:o }); };
   D.S.venc[3].forEach(function(o){ if(!q || D.ocHit.has(o.oc)) add('venc', o); });
   D.S.luego[3].forEach(function(o){ if(!q || D.ocHit.has(o.oc)) add('luego', o); });
@@ -23521,7 +23522,7 @@ function copEstDe(x){ const o = x.o; if(x.st === 'ent') return o.anul ? ['anu', 
   return x.st === 'venc' ? ['venc', 'Vencida'] : APP_CORREO.m[o.oc] ? ['cam', 'En camino'] : ['pco', 'Pendiente correo']; }
 const COP_ESTN = { venc:['Vencida', '#d43c3c'], sa:['Sin aprobar', '#d4891a'], pco:['Pendiente correo', '#db2777'], par:['Llegó parcial', '#0e7490'], cam:['En camino', '#2f6fd6'], ag:['Por agencia', '#8a5cd1'], agr:['Agencia regularizada', '#b9a3e3'], prc:['Por recoger', '#0e8a7c'], ent:['Entregada', '#1e8a4f'], cer:['Cerrada', '#64748b'], anu:['Anulada', '#98a2b3'] };
 // Por defecto sin entregadas ni anuladas (v606, Piero); al buscar se ve todo mientras no se toque el filtro.
-function copEstOff(){ return APP_COP.estOff || (APP_PC.q ? [] : ['ent', 'cer', 'anu']); }
+function copEstOff(){ return APP_PC.q ? [] : (APP_COP.estOff || ['ent', 'cer', 'anu']); }   // v859 (Piero: "cuando busco una oc a veces no salen todas"): al buscar se ve todo, aunque se haya tocado el filtro
 function copEstPop(){ const c = APP_COP.estCnt || {}, off = copEstOff(), K = Object.keys(COP_ESTN).filter(function(k){ return c[k]; }), todos = !K.some(function(k){ return off.indexOf(k) !== -1; });
   const ck = function(on){ return `<span class="cop-ckb${on ? ' on' : ''}"></span>`; };
   return `<span class="rqx-skf-pop cop-estpop"><button type="button" data-copestv="">${ck(todos)}Todos</button>${K.map(function(k){ const on = off.indexOf(k) === -1;
@@ -23544,7 +23545,7 @@ function copEnFiltro(x, k){ const s = copEstDe(x)[0]; return k === 'ab' ? x.st =
 function copMontos(){ return appMemo('copMonto' + (TOT_OC ? TOT_OC.size : 0), function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { v:0, m:copMon(r.moneda) }).get(r.codOrden); x.v += +r.montoNativo || 0; });
   if(TOT_OC) TOT_OC.forEach(function(t, oc){ const x = m.get(oc); if(!x || !(x.v > 0)) m.set(oc, { v:t[0], m:t[1] }); });   // v844: sin precio en el Maestro, el total de R.EOC
   return m; }); }
-function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k = APP_COP.est || 'ab', c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
+function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC.q, k = APP_COP.est || 'ab', c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const pry = appMemo('copPryOc', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(r.codOrden && r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) && !m.has(r.codOrden)) m.set(r.codOrden, [r.idProyecto, r.proyecto || '']); }); return m; });
   const n = function(x){ return I.filter(function(y){ return copEnFiltro(y, x); }).length; };
   const ch = function(x, t){ return `<button type="button" class="cop-ch k-${x}${k === x && !q ? ' on' : ''}" data-copest="${x}">${t} <b>${appN(n(x))}</b></button>`; };
@@ -23578,7 +23579,7 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D), q = APP_PC.q, k 
       : s[0] === 'prc' ? `<button type="button" class="cop-est k-${s[0]}" data-ocrec="${e(oc)}" title="Ver la ficha de recojo">${s[1]}</button>` : `<i class="cop-est k-${s[0]}">${s[1]}</i>`;
     const l = resp.get(oc) || [];
     return `<tr class="skt-f cop-f k-${s[0]}"><td class="est">${chip}</td>
-      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ent ? '' : `<button type="button" class="cop-urgm${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" title="${e(me.urgente ? 'Urgente' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para cambiar' : 'Marcar como urgente (sale primero, con su motivo, en las fotos de OC sin aprobar)')}">⚡${me.urgente ? ' Urgente' : ''}</button>`}</td>
+      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ncImp(oc) ? '<em class="cop-imp">Importación</em>' : ''}${ent ? '' : `<button type="button" class="cop-urgm${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" title="${e(me.urgente ? 'Urgente' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para cambiar' : 'Marcar como urgente (sale primero, con su motivo, en las fotos de OC sin aprobar)')}">⚡${me.urgente ? ' Urgente' : ''}</button>`}</td>
       <td class="prov"><span title="${e(o.prov || '')}">${e(appImpNombre(o.prov || '—'))}</span></td>
       <td class="pyn"><span title="${e(cli || '')}">${e(cli || 'Stock / sin proyecto')}</span>${p ? `<small class="pry">${e(p[0])}</small>` : ''}</td>
       <td>${l.length ? `<span class="ctb-sol" title="${e(l.map(titleCase).join(' · '))}">${avR(l[0])}<span>${e(l[0])}${l.length > 1 ? ` <em class="cop-mas">+${l.length - 1}</em>` : ''}</span></span>` : '—'}</td>
