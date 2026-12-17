@@ -21631,8 +21631,13 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   const COL = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const av = function(n){ n = String(n || '').trim(); if(!n) return ''; const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
     return `<i class="ctb-av" style="background:${COL[h % COL.length]}">${e(ini)}</i>`; };
-  const L = l.slice().sort(function(a, b){ return ((b.fPedido || 0) - (a.fPedido || 0)) || String(b.codPedido || '').localeCompare(String(a.codPedido || '')); });
-  const todos = L.length && L.every(function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; });
+  // v901 (Piero: "¿por qué no se agrupó? si es el mismo código y el mismo PRY"): el mismo código repetido en un pedido (mismo req. y PRY) va en una sola fila con la cantidad sumada.
+  const L = (function(){ const M = new Map(), out = []; l.forEach(function(r){ const k = [r.codPedido || '', r.idProducto || '', r.req || '', r.idProyecto || '', r.unidad || ''].join('|'), x = r.idProducto ? M.get(k) : null;
+      if(x){ x.cantPedido = (+x.cantPedido || 0) + (+r.cantPedido || 0); x._keys.push(skuKey(r)); return; }
+      const y = Object.assign(Object.create(Object.getPrototypeOf(r)), r); y._keys = [skuKey(r)]; if(r.idProducto) M.set(k, y); out.push(y); });
+    return out; })().sort(function(a, b){ return ((b.fPedido || 0) - (a.fPedido || 0)) || String(b.codPedido || '').localeCompare(String(a.codPedido || '')); });
+  const ksDe = function(r){ return r._keys || [skuKey(r)]; }, todosEn = function(r){ return ksDe(r).every(function(k){ return APP_PC.cot.indexOf(k) !== -1; }); };
+  const todos = L.length && L.every(todosEn);
   // OC abiertas de cada código (v566, Piero: "en tránsito… al hacer click salga el detalle de la OC"): la más reciente primero.
   // En tránsito = OC abiertas SIN requerimiento (stock), no finalizadas y con algo por llegar (v610, 30.11.2026, Piero: "traía OC finalizadas…
   // los que ya tienen un requerimiento no se consideran en tránsito").
@@ -21642,9 +21647,9 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   const todosP = !APP_PC.skuPer;
   // Los cables de Piero siguen en subgrupos por tipo (v592, 27.11.2026, Piero: "mis cables que se sigan dividiendo en subgrupos"), cada uno con su casilla.
   const yo = String((APP.usuario || {}).correo || '').split('@')[0].toUpperCase(), subCab = APP_PC.skuPer === 'PLINARES' || (!APP_PC.skuPer && yo === 'PLINARES');
-  const subDe = function(r){ return skuCategoria(r).split(' · ').slice(1).join(' · ') || 'Otros'; }, enCot = function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; };
+  const subDe = function(r){ return skuCategoria(r).split(' · ').slice(1).join(' · ') || 'Otros'; }, enCot = todosEn;
   const kdxOk = !!appVistaConInv();   // v876: el código abre su kardex
-  const fila = function(r, sid){ const ck = skuKey(r), on = APP_PC.cot.indexOf(ck) !== -1, cots = cotDePedido(r);
+  const fila = function(r, sid){ const ck = ksDe(r).join('§'), on = todosEn(r), cots = cotDePedido(r);
     const pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : String(r.proyecto || '');
     const tr = (appSkuStock(r.idProducto) || {}).transito || 0, est = r.rsv ? 'Por regularizar' : (r.estadoPedido || 'Pendiente');
     const sku = `data-sku="${e(r.idProducto || '')}" data-skuped="${e(r.codPedido || '')}" data-skureq="${e(r.req || '')}"`;
@@ -21668,7 +21673,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
     <th class="n">Cantidad</th><th>Unidad</th><th class="c">Requerimiento</th><th class="c">Fecha req.</th><th class="c">Tránsito</th>${todosP ? '<th>Estado</th>' : ''}<th class="ob">Observación req.</th><th class="cz">Cotiz.</th></tr></thead>
     ${(function(){   // un bloque por familia general (v578): la familia con el pedido más reciente primero; dentro, el más reciente primero
       const G = new Map(); L.forEach(function(r){ const f = skuFamCC(r); if(!G.has(f)) G.set(f, []); G.get(f).push(r); });
-      return [...G.entries()].sort(function(a, b){ return (a[0] === 'Otros productos') - (b[0] === 'Otros productos'); }).map(function(g){ const on = g[1].every(function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; });
+      return [...G.entries()].sort(function(a, b){ return (a[0] === 'Otros productos') - (b[0] === 'Otros productos'); }).map(function(g){ const on = g[1].every(todosEn);
         return `<tbody class="skt-blk ctb-g" style="--fam:${appColorFamilia(g[0])}"><tr class="ctb-gh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${on}" title="Elegir toda la familia para cotizar"></span></td>
           <td colspan="${todosP ? 16 : 14}"><div class="ctb-ghd"><i></i><b>${e(g[0])}</b><span>${appN(g[1].length)} SKU</span></div></td></tr>${(function(){
             const S = new Map(); if(subCab && g[0] === 'Cables y material eléctrico') g[1].forEach(function(r){ const t = subDe(r); if(!S.has(t)) S.set(t, []); S.get(t).push(r); });
@@ -22339,14 +22344,14 @@ const COT_PROV = [[/^Cables y conductores/, ['Sonepar', 'Globaltec', 'Prysmian',
 function ncCotBarra(){ const n = APP_PC.cot.length;
   return `<div class="ncs-bar" id="ncsCot"${n ? '' : ' hidden'}><span><b id="ncsCotN">${appN(n)}</b> SKU para cotizar</span><button type="button" class="rsv-b" data-cotlimpiar="1">Quitar selección</button><button type="button" class="rsv-b ok" data-cotabrir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>Cotizar con proveedores</button></div>`; }
 // Marca o desmarca sin volver a dibujar la pantalla.
-function ncCotToggle(ks, on){ const C = APP_PC.cot;
+function ncCotToggle(ks, on){ const C = APP_PC.cot; ks = [].concat.apply([], ks.map(function(k){ return String(k).split('§'); }));   // v901: una fila agrupada lleva varias claves
   ks.forEach(function(k){ const i = C.indexOf(k), poner = on === undefined ? i === -1 : on; if(poner && i === -1) C.push(k); if(!poner && i !== -1) C.splice(i, 1); });
   ncCotPintar(); }
 function ncCotPintar(){ const C = new Set(APP_PC.cot);
-  document.querySelectorAll('.skt [data-skusel]').forEach(function(x){ const on = C.has(x.dataset.skusel); x.classList.toggle('on', on); x.setAttribute('aria-checked', on); x.closest('.skt-f').classList.toggle('sel', on); });
-  document.querySelectorAll('.skt-tg').forEach(function(b){ const g = b.querySelector('[data-skuselt]'), ks = [...b.querySelectorAll('[data-skusel]')]; if(g){ const on = ks.length && ks.every(function(x){ return C.has(x.dataset.skusel); }); g.classList.toggle('on', on); g.setAttribute('aria-checked', on); } });
-  document.querySelectorAll('[data-skuselsub]').forEach(function(g){ const ks = [...g.closest('table').querySelectorAll('tr[data-sub="' + g.dataset.skuselsub + '"] [data-skusel]')], on = ks.length && ks.every(function(x){ return C.has(x.dataset.skusel); }); g.classList.toggle('on', on); g.setAttribute('aria-checked', on); });
-  document.querySelectorAll('.skt-blk').forEach(function(b){ const g = b.querySelector('[data-skuselg]'), ks = [...b.querySelectorAll('[data-skusel]')]; if(g){ const on = ks.length && ks.every(function(x){ return C.has(x.dataset.skusel); }); g.classList.toggle('on', on); g.setAttribute('aria-checked', on); } });
+  document.querySelectorAll('.skt [data-skusel]').forEach(function(x){ const on = x.dataset.skusel.split('§').every(function(k){ return C.has(k); }); x.classList.toggle('on', on); x.setAttribute('aria-checked', on); x.closest('.skt-f').classList.toggle('sel', on); });
+  document.querySelectorAll('.skt-tg').forEach(function(b){ const g = b.querySelector('[data-skuselt]'), ks = [...b.querySelectorAll('[data-skusel]')]; if(g){ const on = ks.length && ks.every(function(x){ return x.dataset.skusel.split('§').every(function(k){ return C.has(k); }); }); g.classList.toggle('on', on); g.setAttribute('aria-checked', on); } });
+  document.querySelectorAll('[data-skuselsub]').forEach(function(g){ const ks = [...g.closest('table').querySelectorAll('tr[data-sub="' + g.dataset.skuselsub + '"] [data-skusel]')], on = ks.length && ks.every(function(x){ return x.dataset.skusel.split('§').every(function(k){ return C.has(k); }); }); g.classList.toggle('on', on); g.setAttribute('aria-checked', on); });
+  document.querySelectorAll('.skt-blk').forEach(function(b){ const g = b.querySelector('[data-skuselg]'), ks = [...b.querySelectorAll('[data-skusel]')]; if(g){ const on = ks.length && ks.every(function(x){ return x.dataset.skusel.split('§').every(function(k){ return C.has(k); }); }); g.classList.toggle('on', on); g.setAttribute('aria-checked', on); } });
   const bar = document.getElementById('ncsCot'); if(bar){ bar.hidden = !C.size; const n = document.getElementById('ncsCotN'); if(n) n.textContent = appN(C.size); } }
 // Correo del proveedor en DB Proveedores por su nombre (Sonepar, Prysmian…) o por su RUC.
 function cotProvDe(nom, ruc){ const M = PROVEEDOR_MAIL || {}; if(ruc && M[ruc] && M[ruc].to) return Object.assign({ ruc:ruc }, M[ruc]);
@@ -29510,9 +29515,9 @@ function appClickInicio(e){
   if(b.dataset.cotreg){ const s0 = COTD.sol.find(function(x){ return x.cot === b.dataset.cotreg; }); return s0 ? cotComparativaAbrir(s0, '') : null; }   // registro de cotizaciones (v573)
   if(b.dataset.crest !== undefined){ APP_CR.est = b.dataset.crest; return appRenderInicio(); }
   if(b.dataset.skusel !== undefined){ e.stopPropagation(); return ncCotToggle([b.dataset.skusel]); }   // elegir para cotizar (18.11.2026)
-  if(b.dataset.skuselt !== undefined){ e.stopPropagation(); const ks = [...b.closest('.skt-tg').querySelectorAll('[data-skusel]')].map(function(x){ return x.dataset.skusel; }); return ncCotToggle(ks, !ks.every(function(k){ return APP_PC.cot.indexOf(k) !== -1; })); }   // un tipo dentro de la familia
-  if(b.dataset.skuselsub !== undefined){ e.stopPropagation(); const ks = [...b.closest('table').querySelectorAll('tr[data-sub="' + b.dataset.skuselsub + '"] [data-skusel]')].map(function(x){ return x.dataset.skusel; }); return ncCotToggle(ks, !ks.every(function(k){ return APP_PC.cot.indexOf(k) !== -1; })); }   // un subgrupo de cables (v592)
-  if(b.dataset.skuselg !== undefined){ e.stopPropagation(); const ks = [...b.closest('.skt-blk').querySelectorAll('[data-skusel]')].map(function(x){ return x.dataset.skusel; }); return ncCotToggle(ks, !ks.every(function(k){ return APP_PC.cot.indexOf(k) !== -1; })); }
+  if(b.dataset.skuselt !== undefined){ e.stopPropagation(); const ks = [...b.closest('.skt-tg').querySelectorAll('[data-skusel]')].map(function(x){ return x.dataset.skusel; }).join('§').split('§'); return ncCotToggle(ks, !ks.every(function(k){ return APP_PC.cot.indexOf(k) !== -1; })); }   // un tipo dentro de la familia
+  if(b.dataset.skuselsub !== undefined){ e.stopPropagation(); const ks = [...b.closest('table').querySelectorAll('tr[data-sub="' + b.dataset.skuselsub + '"] [data-skusel]')].map(function(x){ return x.dataset.skusel; }).join('§').split('§'); return ncCotToggle(ks, !ks.every(function(k){ return APP_PC.cot.indexOf(k) !== -1; })); }   // un subgrupo de cables (v592)
+  if(b.dataset.skuselg !== undefined){ e.stopPropagation(); const ks = [...b.closest('.skt-blk').querySelectorAll('[data-skusel]')].map(function(x){ return x.dataset.skusel; }).join('§').split('§'); return ncCotToggle(ks, !ks.every(function(k){ return APP_PC.cot.indexOf(k) !== -1; })); }
   if(b.dataset.cotlimpiar){ APP_PC.cot = []; return ncCotPintar(); }
   if(b.dataset.cotabrir) return appCotAbrir();
   if(b.dataset.supinfo !== undefined){ e.stopPropagation(); return appSupAbrir(b.dataset.supinfo); }
