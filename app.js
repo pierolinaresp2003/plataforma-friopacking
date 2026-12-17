@@ -23980,6 +23980,8 @@ function appSkuCorreo(el, abrir){
 // v876 (16.12.2026, Piero: "al hacer click en el código de producto que te lleve al kardex directamente… dentro del kardex una opción para ver el
 // costo del SKU… renueva la ficha SKU para que visualmente sea más simple… que se abra como un pop up grande").
 function appSkuKardex(cod){ const v = appVistaConInv(); if(!v) return skuFichaPop(cod);
+  // v890 (Piero: "si está así vacío… al retroceder te lleva a requerimientos"): código sin kardex en Inventario (nunca tuvo stock) → Historial de compras aquí mismo, sin salir de la página.
+  if(!appInvIndice().items.some(function(y){ return y.r.codigo === cod || (y.r.codigos || []).indexOf(cod) !== -1; })) return skuFichaPop(cod);
   const d = { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, sku:cod }; try{ appOCCerrar(); }catch(err){}
   if(v !== APP.vista) appElegirVista(v); appAbrirInv(cod); if(APP_INV.kdx) APP_INV.desde = Object.assign(d, { kdx:APP_INV.kdx }); }
 // v878 (Piero: "al scrollear… se mueve lo de atrás y no debería ser así… que salga en grande Lurín Ica Trujillo En camino arriba y abajo último costo…
