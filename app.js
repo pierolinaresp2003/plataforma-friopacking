@@ -18755,7 +18755,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
     const kg = +a.envio_peso, cs = +a.envio_costo, xkg = kg > 0 && cs > 0 ? (a.envio_moneda || 'S/') + ' ' + appN(cs / kg, 2) : '—';
     const fIng = inf && inf.fr, dIng = fIng && (fe || a.fecha) ? Math.max(0, Math.round((+fIng - +(fe || new Date(String(a.fecha).slice(0, 10) + 'T12:00:00Z'))) / 864e5)) : null;
     const rec = a.modalidad === 'recojo' || (!a.modalidad && /^recojo/i.test(a.agencia || ''));
-    return `<tr class="skt-f rag-f k-${x.est}" data-ragdet="${e(x.oc)}" title="Toca la fila para ver lo enviado"><td class="c"><span class="rag-mod ${rec ? 'rec' : 'ag'}">${rec ? 'Recojo de supervisor' : 'Agencia'}</span></td><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
+    return `<tr class="skt-f rag-f k-${x.est}" data-ragdet="${e(x.oc)}" title="Toca la fila para ver lo enviado"><td class="c"><span class="rag-mod ${rec ? 'rec' : 'ag'}">${rec ? 'Recojo supervisor' : 'Agencia'}</span></td><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
       <td class="prov"><span title="${e(inf ? inf.prov : '')}">${e(appImpNombre(inf ? inf.prov : '') || '—')}</span></td>
       <td class="pyn"><span title="${e(cli)}">${e(cli || (inf ? 'Stock / sin proyecto' : 'Sin datos en el Maestro'))}</span></td>
       <td>${lei ? `<span class="rag-ag">${e(a.agencia || '—')}</span>` : gris(e(a.agencia || '—'))}</td>
@@ -25313,7 +25313,7 @@ function appAgAbrir(oc){
   const e = escapeHtml, x = APP_AG.m[oc] || {}, hoy = new Date().toLocaleDateString('en-CA', { timeZone:'America/Lima' });
   const usadas = [...new Set(Object.keys(APP_AG.m).map(function(k){ return APP_AG.m[k].agencia; }).concat(APP_AG_SUG).filter(Boolean))];
   const f = rsvModal(`<header><div><small>Envío por agencia</small><h3>OC ${e(oc.replace(/^000\d-0*/, ''))}</h3><p>Modalidad, quiénes lo recogen y en qué fecha.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
-    <div class="rsv-lbl">Modalidad de envío<div class="rsvm-seg ag-mod">${[['agencia', 'Agencia'], ['recojo', 'Recojo de supervisor']].map(function(m){ const on = (x.modalidad || (/^recojo/i.test(x.agencia || '') ? 'recojo' : 'agencia')) === m[0]; return `<button type="button" data-agmod="${m[0]}" class="${on ? 'on' : ''}">${m[1]}</button>`; }).join('')}</div></div>
+    <div class="rsv-lbl">Modalidad de envío<div class="rsvm-seg ag-mod">${[['agencia', 'Agencia'], ['recojo', 'Recojo supervisor']].map(function(m){ const on = (x.modalidad || (/^recojo/i.test(x.agencia || '') ? 'recojo' : 'agencia')) === m[0]; return `<button type="button" data-agmod="${m[0]}" class="${on ? 'on' : ''}">${m[1]}</button>`; }).join('')}</div></div>
     <label class="rsv-lbl" id="agAgL">Agencia<input type="text" id="agAg" list="agLista" maxlength="80" value="${e(x.agencia || '')}" placeholder="Ej. Shalom, Olva Courier"></label><datalist id="agLista">${usadas.map(function(a){ return `<option value="${e(a)}">`; }).join('')}</datalist>
     <div class="rsv-lbl">Personas que recogen<div class="ag-rec" id="agRec">${(appAgRec(x).length ? appAgRec(x) : [{}]).map(appAgFilaRec).join('')}</div><button type="button" class="ag-mas" data-agmas="1">+ Añadir otra persona</button></div>
     <label class="rsv-lbl">Fecha del envío<input type="date" id="agFec" value="${e(String(x.fecha || hoy).slice(0, 10))}"></label>
@@ -25329,7 +25329,7 @@ function appAgAbrir(oc){
     const b = ev.target.closest && ev.target.closest('[data-agok],[data-agq]'); if(!b) return; b.disabled = true;
     try{
       if(b.dataset.agq){ const r = await sbFetch('/rest/v1/fp_oc_agencia?oc=eq.' + encodeURIComponent(oc), { method:'DELETE' }); if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status); delete APP_AG.m[oc]; }
-      else { const mod = (f.querySelector('[data-agmod].on') || {}).dataset ? f.querySelector('[data-agmod].on').dataset.agmod : 'agencia', ag = mod === 'recojo' ? (f.querySelector('#agAg').value.trim() || 'Recojo de supervisor') : f.querySelector('#agAg').value.trim(), fec = f.querySelector('#agFec').value || null;
+      else { const mod = (f.querySelector('[data-agmod].on') || {}).dataset ? f.querySelector('[data-agmod].on').dataset.agmod : 'agencia', ag = mod === 'recojo' ? (f.querySelector('#agAg').value.trim() || 'Recojo supervisor') : f.querySelector('#agAg').value.trim(), fec = f.querySelector('#agFec').value || null;
         const rec = [...f.querySelectorAll('.ag-p')].map(function(p){ return { nombre:p.querySelector('.ag-n').value.trim().replace(/\s+/g, ' '), dni:p.querySelector('.ag-d').value.replace(/[\s.-]/g, '').toUpperCase() }; })
           .filter(function(p){ return p.nombre || p.dni; });
         const mal = function(t){ appToast(t); b.disabled = false; };
