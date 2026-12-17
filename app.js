@@ -14803,12 +14803,12 @@ function appToast(txt){
 // cierra la ventana de detalle; producto → su familia; familia → todas las familias.
 function appAtrasInv(){
   const m = document.getElementById('kxModal'); if(m && m.classList.contains('abierto')){ m.classList.remove('abierto'); return true; }
-  if(!APP.enInicio || APP.pantalla !== 'inventario' || APP_INV.q) return false;
-  // Si el kardex se abrió desde otra pantalla (la ficha del SKU en Seguimiento), "atrás" vuelve ahí con la ficha abierta (30.10.2026, Piero).
-  const d = APP_INV.desde; APP_INV.desde = null;
-  if(APP_INV.kdx && d && d.kdx === APP_INV.kdx){ APP_INV.kdx = ''; APP_INV.fam = '';
+  // v900 (Piero: "nuevamente al retroceder de kardex me llevó a Requerimientos"): si el kardex se abrió desde otra pantalla, «atrás» vuelve ahí
+  // aunque dentro se haya buscado, cambiado de código o de familia (antes solo si seguía el mismo código y sin búsqueda).
+  if(APP.enInicio && APP.pantalla === 'inventario' && APP_INV.desde && APP_INV.desde.v){ const d = APP_INV.desde; APP_INV.desde = null; APP_INV.kdx = ''; APP_INV.fam = ''; APP_INV.q = ''; APP_INV.desdeQ = '';
     appNavAtras = true; try{ if(d.v !== APP.vista){ APP.vista = d.v; try{ localStorage.setItem('fp-vista', d.v); }catch(err){} } appInicio(d.p || undefined); } finally{ appNavAtras = false; }
     return true; }   // v882: sin reabrir la ficha (ya no existe; volvía a abrir el kardex y te dejaba en la misma página)
+  if(!APP.enInicio || APP.pantalla !== 'inventario' || APP_INV.q) return false;
   if(APP_INV.kdx && APP_INV.desdeQ){ APP_INV.q = APP_INV.desdeQ; APP_INV.desdeQ = ''; APP_INV.kdx = ''; APP_INV.fam = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }   // vuelve a la búsqueda
   if(APP_INV.kdx){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
     const f = document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return true; }
@@ -15389,6 +15389,7 @@ function appAnim(el, cls, ms){
   clearTimeout(el._tr); el._tr = setTimeout(function(){ el.classList.remove(cls); }, ms || 900);
 }
 function appInicio(pantalla){
+  if(pantalla !== 'inventario' && typeof APP_INV !== 'undefined') APP_INV.desde = null;   // v900: al salir de Inventario por otro lado se olvida el «volver a»
   if(APP.vista === 'gerencial' && !GD_MODO){ location.replace(GD_LINK); return; }
   appPanelCerrarYa();   // la vista previa de imágenes u otro detalle no se queda abierto al cambiar de pantalla (19.10.2026)
   if(APP.vista === 'frioteam') pantalla = 'inventario';
