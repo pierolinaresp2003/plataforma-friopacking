@@ -18762,7 +18762,8 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
       <td class="pyn"><span title="${e(cli)}">${e(cli || (inf ? 'Stock / sin proyecto' : 'Sin datos en el Maestro'))}</span></td>
       <td>${rec ? '<span class="rag-ag">Recojo en tienda</span>' : lei ? `<span class="rag-ag">${e(a.agencia || '—')}</span>` : gris(e(a.agencia || '—'))}</td>
       <td>${dest}</td>
-      <td class="nw c">${a.envio_origen ? e(titleCase(a.envio_origen)) : '—'}</td><td class="nw c rag-des">${a.envio_destino ? e(titleCase(a.envio_destino)) : '—'}</td>
+      ${(function(){ const cz = rec ? { NORTE:'Trujillo', SUR:'Ica', CENTRO:'Lima' }[x.zona] || '' : '', o = a.envio_origen || cz, d = a.envio_destino || cz;   /* v940: recojo → ciudad de la zona */
+        return `<td class="nw c">${o ? e(titleCase(o)) : '—'}</td><td class="nw c rag-des">${d ? e(titleCase(d)) : '—'}</td>`; })()}
       <td class="c nw">${x.zona ? `<span class="rag-zt ${x.zona.toLowerCase()}" title="Responsable: ${e(REG_AG_RESP[x.zona] || '—')}">${e(titleCase(x.zona))}</span>` : '—'}</td><td class="c">${x.zona ? regAgRespAv(x.zona) : '—'}</td>
       <td class="nw c">${fEnv}</td><td class="nw c">${a.envio_guia ? `<span class="rag-gt" title="Guía de remisión del transportista">${e(a.envio_guia)}</span>` : '—'}</td>
       <td class="c">${inf && inf.persona ? ncAv(inf.persona) : '—'}</td>
