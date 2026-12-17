@@ -18789,7 +18789,7 @@ document.addEventListener('change', async function(ev){ const i = ev.target; if(
   appToast('Subiendo ' + (tipo === 'guia' ? 'la guía firmada' : tipo === 'voucher' ? 'el voucher' : 'la factura') + '…');
   try{ const r = await sbFetch('/storage/v1/object/regularizaciones/' + ruta, { method:'POST', headers:{ 'Content-Type':f.type || 'application/octet-stream', 'x-upsert':'true' }, body:f });
     if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
-    const ch = {}; ch[tipo] = ruta; if(tipo === 'voucher'){ ch.voucher_leido = null; } await regAgPatch(oc, ch); appToast('Documento guardado ✔'); appRenderInicio(); if(tipo === 'voucher') appToast('Voucher guardado ✔ · Claude lo lee y registra el costo y el peso del envío.'); }
+    const ch = {}; ch[tipo] = ruta; if(tipo === 'voucher'){ ch.voucher_leido = null; ch.voucher_onedrive = null; }   /* v922: la tarea lo copia a OneDrive y lo lee */ await regAgPatch(oc, ch); appToast('Documento guardado ✔'); appRenderInicio(); if(tipo === 'voucher') appToast('Voucher guardado ✔ · Claude lo lee y registra el costo y el peso del envío.'); }
   catch(err){ appToast('No se pudo subir: ' + ((err && err.message) || err)); } });
 document.addEventListener('click', async function(ev){ const b = ev.target.closest && ev.target.closest('[data-regvista],[data-regagest],[data-regagzona],[data-ragver],[data-ragbaja]'); if(!b) return;
   if(b.dataset.regvista){ REG_UI.vista = b.dataset.regvista; if(REG_UI.vista === 'ag') appAgCargar(true); return appRenderInicio(); }
