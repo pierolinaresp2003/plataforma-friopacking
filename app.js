@@ -1248,7 +1248,7 @@ function buildSnapshot(){
         f: isoDay(r.fReq), n: r.codRequerimiento, rs: r.responsable, ob: r.obs || undefined, ipy: r.idProyecto, py: r.proyecto,
         e: r.estado, fa: r.familia, ip: r.idProducto, pr: r.producto, u: r.unidad, q: r.cantidad,
         og: r.origen, pv: r.proveedor,
-        cp: r.codPedido, fp: isoDay(r.fPedido), rp: r.responsablePedido, qp: r.cantPedido,
+        cp: r.codPedido, fp: isoDay(r.fPedido), rp: r.responsablePedido, qp: r.cantPedido, qap: r.cantArchPedido || undefined,
         hr: rqHora(r.fReq, r.hReq) || undefined, hp: rqHora(r.fPedido, r.hPedido) || undefined, ho: rqHora(r.fOrden, r.hOrden) || undefined,   // hora de generación (13.11.2026)
         ep: r.estadoPedido, co: r.codOrden, uc: r.usuarioCompras, eo: r.estadoOrden,
         fo: isoDay(r.fOrden), fb: isoDay(r.fAprob), fx: isoDay(r.fCompromiso), fc: isoDay(r.fRecep),
@@ -2943,7 +2943,7 @@ function loadFromSnapshot(snap){
       origen: r.og || 'nacional', proveedor: r.pv || '',
       codPedido: r.cp || '', fPedido: fromIsoDay(r.fp), responsablePedido: r.rp || '',
       hReq: r.hr || '', hPedido: r.hp || '', hOrden: r.ho || '',
-      cantPedido: (r.qp!=null ? r.qp : null),
+      cantPedido: (r.qp!=null ? r.qp : null), cantArchPedido: r.qap || 0,
       estadoPedido: r.ep || '', codOrden: r.co || '', usuarioCompras: r.uc || '', estadoOrden: r.eo || '',
       fOrden: fromIsoDay(r.fo), fAprob: fromIsoDay(r.fb), fCompromiso: fromIsoDay(r.fx), fRecep: fromIsoDay(r.fc),
       cantOrden: (r.qo!=null ? r.qo : null), cantRecep: (r.qr!=null ? r.qr : null),
@@ -3295,6 +3295,7 @@ function processWorkbook(wb, filename){
     idProyecto: findCol(headerRow, ["IdProyecto"]),
     estadoReq: findCol(headerRow, ["EstadoRequerimiento"]),
     estadoPedido: findCol(headerRow, ["EstadoPedido"]),
+    archPedido: findCol(headerRow, ["CantidadArchivadaPedido"]),   // v917
     estadoOrden: findCol(headerRow, ["EstadoOrden"]),
     fechaSalida: findCol(headerRow, ["FechaSalida"]),
     fechaRequerimiento: findCol(headerRow, ["FechaRequerimiento"]),
@@ -3581,6 +3582,7 @@ function processWorkbook(wb, filename){
         // pasó a pedido y cuánto llegó"). No siempre coincide con la cantidad del requerimiento:
         // un req de 300 puede pasarse a pedido en dos tandas.
         cantPedido: numOrNull(col.cantidadPedido!==-1 ? r[col.cantidadPedido] : null),
+        cantArchPedido: col.archPedido!==-1 ? (numOrNull(r[col.archPedido]) || 0) : 0,   // v917: lo archivado del pedido ya no viene
         estadoPedido: estadoPedidoAt,
         codOrden: codOrdenAt, usuarioCompras: txt(col.usuarioCompras),
         estadoOrden: txt(col.estadoOrden),
@@ -13898,9 +13900,9 @@ function pdFilasCalc(){
     if(qPed > 0 && salTot >= qPed - 1e-6) return;
     const L = new Map(), vistos = new Set(), ocs = []; let ocTot = 0;
     rows.forEach(function(x){ const r = x.r, q = +r.cantPedido || 0, e = ep(r);
-      if(q > 0 && (r.codOrden || e === 'pendiente' || e === 'atendido parcial' || e === 'con orden de compra')){ const l = L.get(q) || L.set(q, { q:q, x:x, oc:false, pend:false }).get(q); if(conOC(r)){ l.oc = true; l.x = x; } if(!r.codOrden && e === 'pendiente') l.pend = true; }
+      if(q > 0 && (r.codOrden || e === 'pendiente' || e === 'atendido parcial' || e === 'con orden de compra')){ const l = L.get(q) || L.set(q, { q:q, x:x, oc:false, pend:false, ar:0 }).get(q); l.ar = Math.max(l.ar, +r.cantArchPedido || 0); if(conOC(r)){ l.oc = true; l.x = x; } if(!r.codOrden && e === 'pendiente') l.pend = true; }
       if(conOC(r)){ const k = r.codOrden + '|' + (+r.cantOrden || 0); if(!vistos.has(k)){ vistos.add(k); ocTot += +r.cantOrden || 0; } if(ocs.indexOf(r.codOrden) === -1) ocs.push(r.codOrden); } });
-    const lin = [...L.values()]; let falta = lin.reduce(function(a, l){ return a + l.q; }, 0) - ocTot; if(falta <= 1e-6) return;
+    const lin = [...L.values()]; let falta = lin.reduce(function(a, l){ return a + l.q - Math.min(l.q, l.ar || 0); }, 0) - ocTot; if(falta <= 1e-6) return;   // v917 (Piero: "se archivaron estos dos, ¿por qué sigue saliendo?"): lo archivado del pedido no queda pendiente
     const cerrado = function(r){ return pedidoCerradoManual({ codPedido:r.codPedido, idProducto:r.idProducto, cantidadPedido:r.cantPedido }); };
     lin.filter(function(l){ return !l.oc; }).sort(function(a, b){ return b.q - a.q; }).forEach(function(l){ if(falta <= 1e-6) return;
       if(l.pend){ falta -= l.q; return; }   // ya está en la lista (línea Pendiente sin OC)
