@@ -18754,7 +18754,8 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
     const dest = a.envio_destinatario ? `<span class="rag-ag" title="${e(a.envio_destinatario)}">${e(titleCase(a.envio_destinatario))}</span>${a.envio_destinatario_doc ? `<small class="rag-rec">DNI ${e(a.envio_destinatario_doc)}</small>` : ''}` : appAgRecTxt(a, false) ? gris(e(titleCase(String(appAgRecTxt(a, false)).replace(/^[-\s]+/, '')))) : '—';
     const kg = +a.envio_peso, cs = +a.envio_costo, xkg = kg > 0 && cs > 0 ? (a.envio_moneda || 'S/') + ' ' + appN(cs / kg, 2) : '—';
     const fIng = inf && inf.fr, dIng = fIng && (fe || a.fecha) ? Math.max(0, Math.round((+fIng - +(fe || new Date(String(a.fecha).slice(0, 10) + 'T12:00:00Z'))) / 864e5)) : null;
-    return `<tr class="skt-f rag-f k-${x.est}" data-ragdet="${e(x.oc)}" title="Toca la fila para ver lo enviado"><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
+    const rec = a.modalidad === 'recojo' || (!a.modalidad && /^recojo/i.test(a.agencia || ''));
+    return `<tr class="skt-f rag-f k-${x.est}" data-ragdet="${e(x.oc)}" title="Toca la fila para ver lo enviado"><td class="c"><span class="rag-mod ${rec ? 'rec' : 'ag'}">${rec ? 'Recojo de supervisor' : 'Agencia'}</span></td><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
       <td class="prov"><span title="${e(inf ? inf.prov : '')}">${e(appImpNombre(inf ? inf.prov : '') || '—')}</span></td>
       <td class="pyn"><span title="${e(cli)}">${e(cli || (inf ? 'Stock / sin proyecto' : 'Sin datos en el Maestro'))}</span></td>
       <td>${lei ? `<span class="rag-ag">${e(a.agencia || '—')}</span>` : gris(e(a.agencia || '—'))}</td>
@@ -18767,9 +18768,9 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
       <td class="c nw">${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' + (a.envio_bultos ? `<small class="rag-rec">${appN(a.envio_bultos)} bulto${a.envio_bultos > 1 ? 's' : ''}</small>` : '') : '—'}</td><td class="c nw">${xkg}</td>
       <td class="c">${doc(x, 'voucher', 'voucher')}</td><td class="c">${doc(x, 'factura', 'factura')}</td><td class="c">${doc(x, 'guia', 'guía firmada')}</td>
       <td class="c nw">${x.est === 'ok' ? `<span class="rag-st ok" title="Ingresó en Nisira${fIng ? ' el ' + e(rqFecha(fIng)) : ''}">${fIng ? copF(fIng) : 'Ingresó'}</span>${dIng != null ? `<small class="rag-rec">${dIng} d desde el envío</small>` : ''}` : x.est === 'listo' ? '<span class="rag-st li">Dar ingreso</span>' : `<span class="rag-st pe">Faltan ${falta}</span>`}</td></tr>`; };
-  const G = [['pend', 'Faltan documentos', '#d97706'], ['listo', 'Listas para el ingreso', '#2563eb'], ['ok', 'Regularizadas · ingresó en Nisira', '#059669']], nCol = 19;   /* v927: sin ítems en Cliente; Origen y Destino en columnas */
+  const G = [['pend', 'Faltan documentos', '#d97706'], ['listo', 'Listas para el ingreso', '#2563eb'], ['ok', 'Regularizadas · ingresó en Nisira', '#059669']], nCol = 20;   /* v927: sin ítems en Cliente; Origen y Destino en columnas */
   const zs = `<select class="rag-zsel" data-regagzsel="1" title="Filtrar por zona"><option value="">Zona</option>${['NORTE', 'CENTRO', 'SUR'].map(function(z){ return `<option value="${z}"${REG_AG.zona === z ? ' selected' : ''}>${titleCase(z)} · ${REG_AG_RESP[z]}</option>`; }).join('')}</select>`;
-  const th = `<thead><tr><th class="c">OC</th><th>Proveedor</th><th>Cliente</th><th>Agencia</th><th>Recoge</th><th class="c">Origen</th><th class="c">Destino</th><th class="c">${zs}</th><th class="c">Responsable</th><th class="c">Envío</th><th class="c">Guía transportista</th><th class="c">Comprador</th><th class="c">Costo</th><th class="c">Peso</th><th class="c">Costo x kg</th><th class="c">Voucher</th><th class="c">Factura</th><th class="c">Guía firmada</th><th class="c">Ingreso</th></tr></thead>`;
+  const th = `<thead><tr><th class="c">Modalidad</th><th class="c">OC</th><th>Proveedor</th><th>Cliente</th><th>Agencia</th><th>Recoge</th><th class="c">Origen</th><th class="c">Destino</th><th class="c">${zs}</th><th class="c">Responsable</th><th class="c">Envío</th><th class="c">Guía transportista</th><th class="c">Comprador</th><th class="c">Costo</th><th class="c">Peso</th><th class="c">Costo x kg</th><th class="c">Voucher</th><th class="c">Factura</th><th class="c">Guía firmada</th><th class="c">Ingreso</th></tr></thead>`;
   const cuerpo = G.map(function(g){ const l = V.filter(function(x){ return x.est === g[0]; }); if(!l.length) return '';
     const S = {}; l.forEach(function(x){ const c = +x.a.envio_costo; if(c > 0){ const m = x.a.envio_moneda || 'S/'; S[m] = (S[m] || 0) + c; } }), ms = Object.keys(S);
     return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} OC${ms.length ? ' · ' + ms.map(function(m){ return m + ' ' + appN(S[m], 2); }).join(' + ') + ' en envíos' : ''}</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
@@ -25226,7 +25227,7 @@ function appAgCargar(forzar){
   if(typeof APP_AG === 'undefined' || !APP_AG) return Promise.resolve();
   if(!sbSesion() || APP_AG.cargando || (!forzar && Date.now() - APP_AG.t < 60000)) return APP_AG.prom || Promise.resolve();
   APP_AG.cargando = true;
-  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha,envio_origen,envio_destino,envio_guia,envio_destinatario,envio_destinatario_doc').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
+  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha,envio_origen,envio_destino,envio_guia,envio_destinatario,envio_destinatario_doc,modalidad').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
     if(!l) return; const firma = JSON.stringify(l.map(function(x){ return [x.oc, x.agencia, x.persona, x.recogen, x.fecha, x.factura, x.guia]; }).sort());
     if(firma === APP_AG.firma) return;
     const m = {}; l.forEach(function(x){ m[x.oc] = x; }); APP_AG.m = m; APP_AG.firma = firma; APP_AG.v++; APP_VIVO_V++; appAgAplicar();
@@ -25311,13 +25312,15 @@ function appAgAbrir(oc){
   if(!sbSesion()){ appToast('Entra con tu usuario para registrar el envío por agencia.'); return; }
   const e = escapeHtml, x = APP_AG.m[oc] || {}, hoy = new Date().toLocaleDateString('en-CA', { timeZone:'America/Lima' });
   const usadas = [...new Set(Object.keys(APP_AG.m).map(function(k){ return APP_AG.m[k].agencia; }).concat(APP_AG_SUG).filter(Boolean))];
-  const f = rsvModal(`<header><div><small>Envío por agencia</small><h3>OC ${e(oc.replace(/^000\d-0*/, ''))}</h3><p>A qué agencia se envió, quiénes lo recogen y en qué fecha.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
-    <label class="rsv-lbl">Agencia<input type="text" id="agAg" list="agLista" maxlength="80" value="${e(x.agencia || '')}" placeholder="Ej. Shalom, Olva Courier"></label><datalist id="agLista">${usadas.map(function(a){ return `<option value="${e(a)}">`; }).join('')}</datalist>
+  const f = rsvModal(`<header><div><small>Envío por agencia</small><h3>OC ${e(oc.replace(/^000\d-0*/, ''))}</h3><p>Modalidad, quiénes lo recogen y en qué fecha.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <div class="rsv-lbl">Modalidad de envío<div class="rsvm-seg ag-mod">${[['agencia', 'Agencia'], ['recojo', 'Recojo de supervisor']].map(function(m){ const on = (x.modalidad || (/^recojo/i.test(x.agencia || '') ? 'recojo' : 'agencia')) === m[0]; return `<button type="button" data-agmod="${m[0]}" class="${on ? 'on' : ''}">${m[1]}</button>`; }).join('')}</div></div>
+    <label class="rsv-lbl" id="agAgL">Agencia<input type="text" id="agAg" list="agLista" maxlength="80" value="${e(x.agencia || '')}" placeholder="Ej. Shalom, Olva Courier"></label><datalist id="agLista">${usadas.map(function(a){ return `<option value="${e(a)}">`; }).join('')}</datalist>
     <div class="rsv-lbl">Personas que recogen<div class="ag-rec" id="agRec">${(appAgRec(x).length ? appAgRec(x) : [{}]).map(appAgFilaRec).join('')}</div><button type="button" class="ag-mas" data-agmas="1">+ Añadir otra persona</button></div>
     <label class="rsv-lbl">Fecha del envío<input type="date" id="agFec" value="${e(String(x.fecha || hoy).slice(0, 10))}"></label>
     ${x.agencia && x.por ? `<p class="ag-por">Registrado por ${e(x.por)}</p>` : ''}
     <footer>${x.agencia ? '<button type="button" class="rsv-b" data-agq="1">Quitar</button>' : ''}<button type="button" class="rsv-b" data-rsvx="1">Cancelar</button><button type="button" class="rsv-b ok" data-agok="1">Guardar</button></footer>`);
   f.addEventListener('click', async function(ev){
+    const md = ev.target.closest && ev.target.closest('[data-agmod]'); if(md){ f.querySelectorAll('[data-agmod]').forEach(function(z){ z.classList.toggle('on', z === md); }); const L = f.querySelector('#agAgL'); if(L) L.hidden = md.dataset.agmod === 'recojo'; return; }   // v933
     const m = ev.target.closest && ev.target.closest('[data-agmas],[data-agx]');
     if(m){ const box = f.querySelector('#agRec');
       if(m.dataset.agmas){ box.insertAdjacentHTML('beforeend', appAgFilaRec({})); const l = box.querySelectorAll('.ag-n'); l[l.length - 1].focus(); }
@@ -25326,7 +25329,7 @@ function appAgAbrir(oc){
     const b = ev.target.closest && ev.target.closest('[data-agok],[data-agq]'); if(!b) return; b.disabled = true;
     try{
       if(b.dataset.agq){ const r = await sbFetch('/rest/v1/fp_oc_agencia?oc=eq.' + encodeURIComponent(oc), { method:'DELETE' }); if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status); delete APP_AG.m[oc]; }
-      else { const ag = f.querySelector('#agAg').value.trim(), fec = f.querySelector('#agFec').value || null;
+      else { const mod = (f.querySelector('[data-agmod].on') || {}).dataset ? f.querySelector('[data-agmod].on').dataset.agmod : 'agencia', ag = mod === 'recojo' ? (f.querySelector('#agAg').value.trim() || 'Recojo de supervisor') : f.querySelector('#agAg').value.trim(), fec = f.querySelector('#agFec').value || null;
         const rec = [...f.querySelectorAll('.ag-p')].map(function(p){ return { nombre:p.querySelector('.ag-n').value.trim().replace(/\s+/g, ' '), dni:p.querySelector('.ag-d').value.replace(/[\s.-]/g, '').toUpperCase() }; })
           .filter(function(p){ return p.nombre || p.dni; });
         const mal = function(t){ appToast(t); b.disabled = false; };
@@ -25335,12 +25338,13 @@ function appAgAbrir(oc){
         const sinNom = rec.find(function(p){ return !p.nombre; }); if(sinNom) return mal('Falta el nombre de quien tiene DNI ' + sinNom.dni + '.');
         const sinDni = rec.find(function(p){ return !/^(\d{8}|[0-9A-Z]{9,12})$/.test(p.dni); });
         if(sinDni) return mal(sinDni.dni ? 'Revisa el DNI de ' + sinDni.nombre + ': son 8 dígitos (o el carné de extranjería).' : 'Falta el DNI de ' + sinDni.nombre + '.');
-        const fila = { oc:oc, agencia:ag, persona:rec.map(function(p){ return p.nombre; }).join(', '), recogen:rec, fecha:fec, por:(APP.usuario && (APP.usuario.nombre || APP.usuario.correo)) || null, actualizado:new Date().toISOString() };
+        const fila = { oc:oc, modalidad:mod, agencia:ag, persona:rec.map(function(p){ return p.nombre; }).join(', '), recogen:rec, fecha:fec, por:(APP.usuario && (APP.usuario.nombre || APP.usuario.correo)) || null, actualizado:new Date().toISOString() };
         const r = await sbFetch('/rest/v1/fp_oc_agencia?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([fila]) });
         if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status); APP_AG.m[oc] = Object.assign({}, APP_AG.m[oc] || {}, fila); }
       APP_AG.v++; appAgAplicar(); rsvCerrar(); appToast(b.dataset.agq ? 'Se quitó el envío por agencia.' : 'Envío por agencia guardado.'); if(APP.enInicio) appRenderInicio();
     }catch(err){ b.disabled = false; appToast('No se pudo guardar: ' + ((err && err.message) || err)); }
   });
+  { const o = f.querySelector('[data-agmod].on'), L = f.querySelector('#agAgL'); if(o && L) L.hidden = o.dataset.agmod === 'recojo'; }
   setTimeout(function(){ const i = f.querySelector('#agAg'); if(i) i.focus(); }, 50);
 }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-oc2mas]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
