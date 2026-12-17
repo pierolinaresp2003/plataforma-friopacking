@@ -21654,7 +21654,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
       <td><button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="Ver su kardex"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button></td>
       <td class="desc"><button type="button" class="ctb-desc" ${sku} title="${e(r.producto || '')}">${e(r.producto || '—')}</button></td>
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
-      <td class="nw">${r.req ? e(r.req) : 'Directo'}</td><td class="nw">${fch(r.fReq)}</td>
+      <td class="nw c">${r.req ? e(r.req) : 'Directo'}</td><td class="nw c">${fch(r.fReq)}</td>
       <td class="c">${(function(){ const os = ocT.get(String(r.idProducto || '').trim()) || [], c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
         if(os.length) return `<button type="button" class="ctb-si" data-oc="${e(os[0].oc)}" title="${e('En tránsito (sin requerimiento): ' + os.map(function(o){ return 'OC ' + c0(o.oc) + ' · ' + appN(o.q, 2) + ' ' + (r.unidad || ''); }).join(', ') + ' · toca para ver la OC')}">Sí${os.length > 1 ? ' · ' + os.length : ''}</button>`;
         return '—'; })()}</td>
@@ -21664,7 +21664,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
   return `<div class="skt cot ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
     <th class="ck"><span class="skt-x${todos ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${todos}" title="Elegir todos para cotizar"></span></th>
     <th>Pedido</th><th>Fecha pedido</th>${todosP ? '<th>Resp. pedido</th>' : ''}<th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th>Código</th><th class="desc">Descripción</th>
-    <th class="n">Cantidad</th><th>Unidad</th><th>Requerimiento</th><th>Fecha requerimiento</th><th class="c">En tránsito</th>${todosP ? '<th>Estado</th>' : ''}<th class="ob">Observación req.</th><th class="cz">Cotiz.</th></tr></thead>
+    <th class="n">Cantidad</th><th>Unidad</th><th class="c">Requerimiento</th><th class="c">Fecha req.</th><th class="c">Tránsito</th>${todosP ? '<th>Estado</th>' : ''}<th class="ob">Observación req.</th><th class="cz">Cotiz.</th></tr></thead>
     ${(function(){   // un bloque por familia general (v578): la familia con el pedido más reciente primero; dentro, el más reciente primero
       const G = new Map(); L.forEach(function(r){ const f = skuFamCC(r); if(!G.has(f)) G.set(f, []); G.get(f).push(r); });
       return [...G.entries()].sort(function(a, b){ return (a[0] === 'Otros productos') - (b[0] === 'Otros productos'); }).map(function(g){ const on = g[1].every(function(r){ return APP_PC.cot.indexOf(skuKey(r)) !== -1; });
