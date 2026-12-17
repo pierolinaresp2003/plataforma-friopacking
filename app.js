@@ -23596,7 +23596,7 @@ function copPedAbrir(oc){ const e = escapeHtml, x = COP_PEDS && COP_PEDS.get(oc)
     <div class="cpd-l">${x.peds.map(function(z){ const d1 = dh(z.fr, z.f), d2 = dh(z.f, x.fo), tot = dh(z.fr || z.f, x.fo);
       return `<div class="cpd-c"><div class="cpd-top"><div class="cpd-cli"><b>${e(appImpNombre(z.cl || (z.reqs.length ? '—' : 'Pedido directo')))}</b>${z.pry ? `<span class="cpd-pry">${e(z.pry)}</span>` : ''}</div>
           <div class="cpd-meta">${z.resp ? `<span>${e(titleCase(z.resp))}</span>` : ''}<span>${z.n} ítem${z.n === 1 ? '' : 's'}</span>${tot != null ? `<span class="cpd-tot">Total <b>${tot} d.h.</b> hasta la OC</span>` : ''}</div></div>
-        <div class="cpd-tl">${z.reqs.length ? paso('Requerimiento', 'Req. ' + z.reqs.map(c0).join(', '), z.fr) : paso('Requerimiento', 'Pedido directo', null)}<div class="cpd-fl">${pill(d1)}</div>
+        <div class="cpd-tl">${z.reqs.length ? paso('Requerimiento', 'Req. ' + z.reqs.map(c0).join(', '), z.fr) : '<div class="cpd-p cpd-vacio"><small>Requerimiento</small><b>—</b><span>sin requerimiento</span></div>'}<div class="cpd-fl">${pill(d1)}</div>
           ${paso('Pedido', 'Pedido ' + c0(z.ped), z.f)}<div class="cpd-fl">${pill(d2)}</div>${paso('OC', 'OC ' + c0(oc), x.fo)}</div></div>`; }).join('')}</div>`);
   const f = document.getElementById('rsvFondo'); if(!f) return; f.classList.add('cdt-modal', 'cpd-modal');
   f.addEventListener('click', function(ev){ const b = ev.target.closest('button'); if(ev.target === f || (b && b.dataset.cdtx)) rsvCerrar(); }); }
