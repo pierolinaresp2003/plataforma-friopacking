@@ -18741,7 +18741,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const env = function(x){ const a = x.a, tiene = a.envio_costo != null || a.envio_peso != null;
     if(tiene) return `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="${e(a.voucher_nota || 'Leído del voucher · toca para corregir')}"><b>${a.envio_costo != null ? e(a.envio_moneda || 'S/') + ' ' + appN(a.envio_costo, 2) : '—'}</b><small>${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : '—'}${a.envio_bultos ? ' · ' + appN(a.envio_bultos) + ' bulto' + (a.envio_bultos > 1 ? 's' : '') : ''}</small></button>`;
     return a.voucher ? `<span class="rag-lee" title="Claude lee el voucher y registra el costo y el peso del envío">Por leer</span>` : '<span class="rag-sin">—</span>'; };
-  const fila = function(x){ const a = x.a, inf = x.inf, fa = a.fecha ? copF(String(a.fecha).slice(0, 10)) : '—', its = inf ? [...inf.items.values()] : [], cli = inf ? [...inf.clis].slice(0, 2).join(' · ') : '';
+  const fila = function(x){ const a = x.a, inf = x.inf, fa = a.envio_fecha ? copF(String(a.envio_fecha).slice(0, 10)) : a.fecha ? copF(String(a.fecha).slice(0, 10)) : '—',   /* v923: fecha del voucher si ya se leyó */ its = inf ? [...inf.items.values()] : [], cli = inf ? [...inf.clis].slice(0, 2).join(' · ') : '';
     const falta = ['voucher', 'factura', 'guia'].filter(function(k){ return !a[k]; }).length;
     return `<tr class="skt-f rag-f k-${x.est}"><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
       <td class="prov"><span title="${e(inf ? inf.prov : '')}">${e(appImpNombre(inf ? inf.prov : '') || '—')}</span></td>
@@ -25200,7 +25200,7 @@ function appAgCargar(forzar){
   if(typeof APP_AG === 'undefined' || !APP_AG) return Promise.resolve();
   if(!sbSesion() || APP_AG.cargando || (!forzar && Date.now() - APP_AG.t < 60000)) return APP_AG.prom || Promise.resolve();
   APP_AG.cargando = true;
-  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
+  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
     if(!l) return; const firma = JSON.stringify(l.map(function(x){ return [x.oc, x.agencia, x.persona, x.recogen, x.fecha, x.factura, x.guia]; }).sort());
     if(firma === APP_AG.firma) return;
     const m = {}; l.forEach(function(x){ m[x.oc] = x; }); APP_AG.m = m; APP_AG.firma = firma; APP_AG.v++; APP_VIVO_V++; appAgAplicar();
