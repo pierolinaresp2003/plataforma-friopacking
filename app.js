@@ -23414,7 +23414,7 @@ async function copMetaGuardar(oc, cambios){ const m = Object.assign({}, APP_COP.
 // OC urgente (v833, 15.12.2026, Piero: "en 'compras' en el filtro de cada comprador debes añadir una opción para que puedan colocar si una oc es
 // urgente o no" y "que estas urgentes marcadas salgan primero en el reporte con la observación del motivo"): el ⚡ de la fila de la OC pide el motivo;
 // queda en fp_oc_meta (urgente, urgente_motivo) para todos.
-function copUrgAbrir(oc){ const e = escapeHtml, me = APP_COP.meta[oc] || {};
+function copUrgMarcar(oc){ const e = escapeHtml, me = APP_COP.meta[oc] || {};   // v908: tenía el mismo nombre que copUrgAbrir (correo de OC urgente) y lo pisaba
   const f = rsvModal(`<header><div><small>OC ${e(oc)}</small><h3>¿Es urgente?</h3><p>Las OC urgentes salen primero, con su motivo, en las fotos de OC sin aprobar.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
     <label class="rsv-lbl">Motivo de la urgencia<textarea id="copUrgMot" rows="3" placeholder="Ej.: el cliente arranca la planta el 18/12">${e(me.urgente_motivo || '')}</textarea></label>
     <footer>${me.urgente ? '<button type="button" class="rsv-b" data-copurgq="1">Ya no es urgente</button>' : ''}<button type="button" class="rsv-b ok" data-copurgg="1">${me.urgente ? 'Guardar' : '⚡ Marcar urgente'}</button></footer>`);
@@ -23627,7 +23627,8 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
       : s[0] === 'prc' ? `<button type="button" class="cop-est k-${s[0]}" data-ocrec="${e(oc)}" title="Ver la ficha de recojo">${s[1]}</button>` : `<i class="cop-est k-${s[0]}">${s[1]}</i>`;
     const l = resp.get(oc) || [];
     return `<tr class="skt-f cop-f k-${s[0]}"><td class="est">${chip}</td>
-      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ncImp(oc) ? '<em class="cop-imp">Importación</em>' : ''}${ent ? '' : `<button type="button" class="cop-urgm${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" title="${e(me.urgente ? 'Urgente' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para cambiar' : 'Marcar como urgente (sale primero, con su motivo, en las fotos de OC sin aprobar)')}">⚡${me.urgente ? ' Urgente' : ''}</button>`}</td>
+      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ncImp(oc) ? '<em class="cop-imp">Importación</em>' : ''}</td>
+      <td class="c urg">${ent ? '' : `<button type="button" class="cop-urgck${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" role="checkbox" aria-checked="${!!me.urgente}" title="${e(me.urgente ? 'Urgente para aprobar' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para quitar' : 'Marcar como urgente para su aprobación (sale primero, con su motivo, en las fotos de OC sin aprobar)')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button>`}</td>
       <td class="prov"><span title="${e(o.prov || '')}">${e(appImpNombre(o.prov || '—'))}</span></td>
       <td class="pyn">${(function(){ const dt = copDetDe(oc), np = dt ? dt.prys.length : 0, mas = np > 1 ? np - 1 : 0, multi = dt && (np > 1 || dt.resp.length > 1 || (dt.dir && np));   // v907: principal + «+N» y detalle al tocar
         const c1 = ent ? cli : (dt && dt.prys[0] ? appImpNombre(dt.prys[0].cl || '') : cli), p1 = dt && dt.prys[0] ? dt.prys[0].id : (p ? p[0] : '');
@@ -23639,11 +23640,11 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
       <td class="n">${mt ? copMonto(mt.v, mt.m) : '—'}</td><td class="n">${(function(){ const p = atPct(oc, ent && !o.anul); return p == null ? '—' : `<span class="cop-at${p >= 100 ? ' ok' : p > 0 ? ' par' : ''}"><i style="width:${p}%"></i><b>${p}%</b></span>`; })()}</td>
       <td class="acc"><span class="cop-acc">${copAcc(oc, s[0])}</span></td></tr>`; };
   // Formato de Pendientes (v599, 27.11.2026, Piero: "separa bien las tablas… dale el formato similar a Pendientes"): un bloque por estado con su franja de color.
-  const nCol = conComp ? 13 : 12, G = [];
+  const nCol = conComp ? 14 : 13, G = [];
   L.forEach(function(x){ const k = x.s[0] === 'cer' ? 'ent' : x.s[0], g = G[G.length - 1]; if(g && g.k === k) g.l.push(x); else G.push({ k:k, l:[x] }); });
   const GN = { venc:'Vencidas', sa:'Sin aprobar', pco:'Pendiente correo', par:'Llegó parcial', cam:'En camino', prc:'Por recoger', ag:'Por agencia', agr:'Agencia regularizada', ent:'Entregadas', anu:'Anuladas' };
   const th = `<thead><tr><th><span class="rqx-skf-w cop-estf"><button type="button" class="rqx-skf-b${fk ? ' on' : ''}" data-copestf="1" title="Filtrar por estado">Estado${fk ? ' · ' + (nk - fk) + ' de ' + nk : ''} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th>
-    <th>OC</th><th>Proveedor</th><th>Cliente / PRY</th><th>Responsable</th>${conComp ? '<th class="c">Comprador</th>' : ''}<th>Forma de pago</th><th class="c">Emitida</th><th class="c">Aprobada</th><th class="c">Entrega</th><th class="n">Monto s/IGV</th><th class="n">Atendido</th><th class="c">Acciones</th></tr></thead>`;
+    <th class="c">OC</th><th class="c">Urgente</th><th>Proveedor</th><th>Cliente / PRY</th><th>Responsable</th>${conComp ? '<th class="c">Comprador</th>' : ''}<th>Forma de pago</th><th class="c">Emitida</th><th class="c">Aprobada</th><th class="c">Entrega</th><th class="n">Monto s/IGV</th><th class="n">Atendido</th><th class="c">Acciones</th></tr></thead>`;
   const cuerpo = G.length ? G.map(function(g){ return `<tbody class="skt-blk ctb-g" style="--fam:${(COP_ESTN[g.k] || ['', '#64748b'])[1]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${GN[g.k] || g.k}</b><span>${appN(cnt[g.k] + (g.k === 'ent' ? cnt.cer || 0 : 0) || g.l.length)} OC</span></div></td></tr>${g.l.map(fila).join('')}</tbody>`; }).join('')
     : `<tbody><tr><td colspan="${nCol}" class="cop-vac">Marca al menos un estado en el filtro.</td></tr></tbody>`;
   return (q ? `<div class="cop-chs"><span class="cop-q">“${e(q)}”: ${appN(total)} OC</span></div>` : '')
@@ -23660,7 +23661,7 @@ document.addEventListener('click', function(ev){ const b = ev.target.closest && 
   if(!b) return; const d = b.dataset;
   if(d.copvis){ APP_NC.vista = d.copvis; try{ localStorage.setItem('fp-cop-vista', d.copvis); }catch(err){} APP_NC.d = ''; APP_NC.foco = ''; if(d.copvis !== 'mapa') APP_NC.est = ''; return appRenderInicio(); }
   if(d.copest){ APP_COP.est = d.copest; return copRefrescar(); }
-  if(d.copurgm) return copUrgAbrir(d.copurgm);
+  if(d.copurgm) return copUrgMarcar(d.copurgm);
   if(d.copmarca){ if(!APP_CORREO.m[d.copmarca]) return copMailConfirmar(); appCorreoToggle({ dataset:{ correo:d.copmarca } }); b.textContent = '✓ Ya se envió'; copRefrescar(); return; }
   if(d.copconf) return copMailConfirmar();
   if(d.copssoma){ copSsoma().then(function(x){ if(x) copPdfBajar(x, 'CARTILLA_SSOMA_FRIOPACKING.pdf'); else appToast('Todavía no hay cartilla SSOMA guardada.'); }); return; }
