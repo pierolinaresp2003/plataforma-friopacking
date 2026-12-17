@@ -23588,6 +23588,11 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   // Responsable del requerimiento de cada OC (v598, Piero: "el responsable también debe salir ahí como columna").
   const resp = appMemo('copResp', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ const n = String(r.codRequerimiento ? (r.responsableReq || r.responsable || '') : '').trim(); if(!r.codOrden || !n) return;
     const l = m.get(r.codOrden) || m.set(r.codOrden, []).get(r.codOrden); if(l.indexOf(n) === -1) l.push(n); }); return m; });
+  // v903 (Piero: "antes de Emitida la forma de pago y en lugar de Ítems el % de la OC que lleva atendido"): de las líneas de la OC (Reporte Maestro / PedidoSinReq).
+  const fpa = appMemo('copFpAt', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { c:'', q:0, r:0 }).get(r.codOrden);
+      if(!x.c && r.condiciones) x.c = String(r.condiciones).trim(); const q = +r.cantOrden || 0; x.q += q; x.r += Math.min(q, +r.cantRecepcion || 0); }); return m; });
+  const fpTxt = function(oc){ const x = fpa.get(oc), t = (x && x.c) || (typeof formaPagoForDocumento === 'function' ? formaPagoForDocumento(oc) || '' : ''); return t ? titleCase(String(t)) : '—'; };
+  const atPct = function(oc, ent){ const x = fpa.get(oc); if(ent) return 100; return x && x.q > 0 ? Math.round(x.r / x.q * 100) : null; };
   const AVC = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const avR = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
   const fila = function(x){ const o = x.o, s = x.s, oc = o.oc, me = APP_COP.meta[oc] || {}, p = pry.get(oc), ent = x.st === 'ent';
@@ -23603,16 +23608,16 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
       <td class="prov"><span title="${e(o.prov || '')}">${e(appImpNombre(o.prov || '—'))}</span></td>
       <td class="pyn"><span title="${e(cli || '')}">${e(cli || 'Stock / sin proyecto')}</span>${p ? `<small class="pry">${e(p[0])}</small>` : ''}</td>
       <td>${l.length ? `<span class="ctb-sol" title="${e(l.map(titleCase).join(' · '))}">${avR(l[0])}<span>${e(ctbNomCorto(l[0]))}${l.length > 1 ? ` <em class="cop-mas">+${l.length - 1}</em>` : ''}</span></span>` : '—'}</td>
-      ${conComp ? `<td class="c">${ncAv(o.persona)}</td>` : ''}<td class="nw c">${copF(o.fo)}</td><td class="nw c${s[0] === 'sa' ? ' pend' : ''}">${apr}</td>
+      ${conComp ? `<td class="c">${ncAv(o.persona)}</td>` : ''}<td class="fp"><span title="${e(fpTxt(oc))}">${e(fpTxt(oc))}</span></td><td class="nw c">${copF(o.fo)}</td><td class="nw c${s[0] === 'sa' ? ' pend' : ''}">${apr}</td>
       <td class="ent${fm ? ' man' : ''}"><span>${copF(fe)}${ent ? '' : `<button type="button" class="cop-fe" data-copfeb="${e(oc)}" title="${fm ? 'Fecha corregida (Maestro: ' + copF(o.f) + ') · toca para cambiar' : 'Corregir la fecha de entrega (el proveedor la movió)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`}</span><small>${e(dias)}</small></td>
-      <td class="n">${mt ? copMonto(mt.v, mt.m) : '—'}</td><td class="n">${appN(o.n || 0)}</td>
+      <td class="n">${mt ? copMonto(mt.v, mt.m) : '—'}</td><td class="n">${(function(){ const p = atPct(oc, ent && !o.anul); return p == null ? '—' : `<span class="cop-at${p >= 100 ? ' ok' : p > 0 ? ' par' : ''}"><i style="width:${p}%"></i><b>${p}%</b></span>`; })()}</td>
       <td class="acc"><span class="cop-acc">${copAcc(oc, s[0])}</span></td></tr>`; };
   // Formato de Pendientes (v599, 27.11.2026, Piero: "separa bien las tablas… dale el formato similar a Pendientes"): un bloque por estado con su franja de color.
-  const nCol = conComp ? 12 : 11, G = [];
+  const nCol = conComp ? 13 : 12, G = [];
   L.forEach(function(x){ const k = x.s[0] === 'cer' ? 'ent' : x.s[0], g = G[G.length - 1]; if(g && g.k === k) g.l.push(x); else G.push({ k:k, l:[x] }); });
   const GN = { venc:'Vencidas', sa:'Sin aprobar', pco:'Pendiente correo', par:'Llegó parcial', cam:'En camino', prc:'Por recoger', ag:'Por agencia', agr:'Agencia regularizada', ent:'Entregadas', anu:'Anuladas' };
   const th = `<thead><tr><th><span class="rqx-skf-w cop-estf"><button type="button" class="rqx-skf-b${fk ? ' on' : ''}" data-copestf="1" title="Filtrar por estado">Estado${fk ? ' · ' + (nk - fk) + ' de ' + nk : ''} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th>
-    <th>OC</th><th>Proveedor</th><th>Cliente / PRY</th><th>Responsable</th>${conComp ? '<th class="c">Comprador</th>' : ''}<th class="c">Emitida</th><th class="c">Aprobada</th><th class="c">Entrega</th><th class="n">Monto s/IGV</th><th class="n">Ítems</th><th class="c">Acciones</th></tr></thead>`;
+    <th>OC</th><th>Proveedor</th><th>Cliente / PRY</th><th>Responsable</th>${conComp ? '<th class="c">Comprador</th>' : ''}<th>Forma de pago</th><th class="c">Emitida</th><th class="c">Aprobada</th><th class="c">Entrega</th><th class="n">Monto s/IGV</th><th class="n">Atendido</th><th class="c">Acciones</th></tr></thead>`;
   const cuerpo = G.length ? G.map(function(g){ return `<tbody class="skt-blk ctb-g" style="--fam:${(COP_ESTN[g.k] || ['', '#64748b'])[1]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${GN[g.k] || g.k}</b><span>${appN(cnt[g.k] + (g.k === 'ent' ? cnt.cer || 0 : 0) || g.l.length)} OC</span></div></td></tr>${g.l.map(fila).join('')}</tbody>`; }).join('')
     : `<tbody><tr><td colspan="${nCol}" class="cop-vac">Marca al menos un estado en el filtro.</td></tr></tbody>`;
   return (q ? `<div class="cop-chs"><span class="cop-q">“${e(q)}”: ${appN(total)} OC</span></div>` : '')
