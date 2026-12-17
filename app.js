@@ -988,7 +988,7 @@ async function sbCache(k, v){
       const q = v === undefined ? st.get(k) : v === null ? st.delete(k) : st.put(v, k); q.onsuccess = function(){ ok(q.result); }; q.onerror = function(){ ok(null); }; });
   }catch(e){ return null; }
 }
-let SB_GZ = null;   // texto ya descomprimido (o en camino) de la copia guardada
+let SB_GZ = null; let SB_PUB_VER = '';   // v948: versión (fecha) de la publicación cargada   // texto ya descomprimido (o en camino) de la copia guardada
 async function sbDescargarDatos(){
   if(!sbSesion() && appEsInv()){ const j = await sbCuenta({ accion:'invitado' }); if(!j.url) return null;   // invitado: sin copia en el equipo
     const r = await fetch(j.url); if(!r.ok) throw sbError({}, r.status); return r.arrayBuffer(); }
@@ -997,7 +997,7 @@ async function sbDescargarDatos(){
   const pc = sbCache('snap'), pg = pc.then(function(c){ return c && c.buf ? gunzipToText(c.buf).catch(function(){ return null; }) : null; });
   const rv = await sbFetch('/rest/v1/fp_publicacion?select=version,bytes&id=eq.1');
   if(!rv.ok) throw sbError(await rv.json().catch(function(){ return {}; }), rv.status);
-  const pub = (await rv.json())[0];
+  const pub = (await rv.json())[0]; if(pub && pub.version) SB_PUB_VER = pub.version;
   if(!pub || !pub.bytes) return null;                                     // todavía no se publicó nada
   const c = await pc;
   if(c && c.version === pub.version && c.buf){ SB_GZ = { buf:c.buf, p:pg }; return c.buf; }
@@ -2794,7 +2794,7 @@ async function publishSnapshot(){
     const pv = await sbFetch('/rest/v1/fp_publicacion?on_conflict=id', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' },
       body:JSON.stringify({ id:1, version:ver, publicado:ver, bytes:gz.length, por:(sbSesion() || {}).correo || '' }) });
     if(!pv.ok) throw new Error("se subió el archivo pero no se pudo marcar la versión (" + pv.status + "). Vuelve a darle a ☁.");
-    sbCache('snap', { version:ver, buf:gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength) });
+    sbCache('snap', { version:ver, buf:gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength) }); SB_PUB_VER = ver; try{ regAgMarcarIngresos(ver); }catch(e){}
     try{ const resumenGer = gerencialResumen();
       if(resumenGer){ await sbFetch('/rest/v1/fp_gerencial_pub?on_conflict=id', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' },
         body:JSON.stringify({ id:1, resumen:resumenGer, actualizado:new Date().toISOString() }) }); } }catch(e){ console.warn('resumen gerencial no publicado', e); }
@@ -18736,6 +18736,12 @@ function regAgCard(x, i){ const e = escapeHtml, a = x.a, inf = x.inf, fa = a.fec
 function regAgRespAv(z){ const e = escapeHtml, t = 'Responsable: ' + (REG_AG_RESP[z] || '—');
   const cod = { CENTRO:'MCONDORI' }[z]; if(cod) return `<span class="rag-rav" title="${e(t)}">${ncAv(cod)}</span>`;   /* v930: foto de Luis de la Cruz */
   const ini = { NORTE:'SP' }[z]; return ini ? `<span class="rag-rav" title="${e(t)}"><i class="rag-ini ${z.toLowerCase()}">${ini}</i></span>` : ''; }
+// v948 (Piero: "la fecha de ingreso: la que sale por primera vez"): la primera publicación del Reporte Maestro en la que la OC aparece
+// ingresada queda en fp_oc_agencia.ingreso_visto (la base de datos no deja cambiarla después). 1970 = regularizada antes de esta medición.
+const REG_AG_ING = {};
+function regAgMarcarIngresos(ver){ if(!sbSesion() || !APP_AG || !APP_AG.m) return; const ts = ver || SB_PUB_VER; if(!ts) return;
+  regAgLista().forEach(function(x){ if(x.est !== 'ok' || x.a.ingreso_visto || REG_AG_ING[x.oc]) return; REG_AG_ING[x.oc] = 1;
+    regAgPatch(x.oc, { ingreso_visto:ts }).catch(function(){ delete REG_AG_ING[x.oc]; }); }); }
 function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '').toLowerCase().trim()), L = regAgLista(); L.forEach(function(x){ x.zona = regAgZona(x); });
   const V = L.filter(function(x){ if(REG_AG.zona && x.zona !== REG_AG.zona) return false; if(!q) return true; const inf = x.inf || {};
     return sinAcentos([x.oc, inf.prov, x.a.agencia, appAgRecTxt(x.a, true), [...(inf.clis || [])].join(' '), [...(inf.items ? inf.items.values() : [])].map(function(it){ return it.cod + ' ' + it.prod; }).join(' ')].join(' ').toLowerCase()).indexOf(q) !== -1; });
@@ -18757,7 +18763,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
     const sup = rec ? (function(){ const r0 = appAgRec(a)[0] || {}, nm = String(r0.nombre || '').replace(/^[-\s]+/, ''), s = nm ? copSup(nm) : null; return nm ? { n:(s && s.n) || nm, dni:(s && s.dni) || (/^\d{8}$/.test(r0.dni || '') ? r0.dni : '') } : null; })() : null;
     const dest = sup ? `<span class="rag-ag" title="${e(titleCase(sup.n))}">${e(titleCase(sup.n))}</span>${sup.dni ? `<small class="rag-rec">DNI ${e(sup.dni)}</small>` : ''}` : a.envio_destinatario ? `<span class="rag-ag" title="${e(a.envio_destinatario)}">${e(titleCase(a.envio_destinatario))}</span>${a.envio_destinatario_doc ? `<small class="rag-rec">DNI ${e(a.envio_destinatario_doc)}</small>` : ''}` : appAgRecTxt(a, false) ? gris(e(titleCase(String(appAgRecTxt(a, false)).replace(/^[-\s]+/, '')))) : '—';
     const kg = +a.envio_peso, cs = +a.envio_costo, xkg = kg > 0 && cs > 0 ? (a.envio_moneda || 'S/') + ' ' + appN(cs / kg, 2) : '—';
-    const fIng = inf && inf.fr, f0 = recF ? new Date(String(a.factura_fecha).slice(0, 10) + 'T12:00:00Z') : fe || (a.fecha ? new Date(String(a.fecha).slice(0, 10) + 'T12:00:00Z') : null), dIng = fIng && f0 ? Math.max(0, Math.round((+fIng - +f0) / 864e5)) : null;
+    const iv = a.ingreso_visto ? new Date(a.ingreso_visto) : null, ivOk = iv && iv.getUTCFullYear() > 2000, fIng = ivOk ? iv : inf && inf.fr, f0 = recF ? new Date(String(a.factura_fecha).slice(0, 10) + 'T12:00:00Z') : fe || (a.fecha ? new Date(String(a.fecha).slice(0, 10) + 'T12:00:00Z') : null), dIng = fIng && f0 ? Math.max(0, Math.round((+fIng - +f0) / 864e5)) : null;
     return `<tr class="skt-f rag-f k-${x.est}" data-ragdet="${e(x.oc)}" title="Toca la fila para ver lo enviado"><td class="c"><span class="rag-mod ${rec ? 'rec' : 'ag'}">${rec ? 'Recojo supervisor' : 'Envío agencia'}</span></td><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
       <td class="prov"><span title="${e(inf ? inf.prov : '')}">${e(appImpNombre(inf ? inf.prov : '') || '—')}</span></td>
       <td class="pyn"><span title="${e(cli)}">${e(cli || (inf ? 'Stock / sin proyecto' : 'Sin datos en el Maestro'))}</span></td>
@@ -18775,9 +18781,9 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
         const td1 = `<td class="c nw">${dc ? `${copF(dLima(dc))}<small class="rag-rec">${dc.toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Lima' })}</small>` : '—'}</td>`;
         const dd = function(a1, b1){ return Math.round((+new Date(dLima(b1) + 'T12:00:00Z') - +new Date(dLima(a1) + 'T12:00:00Z')) / 864e5); };
         let sub = '';
-        if(x.est === 'ok' && fIng && dc){ const n = dd(dc, fIng); sub = n >= 0 ? `${n} d desde la factura` : ''; }
+        if(x.est === 'ok' && ivOk && dc){ const n = dd(dc, fIng); sub = n >= 0 ? `${n} d desde la factura` : ''; }
         else if(x.est === 'listo' && dc){ const n = dd(dc, new Date()); sub = `lleva ${n} d esperando`; }
-        const td2 = `<td class="c nw">${x.est === 'ok' ? `<span class="rag-st ok" title="Ingresó en Nisira${fIng ? ' el ' + e(rqFecha(fIng)) : ''}">${fIng ? copF(fIng) : 'Ingresó'}</span>` : x.est === 'listo' ? '<span class="rag-st li">Dar ingreso</span>' : `<span class="rag-st pe">Faltan ${falta}</span>`}${sub ? `<small class="rag-rec${/esperando/.test(sub) && dd(dc, new Date()) > 2 ? ' rag-tarde' : ''}">${sub}</small>` : ''}</td>`;
+        const td2 = `<td class="c nw">${x.est === 'ok' ? `<span class="rag-st ok${ivOk ? '' : ' viejo'}" title="${ivOk ? 'Primera vez que el ingreso apareció en el Reporte Maestro' : 'Regularizada antes de medir cuándo aparece el ingreso; fecha de la nota de ingreso de Nisira'}">${fIng ? copF(ivOk ? fIng.toLocaleDateString('en-CA', { timeZone:'America/Lima' }) : fIng) : 'Ingresó'}</span>` : x.est === 'listo' ? '<span class="rag-st li">Dar ingreso</span>' : `<span class="rag-st pe">Faltan ${falta}</span>`}${sub ? `<small class="rag-rec${/esperando/.test(sub) && dd(dc, new Date()) > 2 ? ' rag-tarde' : ''}">${sub}</small>` : ''}</td>`;
         return td2; })()}</td></tr>`; };
   const G = [['pend', 'Faltan documentos', '#d97706'], ['listo', 'Listas para el ingreso', '#2563eb'], ['ok', 'Regularizadas · ingresó en Nisira', '#059669']], nCol = 18;   /* v945: sin columna Responsable */   /* v938: sin Peso ni Costo x kg */   /* v927: sin ítems en Cliente; Origen y Destino en columnas */
   const zs = `<select class="rag-zsel" data-regagzsel="1" title="Filtrar por zona"><option value="">Zona</option>${['NORTE', 'CENTRO', 'SUR'].map(function(z){ return `<option value="${z}"${REG_AG.zona === z ? ' selected' : ''}>${titleCase(z)} · ${REG_AG_RESP[z]}</option>`; }).join('')}</select>`;
@@ -18787,7 +18793,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
     return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} OC${ms.length ? ' · ' + ms.map(function(m){ return m + ' ' + appN(S[m], 2); }).join(' + ') + ' en envíos' : ''}</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
   return V.length ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb rag-ctb">${th}${cuerpo}</table></div></div></div>`
     : `<div class="ini-vacio">${L.length ? 'No hay OC por agencia' + (q ? ' con "' + e(REG_AG.q) + '"' : '') + (REG_AG.zona ? ' en ' + titleCase(REG_AG.zona) : '') + '.' : 'Todavía no hay OC enviadas por agencia. Se marcan con el camión de la OC en Compras.'}</div>`; }
-function appRegAgHtml(){ const e = escapeHtml;
+function appRegAgHtml(){ const e = escapeHtml; setTimeout(function(){ try{ regAgMarcarIngresos(); }catch(err){} }, 0);
   return `<div class="cop rag">${regVistas()}<div class="cmp-top ncm-bar"><div class="ncm-izq"><label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="regAgBusca" placeholder="Buscar OC, proveedor, agencia, producto o cliente" value="${e(REG_AG.q || '')}" autocomplete="off"></label></div></div>
     <div id="ragTabla">${regAgTabla()}</div></div>`; }
 document.addEventListener('input', function(ev){ if(!ev.target || ev.target.id !== 'regAgBusca') return; REG_AG.q = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });
@@ -25238,7 +25244,7 @@ function appAgCargar(forzar){
   if(typeof APP_AG === 'undefined' || !APP_AG) return Promise.resolve();
   if(!sbSesion() || APP_AG.cargando || (!forzar && Date.now() - APP_AG.t < 60000)) return APP_AG.prom || Promise.resolve();
   APP_AG.cargando = true;
-  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha,envio_origen,envio_destino,envio_guia,envio_destinatario,envio_destinatario_doc,modalidad,factura_fecha,docs_completos,factura_subida,guia_subida,voucher_subida').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
+  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha,envio_origen,envio_destino,envio_guia,envio_destinatario,envio_destinatario_doc,modalidad,factura_fecha,docs_completos,factura_subida,guia_subida,voucher_subida,ingreso_visto').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
     if(!l) return; const firma = JSON.stringify(l.map(function(x){ return [x.oc, x.agencia, x.persona, x.recogen, x.fecha, x.factura, x.guia]; }).sort());
     if(firma === APP_AG.firma) return;
     const m = {}; l.forEach(function(x){ m[x.oc] = x; }); APP_AG.m = m; APP_AG.firma = firma; APP_AG.v++; APP_VIVO_V++; appAgAplicar();
