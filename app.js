@@ -23589,10 +23589,13 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   const resp = appMemo('copResp', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ const n = String(r.codRequerimiento ? (r.responsableReq || r.responsable || '') : '').trim(); if(!r.codOrden || !n) return;
     const l = m.get(r.codOrden) || m.set(r.codOrden, []).get(r.codOrden); if(l.indexOf(n) === -1) l.push(n); }); return m; });
   // v903 (Piero: "antes de Emitida la forma de pago y en lugar de Ítems el % de la OC que lleva atendido"): de las líneas de la OC (Reporte Maestro / PedidoSinReq).
-  const fpa = appMemo('copFpAt', function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { c:'', q:0, r:0 }).get(r.codOrden);
-      if(!x.c && r.condiciones) x.c = String(r.condiciones).trim(); const q = +r.cantOrden || 0; x.q += q; x.r += Math.min(q, +r.cantRecepcion || 0); }); return m; });
+  // v905: igual que «Recibido» de la ficha de la OC (appOCDatos): ítems recibidos completos / ítems de la OC; las recepciones en filas de continuación se suman.
+  const fpa = appMemo('copFpAt', function(){ const m = new Map(), qDe = function(r){ return r.cantOrden != null ? +r.cantOrden : +r.cantidadOrden || 0; }, xDe = function(r){ return +((r.cantRecep != null ? r.cantRecep : r.cantRecepcion) || 0); };
+    getReqRows().concat((PEDIDO_SIN_REQ_ROWS || []).filter(function(r){ return !psrRepetida(r); })).forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { c:'', it:new Map() }).get(r.codOrden);
+      if(!x.c && r.condiciones) x.c = String(r.condiciones).trim(); const k = (r.idProducto || '') + '|' + (r.codRequerimiento || ''), y = x.it.get(k) || x.it.set(k, { q:0, x:0 }).get(k); y.q += qDe(r) > 0 ? qDe(r) : 0; y.x += xDe(r); });
+    m.forEach(function(x){ let n = 0, rc = 0; x.it.forEach(function(y){ if(!(y.q > 0)) return; n++; if(y.x >= y.q - 1e-6) rc++; }); x.n = n; x.rc = rc; x.it = null; }); return m; });
   const fpTxt = function(oc){ const x = fpa.get(oc), t = (x && x.c) || (typeof formaPagoForDocumento === 'function' ? formaPagoForDocumento(oc) || '' : ''); return t ? titleCase(String(t)) : '—'; };
-  const atPct = function(oc, ent){ const x = fpa.get(oc); if(ent) return 100; return x && x.q > 0 ? Math.round(x.r / x.q * 100) : null; };
+  const atPct = function(oc, ent){ const x = fpa.get(oc); if(ent) return 100; return x && x.n > 0 ? Math.round(x.rc / x.n * 100) : null; };
   const AVC = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const avR = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
   const fila = function(x){ const o = x.o, s = x.s, oc = o.oc, me = APP_COP.meta[oc] || {}, p = pry.get(oc), ent = x.st === 'ent';
