@@ -18712,7 +18712,7 @@ function regAgLista(){ const I = regAgInfo();
   return Object.keys(APP_AG.m).map(function(oc){ const a = APP_AG.m[oc], inf = I.get(oc) || null, ing = !!inf && !inf.pend;
     return { oc:oc, a:a, inf:inf, est:ing ? 'ok' : a.factura && a.guia ? 'listo' : 'pend' }; })   // v927 (Piero: "no es necesario el voucher para que esté listo para el ingreso")
     .sort(function(x, y){ return String(y.a.fecha || '').localeCompare(String(x.a.fecha || '')) || x.oc.localeCompare(y.oc); }); }
-function regVistas(){ if(APP.vista === 'compras') return '';   // v920: en Compras solo OC por agencia, sin Guías S88
+function regVistas(){ return '';   // v937 (Piero: "replica esto de regularizaciones en almacén, tal cual, quita lo de S88")   // v920: en Compras solo OC por agencia, sin Guías S88
   const n = regAgLista().filter(function(x){ return x.est !== 'ok'; }).length;
   return `<div class="reg-vistas"><button type="button" data-regvista="s88" class="${REG_UI.vista !== 'ag' ? 'on' : ''}">Guías S88</button><button type="button" data-regvista="ag" class="${REG_UI.vista === 'ag' ? 'on' : ''}">${OC2_ICO.camion}OC por agencia${n ? ` <b>${appN(n)}</b>` : ''}</button></div>`; }
 function regAgCard(x, i){ const e = escapeHtml, a = x.a, inf = x.inf, fa = a.fecha ? rqFecha(fromIsoDay(String(a.fecha).slice(0, 10))) : '—', its = inf ? [...inf.items.values()] : [];
@@ -18833,7 +18833,7 @@ document.addEventListener('click', async function(ev){ const b = ev.target.close
       a.href = SB_URL + '/storage/v1' + j.signedURL + (j.signedURL.indexOf('?') === -1 ? '?' : '&') + 'download=' + encodeURIComponent(b.dataset.ragnom + '.' + ext);
       document.body.appendChild(a); a.click(); a.remove(); }
     catch(err){ appToast('No se pudo descargar: ' + ((err && err.message) || err)); } return; } });
-function appRegHtml(){ if(REG_UI.vista === 'ag' || APP.vista === 'compras'){ appAgCargar(false); return appRegAgHtml(); } const e = escapeHtml, D = regDatos();
+function appRegHtml(){ if(true){   /* v937: Almacén también solo OC por agencia */ appAgCargar(false); return appRegAgHtml(); } const e = escapeHtml, D = regDatos();
   const ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-4l2 2"/><path d="M20 3v4h-4"/><path d="M20 15a8 8 0 0 1-14 4l-2-2"/><path d="M4 21v-4h4"/></svg>';
   const head = function(ks){ return `<div class="rsvm-head reg-head"><div class="rsvm-hi reg-hi">${ICO}</div><div class="rsvm-meta"><h2>Regularizaciones S88</h2><p>Salidas de urgencia con guía S88 (traslado que no afecta el kárdex) y la salida que las regulariza después. Cada S88 se empareja con la salida que mejor coincide (guía citada, mismo PRY, cliente, glosa y días) y se indica qué tan probable es.</p></div>${ks || ''}</div>`; };
   appAgCargar(false);
