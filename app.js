@@ -21651,7 +21651,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
       <td class="b">${r.rsv ? 'Reserva' : e(r.codPedido || '—')}</td><td class="nw">${fch(r.fPedido)}</td>${todosP ? `<td class="nw">${e(PD_PERSONAS[r.persona] || r.persona || '—')}</td>` : ''}
       <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span title="${e(cli)}">${e(cli)}</span></td>
       <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${av(r.solicitante)}<span>${e(ctbNomCorto(r.solicitante))}</span></span>` : '—'}</td>
-      <td><button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="Ver su kardex"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button></td>
+      <td>${r.idProducto && kdxOk && !skuTieneKdx(r.idProducto) && !skuTieneHist(r.idProducto) ? `<span class="ctb-cod0" title="Código nuevo: sin kardex ni compras">${e(r.idProducto)}</span>` : `<button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="${r.idProducto && skuTieneKdx(r.idProducto) ? 'Ver su kardex' : 'Ver su historial de compras'}"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button>`}</td>
       <td class="desc"><button type="button" class="ctb-desc" ${sku} title="${e(r.producto || '')}">${e(r.producto || '—')}</button></td>
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
       <td class="nw c">${r.req ? e(r.req) : 'Directo'}</td><td class="nw c">${fch(r.fReq)}</td>
@@ -23979,9 +23979,13 @@ function appSkuCorreo(el, abrir){
 
 // v876 (16.12.2026, Piero: "al hacer click en el código de producto que te lleve al kardex directamente… dentro del kardex una opción para ver el
 // costo del SKU… renueva la ficha SKU para que visualmente sea más simple… que se abra como un pop up grande").
+// v898 (Piero: "si el kardex va a salir así [sin movimientos] entonces que no salga mejor esa opción"): kardex solo con movimientos en el Reporte Almacén.
+function skuKdxMapa(){ return appMemo('skuKdxMapa', function(){ const m = new Map(); appInvIndice().items.forEach(function(y){ const ok = !!(y.r.kardexMovs && y.r.kardexMovs.length); [y.r.codigo].concat(y.r.codigos || []).forEach(function(c){ if(c && (ok || !m.has(c))) m.set(c, ok); }); }); return m; }); }
+function skuTieneKdx(cod){ return skuKdxMapa().get(cod) === true; }
+function skuTieneHist(cod){ return appSkuHistorial(cod).some(function(h){ return h.pu != null; }); }
 function appSkuKardex(cod){ const v = appVistaConInv(); if(!v) return skuFichaPop(cod);
   // v890 (Piero: "si está así vacío… al retroceder te lleva a requerimientos"): código sin kardex en Inventario (nunca tuvo stock) → Historial de compras aquí mismo, sin salir de la página.
-  if(!appInvIndice().items.some(function(y){ return y.r.codigo === cod || (y.r.codigos || []).indexOf(cod) !== -1; })) return appSkuHistorial(cod).some(function(h){ return h.pu != null; }) ? skuFichaPop(cod) : appToast('Código nuevo: no tiene kardex ni compras anteriores.');   // v892: sin kardex ni compras no abre nada
+  if(!skuTieneKdx(cod)) return skuTieneHist(cod) ? skuFichaPop(cod) : appToast('Código nuevo: no tiene kardex ni compras anteriores.');   // v892 · v898: sin movimientos en almacén no abre el kardex vacío
   const d = { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, sku:cod }; try{ appOCCerrar(); }catch(err){}
   if(v !== APP.vista) appElegirVista(v); appAbrirInv(cod); if(APP_INV.kdx) APP_INV.desde = Object.assign(d, { kdx:APP_INV.kdx }); }
 // v878 (Piero: "al scrollear… se mueve lo de atrás y no debería ser así… que salga en grande Lurín Ica Trujillo En camino arriba y abajo último costo…
