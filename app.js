@@ -24005,7 +24005,8 @@ function skuEsperadoExpl(pe){ if(!pe) return ''; const e = escapeHtml, us = func
 // el diseño de v877 (costo, evolución y proveedores) con el stock en grande arriba; en costo solo el último costo y el valor del stock.
 function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = appSkuHistorial(cod), ult = hist[0]; if(typeof COTD !== 'undefined' && !COTD.ok) try{ cotCargar(); }catch(err){}
   const inv = (appInvIndice().items.find(function(x){ return x.r.codigo === cod; }) || {}).r || {};
-  const desc = inv.descripcion || (ult && ult.pr) || cod, um = e(inv.unidad || (ult && ult.um) || ''), fam = FAMILIA_BY_PRODUCTO[cod] || inv.familia || '';
+  const pf = (!inv.descripcion && !(ult && ult.pr)) ? (pdFilas().find(function(r){ return r.idProducto === cod; }) || {}) : {};   // v891: código nuevo → nombre y unidad del pedido
+  const desc = inv.descripcion || (ult && ult.pr) || pf.producto || cod, um = e(inv.unidad || (ult && ult.um) || pf.unidad || ''), fam = FAMILIA_BY_PRODUCTO[cod] || inv.familia || '';
   const n = function(v){ return appN(Math.round((v || 0) * 100) / 100); }, fch = function(f){ return appDDMM(f) + '/' + String(f.getUTCFullYear()).slice(2); };
   const mon = ult ? ult.mon : '', P = hist.filter(function(h){ return h.pu != null && h.mon === mon; }), min = P.length ? P.reduce(function(a, h){ return h.pu < a.pu ? h : a; }) : null;
   const stT = (st.lima || 0) + (st.ica || 0) + (st.trujillo || 0), valor = ult && ult.pu != null ? stT * ult.pu : null;
