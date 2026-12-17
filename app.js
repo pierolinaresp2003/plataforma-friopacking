@@ -18750,7 +18750,8 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const fila = function(x){ const a = x.a, inf = x.inf, its = inf ? [...inf.items.values()] : [], cli = inf ? [...inf.clis].slice(0, 2).join(' · ') : '', lei = !!a.voucher_leido;
     const falta = ['factura', 'guia'].filter(function(k){ return !a[k]; }).length, gris = function(t){ return `<span class="rag-pre" title="Registrado por Compras; se reemplaza al leer el voucher">${t}</span>`; };
     const fe = a.envio_fecha ? new Date(a.envio_fecha) : null, hora = fe && /T(?!00:00:00)/.test(String(a.envio_fecha)) ? fe.toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Lima' }) : '';
-    const fEnv = fe ? `${copF(fe.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))}${hora ? `<small class="rag-rec">${hora}</small>` : ''}` : a.fecha ? gris(copF(String(a.fecha).slice(0, 10))) : '—';
+    const recF = (a.modalidad === 'recojo' || (!a.modalidad && /^recojo/i.test(a.agencia || ''))) && a.factura_fecha;   /* v941 (Piero): en Recojo supervisor, la fecha de la factura */
+    const fEnv = recF ? `${copF(String(a.factura_fecha).slice(0, 10))}<small class="rag-rec">facturado</small>` : fe ? `${copF(fe.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))}${hora ? `<small class="rag-rec">${hora}</small>` : ''}` : a.fecha ? gris(copF(String(a.fecha).slice(0, 10))) : '—';
     const rec = a.modalidad === 'recojo' || (!a.modalidad && /^recojo/i.test(a.agencia || ''));
     // v939 (Piero): en Recojo supervisor, Modalidad = "Recojo en tienda" en negrita y Recoge = nombre completo y DNI del supervisor (DB Supervisores).
     const sup = rec ? (function(){ const r0 = appAgRec(a)[0] || {}, nm = String(r0.nombre || '').replace(/^[-\s]+/, ''), s = nm ? copSup(nm) : null; return nm ? { n:(s && s.n) || nm, dni:(s && s.dni) || (/^\d{8}$/.test(r0.dni || '') ? r0.dni : '') } : null; })() : null;
@@ -25230,7 +25231,7 @@ function appAgCargar(forzar){
   if(typeof APP_AG === 'undefined' || !APP_AG) return Promise.resolve();
   if(!sbSesion() || APP_AG.cargando || (!forzar && Date.now() - APP_AG.t < 60000)) return APP_AG.prom || Promise.resolve();
   APP_AG.cargando = true;
-  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha,envio_origen,envio_destino,envio_guia,envio_destinatario,envio_destinatario_doc,modalidad').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
+  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota,envio_fecha,envio_origen,envio_destino,envio_guia,envio_destinatario,envio_destinatario_doc,modalidad,factura_fecha').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
     if(!l) return; const firma = JSON.stringify(l.map(function(x){ return [x.oc, x.agencia, x.persona, x.recogen, x.fecha, x.factura, x.guia]; }).sort());
     if(firma === APP_AG.firma) return;
     const m = {}; l.forEach(function(x){ m[x.oc] = x; }); APP_AG.m = m; APP_AG.firma = firma; APP_AG.v++; APP_VIVO_V++; appAgAplicar();
