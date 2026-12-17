@@ -18732,6 +18732,10 @@ function regAgCard(x, i){ const e = escapeHtml, a = x.a, inf = x.inf, fa = a.fec
         : `<span class="rag-sig">${x.est === 'listo' ? 'Falta dar el ingreso en Nisira; con eso queda regularizada.' : 'Faltan: ' + ['voucher', 'factura', 'guía firmada'].filter(function(t, k){ return !a[['voucher', 'factura', 'guia'][k]]; }).join(', ') + '. Con los tres documentos Almacén da el ingreso.'}</span>`}</div></div>`; }
 // v921 (Piero: "quita lo de arriba; no uses esos filtros de selección, hazlo como lo que hemos estado haciendo"): tabla como la Lista de Compras,
 // un bloque por estado; el voucher lo lee Claude (como los PDF de cotización) y registra agencia, costo y peso en fp_oc_agencia.
+// v929 (Piero: "a la derecha de la zona la cara de Mary para Centro; LD para Sur; SP para Norte").
+function regAgRespAv(z){ const e = escapeHtml, t = 'Responsable: ' + (REG_AG_RESP[z] || '—');
+  if(z === 'CENTRO') return `<span class="rag-rav" title="${e(t)}">${ncAv('MCONDORI')}</span>`;
+  const ini = { SUR:'LD', NORTE:'SP' }[z]; return ini ? `<span class="rag-rav" title="${e(t)}"><i class="rag-ini ${z.toLowerCase()}">${ini}</i></span>` : ''; }
 function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '').toLowerCase().trim()), L = regAgLista(); L.forEach(function(x){ x.zona = regAgZona(x); });
   const V = L.filter(function(x){ if(REG_AG.zona && x.zona !== REG_AG.zona) return false; if(!q) return true; const inf = x.inf || {};
     return sinAcentos([x.oc, inf.prov, x.a.agencia, appAgRecTxt(x.a, true), [...(inf.clis || [])].join(' '), [...(inf.items ? inf.items.values() : [])].map(function(it){ return it.cod + ' ' + it.prod; }).join(' ')].join(' ').toLowerCase()).indexOf(q) !== -1; });
@@ -18756,7 +18760,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
       <td>${lei ? `<span class="rag-ag">${e(a.agencia || '—')}</span>` : gris(e(a.agencia || '—'))}</td>
       <td>${dest}</td>
       <td class="nw">${a.envio_origen ? e(titleCase(a.envio_origen)) : '—'}</td><td class="nw rag-des">${a.envio_destino ? e(titleCase(a.envio_destino)) : '—'}</td>
-      <td class="c">${x.zona ? `<span class="rag-zt ${x.zona.toLowerCase()}" title="Responsable: ${e(REG_AG_RESP[x.zona] || '—')}">${e(titleCase(x.zona))}</span>` : '—'}</td>
+      <td class="c nw">${x.zona ? `<span class="rag-zw"><span class="rag-zt ${x.zona.toLowerCase()}" title="Responsable: ${e(REG_AG_RESP[x.zona] || '—')}">${e(titleCase(x.zona))}</span>${regAgRespAv(x.zona)}</span>` : '—'}</td>
       <td class="nw c">${fEnv}</td><td class="nw c">${a.envio_guia ? `<span class="rag-gt" title="Guía de remisión del transportista">${e(a.envio_guia)}</span>` : '—'}</td>
       <td class="c">${inf && inf.persona ? ncAv(inf.persona) : '—'}</td>
       <td class="c nw">${a.envio_costo != null ? `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="${e(a.voucher_nota || 'Toca para corregir')}"><b>${e(a.envio_moneda || 'S/')} ${appN(a.envio_costo, 2)}</b></button>` : a.voucher ? '<span class="rag-lee" title="Claude lee el voucher y registra los datos del envío">Por leer</span>' : '—'}</td>
