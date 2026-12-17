@@ -18680,7 +18680,7 @@ function regGrupos(L){ const M = new Map(); L.forEach(function(s){ const k = s.d
 // Compras las marca con el camión de la tarjeta (fp_oc_agencia); aquí se suben la factura y la guía firmada (bucket privado
 // "regularizaciones"). Queda regularizada sola cuando se le da ingreso en Nisira (17.11.2026, Piero: "una vez que se da ingreso en sistema
 // ya se entiende que quedó regularizado; no es necesario hacer manual este acto"): ya no hay botón de marcar regularizada.
-const REG_AG = { est:'pend', zona:'' };
+const REG_AG = { est:'pend', zona:'', q:'' };
 // Responsable de cada zona (v636, 01.12.2026, Piero: "lo del norte debe estar claro que es responsabilidad de Luis, centro es responsabilidad de Mary
 // y sur es responsabilidad de Sebastian"): va en el filtro de zona y en la etiqueta de zona de cada OC.
 // v731 (10.12.2026, Piero: "sebastian es norte y luis es sur"): se intercambian Norte y Sur.
@@ -18730,16 +18730,41 @@ function regAgCard(x, i){ const e = escapeHtml, a = x.a, inf = x.inf, fa = a.fec
     <div class="rag-docs">${doc('voucher', 'Voucher')}${doc('factura', 'Factura')}${doc('guia', 'Guía firmada')}
       ${x.est === 'ok' ? `<span class="rag-ok">${OC2_ICO.check}Ingresó en Nisira${inf.fr ? ' el ' + e(rqFecha(inf.fr)) : ''}</span>`
         : `<span class="rag-sig">${x.est === 'listo' ? 'Falta dar el ingreso en Nisira; con eso queda regularizada.' : 'Faltan: ' + ['voucher', 'factura', 'guía firmada'].filter(function(t, k){ return !a[['voucher', 'factura', 'guia'][k]]; }).join(', ') + '. Con los tres documentos Almacén da el ingreso.'}</span>`}</div></div>`; }
-function appRegAgHtml(){ const L = regAgLista(), n = { pend:0, listo:0, ok:0 }; L.forEach(function(x){ n[x.est]++; });
-  L.forEach(function(x){ x.zona = regAgZona(x); }); const nz = { NORTE:0, CENTRO:0, SUR:0 }; L.forEach(function(x){ if(nz[x.zona] != null && (!REG_AG.est || x.est === REG_AG.est)) nz[x.zona]++; });
-  const ver = L.filter(function(x){ return (!REG_AG.est || x.est === REG_AG.est) && (!REG_AG.zona || x.zona === REG_AG.zona); }), chip = function(v, t){ return `<button type="button" data-regagest="${v}" class="${REG_AG.est === v ? 'on' : ''}">${t}</button>`; };
-  const zch = function(v, t){ return `<button type="button" data-regagzona="${v}" class="${REG_AG.zona === v ? 'on' : ''}"${REG_AG_RESP[v] ? ` title="Responsable: ${REG_AG_RESP[v]}"` : ''}>${t}${REG_AG_RESP[v] ? ' · ' + REG_AG_RESP[v] : ''}${v ? ` <b>${appN(nz[v])}</b>` : ''}</button>`; };
-  const ks = `<div class="pmx-ks rsvm-ks"><div class="pmx-k"><b>${appN(L.length)}</b><small>OC enviadas por agencia</small></div><div class="pmx-k reg-k pend"><b>${appN(n.pend)}</b><small>faltan documentos</small></div><div class="pmx-k reg-k prob"><b>${appN(n.listo)}</b><small>listas para el ingreso</small></div><div class="pmx-k reg-k ok"><b>${appN(n.ok)}</b><small>regularizadas</small></div>${(function(){ const S = {}, kg = L.reduce(function(s, x){ const c = +x.a.envio_costo; if(c > 0){ const m = x.a.envio_moneda || 'S/'; S[m] = (S[m] || 0) + c; } return s + (+x.a.envio_peso || 0); }, 0), ms = Object.keys(S);   // v919
-      return ms.length || kg ? `<div class="pmx-k"><b>${ms.map(function(m){ return m + ' ' + appN(Math.round(S[m])); }).join(' + ') || '—'}</b><small>en envíos${kg ? ' · ' + appN(Math.round(kg)) + ' kg' : ''}</small></div>` : ''; })()}</div>`;
-  return `<div class="rsvm reg">${regVistas()}<div class="rsvm-head reg-head"><div class="rsvm-hi reg-hi">${OC2_ICO.camion}</div><div class="rsvm-meta"><h2>OC enviadas por agencia</h2><p>Compras las marca al enviarlas por agencia; no cuentan en el resumen del comprador. Sube el voucher de la agencia, la factura y la guía firmada para dar el ingreso en Nisira; al darse el ingreso en el sistema queda regularizada sola.</p></div>${ks}</div>
-    <div class="rsvm-bar"><div class="rsvm-seg">${chip('pend', 'Faltan documentos')}${chip('listo', 'Listas para ingreso')}${chip('ok', 'Regularizadas')}${chip('', 'Todas')}</div>
-      <div class="rsvm-sedes rag-zonas"><span>Zona</span>${zch('', 'Todas')}${zch('NORTE', 'Norte')}${zch('CENTRO', 'Centro')}${zch('SUR', 'Sur')}</div></div>
-    <div class="rag-l">${ver.length ? ver.map(regAgCard).join('') : '<div class="pmf-vacio">' + (L.length ? 'Nada en este estado.' : 'Todavía no hay OC enviadas por agencia. Compras las marca con el camión de la tarjeta de la OC (Compras → Seguimiento).') + '</div>'}</div></div>`; }
+// v921 (Piero: "quita lo de arriba; no uses esos filtros de selección, hazlo como lo que hemos estado haciendo"): tabla como la Lista de Compras,
+// un bloque por estado; el voucher lo lee Claude (como los PDF de cotización) y registra agencia, costo y peso en fp_oc_agencia.
+function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '').toLowerCase().trim()), L = regAgLista(); L.forEach(function(x){ x.zona = regAgZona(x); });
+  const V = L.filter(function(x){ if(REG_AG.zona && x.zona !== REG_AG.zona) return false; if(!q) return true; const inf = x.inf || {};
+    return sinAcentos([x.oc, inf.prov, x.a.agencia, appAgRecTxt(x.a, true), [...(inf.clis || [])].join(' '), [...(inf.items ? inf.items.values() : [])].map(function(it){ return it.cod + ' ' + it.prod; }).join(' ')].join(' ').toLowerCase()).indexOf(q) !== -1; });
+  const doc = function(x, tipo, nom){ const p = x.a[tipo], inp = `<input type="file" accept="application/pdf,image/*" data-ragsube="${tipo}" data-ragoc="${e(x.oc)}" hidden>`;
+    return p ? `<span class="rag-dc si"><button type="button" data-ragver="${e(p)}" title="Ver ${nom}">${ncSvg('<path d="M5 12l5 5 9-10"/>')}</button><button type="button" class="rag-dl" data-ragbaja="${e(p)}" data-ragnom="${e(nom + ' OC ' + x.oc.replace(/^000\d-0*/, ''))}" title="Descargar ${nom}">${ncSvg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>')}</button><label class="rag-dl" title="Reemplazar ${nom}">${ncSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}${inp}</label></span>`
+      : `<label class="rag-dc no" title="Subir ${nom}">${ncSvg('<path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/>')}<span>Subir</span>${inp}</label>`; };
+  const env = function(x){ const a = x.a, tiene = a.envio_costo != null || a.envio_peso != null;
+    if(tiene) return `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="${e(a.voucher_nota || 'Leído del voucher · toca para corregir')}"><b>${a.envio_costo != null ? e(a.envio_moneda || 'S/') + ' ' + appN(a.envio_costo, 2) : '—'}</b><small>${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : '—'}${a.envio_bultos ? ' · ' + appN(a.envio_bultos) + ' bulto' + (a.envio_bultos > 1 ? 's' : '') : ''}</small></button>`;
+    return a.voucher ? `<span class="rag-lee" title="Claude lee el voucher y registra el costo y el peso del envío">Por leer</span>` : '<span class="rag-sin">—</span>'; };
+  const fila = function(x){ const a = x.a, inf = x.inf, fa = a.fecha ? copF(String(a.fecha).slice(0, 10)) : '—', its = inf ? [...inf.items.values()] : [], cli = inf ? [...inf.clis].slice(0, 2).join(' · ') : '';
+    const falta = ['voucher', 'factura', 'guia'].filter(function(k){ return !a[k]; }).length;
+    return `<tr class="skt-f rag-f k-${x.est}"><td class="b c"><button type="button" class="cop-oc" data-oc="${e(x.oc)}" title="Ver la OC ${e(x.oc)}">${e(x.oc.replace(/^000\d-0*/, ''))}</button></td>
+      <td class="prov"><span title="${e(inf ? inf.prov : '')}">${e(appImpNombre(inf ? inf.prov : '') || '—')}</span></td>
+      <td class="pyn"><span title="${e(cli)}">${e(cli || (inf ? 'Stock / sin proyecto' : 'Sin datos en el Maestro'))}</span>${its.length ? `<small class="pry" title="${e(its.map(function(it){ return it.prod; }).join(' · '))}">${e(polarCorta(its[0].prod, 38))}${its.length > 1 ? ` <em class="cop-mas">+${its.length - 1}</em>` : ''}</small>` : ''}</td>
+      <td><span class="rag-ag" title="${e(a.agencia || '')}">${e(a.agencia || '—')}</span><small class="rag-rec" title="${e(appAgRecTxt(a, true) || '')}">${e(appAgRecTxt(a, true) || '')}</small></td>
+      <td class="c">${x.zona ? `<span class="rag-zt ${x.zona.toLowerCase()}" title="Responsable: ${e(REG_AG_RESP[x.zona] || '—')}">${e(titleCase(x.zona))}</span>` : '—'}</td>
+      <td class="nw c">${fa}</td><td class="c">${inf && inf.persona ? ncAv(inf.persona) : '—'}</td>
+      <td class="n">${env(x)}</td>
+      <td class="c">${doc(x, 'voucher', 'voucher')}</td><td class="c">${doc(x, 'factura', 'factura')}</td><td class="c">${doc(x, 'guia', 'guía firmada')}</td>
+      <td class="c">${x.est === 'ok' ? `<span class="rag-st ok" title="Ingresó en Nisira${inf && inf.fr ? ' el ' + e(rqFecha(inf.fr)) : ''}">${inf && inf.fr ? copF(inf.fr) : 'Ingresó'}</span>` : x.est === 'listo' ? '<span class="rag-st li">Dar ingreso</span>' : `<span class="rag-st pe">Faltan ${falta}</span>`}</td></tr>`; };
+  const G = [['pend', 'Faltan documentos', '#d97706'], ['listo', 'Listas para el ingreso', '#2563eb'], ['ok', 'Regularizadas · ingresó en Nisira', '#059669']], nCol = 12;
+  const zs = `<select class="rag-zsel" data-regagzsel="1" title="Filtrar por zona"><option value="">Zona</option>${['NORTE', 'CENTRO', 'SUR'].map(function(z){ return `<option value="${z}"${REG_AG.zona === z ? ' selected' : ''}>${titleCase(z)} · ${REG_AG_RESP[z]}</option>`; }).join('')}</select>`;
+  const th = `<thead><tr><th class="c">OC</th><th>Proveedor</th><th>Cliente / ítems</th><th>Agencia · recoge</th><th class="c">${zs}</th><th class="c">Envío</th><th class="c">Comprador</th><th class="n">Costo · peso</th><th class="c">Voucher</th><th class="c">Factura</th><th class="c">Guía firmada</th><th class="c">Ingreso</th></tr></thead>`;
+  const cuerpo = G.map(function(g){ const l = V.filter(function(x){ return x.est === g[0]; }); if(!l.length) return '';
+    const S = {}; l.forEach(function(x){ const c = +x.a.envio_costo; if(c > 0){ const m = x.a.envio_moneda || 'S/'; S[m] = (S[m] || 0) + c; } }), ms = Object.keys(S);
+    return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} OC${ms.length ? ' · ' + ms.map(function(m){ return m + ' ' + appN(S[m], 2); }).join(' + ') + ' en envíos' : ''}</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
+  return V.length ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb rag-ctb">${th}${cuerpo}</table></div></div></div>`
+    : `<div class="ini-vacio">${L.length ? 'No hay OC por agencia' + (q ? ' con "' + e(REG_AG.q) + '"' : '') + (REG_AG.zona ? ' en ' + titleCase(REG_AG.zona) : '') + '.' : 'Todavía no hay OC enviadas por agencia. Se marcan con el camión de la OC en Compras.'}</div>`; }
+function appRegAgHtml(){ const e = escapeHtml;
+  return `<div class="cop rag">${regVistas()}<div class="cmp-top ncm-bar"><div class="ncm-izq"><label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="regAgBusca" placeholder="Buscar OC, proveedor, agencia, producto o cliente" value="${e(REG_AG.q || '')}" autocomplete="off"></label></div></div>
+    <div id="ragTabla">${regAgTabla()}</div></div>`; }
+document.addEventListener('input', function(ev){ if(!ev.target || ev.target.id !== 'regAgBusca') return; REG_AG.q = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });
+document.addEventListener('change', function(ev){ if(!ev.target || !ev.target.dataset || !ev.target.dataset.regagzsel) return; REG_AG.zona = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });
 // v919 (Piero: "registrar correctamente las OC por agencia: en qué agencia, cuánto costó el envío y cuánto pesó; sale del voucher. Para el ingreso
 // Almacén necesita guía firmada, factura y voucher"): datos del envío en fp_oc_agencia (envio_costo, envio_moneda, envio_peso, envio_bultos).
 function regAgEnvio(oc){ const e = escapeHtml, a = APP_AG.m[oc] || {}, c0 = String(oc).replace(/^000\d-0*/, '');
@@ -18764,7 +18789,7 @@ document.addEventListener('change', async function(ev){ const i = ev.target; if(
   appToast('Subiendo ' + (tipo === 'guia' ? 'la guía firmada' : tipo === 'voucher' ? 'el voucher' : 'la factura') + '…');
   try{ const r = await sbFetch('/storage/v1/object/regularizaciones/' + ruta, { method:'POST', headers:{ 'Content-Type':f.type || 'application/octet-stream', 'x-upsert':'true' }, body:f });
     if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
-    const ch = {}; ch[tipo] = ruta; await regAgPatch(oc, ch); appToast('Documento guardado ✔'); appRenderInicio(); if(tipo === 'voucher' && (APP_AG.m[oc] || {}).envio_costo == null) regAgEnvio(oc); }
+    const ch = {}; ch[tipo] = ruta; if(tipo === 'voucher'){ ch.voucher_leido = null; } await regAgPatch(oc, ch); appToast('Documento guardado ✔'); appRenderInicio(); if(tipo === 'voucher') appToast('Voucher guardado ✔ · Claude lo lee y registra el costo y el peso del envío.'); }
   catch(err){ appToast('No se pudo subir: ' + ((err && err.message) || err)); } });
 document.addEventListener('click', async function(ev){ const b = ev.target.closest && ev.target.closest('[data-regvista],[data-regagest],[data-regagzona],[data-ragver],[data-ragbaja]'); if(!b) return;
   if(b.dataset.regvista){ REG_UI.vista = b.dataset.regvista; if(REG_UI.vista === 'ag') appAgCargar(true); return appRenderInicio(); }
@@ -25175,7 +25200,7 @@ function appAgCargar(forzar){
   if(typeof APP_AG === 'undefined' || !APP_AG) return Promise.resolve();
   if(!sbSesion() || APP_AG.cargando || (!forzar && Date.now() - APP_AG.t < 60000)) return APP_AG.prom || Promise.resolve();
   APP_AG.cargando = true;
-  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
+  APP_AG.prom = sbFetch('/rest/v1/fp_oc_agencia?select=oc,agencia,persona,recogen,fecha,por,actualizado,factura,guia,regularizada,reg_por,voucher,envio_costo,envio_moneda,envio_peso,envio_bultos,voucher_leido,voucher_nota').then(function(r){ return r.ok ? r.json() : null; }).then(function(l){
     if(!l) return; const firma = JSON.stringify(l.map(function(x){ return [x.oc, x.agencia, x.persona, x.recogen, x.fecha, x.factura, x.guia]; }).sort());
     if(firma === APP_AG.firma) return;
     const m = {}; l.forEach(function(x){ m[x.oc] = x; }); APP_AG.m = m; APP_AG.firma = firma; APP_AG.v++; APP_VIVO_V++; appAgAplicar();
