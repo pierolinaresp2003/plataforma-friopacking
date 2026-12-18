@@ -24204,7 +24204,7 @@ function skuFichaPop(cod){ const e = escapeHtml, st = appSkuStock(cod), hist = a
   const sd = function(t, v, cls){ return `<div class="skp-s ${cls || ''}"><span>${t}</span><b>${n(v)}</b><small>${um}</small></div>`; };
   const html = `<div class="skp">
     <header class="skp-cab"><div><small class="mono">${e(cod)}${fam ? ' · ' + e(fam) : ''}${um ? ' · ' + um : ''}</small><h3>${e(desc)}</h3></div><button type="button" class="skp-x" data-skpx="1" aria-label="Cerrar">×</button></header>
-    <section class="skp-ss">${sd('Lurín', st.lima)}${sd('Ica', st.ica)}${sd('Trujillo', st.trujillo)}${sd('En camino', st.transito, st.transito ? 'az' : '')}</section>
+    <!-- v952 (Piero: "quita esto cuando se abra Historial de compras"): sin las casillas de stock por sede -->
     <section class="skp-cc">${ch('Último costo', ult ? appSkuPrecio(ult.pu, ult.mon) : '—', ult ? polarCorta(ult.prov, 40) + ' · ' + fch(ult.f) : '', 'prin')}${ch('Valor del stock', valor != null ? appSkuPrecio(valor, mon) : '—', n(stT) + ' ' + (inv.unidad || '') + ' al último costo')}${pe ? `<button type="button" class="skp-c esp" data-skpesp="1" title="Cómo se calcula">Precio esperado <b>${espTxt}</b> ›</button>` : ''}<em>sin IGV</em></section>
     <div class="skp-exw" hidden>${skuEsperadoExpl(pe)}${mon === 'S/' && pe ? '<small class="sku-nota">En soles al tipo de cambio de hoy (' + tc + ').</small>' : ''}</div>
     ${hist.length ? `<section><h4>Evolución del costo</h4><div id="skuGraf" data-cod="${e(cod)}">${appSkuGrafico(cod, mon)}</div></section>` : ''}
