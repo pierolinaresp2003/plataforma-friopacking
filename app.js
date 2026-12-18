@@ -1336,6 +1336,7 @@ function buildSnapshot(){
     almacen: (ALMACEN_DATA && ALMACEN_DATA.rows) ? {
       dnf: ALMACEN_DATA.danfoss || undefined,   // códigos marca DANFOSS (hojas Ingresos/Movimientos)
       devol: ALMACEN_DATA.devol || undefined,   // devoluciones de obra por PRY
+      movK: ALMACEN_DATA.movK || undefined,   // v949
       s88: ALMACEN_DATA.s88 || undefined,   // salidas S88 (Regularizaciones)
       almMov: ALMACEN_DATA.almMov || null,
       filename: ALMACEN_DATA.filename,
@@ -2340,6 +2341,11 @@ function dirResumenEjecutivo(d, S, H){
       MD.push({ k:k, n:g.length, pct:pc(g.length, nE), valor:r2(v), pctValor:pc(v, VX), flete:r2(f), pctFlete:pc(f, FX) }); }); MD.sort(function(a, b){ return b.n - a.n; });
     if(FLXv.total){ const VT2 = FLXv.total; MD.forEach(function(z){ z.valor = r2(FLXv.porMod.get(z.k) || 0); z.pctValor = pc(z.valor, VT2); }); const pe = FLXv.porMod.get('Sin embarque registrado') || 0; if(pe) MD.push({ k:'Sin embarque registrado', n:0, pct:0, valor:r2(pe), pctValor:pc(pe, VT2), flete:0, pctFlete:0 }); }   // v806
     fletesK = { fuente:'Centro de fletes 2026 (fletes-friopacking-2026.vercel.app), leído en vivo; valor de mercancía = OC de importación del año (nuestras compras)', leidoEl:CORTE, embarques:nE, valor:r2(FLXv.total || VX), ocsImport:FLXv.nOC || null, sinEmbarque:FLXv.sinEmb || null, ticket:nE ? r2((FLXv.embarcado || VX) / nE) : 0, flete:r2(FX), fletePctValor:pc(FX, FLXv.total || VX),
+      ...(function(){ const mm = {}, em = {}, mmM = {}, emM = {}; let sf = 0;   // v949: flete y embarques por mes y modalidad (Directorio de diciembre)
+        L0.forEach(function(r){ const f = nm(r.flete_embarque), d = fe(r.fecha), mo = +r.mes || (d ? +d.slice(5, 7) : 0), y = d ? d.slice(0, 4) : String(new Date().getUTCFullYear()), k = sd(r.modalidad) || 'Sin modalidad';
+          if(!mo){ sf += f; return; } const g = function(o, kk){ return o[kk] || (o[kk] = Array(12).fill(0)); }; g(mm, y)[mo - 1] += f; g(em, y)[mo - 1]++; g(mmM[k] || (mmM[k] = {}), y)[mo - 1] += f; g(emM[k] || (emM[k] = {}), y)[mo - 1]++; });
+        const R = function(o){ Object.keys(o).forEach(function(y){ o[y] = o[y].map(r2); }); return o; }; R(mm); Object.keys(mmM).forEach(function(k){ R(mmM[k]); });
+        return { mensualMod:mmM, embarquesMesMod:emM, mensual:mm, embarquesMes:em, fleteSinFecha:r2(sf) }; })(),
       llegaron:lleg.length, enTransito:trn.length, porEmbarcar:nE - lleg.length - trn.length, ultimaLlegada:lleg.map(function(r){ return fe(r.f_lleg); }).sort().pop() || null, modalidad:MD,
       top10:L0.slice().sort(function(a, b){ return nm(b.exw) - nm(a.exw); }).slice(0, 10).map(function(r){ return { prov:sd(r.proveedor) || sd(r.prov) || '—', pais:sd(r.pais), ref:sd(r.seg_ref) || String(r.embarque), proyecto:sd(r.proyecto) || 'Stock', monto:r2(nm(r.exw)), modalidad:sd(r.modalidad) || 'Sin modalidad' }; }) };
   }catch(e){ console.warn('resumen · fletes', e); } }
@@ -2759,7 +2765,7 @@ setInterval(dirRefrescarYa, 30000); document.addEventListener('visibilitychange'
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = 'directorio/index.html?v=822';   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = new URLSearchParams(location.search).get('gerencial') === '2026-12' ? 'directorio-2026-12/index.html?v=949' : 'directorio/index.html?v=822';   // v949: edición de diciembre   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   f.addEventListener('load', function(){ try{ ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ f.contentWindow.addEventListener(t, function(){ DIR_REF.ult = Date.now(); }, { capture:true, passive:true }); }); }catch(e){} });   // v820
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
@@ -4609,6 +4615,7 @@ function almFiltrarSedesMotivos(wb){
       if(L.length) ALM_DEVOL_LEIDO = L;
       if(!ALM_S88_LEIDO){ const H = rows[h].map(function(x){ return sinAcentos(String(x == null ? '' : x).trim().toUpperCase()); });
         rows.slice(h + 1).forEach(function(r){ if(!r) return; almS88Captura(String(r[iM] == null ? '' : r[iM]).replace(/\s+/g, '').toUpperCase(), function(k){ const i = H.indexOf(k); return i === -1 ? null : r[i]; }, r[iS]); }); } }
+    if(!ALM_MOVK || !ALM_MOVK[/ingres/i.test(n) ? 'ing' : 'sal']){ const H2 = rows[h].map(function(x){ return sinAcentos(String(x == null ? '' : x).trim().toUpperCase()); }); rows.slice(h + 1).forEach(function(r){ if(r) try{ almMovKCaptura(/ingres/i.test(n), function(k){ const i = H2.indexOf(k); return i === -1 ? null : r[i]; }); }catch(e){} }); }   // v949
     const ok = rows.slice(h + 1).filter(function(r){ return r && sedeInternaKardex(r[iS]) && mot.has(String(r[iM] == null ? '' : r[iM]).replace(/\s+/g, '').toUpperCase()); });
     if(ok.length === rows.length - h - 1) return;
     wb.Sheets[n] = XLSX.utils.aoa_to_sheet(rows.slice(0, h + 1).concat(ok), {cellDates:true});
@@ -4626,6 +4633,27 @@ const ALM_COLS = new Set(['CODIGO','TRANSFERENCIA','CANTIDAD','FECHA','SUCURSAL'
   'CONSUMIDOR','DSC_CONSUMIDOR','PROYECTO','MARCA','ALMACEN','REM_PROVEEDOR3','ALMACEN_DESTINO','GLOSA','DOC_ORIGEN','DOCVENTA_REF','DIRECCION_LLEGADA','IDMEDIDA']);
 // Salidas S88 "por traslado de bienes (no afecta stock)" (13.11.2026, Piero): salidas de urgencia que después se regularizan con otra salida.
 // Se guardan las S88 de Lurín, Ica y Trujillo y las salidas que citan una guía (GRR) en su glosa o documentos de referencia, para el módulo Regularizaciones.
+// v949 (18.12.2026, Piero: replicar la edición de diciembre del Directorio de Karen): resumen de entradas y salidas de TODAS las sedes y motivos
+// (antes del filtro de 3 sedes), igual que su movimientos-almacen.json: importe US$ (IMPORTEMEX) por mes, tipo y sede de los 3 últimos años.
+let ALM_MOVK = null;
+const ALM_MOVK_TIPOS = { ing:[['Transferencias', /^I8[01]$/], ['Compras', /^I0[19]$/], ['Otros ingresos', null], ['Devoluciones de proyecto', /^I1[124]$/]],
+  sal:[['Transferencias', /^S8[01]$/], ['Consumo en proyectos', /^S1[1245]$/], ['Ventas', /^S6[125]$/], ['Devoluciones de obra', /^S02$/], ['Otras salidas', null], ['Devoluciones a proveedor', /^S01$/]] };
+function almMovKCaptura(esIng, v){ const Y = new Date().getUTCFullYear(), YS = [Y - 2, Y - 1, Y], lado = esIng ? 'ing' : 'sal';
+  const mo = String(v('IDMOTIVO') == null ? '' : v('IDMOTIVO')).replace(/\s+/g, '').toUpperCase(); if(!mo || mo === 'S88') return;
+  let f = v(esIng ? 'FECHA' : 'FECHA SALIDA'); if(typeof f === 'number') f = new Date(Math.round((f - 25569) * 864e5)); if(!(f instanceof Date) || isNaN(f)) return;
+  const yi = YS.indexOf(f.getFullYear()); if(yi === -1) return; const m = f.getMonth(), imp = +v('IMPORTEMEX') || 0;
+  const A = ALM_MOVK || (ALM_MOVK = {}), z = A[lado] || (A[lado] = { mes:YS.map(function(){ return Array(12).fill(0); }), lin:YS.map(function(){ return Array(12).fill(0); }), tipos:{}, sedes:{} });
+  const T = ALM_MOVK_TIPOS[lado], t = (T.find(function(x){ return x[1] && x[1].test(mo); }) || T.find(function(x){ return !x[1]; }))[0];
+  const tt = z.tipos[t] || (z.tipos[t] = { cost:[0, 0, 0], n:[0, 0, 0], mes:YS.map(function(){ return Array(12).fill(0); }) }); tt.cost[yi] += imp; tt.n[yi]++; tt.mes[yi][m] += imp;
+  if(t === 'Transferencias') return;
+  z.mes[yi][m] += imp; z.lin[yi][m]++; const s = String(v('SUCURSAL') || '').trim().replace(/\s+/g, ' ') || 'SIN SUCURSAL'; (z.sedes[s] || (z.sedes[s] = [0, 0, 0]))[yi] += imp; }
+function almMovKCerrar(){ if(!ALM_MOVK) return null; const Y = new Date().getUTCFullYear(), YS = [Y - 2, Y - 1, Y], r2 = function(x){ return Math.round(x * 100) / 100; }, o = { fuente:'Reporte Almacén · hojas Ingresos y Movimientos (importe en US$ al costo del movimiento)', leidoEl:new Date().toISOString().slice(0, 10), years:YS };
+  [['entradas', 'ing'], ['salidas', 'sal']].forEach(function(p){ const z = ALM_MOVK[p[1]]; if(!z) return; const mes = {}, lin = {}; YS.forEach(function(y, i){ mes[y] = z.mes[i].map(r2); lin[y] = z.lin[i]; });
+    o[p[0]] = { mes:mes, lineas:lin, tipos:ALM_MOVK_TIPOS[p[1]].map(function(x){ const t = z.tipos[x[0]] || { cost:[0, 0, 0], n:[0, 0, 0], mes:YS.map(function(){ return Array(12).fill(0); }) }, me = {}; YS.forEach(function(y, i){ me[y] = t.mes[i].map(r2); }); return { k:x[0], cost:t.cost.map(r2), n:t.n, mes:me }; }),
+      sedes:Object.keys(z.sedes).map(function(k){ return { k:k, cost:z.sedes[k].map(r2) }; }).sort(function(a, b){ return b.cost[2] - a.cost[2] || b.cost[1] - a.cost[1]; }) }; });
+  ALM_MOVK = null; return o.entradas || o.salidas ? o : null; }
+function dirMovAlm(){ return (ALMACEN_DATA && ALMACEN_DATA.movK) || null; }
+window.dirMovAlm = dirMovAlm;
 let ALM_S88_LEIDO = null;
 function almS88Captura(mo, v, suc){ const sd = sedeInternaKardex(suc); if(!sd) return;
   const f = v('FECHA SALIDA'), fi = f instanceof Date ? isoDay(f) : '', tx = function(k){ return String(v(k) == null ? '' : v(k)).replace(/\s+/g, ' ').trim(); }, A = ALM_S88_LEIDO || (ALM_S88_LEIDO = { l:[], ref:[] });
@@ -4661,7 +4689,7 @@ async function almLeerReporteGrande(buf){
   const wx = await texto('xl/workbook.xml'), rx = await texto('xl/_rels/workbook.xml.rels'), rel = {}, hojas = {};
   rx.replace(/<Relationship\b[^>]*>/g, function(t){ const id = (t.match(/\bId="([^"]+)"/) || [])[1], tg = (t.match(/\bTarget="([^"]+)"/) || [])[1]; if(id && tg) rel[id] = tg.replace(/^\/?(xl\/)?/, 'xl/'); return t; });
   wx.replace(/<sheet\b[^>]*>/g, function(t){ const nm = (t.match(/\bname="([^"]*)"/) || [])[1], id = (t.match(/\br:id="([^"]+)"/) || [])[1]; if(nm != null && rel[id]) hojas[ent2(nm)] = rel[id]; return t; });
-  ALM_DEVOL_LEIDO = null; ALM_S88_LEIDO = null;
+  ALM_DEVOL_LEIDO = null; ALM_S88_LEIDO = null; ALM_MOVK = null;
   const nI = Object.keys(hojas).find(function(n){ return /ingres/i.test(n); }), nM = Object.keys(hojas).find(function(n){ return /movimient/i.test(n); });
   if(!nI && !nM) return null;
   // Textos compartidos y formatos de fecha
@@ -4697,6 +4725,7 @@ async function almLeerReporteGrande(buf){
       if(!esIng && iM !== undefined && /^S(02|80|81)$/.test(String(celdas[iM] == null ? '' : celdas[iM]).replace(/\s+/g, '').toUpperCase())){ const v = function(n){ const i = cols.nm[n]; return i === undefined ? null : celdas[i]; }, pr = pmDevPry(v('ALMACEN')), ds = String(v('SUCURSAL_DESTINO') || '');
         if(pr && (/02$/.test(String(celdas[iM]).trim()) || /SUCURSAL/i.test(ds))){ const f = v('FECHA SALIDA'); (ALM_DEVOL_LEIDO = ALM_DEVOL_LEIDO || []).push([pr, String(v('PRODUCTO') || v('IDPRODUCTO') || '').trim(), String(v('DSC_PRODUCTO') || '').trim(), +v('CANTIDAD') || 0, f instanceof Date ? isoDay(f) : '', String(v('DOCUMENTO') || '').trim(), pmDevSede(v('SUCURSAL_DESTINO')), Math.round((+v('IMPORTEMEX') || 0) * 100) / 100]); } }
       if(!esIng && iM !== undefined && iS !== undefined) almS88Captura(String(celdas[iM] == null ? '' : celdas[iM]).replace(/\s+/g, '').toUpperCase(), function(n){ const i = cols.nm[n]; return i === undefined ? null : celdas[i]; }, celdas[iS]);
+      try{ almMovKCaptura(esIng, function(n){ const i = cols.nm[n]; return i === undefined ? null : celdas[i]; }); }catch(e){}   // v949
       if(iS !== undefined && !sedeInternaKardex(celdas[iS])) return;
       if(iM !== undefined && !mot.has(String(celdas[iM] == null ? '' : celdas[iM]).replace(/\s+/g, '').toUpperCase())) return;
       const out = new Array(aoa[0].length).fill(null); Object.keys(celdas).forEach(function(i){ out[cols.idx[i]] = celdas[i]; }); aoa.push(out); };
@@ -4986,6 +5015,7 @@ function processAlmacen(wb, filename){
   ALMACEN_DATA = {
     danfoss: trasK.dnf.size ? [...trasK.dnf] : undefined,   // códigos de marca DANFOSS (ver invDanfossCods)
     devol: ALM_DEVOL_LEIDO || undefined,   // devoluciones de obra al almacén por PRY (ver pmDevol)
+    movK: almMovKCerrar() || undefined,   // v949: entradas y salidas de todas las sedes (Directorio de diciembre)
     s88: almS88Cerrar() || undefined,   // salidas S88, referencias de guía y glosas de las salidas (módulo Regularizaciones)
     rows: productos, sedes: ALMACEN_SEDES.filter(sd=>sedeIdx[sd]!==undefined),
     trazaLotes, almMov, ocSede,
@@ -15051,7 +15081,7 @@ function appLanzador(forzar){
   const go = sv('<path d="M9 5l7 7-7 7"/>');
   const fecha0 = new Date().toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' }), fecha = fecha0.charAt(0).toUpperCase() + fecha0.slice(1);
   const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = pzResumenYa();
-  const gdA = function(i, nom, desc){ return '<a class="pz-mod pz-gerencial" href="' + GD_LINK + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico.gerencial || '') + '</span><span class="pz-tx"><b>' + escapeHtml(nom) + '</b><span>' + escapeHtml(desc) + '</span></span><span class="pz-go">' + go + '</span></a>'; };
+  const gdA = function(i, nom, desc, link){ return '<a class="pz-mod pz-gerencial" href="' + (link || GD_LINK) + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico.gerencial || '') + '</span><span class="pz-tx"><b>' + escapeHtml(nom) + '</b><span>' + escapeHtml(desc) + '</span></span><span class="pz-go">' + go + '</span></a>'; };
   const fila = function(k, i, grupo){ const v = APP_VISTAS[k] || { nombre:'Logística' };
     if(k === 'gerencial' && !grupo) return gdA(i, v.nombre, ext[k] || 'Resumen de todo Logistica');
     return `<button type="button" class="pz-mod pz-${k}" ${grupo ? 'data-lzgrupo="1"' : `data-lzv="${k}"`} style="--i:${i}"><span class="pz-ic">${ico[k] || ''}</span><span class="pz-tx"><b>${escapeHtml(v.nombre)}</b><span>${escapeHtml(ext[k] || v.desc || 'Compras, Comex y Almacén')}</span></span>
@@ -15059,7 +15089,7 @@ function appLanzador(forzar){
   // Gerencia (15.10.2026, Piero): primero Gerencial y abajo "Logística", que abre Compras, Comex y Almacén (18.11.2026).
   // v825 (15.12.2026, Piero: "en gerencial que haya un desglose de 2026 que es lo que ya tenemos de reporte ejecutivo y gerencial y otro de 2027 que aún no
   // incluya nada porque eso lo vamos a crear"): Gerencial se abre como Logística: 2026 lleva al Resumen ejecutivo y Gerencial de hoy; 2027 aún vacío.
-  const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, '2026', 'Resumen ejecutivo y Gerencial')}`
+  const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, '2026 · Diciembre', 'Directorio de diciembre', GD_LINK + '=2026-12')}${gdA(i + 1, '2026 · Noviembre', 'Resumen ejecutivo y Gerencial')}`   // v949: diciembre (nuevo) y noviembre (el anterior)
     + `<div class="pz-mod pz-gerencial" aria-disabled="true" style="--i:${i + 2};opacity:.6;cursor:default"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>2027</b><span>Por crear · aún sin contenido</span></span></div></div></div>`; };
   const resto = vs.filter(function(k){ return k !== 'gerencial'; });
   const filas = vs.indexOf('gerencial') !== -1 && resto.length

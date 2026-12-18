@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="../directorio/assets/logo-logistica.png" />
+    <title>Directorio de Logística · Diciembre 2026 | Grupo Friopacking</title>
+    <!-- v949 (18.12.2026, Piero: "https://directorio-logistica.vercel.app/2026-12/?b=compras&p=1 replica esto en Gerencial, ponle 2026 diciembre, tal cual;
+         el de noviembre que es el anterior déjalo"): edición de diciembre del Directorio de Karen, tal cual, con los datos de la plataforma.
+         Sus 4 archivos de datos (/2026-12/datos/…) los da la ventana que lo contiene: resumen.json = dirDatosGerencial(); transporte-ordenes.json y
+         fletes.json = su bloque «directorio»; movimientos-almacen.json = dirMovAlm() (Reporte Almacén, hojas Ingresos y Movimientos). -->
+    <script>
+      (function(){
+        var f0 = window.fetch;
+        var J = function(d){ return d == null ? new Response('null', { status:404 }) : new Response(JSON.stringify(d), { status:200, headers:{ 'Content-Type':'application/json' } }); };
+        window.fetch = function(u, o){
+          var t = String(u && u.url || u), m = /datos\/([a-z-]+)\.json/.exec(t);
+          if(m){
+            var W = null; try{ W = window.parent !== window ? window.parent : null; }catch(e){ W = null; }
+            if(!W || typeof W.dirDatosGerencial !== 'function') return Promise.reject(new Error('Abre el Directorio desde Gerencial en la plataforma.'));
+            if(m[1] === 'movimientos-almacen') return Promise.resolve(J(typeof W.dirMovAlm === 'function' ? W.dirMovAlm() : null));
+            return W.dirDatosGerencial().then(function(d){ var D = (d && d.directorio) || {};
+              return J(m[1] === 'resumen' ? d : m[1] === 'transporte-ordenes' ? D.transporteOrdenes : m[1] === 'fletes' ? D.fletes : null); });
+          }
+          return f0.apply(this, arguments);
+        };
+      })();
+    </script>
+    <script type="module" crossorigin src="assets/2026-12.js?v=949"></script>
+    <link rel="modulepreload" crossorigin href="assets/800-Cj8MgbAR.js">
+    <link rel="modulepreload" crossorigin href="assets/peruDeps-CmJ12JoK.js">
+    <link rel="stylesheet" crossorigin href="assets/800-B_oJrZpH.css">
+    <link rel="stylesheet" crossorigin href="assets/2026-12-BTzJLsbK.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
