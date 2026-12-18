@@ -27090,7 +27090,7 @@ function cpxSemaforo(){ return `<svg width="160" height="400" viewBox="0 0 160 4
 // mide la más llena (no un alto fijo); el sobrante se reparte entre las tarjetas. En pantalla, el marco escalado sigue a la hoja.
 function cpxIgualar(root){ const L = [...root.querySelectorAll('.cpx-hoja.cpx-fija')]; if(!L.length) return;
   L.forEach(function(e){ e.style.height = 'auto'; e.style.minHeight = '0'; });
-  const mx = Math.max(700, ...L.map(function(e){ return Math.ceil(e.getBoundingClientRect().height / (cpxEsc(e) || 1)); }));
+  const mx = Math.max(700, ...L.map(function(e){ return Math.ceil(Math.max(e.scrollHeight, e.offsetHeight)); }));   // v951: alto real de la hoja (getBoundingClientRect incluía el zoom de 75 % de la PC y las hojas se cortaban)
   L.forEach(function(e){ e.style.height = mx + 'px'; e.style.minHeight = mx + 'px'; const m = e.closest('.cres-h'); if(m) m.style.height = (mx * (cpxEsc(e) || 1)) + 'px'; }); }
 function cpxEsc(e){ const m = e.closest('.cres'); if(!m) return 1; const v = parseFloat(getComputedStyle(m).getPropertyValue('--cz')); return v > 0 ? v : 1; }
 // Achica la letra de un número largo para que no se salga de su casilla (Año: montos de 7 cifras)
