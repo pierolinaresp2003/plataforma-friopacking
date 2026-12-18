@@ -1854,7 +1854,13 @@ function dirProyDatos(d){ const H = gdHist(''), CY = appIndCorte().getUTCFullYea
   const CC = new Map(); H.CP.P.forEach(function(p){ const a = CC.get(p.cli) || CC.set(p.cli, YS.map(function(){ return 0; })).get(p.cli); YS.forEach(function(y, j){ a[j] += anio(p.m, y); }); });
   d.devoluciones = { years:YS, mensual:meses(function(i){ return { n:DV.n[i] || 0, cost:r2(DV.usd[i]) }; }).filter(function(x){ return x.n || x.cost; }),
     clientes:[...DV.C.values()].map(function(c){ const cp = CC.get(c.cli) || []; return { name:c.cli, proy:c.py.size, items:c.it, ultima:c.ult || '', anio:YS.map(function(y, j){ return { n:anio(c.mn, y), cost:r2(anio(c.m, y)), compra:r2(cp[j] || 0) }; }), total:c.n, totalCost:r2(c.usd), serie:ser(c.mn) }; })
-      .sort(function(a, b){ return b.totalCost - a.totalCost; }) }; }   // v711 (Piero: "¿fueron 40?"): sin el tope de 40 clientes, "Ver los N" muestra el total real
+      .sort(function(a, b){ return b.totalCost - a.totalCost; }),
+    ...(function(){ const Y3 = function(o, f){ return YS.map(function(y){ const w = o.y[y]; return w ? f(w) : 0; }); };   // v950: lo que pide el Directorio de diciembre
+      const ord = function(L){ return L.sort(function(a, b){ return (b.cost[2] - a.cost[2]) || (b.cost[1] - a.cost[1]); }); };
+      return { sedes:ord([...(DV.SE || new Map()).entries()].map(function(e){ return { k:e[0], n:Y3(e[1], function(w){ return w.n; }), cost:Y3(e[1], function(w){ return r2(w.cost); }) }; })),
+        proyectos:ord([...(DV.PY || new Map()).entries()].map(function(e){ return { id:e[0], name:e[1].name, client:e[1].client, n:Y3(e[1], function(w){ return w.n; }), cost:Y3(e[1], function(w){ return r2(w.cost); }) }; })),
+        familias:ord([...(DV.FA || new Map()).entries()].map(function(e){ return { k:e[0], cost:Y3(e[1], function(w){ return r2(w.cost); }), items:Y3(e[1], function(w){ return w.it; }) }; })),
+        materiales:ord([...(DV.MA || new Map()).entries()].map(function(e){ return { k:e[0], cost:Y3(e[1], function(w){ return r2(w.cost); }), qty:Y3(e[1], function(w){ return Math.round(w.q * 100) / 100; }) }; })).slice(0, 300) }; })() }; }   // v711 (Piero: "¿fueron 40?"): sin el tope de 40 clientes, "Ver los N" muestra el total real
 // v729 (07.12.2026, Piero: "importamos equipos que no van para stock… ingresa como stock y luego se le da la salida en 1 o 2 días y no se ve
 // representado el tiempo de importación total para ese pedido"): líneas del OTIF del año atendidas desde stock (sin OC 0002 propia) cuyo mismo
 // código y proyecto se importó antes con una OC 0002 (Reporte Maestro o pedido sin requerimiento). Inicio real = requerimiento de compra
@@ -2765,7 +2771,7 @@ setInterval(dirRefrescarYa, 30000); document.addEventListener('visibilitychange'
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = new URLSearchParams(location.search).get('gerencial') === '2026-12' ? 'directorio-2026-12/index.html?v=949' : 'directorio/index.html?v=822';   // v949: edición de diciembre   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = new URLSearchParams(location.search).get('gerencial') === '2026-12' ? 'directorio-2026-12/index.html?v=950' : 'directorio/index.html?v=822';   // v949: edición de diciembre   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   f.addEventListener('load', function(){ try{ ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ f.contentWindow.addEventListener(t, function(){ DIR_REF.ult = Date.now(); }, { capture:true, passive:true }); }); }catch(e){} });   // v820
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
@@ -29157,10 +29163,16 @@ function gdHist(y){ y = y || ''; const R = getReqRows(), D = (ALMACEN_DATA && AL
       PN.L.push({ id:p.id, cli:p.cli, n:nR, nTot:L.length, cam:cR, arch:aR, q:qR, um:um ? um[0] : '', ini:L[0].f, fin:L[L.length - 1].f, L:L.filter(function(x){ return mi(x.f) >= 0; }) }); });
     PN.L.sort(function(a, b){ return b.cam - a.cam || b.n - a.n || String(b.fin).localeCompare(String(a.fin)); });
     // 5) Devoluciones por cliente
-    const DV = { usd:z(), n:z(), it:z(), C:new Map() }, vD = new Set();
+    const DV = { usd:z(), n:z(), it:z(), C:new Map(), PY:new Map(), SE:new Map(), FA:new Map(), MA:new Map() }, vD = new Set();   // v950: + proyecto, sede, familia y material (Directorio de diciembre)
     D.forEach(function(d){ const i = mi(d[4]); if(i < 0 || !gdPry24(d[0])) return; const u = pmDevUsd(d), kd = d[0] + '|' + d[5], cli = gdCliDe(d[0]), nuevo = !vD.has(kd); if(nuevo) vD.add(kd);
       DV.usd[i] += u; DV.it[i]++; if(nuevo) DV.n[i]++;
-      let c = DV.C.get(cli); if(!c){ c = { cli:cli, n:0, it:0, usd:0, py:new Set(), m:z(), mn:z(), ult:'' }; DV.C.set(cli, c); } c.it++; c.usd += u; c.m[i] += u; c.py.add(d[0]); if(nuevo){ c.n++; c.mn[i]++; } if(d[4] > c.ult) c.ult = d[4]; });
+      let c = DV.C.get(cli); if(!c){ c = { cli:cli, n:0, it:0, usd:0, py:new Set(), m:z(), mn:z(), ult:'' }; DV.C.set(cli, c); } c.it++; c.usd += u; c.m[i] += u; c.py.add(d[0]); if(nuevo){ c.n++; c.mn[i]++; } if(d[4] > c.ult) c.ult = d[4];
+      try{ const y = +String(d[4]).slice(0, 4), g = function(Mp, k, ini){ let o = Mp.get(k); if(!o){ o = Object.assign({ y:{} }, ini); Mp.set(k, o); } const w = o.y[y] || (o.y[y] = { n:0, cost:0, it:0, q:0 }); return w; };
+        const pi = pryInfo(d[0]) || {}, dep = pi.dep ? 'PROYECTOS ' + sinAcentos(String(pi.dep).toUpperCase()) : 'PROYECTOS SIN DEPARTAMENTO';
+        let w = g(DV.PY, d[0], { name:pi.n || pryNombre(d[0]) || d[0], client:cli }); w.cost += u; if(nuevo) w.n++;
+        w = g(DV.SE, dep, {}); w.cost += u; if(nuevo) w.n++;
+        w = g(DV.FA, (typeof dirNisFam === 'function' ? dirNisFam(d[1]) : '') || 'SIN FAMILIA', {}); w.cost += u; w.it++;
+        w = g(DV.MA, d[1] || '—', {}); w.cost += u; w.q += +d[3] || 0; }catch(e){} });
     const compCli = new Map(); CP.P.forEach(function(p){ compCli.set(p.cli, (compCli.get(p.cli) || 0) + p.usd); });
     return { M:M, RQ:RQ, CP:CP, PU:PU, PN:PN, DV:DV, compCli:compCli }; }); }
 GD_TABS.gdcom.pry = ['layers', 'Proyectos y pedidos', function(P){ const e = escapeHtml, sub = GD.fvt.gdcom_pry || 'req', CY = P.corte.getUTCFullYear(), H = gdHist(''), M = H.M;
