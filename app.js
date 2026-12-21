@@ -235,6 +235,22 @@ function pryTodos(){ return Object.assign({}, PRY_INFO_SNAP, PRY_INFO_PSR, PRY_I
 let PRY_VENTA = null;   // { m:{ 'AAAA-MM':[usd, soles] }, n, hasta }
 // Homologación del maestro de artículos (v641): { g:[[principal, homologados…]], n, f } — viene de fp_maestro (clave homolog), no va en el código.
 let HOM_GRUPOS = null;
+// Maestro de familias en 3 niveles (v956, 21.12.2026, Piero: "aplica esta lógica para todo el app, no debería cambiar nada solo la distribución
+// de las familias… tienes una referencia a la familia original de Nisira… y también para gerencial"): familia → subfamilia → sub-subfamilia por
+// tipo de producto (no por marca), del Excel «Maestro de familias y subfamilias» de Master Data. Viene de fp_maestro (clave fam3), no va en el
+// código: { N:[familias], S:[[iN, subfamilia]], T:[[iS, sub-subfamilia]], c:{ código: iT }, nis:{ FAMILIA NISIRA: iT }, otro:iT }. Un código que
+// todavía no está en el maestro se ubica por su familia de Nisira (nis). Sin FAM3, el app sigue con sus familias de antes.
+let FAM3 = null;
+function fam3De(cod){ const F = FAM3; if(!F || !F.c || !F.T) return null; const k = String(cod || '').trim(); if(!k) return null;
+  const M = fam3De._s === F ? fam3De._m : (fam3De._s = F, fam3De._m = new Map()); if(M.has(k)) return M.get(k);
+  let i = F.c[k]; if(i == null){ let nf = ''; try{ nf = sinAcentos(String(dirNisFam0(k, '') || '')).toUpperCase().replace(/\s+/g, ' ').trim(); }catch(err){}
+    i = (F.nis && F.nis[nf] != null) ? F.nis[nf] : F.otro; }
+  const t = i != null && F.T[i], sb = t && F.S[t[0]], v = sb ? [F.N[sb[0]], sb[1], t[1]] : null; M.set(k, v); return v; }
+function fam3Tit(f){ f = String(f || '').toLowerCase(); return f.charAt(0).toUpperCase() + f.slice(1); }
+// Las tarjetas del Inventario (familia → subfamilia → sub-subfamilia) salen del mismo maestro (INV_SUBFAM con la forma de siempre).
+function fam3Arbol(){ const F = FAM3; if(!F || !F.N || fam3Arbol._s === F) return; fam3Arbol._s = F;
+  F.N.forEach(function(n1, a){ INV_SUBFAM[n1] = F.S.map(function(sb, j){ return [sb, j]; }).filter(function(x){ return x[0][0] === a; }).map(function(x){
+    return [x[0][1], iconForFamilia(sinAcentos(x[0][1])), /./, F.T.filter(function(t){ return t[0] === x[1]; }).map(function(t){ return [t[1], /./]; })]; }); }); }
 function processRPry(wb){
   const s = function(v){ return v == null ? '' : String(v).trim(); }, m = {}; let n = 0, hasta = '';
   wb.SheetNames.forEach(function(h){ let c = null;
@@ -961,6 +977,7 @@ function appMaestrosAplicar(snap, M){ const pub = Date.parse(snap.publishedAt ||
   if(vale('ocfin', snap.ocFinalizadas)) snap.ocFinalizadas = M.ocfin.datos;
   if(vale('rpry', snap.ventaPry)) snap.ventaPry = M.rpry.datos;   // v634
   if(vale('homolog', snap.homolog)) snap.homolog = M.homolog.datos;   // v641
+  if(vale('fam3', snap.fam3)) snap.fam3 = M.fam3.datos;   // v956
   if(vale('proveedores', snap.proveedores)){ if(M.proveedores.datos.mail) snap.proveedores = M.proveedores.datos.mail; if(M.proveedores.datos.pais) snap.provPais = M.proveedores.datos.pais; if(M.proveedores.datos.ubi) snap.provUbi = M.proveedores.datos.ubi; if(M.proveedores.datos.com) snap.provCom = M.proveedores.datos.com; }
   else if(M.proveedores && M.proveedores.datos && M.proveedores.datos.ubi && !snap.provUbi) snap.provUbi = M.proveedores.datos.ubi;
   if(M.proveedores && M.proveedores.datos && M.proveedores.datos.com && !snap.provCom) snap.provCom = M.proveedores.datos.com;   // v756
@@ -1195,6 +1212,7 @@ function buildSnapshot(){
     embarques: EMB_DATA.rows && EMB_DATA.rows.length ? EMB_DATA : null,   // seguimiento de contenedores (07.10.2026)
     ventaPry: PRY_VENTA || undefined,   // Tabla_R.PRY: lo facturado por mes (v634)
     homolog: HOM_GRUPOS || undefined,   // homologación del maestro de artículos (v641)
+    fam3: FAM3 || undefined,   // familias en 3 niveles (v956)
     tcOC: TC_OC ? Object.fromEntries(TC_OC) : undefined, tcUlt: TC_ULT || undefined,   // tipo de cambio de cada OC (v649)
     totOC: TOT_OC ? Object.fromEntries(TOT_OC) : undefined,   // total de las OC no atendidas según R.EOC (v844)
     filename: DATA.filename,
@@ -1428,7 +1446,13 @@ const DIR_CAT_REGLAS = [['Servicios asociados', /^INSTALACION(ES)? |^SERVICIO|^O
   ['Eléctrico y control', /^CABLE$|CONTROLADOR|ELECTRICA|TABLERO/],
   ['Estructuras y ferretería', /FERRETERI|ESTRUCTURA|^FABRICACION$|CONSTRUCCION CIVIL|CONCRETO|COBERTURA|CERRAMIENTO|^MALLA$|HERRAMIENTA|ALBANILERIA|TRABAJOS PRELIMINARES|MOVIMIENTO DE TIERRAS|MAMPARA/],
   ['Seguridad e insumos', /SEGURIDAD|EMERGENCIA|^EQUIPO DE PROTECCION PERSONAL$|LIMPIEZA|^INSUMO$|UNIFORME|UTILES DE OFICINA|EQUIPOS TECNOLOGICOS|EMBALAJE/]];
-function dirCat(fam){ const t = sinAcentos(String(fam || '')).toUpperCase().replace(/\s+/g, ' ').trim(); const x = DIR_CAT_REGLAS.find(function(c){ return c[1].test(t); }); return x ? x[0] : 'Otros materiales'; }
+// v956: con el maestro de 3 niveles, las 9 categorías del Directorio salen de la familia y subfamilia nuevas (no cambian).
+const DIR_CAT_F3 = { 'SERVICIOS':'Servicios asociados', 'TUBERÍAS Y ACCESORIOS':'Tubería y válvulas', 'VÁLVULAS Y CONTROL DE FLUJO':'Tubería y válvulas', 'EQUIPOS DE FRÍO':'Equipos de refrigeración',
+  'VENTILACIÓN Y BOMBEO':'Equipos de refrigeración', 'ELÉCTRICO Y AUTOMATIZACIÓN':'Eléctrico y control', 'INSTRUMENTACIÓN Y CONTROL DE FRÍO':'Eléctrico y control', 'ESTRUCTURAS Y OBRA CIVIL':'Estructuras y ferretería',
+  'FERRETERÍA Y CONSUMIBLES':'Estructuras y ferretería', 'SEGURIDAD Y PERSONAL':'Seguridad e insumos', 'INSUMOS':'Seguridad e insumos', 'OFICINA Y TECNOLOGÍA':'Seguridad e insumos', 'CERRAMIENTOS Y CÁMARAS':'Paneles y puertas', 'OTROS':'Otros materiales' };
+function dirCat(fam, ic){ const f3 = ic != null ? fam3De(ic) : null;
+  if(f3){ if(f3[1] === 'Aislamiento') return 'Aislamiento'; if(f3[1] === 'Bombeo' || f3[1] === 'Tanques y recipientes') return 'Tubería y válvulas'; return DIR_CAT_F3[f3[0]] || 'Otros materiales'; }
+  const t = sinAcentos(String(fam || '')).toUpperCase().replace(/\s+/g, ' ').trim(); const x = DIR_CAT_REGLAS.find(function(c){ return c[1].test(t); }); return x ? x[0] : 'Otros materiales'; }
 const DIR_ROT_MAX = 2, DIR_PXI = 'PRY-POR-IDENTIFICAR';   // v669: poca rotación = 2 requerimientos o menos en 12 meses; proyecto aún sin PRY
 function dirMon(mn){ const t = String(mn || '').toUpperCase(); return /€|EU/.test(t) ? '€' : /^S|SOL|PEN/.test(t) || !t ? 'S/' : 'US'; }
 // Familias del Directorio tal cual Nisira (v702, 07.12.2026, Piero: "necesito que las familias por ahora estén tal cual como están en Nisira… y que
@@ -1440,7 +1464,8 @@ function dirMon(mn){ const t = String(mn || '').toUpperCase(); return /€|EU/.t
 function dirNisPref(){ if(dirNisPref._) return dirNisPref._; const f = new Map(), sb = new Map();
   Object.keys(CATALOGO_PRODUCTOS).forEach(function(k){ const c = CATALOGO_PRODUCTOS[k]; if(!f.has(k.slice(0, 4))) f.set(k.slice(0, 4), c[0]); if(c[1] >= 0 && !sb.has(k.slice(0, 7))) sb.set(k.slice(0, 7), c[1]); });
   return (dirNisPref._ = { f:f, s:sb }); }
-function dirNisFam(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c) return CAT_FAM[c[0]];
+function dirNisFam(ic, alt){ const f3 = fam3De(ic); if(f3) return f3[0]; return dirNisFam0(ic, alt); }   // v956: familia del maestro de 3 niveles
+function dirNisFam0(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c) return CAT_FAM[c[0]];
   const pf = /^\d{12}$/.test(k) ? dirNisPref().f.get(k.slice(0, 4)) : null; if(pf != null) return CAT_FAM[pf];   // v736: código nuevo
   const f = k && FAMILIA_BY_PRODUCTO[k];
   return f && f !== '#N/A' ? String(f).trim().toUpperCase() : (alt || 'Sin familia'); }
@@ -1458,13 +1483,15 @@ function dirFamProv(f, prov, desc){ const F = sinAcentos(String(f || '')).toUppe
   if(/BUILDING SYSTEMS/.test(P)) return 'MATERIALES DE CONSTRUCCIÓN CIVIL';
   if(F === 'FABRICACION') return /FRIOTEAM|PROYECTOS Y SOLUCIONES ELECTRICAS|SERTECIN|\bMMJ\b/.test(P) || /TABLERO|ELECTRIC|\d+ ?VAC\b/.test(D) ? 'FABRICACIÓN ELÉCTRICA' : 'FABRICACIÓN METÁLICA';
   return f; }
-function dirFamNorm(nf, desc, ic, prov){ const f = dirFamProv(dirFamTubo(nf, desc), prov, desc); if(!/^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim())) return f;
+function dirFamNorm(nf, desc, ic, prov){ if(fam3De(ic)) return nf;   // v956: con el maestro de 3 niveles la familia ya viene ordenada
+  const f = dirFamProv(dirFamTubo(nf, desc), prov, desc); if(!/^(EVAPORADOR|ENFRIADOR)$/.test(sinAcentos(String(f || '')).toUpperCase().trim())) return f;
   const c = String(ic || '').trim().slice(0, 7), d = sinAcentos(String(desc || '')).toUpperCase().trim();
   if(/^(0001005|0001007|0017006)$/.test(c) || /^(SERPENTIN|SERPETIN|BATERIA)\b/.test(d)) return 'SERPENTÍN';
   if(c === '0001003' || /^INTERCAMBIADOR/.test(d)) return 'INTERCAMBIADOR DE CALOR';
   if(c === '0001006' || /^(EVAPORADORA SPLIT|EVAP\. PARED|COND\. PARED|SPLIT)/.test(d)) return 'AIRE ACONDICIONADO';
   return 'EVAPORADOR Y ENFRIADOR'; }
-function dirNisSub(ic, alt){ const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c && c[1] >= 0) return CAT_SUB[c[1]];
+function dirNisSub(ic, alt){ const f3 = fam3De(ic); if(f3) return f3[1];   // v956: subfamilia del maestro de 3 niveles
+  const k = String(ic || '').trim(), c = k && CATALOGO_PRODUCTOS[k]; if(c && c[1] >= 0) return CAT_SUB[c[1]];
   const ps = !c && /^\d{12}$/.test(k) ? dirNisPref().s.get(k.slice(0, 7)) : null; return ps != null ? CAT_SUB[ps] : (alt || 'Sin subfamilia'); }   // v736
 function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábiles pedido → OC aprobada (ciclo del Gerencial); otif = ítems del OTIF del Gerencial. Sin ellos, como antes
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375;
@@ -1545,10 +1572,10 @@ function dirDataset(S, ver, cic, otif){   // v631: cic = Map OC → días hábil
     const og = r.og === 'importado' || /^0002-/.test(r.co || '') ? 'exterior' : 'local', p = prov(r.pv, r.rc, og); if(!p) return;   // v717: 0002 = importación
     // v668: categoría agrupada; lo que es para stock (v640: línea de pedido directo que no nació de un req ni la pidió luego su proyecto) va
     // como STOCK aunque el pedido directo tenga proyecto, así "Compras para stock" del Directorio es esa compra (más lo que no tiene proyecto).
-    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamNorm(dirNisFam(r.ic, fam), r.pr, r.ic, r.pv), cat = dirCat(nf);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
+    const amt = (r.mo || 0) / TC, fam = String(r.fa || r.sf || '').trim() || 'Sin categoría', nf = dirFamNorm(dirNisFam(r.ic, fam), r.pr, r.ic, r.pv), cat = dirCat(nf, r.ic);   // v780: tubos de «Accesorio de tubería» → Tubería   // v737: categoría por la familia de Nisira
     // v732 (10.12.2026, Piero: "las puertas y productos así… esos no cuentan como stock"): paneles y puertas nunca son stock; van a su
     // proyecto (el del pedido o el de la OC) o, si no tienen, a proyectos por identificar (que también es proyecto).
-    const ppF = /PANEL|PUERTA/.test(nf);
+    const f3p = fam3De(r.ic), ppF = f3p ? /^(Paneles|Puertas y ventanas)$/.test(f3p[1]) : /PANEL|PUERTA/.test(nf);   // v956
     const kd = r.oc + '|' + r.ic, pdk = !!(r.oc && DIRK.has(kd) && !REQK.has(kd)), pyD = pdk ? destinoPD(kd, r.ic, f) : null, stk = pdk && !pyD && !ppF;   // v669: poca rotación → proyecto
     const py = stk ? SIN : (pyD || (ppF ? ((pdk && (PDI.get(kd) || {}).py) || ocPry(r.oc) || DIR_PXI) : (ocPry(r.oc) || SIN))), o = og === 'exterior' ? 'x' : 'l';
     if(stk){ const ks = r.a + '|' + r.m; STK.set(ks, (STK.get(ks) || 0) + amt); }   // v639
@@ -1984,7 +2011,7 @@ function dirResumenEjecutivo(d, S, H){
   // v772 (11.12.2026, Piero: "la familia 'útiles de oficina' se debe llamar como 'otros'"): en el Resumen la familia se muestra como «Otros»;
   // x._otro guarda que es útiles de oficina (la categoría no cambia: sale de x.k).
   const PNM = new Map((d.proveedores || []).map(function(p){ return [p.id, p.name]; }));   // v787: nombre del proveedor (x.p es el RUC)
-  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamNorm(famDe(x.ic) || 'SIN FAMILIA', x.d, x.ic, PNM.get(x.p) || x.p); x._otro = /UTILES DE OFICINA/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
+  L.forEach(function(x){ if(x._fam === undefined){ const f = dirFamNorm(famDe(x.ic) || 'SIN FAMILIA', x.d, x.ic, PNM.get(x.p) || x.p); x._otro = /UTILES DE OFICINA|^OFICINA Y TECNOLOGIA$/.test(sinAcentos(f).toUpperCase()); x._fam = x._otro ? 'OTROS' : f; } });
   const PROV = new Map(); (d.proveedores || []).forEach(function(p){ if(!PROV.has(p.name)) PROV.set(p.name, p.id); });
   const T = usd(L), nac = L.filter(function(x){ return x.o === 'l'; }), inte = L.filter(function(x){ return x.o === 'x'; });
   // ---- compras ----
@@ -2019,7 +2046,7 @@ function dirResumenEjecutivo(d, S, H){
     const b = { total:r2(t), pct:pc(t, T), nacional:r2(usd(n)), pctNacional:pc(usd(n), t), internacional:r2(usd(i)), pctInternacional:pc(usd(i), t), ocs:ocs(G), monedaNacional:monL(n), monedaInternacional:monL(i), proyectos:new Set(G.map(function(x){ return x.py; }).filter(Boolean)).size };
     return Object.assign(b, extra || {}); };
   // v760 (10.12.2026, Piero: "útiles de oficina se considera otros"): no son proyecto ni stock; van a un tercer destino «Otros»
-  const esOtro = function(x){ return !!x._otro || /UTILES DE OFICINA/.test(sinAcentos(String(x._fam || '')).toUpperCase()); };
+  const esOtro = function(x){ return !!x._otro || /UTILES DE OFICINA|^OFICINA Y TECNOLOGIA$/.test(sinAcentos(String(x._fam || '')).toUpperCase()); };
   // v762 (10.12.2026, Piero: "eso de otros va dentro de 'stock'"): los útiles de oficina cuentan como stock; «otros» queda solo como el detalle
   // de lo que hay dentro de stock (destino.pendiente), ya no como un tercer destino.
   const otr = L.filter(esOtro), stk = L.filter(function(x){ return x.s || esOtro(x); }), pry = L.filter(function(x){ return !x.s && !esOtro(x); });
@@ -2491,7 +2518,7 @@ function dirResumenEjecutivo(d, S, H){
     // v756: 5 productos principales de cada familia (productos homologados, con nombre simple); % = de la familia
     // v759 (Piero: "¿por qué para varios de estos no sale el 2025?"): el detalle de cada familia compara con 2025 completo (y25: total, proveedores y
     // puesto) y cuenta los proveedores nuevos; salen de comprasFam (las mismas compras 2025 del Gerencial, por familia, origen y proveedor).
-    const F25 = {}; (d.comprasFam || []).forEach(function(r){ if(r.y !== Y - 1) return; const k = /UTILES DE OFICINA/.test(sinA(r.fam)) ? 'OTROS' : sinA(r.fam);   // v772: útiles de oficina = «Otros»
+    const F25 = {}; (d.comprasFam || []).forEach(function(r){ if(r.y !== Y - 1) return; const k = /UTILES DE OFICINA|^OFICINA Y TECNOLOGIA$/.test(sinA(r.fam)) ? 'OTROS' : sinA(r.fam);   // v772: útiles de oficina = «Otros»
      
       ['total', r.o === 'x' ? 'internacional' : 'nacional'].forEach(function(sc){ const o2 = F25[sc] || (F25[sc] = {}), z = o2[k] || (o2[k] = { t:0, s:new Set() }); z.t += +r.amt || 0; if(r.sup) z.s.add(String(r.sup)); }); });
     Object.keys(F25).forEach(function(sc){ Object.keys(F25[sc]).map(function(k){ return [k, F25[sc][k]]; }).sort(function(a, b){ return b[1].t - a[1].t; }).forEach(function(e2, i){ e2[1].rank = i + 1; }); });
@@ -2506,7 +2533,8 @@ function dirResumenEjecutivo(d, S, H){
       : /INOX|AISI ?3[01]\d|\bSS ?3[01]\d/.test(t) ? 'inox' : /COBRE|\bCU\b/.test(t) ? 'cobre' : /GALV/.test(t) ? 'galvanizado'
       : /FIERRO NEGRO|\bFE\.? ?NE\b|ACERO NEGRO|\bFN\b|\bA-?53\b|\bA-?106\b|\bSCH\b|\bHIERRO\b/.test(t) ? 'acero negro' : /ACERO/.test(t) ? 'acero' : /ALUMINIO/.test(t) ? 'aluminio'
       : /\bPEX\b/.test(t) ? 'PEX' : /AISLA|ARMAFLEX|INSUL|PREAISL/.test(t) ? 'con aislamiento' : null; };
-    const tipoDe = function(x){ const fu = sinA(fK(x)), sb0 = dirNisSub(x.ic, ''), sb = sinA(sb0);
+    const tipoDe = function(x){ const f3 = fam3De(x.ic); if(f3) return f3[2];   // v956: tipo = sub-subfamilia del maestro de 3 niveles
+      const fu = sinA(fK(x)), sb0 = dirNisSub(x.ic, ''), sb = sinA(sb0);
       // v778 (Piero: "¿por qué no sale PPR? ¿dónde está eso?"): Nisira guarda la tubería PPR en la familia «Accesorio de tubería»; lo que por su
       // descripción es tubo (TUBERÍA… / TUBO…) se llama «Tubería PPR» aunque la familia diga accesorio
       if(/TUBERIA/.test(fu)){ const base = /^(TUBERIA|TUBO)\b/.test(sinA(x.d)) ? 'Tubería' : /ACCESORIO/.test(sb) || /^ACCESORIO/.test(fu) ? 'Accesorio' : /CONSUMIBLE/.test(sb) ? 'Consumible' : /SOPORT/.test(sb) ? 'Soportería' : 'Tubería';
@@ -2904,6 +2932,7 @@ function loadFromSnapshot(snap){
   if(snap.embarques && snap.embarques.rows) EMB_DATA = snap.embarques;
   if(snap.ventaPry) PRY_VENTA = snap.ventaPry;
   if(snap.homolog) HOM_GRUPOS = snap.homolog;   // v641
+  if(snap.fam3 && snap.fam3.c){ FAM3 = snap.fam3; try{ fam3Arbol(); }catch(err){} }   // v956
   if(snap.tcOC){ TC_OC = new Map(Object.entries(snap.tcOC)); TC_ULT = snap.tcUlt || TC_ULT; }   // v649
   if(snap.totOC) TOT_OC = new Map(Object.entries(snap.totOC));   // v844
   const isLegacyProcesoSnapshot = !(snap.procesoSchemaVersion >= 2);
@@ -7409,7 +7438,7 @@ function drawPedirPorCategoria(){
   }
   // Familia DANFOSS (21.10.2026, Piero: "debes generar una nueva familia que sea solo de productos danfoss"): junta los productos de
   // marca Danfoss de cualquier familia (comprados a Danfoss o con "DANFOSS" en la descripción). Siguen apareciendo también en su familia.
-  if(INV_SIMPLE){ const danf = rows.filter(invEsDanfoss); if(danf.length) byCat['DANFOSS'] = { label:'DANFOSS', n:danf.length, porUm:{}, rows:danf, primero:true };
+  if(INV_SIMPLE && !FAM3){ const danf = rows.filter(invEsDanfoss); if(danf.length) byCat['DANFOSS'] = { label:'DANFOSS', n:danf.length, porUm:{}, rows:danf, primero:true };
     const inx = rows.filter(invEsInox); if(inx.length) byCat['ACCESORIOS INOX'] = { label:'ACCESORIOS INOX', n:inx.length, porUm:{}, rows:inx, primero:true };
     const ppr = rows.filter(invEsPpr); if(ppr.length) byCat['PPR'] = { label:'PPR', n:ppr.length, porUm:{}, rows:ppr, primero:true };
     const tsc = rows.filter(invEsTubSch); if(tsc.length) byCat['TUBERÍAS SCH'] = { label:'TUBERÍAS SCH', n:tsc.length, porUm:{}, rows:tsc, primero:true }; }
@@ -7522,6 +7551,7 @@ const INV_FAM_NOMBRE = { 'SEGURIDAD, EPP, UNIFORME Y LIMPIEZA':'EPP Y SEGURIDAD'
   'COMPRESOR Y MOTOR':'COMPRESORES Y MOTORES', 'BOMBA':'BOMBAS', 'VENTILADOR':'VENTILADORES', 'VÁLVULA':'VÁLVULAS', 'TANQUE':'TANQUES', 'MATERIAL PARA INSTALACIÓN DE AISLAMIENTO':'AISLAMIENTO',
   'ÚTILES DE OFICINA Y TECNOLOGÍA':'OFICINA Y TECNOLOGÍA', 'OTROS / SERVICIOS DIVERSOS':'OTROS', 'ACTIVOS Y BIENES DIVERSOS':'OTROS', 'Sin familia':'OTROS' };
 function invFamDe(x){
+  const f3 = fam3De(x.r && x.r.codigo); if(f3) return f3[0];   // v956: familia del maestro de 3 niveles
   if(x.dnf) return 'DANFOSS';
   const d = sinAcentos(String(x.r.descripcion || '').toUpperCase()).trim();
   for(let i = 0; i < INV_FAM_REGLAS.length; i++){ const t = INV_FAM_REGLAS[i][1]; if(typeof t === 'function' ? t(x, d) : t.test(d)) return INV_FAM_REGLAS[i][0]; }
@@ -7684,7 +7714,8 @@ const INV_SUBFAM = {   // { familia: [[grupo, ícono, regla del grupo, [[subgrup
   ]
 };
 // Clave del subgrupo de un producto: "grupo › subgrupo" (o solo el grupo si ese grupo no se divide).
-function invSubfamDe(fam, r){ const L = INV_SUBFAM[fam]; if(!L) return ''; const d = sinAcentos(String(r.descripcion || '').toUpperCase()).trim();
+function invSubfamDe(fam, r){ const f3 = fam3De(r && (r.codigo || r.idProducto)); if(f3 && f3[0] === fam) return f3[1] + ' › ' + f3[2];   // v956
+  const L = INV_SUBFAM[fam]; if(!L) return ''; const d = sinAcentos(String(r.descripcion || '').toUpperCase()).trim();
   let im = -1, pm = 1e9; L.forEach(function(x, i){ if(!x[4] || (x[4] instanceof RegExp && x[4].test(d))) return; const p = d.search(x[2]); if(p !== -1 && p < pm){ pm = p; im = i; } });
   for(let i = im === -1 ? 0 : im; i < L.length; i++){ if(L[i][4] && i !== im) continue; if(!L[i][2].test(d)) continue; const S = L[i][3]; if(S.length < 2) return L[i][0];
     for(let j = 0; j < S.length; j++) if(S[j][1].test(d)) return L[i][0] + ' › ' + S[j][0]; return L[i][0]; }
@@ -9571,6 +9602,7 @@ function fmtMonedaCompras(n, symbol){
 // servicios. Verificado contra las 15,515 descripciones reales de los 3 archivos: la regla mueve
 // exactamente 1 producto (este), ninguna otra categoría se toca.
 function categoriaGenericaFor(nombreFamilia, idProducto, descripcion){
+  const f3 = fam3De(idProducto); if(f3) return f3[0];   // v956: familia del maestro de 3 niveles
   const raw = categoriaGenericaRawFor(nombreFamilia, idProducto, descripcion);
   const homologada = HOMOLOGACION_FAMILIA[raw] || raw;
   const categoria = COMPACTACION_FAMILIA[homologada] || homologada;
@@ -9658,6 +9690,9 @@ function familiaByDescripcion(descripcion){
 // lista fija), con las 5 familias de su ejemplo cubiertas exactamente y un ícono genérico de respaldo.
 function iconForFamilia(nombre){
   const n = (nombre||'').toUpperCase();
+  const F3 = { 'EQUIPOS DE FRIO':'❄️', 'VALVULAS Y CONTROL DE FLUJO':'🚰', 'TUBERIAS Y ACCESORIOS':'🔩', 'ELECTRICO Y AUTOMATIZACION':'🔌', 'INSTRUMENTACION Y CONTROL DE FRIO':'🎛️',
+    'VENTILACION Y BOMBEO':'🌀', 'CERRAMIENTOS Y CAMARAS':'🚪', 'ESTRUCTURAS Y OBRA CIVIL':'🏗️', 'FERRETERIA Y CONSUMIBLES':'🔧', 'SEGURIDAD Y PERSONAL':'🦺', 'INSUMOS':'🛢️', 'SERVICIOS':'🛠️' };   // v956
+  if(F3[sinAcentos(n)]) return F3[sinAcentos(n)];
   if(n === 'DANFOSS') return '🅳';
   const IC = { 'SIEMENS':'🔷', 'SCHNEIDER ELECTRIC':'🟩', 'CABLES Y CONDUCTORES':'🧶', 'EPP Y SEGURIDAD':'🦺', 'UNIFORMES':'👕', 'ILUMINACION':'💡', 'LIMPIEZA Y EMBALAJE':'🧴',
     'CONTROL E INSTRUMENTACION':'🎛️', 'TABLEROS Y FABRICACIONES':'🗄️', 'OFICINA Y TECNOLOGIA':'💻', 'ACEITES, REFRIGERANTES E INSUMOS':'🛢️', 'LONAS Y CORTINAS':'🎪',
@@ -15606,7 +15641,7 @@ function cmpXlsDatos(Y){
   // Velocidad (26.11.2026): la familia, la subfamilia, el país y la OC normalizada se calculan una vez por código / proveedor, no por cada línea.
   const CC = appMemo('cmpXlsCat', function(){ return { cat:new Map(), oc:new Map(), pais:new Map() }; });
   const nk = function(o){ let v = CC.oc.get(o); if(v === undefined){ v = String(o || '').trim().replace(/^(\d+)-0*/, '$1-'); CC.oc.set(o, v); } return v; };
-  const catDe = function(r){ const k = r.codigo + '\u0001' + (r.producto || ''); let v = CC.cat.get(k); if(!v){ const pr = { idProducto:r.codigo, producto:r.producto || '' }, fam = pmCat(pr); v = cmpFamGrupo(famNom(fam), pmSubfam(fam, pr), pr.producto); CC.cat.set(k, v); } return v; };
+  const catDe = function(r){ const k = r.codigo + '\u0001' + (r.producto || ''); let v = CC.cat.get(k); if(!v){ const pr = { idProducto:r.codigo, producto:r.producto || '' }, fam = pmCat(pr); const f3 = fam3De(r.codigo); v = f3 ? [fam3Tit(f3[0]), f3[1]] : cmpFamGrupo(famNom(fam), pmSubfam(fam, pr), pr.producto); CC.cat.set(k, v); } return v; };
   const paisDe = function(r){ const k = (r.proveedor || '') + '\u0001' + (r.oc || ''); let v = CC.pais.get(k); if(v === undefined){ v = pmPais(r.proveedor, r.oc) || null; CC.pais.set(k, v); } return v; };
   const PU = appMemo('cmpXlsPry', function(){ const pry = new Map(), um = new Map();   // una sola vez para 2026 y 2025 (16.11.2026, velocidad)
   getReqRows().forEach(function(r){ if(r.idProducto && r.unidad && !um.has(r.idProducto)) um.set(r.idProducto, r.unidad);
@@ -16186,13 +16221,13 @@ document.addEventListener('input', function(ev){ if(!ev.target || ev.target.id !
 // Zonas del plano A-01 (Machápro, 05/2025), en un lienzo de 590 × 780 (el plano escalado). Cada familia del inventario tiene una zona
 // donde se guarda (ubicación de referencia; si algo se guarda en otro lado, se cambia aquí y se refleja en el mapa).
 const INV_ZONAS = [
-  { k:'rackA', t:'Área de almacén A', s:'Racks', x:3, y:3, w:282, h:322, f:['CABLES Y CONDUCTORES', 'MATERIAL ELÉCTRICO', 'ILUMINACIÓN', 'VÁLVULAS', 'JUNTAS Y VÁLVULAS CHECK', 'ACCESORIOS INOX', 'FERRETERÍA Y HERRAMIENTAS', 'EPP Y SEGURIDAD', 'UNIFORMES', 'LIMPIEZA Y EMBALAJE', 'LONAS Y CORTINAS', 'OTROS'] },
+  { k:'rackA', t:'Área de almacén A', s:'Racks', x:3, y:3, w:282, h:322, f:['CABLES Y CONDUCTORES', 'MATERIAL ELÉCTRICO', 'ILUMINACIÓN', 'VÁLVULAS', 'JUNTAS Y VÁLVULAS CHECK', 'ACCESORIOS INOX', 'FERRETERÍA Y HERRAMIENTAS', 'EPP Y SEGURIDAD', 'UNIFORMES', 'LIMPIEZA Y EMBALAJE', 'LONAS Y CORTINAS', 'OTROS', 'ELÉCTRICO Y AUTOMATIZACIÓN', 'VÁLVULAS Y CONTROL DE FLUJO', 'FERRETERÍA Y CONSUMIBLES', 'SEGURIDAD Y PERSONAL', 'SERVICIOS'] },
   { k:'corte', t:'Zona de corte', x:12, y:102, w:50, h:44, f:[] },
-  { k:'patio', t:'Patio de maniobras y reserva', s:'Equipos grandes', x:3, y:327, w:282, h:146, f:['EVAPORADORES Y ENFRIADORES', 'UNIDADES CONDENSADORAS', 'COMPRESORES Y MOTORES', 'EQUIPOS ESPECIALES DE FRÍO', 'BOMBAS', 'VENTILADORES', 'TANQUES', 'TABLEROS Y FABRICACIONES'] },
-  { k:'sens', t:'Almacén de sensibles', s:'Electrónica y control', x:3, y:475, w:154, h:74, f:['DANFOSS', 'SIEMENS', 'SCHNEIDER ELECTRIC', 'CONTROL E INSTRUMENTACIÓN', 'OFICINA Y TECNOLOGÍA'] },
+  { k:'patio', t:'Patio de maniobras y reserva', s:'Equipos grandes', x:3, y:327, w:282, h:146, f:['EVAPORADORES Y ENFRIADORES', 'UNIDADES CONDENSADORAS', 'COMPRESORES Y MOTORES', 'EQUIPOS ESPECIALES DE FRÍO', 'BOMBAS', 'VENTILADORES', 'TANQUES', 'TABLEROS Y FABRICACIONES', 'EQUIPOS DE FRÍO', 'VENTILACIÓN Y BOMBEO'] },
+  { k:'sens', t:'Almacén de sensibles', s:'Electrónica y control', x:3, y:475, w:154, h:74, f:['DANFOSS', 'SIEMENS', 'SCHNEIDER ELECTRIC', 'CONTROL E INSTRUMENTACIÓN', 'OFICINA Y TECNOLOGÍA', 'INSTRUMENTACIÓN Y CONTROL DE FRÍO'] },
   { k:'herr', t:'Herramientas y embalaje', x:159, y:475, w:62, h:74, f:[] },
   { k:'ofi', t:'Oficinas', x:223, y:475, w:62, h:74, f:[], no:1 },
-  { k:'gases', t:'Jaula de gases', s:'Aceites y refrigerantes', x:74, y:551, w:62, h:18, f:['ACEITES, REFRIGERANTES E INSUMOS'] },
+  { k:'gases', t:'Jaula de gases', s:'Aceites y refrigerantes', x:74, y:551, w:62, h:18, f:['ACEITES, REFRIGERANTES E INSUMOS', 'INSUMOS'] },
   { k:'oft', t:'Operaciones Frio Team', x:3, y:571, w:96, h:63, f:[], no:1 },
   { k:'aft', t:'Almacén Frio Team', x:101, y:571, w:184, h:63, f:[] },
   { k:'serv', t:'Servicios', s:'Comedor, SS.HH., subestación', x:3, y:650, w:282, h:76, f:[], no:1 },
@@ -16200,10 +16235,10 @@ const INV_ZONAS = [
   { k:'emb', t:'Embarque y desembarque', x:304, y:272, w:80, h:290, f:[], no:1 },
   { k:'rec', t:'Recepción de productos menores', x:304, y:564, w:80, h:162, f:[], no:1 },
   { k:'rampas', t:'Almacén de rampas', x:408, y:180, w:56, h:60, f:[] },
-  { k:'termo', t:'Termopaneles', s:'Paneles y aislamiento', x:467, y:184, w:78, h:34, f:['PANELES Y PERFILES', 'AISLAMIENTO'] },
+  { k:'termo', t:'Termopaneles', s:'Paneles y aislamiento', x:467, y:184, w:78, h:34, f:['PANELES Y PERFILES', 'AISLAMIENTO', 'CERRAMIENTOS Y CÁMARAS'] },
   { k:'rackp', t:'Rack de puertas', x:413, y:256, w:42, h:38, f:[] },
   { k:'areaB', t:'Área de almacén B', s:'Racks', x:388, y:296, w:132, h:178, f:[] },
-  { k:'cant', t:'Cantilever', s:'Tubería y perfiles largos', x:524, y:296, w:46, h:178, f:['TUBERÍA Y ACCESORIOS', 'TUBERÍAS SCH', 'PPR', 'OBRA CIVIL Y ESTRUCTURAS'] },
+  { k:'cant', t:'Cantilever', s:'Tubería y perfiles largos', x:524, y:296, w:46, h:178, f:['TUBERÍA Y ACCESORIOS', 'TUBERÍAS SCH', 'PPR', 'OBRA CIVIL Y ESTRUCTURAS', 'TUBERÍAS Y ACCESORIOS', 'ESTRUCTURAS Y OBRA CIVIL'] },
   { k:'hard', t:'Zona hardware', x:446, y:552, w:48, h:70, f:[] },
   { k:'prep', t:'Preparación de puertas seccionales', s:'Puertas', x:496, y:572, w:42, h:104, f:['PUERTAS Y VENTANAS'] },
   { k:'desp', t:'Zona de despacho', x:407, y:552, w:37, h:140, f:[], no:1 },
@@ -17853,7 +17888,7 @@ function pmCat(r){ const m = pmCat.m || (pmCat.m = new Map()), k = String(r.idPr
     try{ c = invFamDe({ r:rr, fam:categoriaGenericaFor('', rr.codigo, rr.descripcion) || 'Sin familia', dnf:invEsDanfoss(rr), inx:invEsInox(rr), ppr:invEsPpr(rr), tsc:invEsTubSch(rr) }); }catch(err){ c = 'OTROS'; } }
   c = c || 'OTROS'; m.set(k, c); return c; }
 // Subfamilia técnica de un ítem: la del Inventario (INV_SUBFAM) y, si la familia no tiene, la del catálogo de Nisira.
-function pmSubfam(fam, r){ let s = ''; try{ s = invSubfamDe(fam, { descripcion:r.producto || '' }); }catch(err){} if(!s || s === 'Otros'){ const c = subfamiliaDelCatalogo(r.idProducto); if(c) s = c.charAt(0) + c.slice(1).toLowerCase(); }
+function pmSubfam(fam, r){ let s = ''; try{ s = invSubfamDe(fam, { descripcion:r.producto || '', codigo:r.idProducto }); }catch(err){} if(!s || s === 'Otros'){ const c = subfamiliaDelCatalogo(r.idProducto); if(c) s = c.charAt(0) + c.slice(1).toLowerCase(); }
   return s || 'Otros'; }
 // Stock del código exacto en Lurín, Ica, Trujillo y en tránsito (si es un producto homologado, el de ese código, no el del grupo).
 function pmStock(cod){ const p = rqStockDe(cod); if(!p) return null; const mb = (p.miembros || []).find(function(x){ return x.codigo === cod; }) || p;
@@ -22451,7 +22486,8 @@ function skuCategoria(r){ const firma = typeof ALMACEN_DATA !== 'undefined' ? AL
   if(r._skc && r._skcF === firma) return r._skc;
   const c = skuCategoriaCalc(r); try{ Object.defineProperty(r, '_skc', { value:c, writable:true, configurable:true }); Object.defineProperty(r, '_skcF', { value:firma, writable:true, configurable:true }); }catch(err){}
   return c; }
-function skuCategoriaCalc(r){ const p = sinAcentos(String(r.producto || '')).toUpperCase().replace(/^NO USAR\W+/, '').trim(), pr = { idProducto:r.idProducto, producto:r.producto || '' };
+function skuCategoriaCalc(r){ const f3 = fam3De(r.idProducto); if(f3) return fam3Tit(f3[0]) + ' · ' + f3[2];   // v956
+  const p = sinAcentos(String(r.producto || '')).toUpperCase().replace(/^NO USAR\W+/, '').trim(), pr = { idProducto:r.idProducto, producto:r.producto || '' };
   let fam = ''; try{ fam = pmCat(pr); }catch(err){}
   const grupo = function(f){ let g = ''; try{ g = pmSubfam(f, pr); }catch(err){} return skuGrupoNom(skuFamNom(f), String(g || '').split(' › ')[0]); };
   // Si la regla solo dice "otros…" y el Inventario ubica el producto en la misma familia, su subfamilia (un "EVAPORADOR HEA 4503" sin más: Cúbico).
@@ -27120,7 +27156,7 @@ function cmpZonaDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'CENTRO'; const pi 
 function cmpDepDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'LIMA'; const pi = pryInfo(l.pry), k = pi && pi.dep ? pmDepK(pi.dep) : ''; return k && PM_PERU.dep[k] ? k : ''; }   // v688
 function cmpZonaFam(E){ const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, Z = {}, F = new Map(), D = {}; let tot = 0;
   Object.keys(CMP_ZN).forEach(function(k){ Z[k] = { v:0, cl:new Map(), oc:new Set() }; });
-  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), nf = dirNisFam(l.ic, l.fam || 'Sin familia'), f = dirCat(nf), dk = cmpDepDe(l); tot += u;   // v737: familia de Nisira if(dk) D[dk] = (D[dk] || 0) + u;
+  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), nf = dirNisFam(l.ic, l.fam || 'Sin familia'), f = dirCat(nf, l.ic), dk = cmpDepDe(l); tot += u;   // v737: familia de Nisira if(dk) D[dk] = (D[dk] || 0) + u;
     Z[z].v += u; Z[z].oc.add(o.co); const c = Z[z].cl.get(l.cl || 'Sin cliente') || { v:0, oc:new Set() }; c.v += u; c.oc.add(o.co); Z[z].cl.set(l.cl || 'Sin cliente', c);
     const x = F.get(f) || { v:0, oc:new Set(), fam:new Map() }; x.v += u; x.oc.add(o.co); x.fam.set(nf, (x.fam.get(nf) || 0) + u); F.set(f, x); }); });
   return { tot:tot, Z:Z, D:D, F:[...F.entries()].map(function(e){ return { f:e[0], v:e[1].v, oc:e[1].oc.size, fam:[...e[1].fam.entries()].sort(function(a, b){ return b[1] - a[1]; }) }; }).sort(function(a, b){ return b.v - a.v; }) }; }
