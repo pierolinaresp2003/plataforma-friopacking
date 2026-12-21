@@ -22728,16 +22728,29 @@ async function appCotCorreo(L, cats, bcc){ const e = escapeHtml, cod = function(
   const firma = L.map(cotKey).sort().join('§') + '#' + bcc;
   const copia = crtCopiarHtml(html, T.join('\r\n')).then(function(){ return true; }, function(){ return false; });   // en el clic, antes de esperar a Supabase
   COT_ENV.ocup = true; try{
-  let cot = COT_ENV.f === firma && Date.now() - COT_ENV.t < 36e5 ? COT_ENV.cot : '';
+  let cot = COT_ENV.f === firma && Date.now() - COT_ENV.t < 36e5 ? COT_ENV.cot : '', nuevo = false;
   if(!cot){ cot = await cotReusar(L, bcc);   // v819: el producto que ya tiene COT usa esa numeración
     if(!cot) try{ const r = await sbFetch('/rest/v1/rpc/fp_cot_crear', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ p:{ asunto:base, para:COT_PARA, cc:cc, cco:bcc,
-    items:L.map(cotItem) } }) }); if(r.ok) cot = String(await r.json() || ''); }catch(err){}
+    items:L.map(cotItem) } }) }); if(r.ok){ cot = String(await r.json() || ''); nuevo = !!cot; } }catch(err){}
     if(cot){ Object.assign(COT_ENV, { f:firma, cot:cot, t:Date.now() }); COTD.t = 0; } else appToast('No se pudo registrar la solicitud: el correo sale sin código COT.'); }
   const copiado = await copia, asunto = (cot ? cot + ' · ' : '') + base;
   let url = 'mailto:' + COT_PARA + '?cc=' + encodeURIComponent(cc) + (bcc ? '&bcc=' + encodeURIComponent(bcc) : '') + '&subject=' + encodeURIComponent(asunto);
   if(!copiado){ const b = '&body=' + encodeURIComponent(T.join('\r\n')); if(url.length + b.length <= 1900) url += b; else appToast('No se pudo copiar la tabla: vuelve a tocar "Abrir correo" o usa el Excel para cotizar.'); }
   else appToast('📋 Tabla copiada: en el correo pega con Ctrl+V');
-  window.location.href = url; } finally{ COT_ENV.ocup = false; } }
+  window.location.href = url; if(cot && (nuevo || COT_ENV.nuevo === cot)){ COT_ENV.nuevo = cot; setTimeout(function(){ cotPreguntarEnvio(cot); }, 800); } } finally{ COT_ENV.ocup = false; } }
+// v965 (21.12.2026, Piero: "por qué se queda marcado si no envié el correo? arregla eso"): el COT se registra al abrir el correo (el código va en el asunto),
+// pero el app no sabe si de verdad se envió. Después de abrirlo pregunta; con «No se envió» el COT nuevo queda anulado y los productos dejan de salir marcados.
+// Un COT que ya existía (se reusó para los mismos productos) no se anula desde aquí.
+function cotPreguntarEnvio(cot){ let b = document.getElementById('cotEnvio'); if(b) b.remove(); b = document.createElement('div'); b.id = 'cotEnvio'; b.className = 'cot-envio';
+  b.innerHTML = '<span>¿Enviaste el correo de <b>' + escapeHtml(cot) + '</b>?</span><button type="button" class="ok" data-cotenv="si">Sí, enviado</button><button type="button" data-cotenv="no">No se envió</button>';
+  document.body.appendChild(b);
+  b.addEventListener('click', async function(ev){ const t = ev.target.closest('[data-cotenv]'); if(!t) return; b.remove();
+    if(t.dataset.cotenv === 'si'){ COT_ENV.nuevo = ''; return; }
+    try{ const r = await sbFetch('/rest/v1/fp_cotizaciones?cot=eq.' + encodeURIComponent(cot), { method:'PATCH', headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify({ estado:'anulada' }) });
+      if(!r.ok) throw new Error(r.status);
+      COTD.sol.forEach(function(x){ if(x.cot === cot) x.estado = 'anulada'; }); COTD.idx = null; COTD.firma = ''; COTD.t = 0; Object.assign(COT_ENV, { f:'', cot:'', t:0, nuevo:'' });
+      appToast(cot + ' anulado: los productos ya no salen marcados.'); if(APP.enInicio) appRenderInicio(); }
+    catch(err){ appToast('No se pudo anular ' + cot + '. Vuelve a intentarlo.'); } }); }
 // ---- Cotizaciones guardadas (26.11.2026, Piero: "que en el app esté vinculado el pedido a esa solicitud de cotización… y que lo del pdf
 // se lea en automático y se guarde en una base de datos para que directamente en el app salga"): cada COT guarda sus pedidos y códigos; los
 // PDF que el flujo deja en OneDrive/Cotizaciones/COT-… los lee una tarea programada de Claude y deja los precios en fp_cot_precios (y en el
