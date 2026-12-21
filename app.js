@@ -21249,8 +21249,16 @@ function appInvFamiliaHtml(){
   return invParetoHtml({ label:APP_INV.fam, rows:appInvFamRows(APP_INV.fam) }, true);
 }
 function appInvKdxHtml(){   // el gráfico lo pone appInvKdxPintar después de poner el HTML (ver appRenderInicio)
-  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Historial de compras: costo, proveedores y precios">📦 Historial de compras</button></div><div class="kx-chart"></div></div>`;   // v876
+  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Historial de compras: costo, proveedores y precios">📦 Historial de compras</button></div><div class="kx-chart"></div>${homDetHtml(APP_INV.kdx)}</div>`;   // v876 · v957: códigos homologados
 }
+// v957 (21.12.2026, Piero: "que salga el detalle de esos que están homologados"): en el kardex del producto, los códigos del mismo grupo de
+// homologación (fp_maestro «homolog», revisado el 21.12.2026): el principal primero, descripción, stock en las 3 sedes y por qué es el mismo producto.
+function homDetHtml(cod){ cod = String(cod || '').trim(); if(!cod || !HOM_GRUPOS || !HOM_GRUPOS.g) return ''; const l = homGrupo(cod); if(!l || l.length < 2) return '';
+  const W = HOM_GRUPOS.w || {}, e = escapeHtml;
+  const D = HOM_GRUPOS.d || {};
+  const filas = l.map(function(c, i){ const p = rqStockDe(c) || {}, mb = (p.miembros || []).find(function(x){ return x.codigo === c; }) || (p.codigo === c || !(p.miembros || []).length ? p : {}), st = (mb.lima || 0) + (mb.ica || 0) + (mb.trujillo || 0), dd = D[c] || [];
+    return `<tr${c === cod ? ' class="kx-hom-yo"' : ''}><td><b>${e(c)}</b>${i === 0 ? ' <span class="kx-hom-p">principal</span>' : ''}</td><td>${e(dd[0] || mb.descripcion || p.descripcion || '')}</td><td class="kx-hom-n">${appN(st, 2)} ${e(dd[1] || p.unidad || '')}</td><td class="kx-hom-w">${e(i === 0 ? '' : (W[c] || ''))}</td></tr>`; }).join('');
+  return `<div class="kx-hom"><div class="kx-hom-t">🔗 Códigos homologados (${l.length}) · son el mismo producto</div><div class="kx-hom-s"><table><thead><tr><th>Código</th><th>Descripción</th><th>Stock (3 sedes)</th><th>Por qué es el mismo</th></tr></thead><tbody>${filas}</tbody></table></div></div>`; }
 function appInvKdxPintar(){
   const cont = document.getElementById('appKdx'); if(!cont) return;
   const x = appInvIndice().items.find(function(y){ return y.r.codigo === APP_INV.kdx; });
