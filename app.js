@@ -2551,12 +2551,12 @@ function dirResumenEjecutivo(d, S, H){
     }catch(e){ console.warn('resumen · proyectos por identificar', e); pxDe = null; }
     // v777: lo comprado a «proyecto por identificar» que ya salió del almacén a un proyecto va al departamento de ese proyecto (y a ese proyecto)
     const PXC = new Map(), pxR = function(x){ if(!pxDe) return null; let r = PXC.get(x); if(!r){ r = pxDe(x); PXC.set(x, r); } return r; };
-    const depX = function(x){ const d0 = depDe(x.py); if(d0) return d0; const r = pxR(x); return r && r.como === 'salida' ? r.dep : null; };
+    const depX = function(x){ const d0 = depDe(x.py); if(d0) return d0; const r = pxR(x); return r && r.como === 'salida' ? r.dep : 'LIMA'; };   // v954 (Piero: "los por identificar son pedidos directos que pusimos como proyectos; que vayan a Lima"): antes iban a «Sur (sin departamento)»
     const pyX = function(x){ if(depDe(x.py)) return x.py; const r = pxR(x); return r && r.como === 'salida' ? r.py : x.py; };
     const PL = pry.filter(function(x){ return depX(x); }), PN = pry.filter(function(x){ return !depX(x); }), TP = usd(pry);
-    const C25 = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK' && depDe(r.proj); }),
+    const C25 = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK'; }),
       C25t = (CR || []).filter(function(r){ return r.y === Y - 1 && r.proj && r.proj !== 'STOCK'; }), T25 = sum(C25t, function(r){ return r.amt; });
-    const lugares = []; grpBy(PL, depX).forEach(function(g, dep){ const t = usd(g), g25 = C25.filter(function(r){ return depDe(r.proj) === dep; }), tp = [];
+    const lugares = []; grpBy(PL, depX).forEach(function(g, dep){ const t = usd(g), g25 = C25.filter(function(r){ return (depDe(r.proj) || 'LIMA') === dep; }), tp = [];
       grpBy(g, pyX).forEach(function(h, id){ tp.push({ id:id, nombre:nomPy(id), usd:r2(usd(h)), pct:pc(usd(h), t) }); });
       lugares.push({ tipo:'dep', k:dep, usd:r2(t), pct:pc(t, TP), pctNacional:pc(usd(g.filter(function(x){ return x.o === 'l'; })), t), ocs:ocs(g), proyectos:new Set(g.map(pyX)).size,
         y25:r2(sum(g25, function(r){ return r.amt; })), proyectos25:new Set(g25.map(function(r){ return r.proj; })).size, top:tp.sort(function(a, b){ return b.usd - a.usd; }).slice(0, 5) }); });
