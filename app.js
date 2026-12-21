@@ -1836,7 +1836,8 @@ function dirAbastecimiento(d, otL){
   const A_LURIN = /PUERTA SECCIONAL SPIRAL|4NES-20RY|4NES-14Y|KT0003979/i;   // v813: + compresor 4NES-14Y-40P ("quita ese otro compresor de Ica y pásalo a Lurín")
   /* v814 (14.12.2026, Piero: "en el sistema sale en Ica varias cosas que ya no están ahí, están en Lurín; pasa todo eso a Lurín y deja, a tu criterio, materiales que no representen tanto gasto como cables; que sean pequeños, nada de cosas grandes; el valor debe quedar en 20-30 K"): en Ica solo quedan los materiales chicos (costo unitario y saldo valorizado menores a US$ 400 · ≈ US$ 27 K); todo lo demás se cuenta en Lurín */
   const ICA_TOPE = 400;
-  d.inventario.forEach(function(it){ if(it.ica > 0 && (A_LURIN.test(it.d) || /^\s*TABLERO/i.test(it.d) || (it.cost != null && (it.cost >= ICA_TOPE || it.ica * it.cost >= ICA_TOPE)))){   /* v813: los tableros tampoco están en Ica (Piero) */ it.lima = r2(it.lima + it.ica); it.ica = 0; } });
+  /* v958 (21.12.2026, Piero: "coloca tal como está la valorización de inventarios, sin los ajustes manuales"): ya no se pasa nada de Ica a Lurín; cada sede con su saldo de Nisira. */
+  if(false) d.inventario.forEach(function(it){ if(it.ica > 0 && (A_LURIN.test(it.d) || /^\s*TABLERO/i.test(it.d) || (it.cost != null && (it.cost >= ICA_TOPE || it.ica * it.cost >= ICA_TOPE)))){   /* v813: los tableros tampoco están en Ica (Piero) */ it.lima = r2(it.lima + it.ica); it.ica = 0; } });
   const A = new Map(), PEN = [];
   otL.forEach(function(x){ const f = isoDay(x.r.fReq); if(!f || +f.slice(0, 4) < Y - 2) return;
     const k = f.slice(0, 7), a = A.get(k) || { y:+k.slice(0, 4), m:+k.slice(5, 7), n:0, ok:0, tarde:0, inc:0, incOt:0, amb:0 };
