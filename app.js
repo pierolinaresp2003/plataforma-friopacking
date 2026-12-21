@@ -18890,9 +18890,9 @@ document.addEventListener('click', function(ev){ const b = ev.target && ev.targe
 // por año y proyecto, cuántos requerimientos y qué productos se volvieron a pedir (los homologados cuentan como uno), con lo
 // el gasto real de sus OC (v964: sin archivados ni «pagado de más», ordenado por veces pedido).
 // Cada producto va en la moneda de sus OC (US$ si todas fueron en dólares); los totales del proyecto y del año, en S/.
-// Sin Almacén General. Ordenado de más a menos veces pedido. Al tocar un producto sale el historial de cada requerimiento.
+// Sin Almacén General. Ordenado de más a menos veces pedido. v966: abre en «Por producto» (Piero: "así se explica mejor, hazlo así"). Al tocar un producto sale el historial de cada requerimiento.
 // ===================================================================================================
-const RRP = { y:'', v:'p', open:null, ok:null, q:'', lim:30, _s:null, _d:null };
+const RRP = { y:'', v:'f', open:null, ok:null, q:'', lim:30, _s:null, _d:null };
 function rrpDatos(){ const R = getReqRows(); if(RRP._s === R && RRP._d) return RRP._d;
   const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75, TE = (TIPO_CAMBIO && (TIPO_CAMBIO['€'] || TIPO_CAMBIO.EUR)) || 4.1;
   const prin = function(c){ c = String(c || '').trim(); const g = typeof homGrupo === 'function' ? homGrupo(c) : null; return g && g.length ? g[0] : c; };
@@ -18976,7 +18976,7 @@ function rrpCuerpo(){ const e = escapeHtml, D = rrpDatos(), all = rrpProyectos()
 function rrpHtml(){ const e = escapeHtml; if(!getReqRows().length) return '<div class="ini-vacio">Carga el Reporte Maestro para ver los re-pedidos.</div>';
   const D = rrpDatos(), Y = D.anios.filter(function(y){ return +y >= 2024; });
   return `<div class="rrp"><div class="rrp-top"><div class="rrp-seg">${Y.map(function(y){ return `<button type="button" data-rrpy="${y}" class="${y === RRP.y ? 'on' : ''}">${y}</button>`; }).join('')}</div>
-    <div class="rrp-seg"><button type="button" data-rrpv="p" class="${RRP.v === 'p' ? 'on' : ''}">Por proyecto</button><button type="button" data-rrpv="f" class="${RRP.v === 'f' ? 'on' : ''}">Por producto</button></div>
+    <div class="rrp-seg"><button type="button" data-rrpv="f" class="${RRP.v === 'f' ? 'on' : ''}">Por producto</button><button type="button" data-rrpv="p" class="${RRP.v === 'p' ? 'on' : ''}">Por proyecto</button></div>
     <input type="search" id="rrpBusca" placeholder="${RRP.v === 'p' ? 'Buscar proyecto o cliente' : 'Buscar producto, código o proyecto'}" value="${e(RRP.q)}" autocomplete="off"></div>
     <div id="rrpBox">${rrpCuerpo()}</div><p class="rrp-nota">Requerimientos del Reporte Maestro con cantidad, sin Almacén General. Se vuelve a pedir = el mismo producto en más de un requerimiento del mismo proyecto en el año (los códigos homologados cuentan como uno). Sin requerimientos archivados. Gasto real = lo que costaron las OC de ese producto en el proyecto; cada producto en la moneda de sus OC (US$ si todas fueron en dólares) y los totales en S/ (US$ × ${((TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.75)}).</p></div>`; }
 function rrpRedibujar(){ const b = document.getElementById('rrpBox'); if(b) b.innerHTML = rrpCuerpo(); }
