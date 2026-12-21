@@ -12572,6 +12572,17 @@ function rqFundirContinuaciones(rows){
     if(!esCont){ ultima.set(k, r); return; }
     const padre = ultima.get(k);
     if(!padre) return;                       // sin línea real donde colgarla se deja tal cual
+    // v955 (21.12.2026, Piero: "¿por qué sale como que ya se atendió? no tiene salida, solo se le generó la OC" · req 0001-0024253, manta Tarflex):
+    // 20 pedidos = OC 12609 por 10 (llegó y salió a obra) + OC 12762 por 10 (sin aprobar, nada recibido). Al fundirla, los 10 en obra daban el
+    // ítem por completo. Si la OC extra es otra, no se recibió ni despachó nada de ella y lo que salió del padre cabe en el resto, va como su propia
+    // línea (con la cantidad de esa OC) y el padre se queda con lo demás.
+    const nada = function(x){ return !(x.cantRecep > 0) && !x.fRecep && !(x.cantSalida > 0) && !x.fSalida && !(x.cantObra > 0) && !x.fObra; };
+    const resto0 = Math.round(((+padre.cantidad || 0) - (+r.cantOrden || 0)) * 1000) / 1000, salio = Math.max(+padre.cantSalida || 0, +padre.cantObra || 0);
+    if(r.codOrden !== padre.codOrden && nada(r) && !nada(padre) && r.cantOrden > 0 && resto0 > 0 && salio <= resto0 + 0.001){
+      const sep = Object.assign({}, padre, { codOrden:r.codOrden, cantOrden:r.cantOrden, fOrden:r.fOrden, fAprob:r.fAprob, fCompromiso:r.fCompromiso, estadoOrden:r.estadoOrden,
+        proveedor:r.proveedor, rucProveedor:r.rucProveedor, usuarioCompras:r.usuarioCompras, condiciones:r.condiciones || padre.condiciones,
+        cantRecep:null, fRecep:null, guia:'', factura:'', fSalida:null, cantSalida:null, docSalida:'', sedeSalida:'', fObra:null, cantObra:null, docObra:'', cantidad:r.cantOrden, ocSeparada:true });
+      Object.keys(r).forEach(function(c){ delete r[c]; }); Object.assign(r, sep); padre.cantidad = resto0; return; }
     fundidas.add(r);
     if(r.codOrden !== padre.codOrden) (padre.ocsExtra = padre.ocsExtra || []).push(r.codOrden);
     ['cantOrden','cantRecep','cantSalida','cantObra'].forEach(function(c){ padre[c] = suma(padre[c], r[c]); });
