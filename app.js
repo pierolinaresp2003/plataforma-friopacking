@@ -22580,7 +22580,7 @@ function appCotAbrir(){ const e = escapeHtml, L = appCotItems(); if(!L.length) r
     const b = ev.target.closest && ev.target.closest('[data-cotxls],[data-cotmail]'); if(!b) return;
     if(b.dataset.cotxls) return appCotExcel(L);
     const bcc = [...f.querySelectorAll('[data-cotprov]:checked')].map(function(x){ return x.value; }).concat(String(f.querySelector('#cotOtros').value || '').split(/[;,\s]+/)).filter(function(x){ return /@/.test(x); }).join(',');
-    if(!bcc) return appToast('Elige al menos un proveedor con correo.');
+    // v962 (21.12.2026, Piero): sin proveedor elegido el correo igual se abre; los proveedores se agregan en Outlook.
     appCotCorreo(L, cats, bcc); }); }
 // Para M. Luján, con copia a Compras y al supervisor de cada requerimiento; los proveedores en copia oculta. Cada solicitud queda registrada en
 // Supabase con su código COT-AAAA-NNNN en el asunto, para guardar luego las respuestas y sus precios (25.11.2026, Piero).
@@ -22630,7 +22630,7 @@ async function appCotCorreo(L, cats, bcc){ const e = escapeHtml, cod = function(
     items:L.map(cotItem) } }) }); if(r.ok) cot = String(await r.json() || ''); }catch(err){}
     if(cot){ Object.assign(COT_ENV, { f:firma, cot:cot, t:Date.now() }); COTD.t = 0; } else appToast('No se pudo registrar la solicitud: el correo sale sin código COT.'); }
   const copiado = await copia, asunto = (cot ? cot + ' · ' : '') + base;
-  let url = 'mailto:' + COT_PARA + '?cc=' + encodeURIComponent(cc) + '&bcc=' + encodeURIComponent(bcc) + '&subject=' + encodeURIComponent(asunto);
+  let url = 'mailto:' + COT_PARA + '?cc=' + encodeURIComponent(cc) + (bcc ? '&bcc=' + encodeURIComponent(bcc) : '') + '&subject=' + encodeURIComponent(asunto);
   if(!copiado){ const b = '&body=' + encodeURIComponent(T.join('\r\n')); if(url.length + b.length <= 1900) url += b; else appToast('No se pudo copiar la tabla: vuelve a tocar "Abrir correo" o usa el Excel para cotizar.'); }
   else appToast('📋 Tabla copiada: en el correo pega con Ctrl+V');
   window.location.href = url; } finally{ COT_ENV.ocup = false; } }
