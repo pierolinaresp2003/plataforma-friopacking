@@ -14552,7 +14552,7 @@ function appRevisarAcceso(){
     try{ localStorage.setItem('fp-usuario', JSON.stringify(APP.usuario)); }catch(err){}
   }
   const t = appTipoPorCorreo(APP.usuario.correo);
-  if(!t) return appCerrarUsuario();                 // ya no está en la base
+  if(!t){ if(sbSesion() && APP.usuario.admin !== undefined) return; return appCerrarUsuario(); }   // ya no está en la base · v953: si entró con clave, manda fp_usuarios (aún no se publicó la base nueva)
   if(t === APP.usuario.tipo) return;
   APP.usuario.tipo = t;
   try{ localStorage.setItem('fp-usuario', JSON.stringify(APP.usuario)); }catch(err){}
