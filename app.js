@@ -23386,16 +23386,23 @@ function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(
   const usd = function(v){ return 'US$ ' + v.toLocaleString('es-PE', { maximumFractionDigits:0 }); };
   const q = polarNorm(APP_CR.q || ''), ce = APP_CR.est === 'oc' ? 'oc' : 'sin', L = cotRegFilas().filter(function(x){ return (q || (ce === 'oc' ? x.est !== 'sin' : x.est === 'sin')) && (!q || q.split(' ').filter(Boolean).every(function(w){ return x.txt.indexOf(w) !== -1; })); });
   if(!L.length) return `<div class="ini-vacio">${q ? 'No hay cotizaciones con "' + e(APP_CR.q) + '".' : 'Todavía no hay cotizaciones en este estado.'}</div>`;
-  const g0 = function(x){ return x.est === 'oc' ? 'ok' : x.est === 'par' ? 'par' : x.mejor != null ? 'of' : 'esp'; }, nCol = 11;
+  // v983 (Piero: "¿no puede ser más clara, sin que se tenga que scrollear a los lados?"): menos columnas (COT con fecha, cliente con PRY, OC con proveedor)
+  // y textos largos cortados con «…» (el texto completo sale al pasar el mouse), para que la tabla entre en la pantalla.
+  const g0 = function(x){ return x.est === 'oc' ? 'ok' : x.est === 'par' ? 'par' : x.mejor != null ? 'of' : 'esp'; }, nCol = 8;
+  const t1 = function(v, cls){ return `<span class="crt-1${cls ? ' ' + cls : ''}" title="${e(v)}">${e(v)}</span>`; };
   const fila = function(x){ const s = x.s, K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null;
-    const monto = K && K.F.length ? usd(K.pag) : x.mejor != null ? usd(x.mejor) : '—';
-    return `<tr data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}"><td class="b nw">${e(s.cot)}</td><td class="nw">${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</td>
-      <td>${e(x.clis.join(', ') || '—')}</td><td class="nw">${x.prys.map(function(y){ return `<span class="pry">${e(y)}</span>`; }).join(' ') || '—'}</td><td class="desc">${e(x.tipo || 'Productos')}</td><td class="n">${appN(x.its.length)}</td>
-      <td class="c nw"><b>${appN(x.resp)}</b> de ${appN(x.inv)}</td><td class="nw">${x.ocs.length ? e(x.ocs.map(c).join(', ')) : '—'}</td><td>${e(x.provOc.join(', ') || '—')}</td>
-      <td class="n nw"><b>${monto}</b>${K && K.F.length ? '' : x.mejor != null ? ' <small>mejor oferta</small>' : ''}</td><td class="nw">${A ? `<span class="aho ${A[0]}">${e(A[1].replace(/ vs .*/, ''))}</span>` : '—'}</td></tr>`; };
-  const th = `<thead><tr><th>COT</th><th>Fecha</th><th>Cliente</th><th>ID proyecto</th><th class="desc">Qué se cotizó</th><th class="n">Productos</th><th class="c">Respuestas</th><th>OC</th><th>Proveedor</th><th class="n">Monto</th><th>Ahorro</th></tr></thead>`;
+    const monto = K && K.F.length ? usd(K.pag) : x.mejor != null ? usd(x.mejor) : '—', aho = A ? String(A[1]).replace(/^Ahorro /, '').replace(/ vs .*| más que .*/, function(m){ return / más que /.test(m) ? ' más caro' : ''; }) : '';
+    return `<tr data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
+      <td class="nw"><b>${e(c(s.cot))}</b><small>${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</small></td>
+      <td>${t1(x.clis.join(', ') || '—')}<small>${e(x.prys.map(c).join(', ') || 'Sin proyecto')}</small></td>
+      <td>${t1(x.tipo || 'Productos', 'q')}<small>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</small></td>
+      <td class="c nw"><b>${appN(x.resp)}</b> de ${appN(x.inv)}</td>
+      <td>${x.ocs.length ? t1(x.ocs.map(c).join(', ')) + `<small class="crt-1" title="${e(x.provOc.join(', '))}">${e(x.provOc.join(', ') || '')}</small>` : '—'}</td>
+      <td class="n nw"><b>${monto}</b>${K && K.F.length ? '' : x.mejor != null ? '<small>mejor oferta</small>' : ''}</td>
+      <td class="nw">${A ? `<span class="aho ${A[0]}">${e(aho)}</span>` : '—'}</td></tr>`; };
+  const th = `<thead><tr><th>COT</th><th>Cliente · PRY</th><th>Qué se cotizó</th><th class="c">Respuestas</th><th>OC · proveedor</th><th class="n">Monto</th><th>Ahorro</th></tr></thead>`;
   const cuerpo = CR_GRUPOS.map(function(g){ const l = L.filter(function(x){ return g0(x) === g[0]; }); if(!l.length) return '';
-    return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} COT</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
+    return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="7"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} COT</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
   return `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb crt-ctb">${th}${cuerpo}</table></div></div></div>`; }
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
