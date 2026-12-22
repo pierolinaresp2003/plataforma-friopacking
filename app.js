@@ -23533,7 +23533,7 @@ const APP_COP = { v:0, est:'ab', opdEst:'ab', opd:[], meta:{}, t:0, cargando:fal
 try{ APP_NC.vista = localStorage.getItem('fp-cop-vista') || 'lista'; }catch(err){ APP_NC.vista = 'lista'; }
 if(['lista', 'res'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'lista';   // v971: sin OPD   // sin mapa (v823, 15.12.2026, Piero: "quita el mapa de aqui por favor")
 async function copCargar(forzar){ if(!sbSesion() || APP_COP.cargando || (!forzar && Date.now() - APP_COP.t < 60000)) return; APP_COP.cargando = true; let cambio = false;
-  try{ const a = await sbFetch('/rest/v1/fp_opd?select=*&order=created_at.desc&limit=3000'), b = await sbFetch('/rest/v1/fp_oc_meta?select=*&limit=50000');
+  try{ const ab = await Promise.all([sbFetch('/rest/v1/fp_opd?select=*&order=created_at.desc&limit=3000'), sbFetch('/rest/v1/fp_oc_meta?select=*&limit=50000')]), a = ab[0], b = ab[1];   // v988: las dos a la vez
     const opd = a.ok ? await a.json() : [], met = b.ok ? await b.json() : []; APP_COP.ok = a.ok;
     const f = JSON.stringify([opd.map(function(x){ return [x.id, x.estado, x.updated_at]; }), met.map(function(x){ return [x.oc, x.actualizado]; })]);
     if(f !== APP_COP.firma){ APP_COP.firma = f; APP_COP.opd = opd; APP_COP.meta = {}; met.forEach(function(m){ APP_COP.meta[m.oc] = m; }); APP_COP.v++; cambio = true; }
