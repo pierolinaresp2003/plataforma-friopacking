@@ -18862,7 +18862,8 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const th = `<thead><tr><th class="c">Tipo</th><th class="c">OC</th><th>Proveedor</th><th>Cliente</th><th>Modalidad</th><th>Recoge</th><th class="c">Origen</th><th class="c">Destino</th><th class="c">${zs}</th><th class="c rag-thf">Fecha<small>(Envío / Recojo)</small></th><th class="c">Guía transportista</th><th class="c">Comprador</th><th class="c">Costo</th><th class="c">Peso</th><th class="c">Voucher</th><th class="c">Factura</th><th class="c">Guía firmada</th><th class="c">Ingreso</th></tr></thead>`;
   // v960 (21.12.2026, Piero: "que se dividan en los que faltan docs, los que están listos para ingreso y en otro lado los regularizados"): un filtro por estado
   const est = REG_AG.est && REG_AG.est !== 'todas' ? REG_AG.est : 'pend', nEst = function(k){ return V.filter(function(x){ return x.est === k; }).length; };
-  const chips = `<div class="rag-ests">${G.map(function(g){ return `<button type="button" class="rag-est${est === g[0] ? ' on' : ''}" style="--fam:${g[2]}" data-ragest="${g[0]}"><i></i>${g[1]}<b>${appN(nEst(g[0]))}</b></button>`; }).join('')}</div>`;
+  // v971 (Piero: "eso del filtro hazlo así para los demás, por ejemplo para regularizaciones usa el mismo diseño"): el mismo selector que Cotizaciones.
+  const chips = `<div class="rag-ests"><div class="rsvm-seg ncm-mod">${G.map(function(g){ return `<button type="button" class="${est === g[0] ? 'on' : ''}" data-ragest="${g[0]}">${g[1]} <b>${appN(nEst(g[0]))}</b></button>`; }).join('')}</div></div>`;
   const cuerpo = G.filter(function(g){ return est === 'todas' || g[0] === est; }).map(function(g){ const l = V.filter(function(x){ return x.est === g[0]; }); if(!l.length) return `<tbody><tr><td colspan="${nCol}" class="rag-vacio">No hay OC en «${g[1]}»${q || REG_AG.zona ? ' con este filtro' : ''}.</td></tr></tbody>`;
     const S = {}; l.forEach(function(x){ const c = +x.a.envio_costo; if(c > 0){ const m = x.a.envio_moneda || 'S/'; S[m] = (S[m] || 0) + c; } }), ms = Object.keys(S);
     return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} OC${ms.length ? ' · ' + ms.map(function(m){ return m + ' ' + appN(S[m], 2); }).join(' + ') + ' en envíos' : ''}</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
@@ -23362,21 +23363,24 @@ function cotRegFilas(){ return appMemo('cotReg' + COTD.firma + '|' + getReqRows(
     .sort(function(a, b){ return String(b.s.creado || '').localeCompare(String(a.s.creado || '')); }); }); }
 // Tarjetas como las de las OC (v575, 26.11.2026, Piero: "no es llamativo, parece un borrador… hazlo siguiendo la idea del app en diseño"):
 // franja de color por estado, cuántos respondieron en grande, la COT, qué se cotizó, cliente y PRY, la mejor oferta y la OC si ya la tiene.
+// v971 (22.12.2026, Piero: "no me gusta cómo está cotizaciones, es muy grande y feo… no se diferencia cada cosa; debe estar en lista pero de mejor forma"):
+// una fila por COT con columnas fijas (estado, COT y fecha, qué se cotizó, respuestas, OC, monto), el estado con su color a la izquierda.
 function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const usd = function(v){ return 'US$ ' + v.toLocaleString('es-PE', { maximumFractionDigits:0 }); };
   const q = polarNorm(APP_CR.q || ''), L = cotRegFilas().filter(function(x){ return (!APP_CR.est || (APP_CR.est === 'oc' ? x.est !== 'sin' : x.est === 'sin')) && (!q || q.split(' ').filter(Boolean).every(function(w){ return x.txt.indexOf(w) !== -1; })); });
   if(!L.length) return `<div class="ini-vacio">${q ? 'No hay cotizaciones con "' + e(APP_CR.q) + '".' : 'Todavía no hay cotizaciones en este estado.'}</div>`;
-  return `<div class="oc2-grid cotc-grid">${L.map(function(x){ const s = x.s;
-    const est = x.est === 'oc' ? ['Con OC', 'ok'] : x.est === 'par' ? ['OC parcial', 'prox'] : x.mejor != null ? ['Con ofertas', 'cam'] : ['Esperando respuestas', 'neu'];
-    const K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null;
-    return `<div class="oc2 cotc t-${est[1]}" data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
-      <div class="oc2-h"><span class="oc2-big"><b>${appN(x.resp)}</b><small>de ${appN(x.inv)} resp.</small></span>
-        <span class="oc2-t"><span class="oc2-l1"><span class="oc2-cods">${e(s.cot)}</span><em class="oc2-est">${est[0]}</em></span>
-          <b class="oc2-prov" title="${e(x.tipo)}">${e(x.tipo || 'Productos')}</b>
-          <small class="oc2-cli">${e([x.clis.join(', '), x.prys.join(', ')].filter(Boolean).join(' · ') || 'Sin proyecto')}</small></span>
-        ${K && K.F.length ? `<span class="oc2-q cotc-m"><b>${usd(K.pag)}</b><small>${x.est === 'par' ? 'en OC (parcial)' : 'cerrada en OC'}</small></span>`
-          : `<span class="oc2-q cotc-m"><b>${x.mejor != null ? usd(x.mejor) : '—'}</b><small>${x.mejor != null ? 'mejor oferta' : 'sin precios aún'}</small></span>`}</div>
-      <div class="oc2-pie"><span>📅 ${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</span><span>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</span>${x.ocs.length ? `<span class="ok">OC ${e(x.ocs.map(c).join(', '))}${x.provOc.length ? ' · ' + e(x.provOc.join(', ')) : ''}</span>` : ''}${A ? `<span class="aho ${A[0]}">${e(A[1])}</span>` : ''}</div></div>`; }).join('')}</div>`; }
+  return `<div class="crl-w"><table class="crl"><thead><tr><th>Estado</th><th>COT</th><th>Qué se cotizó</th><th>Cliente · PRY</th><th class="c">Respuestas</th><th>OC · proveedor</th><th class="n">Monto</th></tr></thead><tbody>${L.map(function(x){ const s = x.s;
+    const est = x.est === 'oc' ? ['Con OC', 'ok'] : x.est === 'par' ? ['OC parcial', 'par'] : x.mejor != null ? ['Con ofertas', 'of'] : ['Esperando', 'esp'];
+    const K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null, cli = [x.clis.join(', '), x.prys.map(c).join(', ')].filter(Boolean).join(' · ') || 'Sin proyecto';
+    const monto = K && K.F.length ? `<b>${usd(K.pag)}</b><small>${x.est === 'par' ? 'en OC (parcial)' : 'en OC'}</small>` : x.mejor != null ? `<b>${usd(x.mejor)}</b><small>mejor oferta</small>` : '<span class="crl-nd">—</span>';
+    return `<tr class="crl-r e-${est[1]}" data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
+      <td><span class="crl-e e-${est[1]}">${est[0]}</span></td>
+      <td class="crl-cot"><b>${e(c(s.cot))}</b><small>${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</small></td>
+      <td class="crl-q"><b title="${e(x.tipo)}">${e(x.tipo || 'Productos')}</b><small>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</small></td>
+      <td class="crl-cli"><span title="${e(cli)}">${e(cli)}</span></td>
+      <td class="c"><span class="crl-rs${x.resp ? ' si' : ''}"><b>${appN(x.resp)}</b> de ${appN(x.inv)}</span></td>
+      <td class="crl-oc">${x.ocs.length ? `<b>${e(x.ocs.map(c).join(', '))}</b><small>${e(x.provOc.join(', ') || '')}</small>` : '<span class="crl-nd">—</span>'}</td>
+      <td class="n">${monto}${A ? `<small class="aho ${A[0]}">${e(A[1].replace(/ vs .*/, ''))}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`; }
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
   const T = cotRegFilas(), n = { '':T.length, sin:T.filter(function(x){ return x.est === 'sin'; }).length, oc:T.filter(function(x){ return x.est !== 'sin'; }).length };
@@ -23486,7 +23490,7 @@ const COP_OPD_EST = ['Solicitada', 'Aprobada', 'OPD recibida', 'Enviada', 'Entre
 const COP_RUC_FP = '20494691524';
 const APP_COP = { v:0, est:'ab', opdEst:'ab', opd:[], meta:{}, t:0, cargando:false, ok:false, firma:'', m:null };
 try{ APP_NC.vista = localStorage.getItem('fp-cop-vista') || 'lista'; }catch(err){ APP_NC.vista = 'lista'; }
-if(['lista', 'opd', 'res'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'lista';   // sin mapa (v823, 15.12.2026, Piero: "quita el mapa de aqui por favor")
+if(['lista', 'res'].indexOf(APP_NC.vista) === -1) APP_NC.vista = 'lista';   // v971: sin OPD   // sin mapa (v823, 15.12.2026, Piero: "quita el mapa de aqui por favor")
 async function copCargar(forzar){ if(!sbSesion() || APP_COP.cargando || (!forzar && Date.now() - APP_COP.t < 60000)) return; APP_COP.cargando = true; let cambio = false;
   try{ const a = await sbFetch('/rest/v1/fp_opd?select=*&order=created_at.desc&limit=3000'), b = await sbFetch('/rest/v1/fp_oc_meta?select=*&limit=50000');
     const opd = a.ok ? await a.json() : [], met = b.ok ? await b.json() : []; APP_COP.ok = a.ok;
@@ -24049,7 +24053,7 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
     + (L.length || fk ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb">${th}${cuerpo}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(total)}${total > tope ? ` · <button type="button" class="ini-link" data-copmas="1">Ver más (${appN(total - tope)} restantes) ›</button>` : ''}</div></div></div>`
       : `<div class="ini-vacio">${q ? 'No hay OC con "' + e(q) + '".' : '✅ Nada en este estado.'}${copEstOff().length ? ' <button type="button" class="ini-link" data-copestv="">Quitar el filtro de estado</button>' : ''}</div>`); }
 function copVisSeg(){ const v = APP_NC.vista || 'lista', b = function(k, t, extra){ return `<button type="button" data-copvis="${k}" class="${v === k ? 'on' : ''}">${t}${extra || ''}</button>`; };
-  return `<div class="rsvm-seg cop-vis">${b('lista', '☰ Lista')}${b('res', '📊 Resumen')}${b('opd', '📄 OPD', ' <b>' + appN(copOpdAbiertas().length) + '</b>')}</div>`; }
+  return `<div class="rsvm-seg cop-vis">${b('lista', '☰ Lista')}${b('res', '📊 Resumen')}</div>`; }   // sin OPD (v971, Piero: "quita eso de opd")
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
   return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${APP_NC.vista === 'lista' ? ncPerFiltro(I) : APP_NC.vista === 'res' ? cresPerFiltro() : ''}${copVisSeg()}${APP_NC.vista === 'res' ? cresFechas() : `<label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
