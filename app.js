@@ -22259,7 +22259,8 @@ function appPendComprasHtml(soloLista, sinCaras){
   // última compra, el precio que trae la OC (y debajo la última compra anterior, para comparar).
   // v984 (22.12.2026, Piero: "OC sin aprobación se quedó mal porque ya los formatos son distintos… hazlo así como en Pedidos y ponle Órdenes"; "que el
   // filtro de persona esté como columna para la cara y no salga como fila"): la misma tabla de Pedidos, un grupo por OC (la que más espera primero, con
-  // su color: verde < 3 d.h., ámbar 3-4, rojo 5 o más) y el comprador como columna con su foto. Las casillas y la cotización funcionan igual.
+  // su color: verde < 3 d.h., ámbar 3-4, rojo 5 o más) y el comprador como columna con su foto. v985 (Piero: "no debe estar de varios colores por proveedor;
+  // todo en columna como una tabla"): sin grupos; OC, fecha de emisión y proveedor van como columnas, la que más espera primero. Las casillas y la cotización funcionan igual.
   const osaTabla = function(l){ const e = escapeHtml, c = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }; cotCargar();
     const fch = function(d){ if(!d) return '—'; d = d instanceof Date ? d : new Date(d); return isNaN(d) ? '—' : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
     const dhDe = function(r){ return r.fOrden ? Math.max(0, busdayCount(r.fOrden, hoy) || 0) : 0; }, nCol = 15;
@@ -22271,6 +22272,8 @@ function appPendComprasHtml(soloLista, sinCaras){
       return `<tr class="skt-f${on ? ' sel' : ''}"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ck)}" role="checkbox" aria-checked="${on}" title="Elegir para cotizar"></span></td>
         <td class="c"><span class="skt-d ${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}" title="OC emitida hace ${dh} días hábiles, sin aprobar">${dh}<small>d.h.</small></span></td>
         <td class="c" title="${e(nom)}">${ncAv(r.persona || '')}</td>
+        <td class="nw c"><span class="osa-oc ctb-cod" data-clic="1" data-oc="${e(r.codOrden)}" title="Ver la OC">${e(c(r.codOrden))}</span></td><td class="nw c">${fch(r.fOrden)}</td>
+        <td class="pyn"><span title="${e(appImpNombre(r.proveedor || '') || '')}">${e(appImpNombre(r.proveedor || '') || '—')}</span></td>
         <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span title="${e(cli || 'Stock / sin proyecto')}">${e(cli || 'Stock')}</span></td>
         <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}"><span>${e(ctbNomCorto(r.solicitante))}</span></span>` : '—'}</td>
         <td><button type="button" class="ctb-cod" ${sku} title="Ver la ficha del SKU">${e(r.idProducto || '—')}</button></td>
@@ -22285,11 +22288,9 @@ function appPendComprasHtml(soloLista, sinCaras){
     const G = [...M.entries()].map(function(x){ return { oc:x[0], l:x[1], dh:Math.max.apply(null, x[1].map(dhDe)) }; }).sort(function(a, b){ return b.dh - a.dh || String(a.oc).localeCompare(String(b.oc)); });
     return `<div class="skt cot ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
       <th class="ck"><span class="skt-x${sel(l) ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${sel(l)}" title="Elegir todo para cotizar"></span></th>
-      <th class="c">Espera</th><th class="c">Comprador</th><th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th>Código</th><th class="desc">Descripción</th><th class="n">Cantidad</th><th>Unidad</th>
+      <th class="c">Espera</th><th class="c">Comprador</th><th class="c">OC</th><th class="c">Emitida</th><th>Proveedor</th><th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th>Código</th><th class="desc">Descripción</th><th class="n">Cantidad</th><th>Unidad</th>
       <th class="n">Precio OC</th><th class="n">Última compra</th><th class="c">Pedido</th><th class="c">Requerimiento</th><th class="cz">Cotiz.</th></tr></thead>
-      ${G.map(function(g){ const r0 = g.l[0], on = sel(g.l), col = g.dh >= 5 ? '#d64545' : g.dh >= 3 ? '#e08a1e' : '#2e9d55';
-        return `<tbody class="skt-blk ctb-g" style="--fam:${col}"><tr class="ctb-gh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${on}" title="Elegir toda la OC para cotizar"></span></td>
-          <td colspan="${nCol - 1}"><div class="ctb-ghd"><i></i><b><span class="osa-oc" data-clic="1" data-oc="${e(g.oc)}" title="Ver la OC">OC ${e(c(g.oc))}</span> · ${e(appImpNombre(r0.proveedor || '') || 'Sin proveedor')}</b><span>${r0.fOrden ? 'emitida ' + fch(r0.fOrden) + ' · ' : ''}${appN(g.l.length)} ítem${g.l.length === 1 ? '' : 's'}</span></div></td></tr>${g.l.map(fila).join('')}</tbody>`; }).join('')}</table></div><div class="ctb-pie">${appN(G.length)} OC · ${appN(l.length)} ítems</div></div></div>`; };
+      <tbody>${G.map(function(g){ return g.l.map(fila).join(''); }).join('')}</tbody></table></div><div class="ctb-pie">${appN(G.length)} OC · ${appN(l.length)} ítems</div></div></div>`; };
   // Buscador general (05.10.2026, Piero): OC, pedido, req., código, producto, proveedor o proyecto, en
   // todos los estados a la vez. Una OC sale completa si cualquiera de sus ítems coincide.
   const q = polarNorm(APP_PC.q || ''), tope = Infinity;   // todo a la vista (05.10.2026)
