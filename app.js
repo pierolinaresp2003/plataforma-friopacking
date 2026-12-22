@@ -12185,10 +12185,9 @@ function ct2VistaProyecto(cont){
   const tabs = `<div class="rsvm-seg ncm-mod rag-seg ct2-seg" style="margin:6px 0 10px">${[{ id:'todos', t:'Todos', n:vis.length }].concat(secciones.map(function(s){ return { id:s.id, t:s.t, n:s.fs.length }; })).map(function(x){
       return `<button type="button" class="${CT2.estado === x.id ? 'on' : ''}" data-ct2est="${x.id}" style="--fam:${CE[x.id]}"${x.n || x.id === 'todos' ? '' : ' disabled'}><i></i>${x.t} <b>${appN(x.n)}</b></button>`; }).join('')}</div>`;
   const mostrar = CT2.estado === 'todos' ? secciones.filter(function(s){ return s.fs.length; }) : secciones.filter(function(s){ return s.id === CT2.estado; });
-  const fs = [].concat.apply([], mostrar.map(function(s){ return s.fs.slice().sort(ct2Orden); }));
-  const tabla = `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-tb"><thead><tr><th>Código</th><th>Producto</th><th class="c">OC</th><th>Proveedor</th><th class="c">Req.</th><th class="c">Fecha</th><th>Responsable</th><th class="c">Certificado</th><th class="c">Ficha técnica</th>${crtSoloVer() ? '' : '<th class="c">Correo</th>'}</tr></thead>
-    <tbody>${fs.map(ct2Fila).join('')}</tbody></table></div><div class="ctb-pie">${appN(fs.length)} productos</div></div></div>`;
-  const lista = vis.length ? (tabs + (fs.length ? tabla : '<div class="pmf-vacio">Nada en este estado.</div>'))
+  const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor
+      return `<section class="ct2-sec ${s.cls}">${CT2.estado === 'todos' ? `<h3 class="ct2-sec-h"><span class="ct2-sec-p"></span>${s.t}<em>${appN(s.fs.length)}</em></h3>` : ''}<div class="ct2-lista">${Gs.map(cardG).join('')}</div></section>`; };
+  const lista = vis.length ? (tabs + (mostrar.length ? mostrar.map(pinta).join('') : '<div class="pmf-vacio">Nada en este estado.</div>'))
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
   cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${lista}</div>`;
   ct2Enlazar(cont, delPry);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=989" as="script">
+<link rel="preload" href="app.min.js?v=990" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -5459,7 +5459,7 @@ html[data-theme="dark"] .ctb tr.ctb-sh td{background:#1c1c1f;border-top-color:co
 .rsvm-seg.rag-seg button{display:inline-flex;align-items:center;gap:7px;}
 table.ctb td.c > .skt-av{display:flex;margin:0 auto;}   /* v987: caras centradas en Comprador */
 .crt-bar2 .crt-q2{flex:1 1 260px;min-width:0;} .crt-bar2 .crt-fil{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;flex:0 1 460px;} .crt-bar2 .sup-ac{min-height:40px;} .crt-bar2 .sup-ac input{padding:8px 0;font-size:13.5px;}
-.crt-bar2 .crt-conteo{font-size:12px;color:var(--muted);white-space:nowrap;} .crt-bar2{margin-bottom:12px;}
+.crt-bar2 .crt-conteo{display:none;} .crt-bar2{margin-bottom:12px;}
 .ct2-tb tbody tr[data-crtpry]{cursor:pointer;} .ct2-tb tbody tr[data-crtpry]:hover td{background:var(--surface-2);} .ct2-tb .ct2-pct{font-weight:800;} .ct2-tb .ct2-docs{justify-content:center;flex-wrap:nowrap;} .ct2-tb .crt-plazo{display:block;margin-top:3px;}
 @media (max-width:900px){ .crt-bar2 .crt-fil{flex:1 0 100%;} }
 .rsvm-seg.rag-seg button i{width:9px;height:9px;border-radius:50%;background:var(--fam);flex:none;}
@@ -6064,12 +6064,8 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
     <div id="section-certificados" class="section">
       <div class="note" id="crtNota" style="display:none;"></div>
 
-      <!-- v987 (Piero: "a certificados también dale el formato del resto"): filtro de color + buscador en una barra, como Pendiente. v989 (Piero: "primero se filtra"): cliente y PRY van primero. -->
+      <!-- v987 (Piero: "a certificados también dale el formato del resto"): filtro de color + buscador en una barra, como Pendiente. v990: cliente y PRY a la derecha. -->
       <div class="cmp-top ncm-bar crt-bar2"><div class="ncm-izq">
-        <div class="sup-fil crt-fil">
-          <div class="sup-ac" id="crtAcCli"><i>🏢</i><input type="text" id="crtCli" placeholder="Cliente" autocomplete="off" enterkeyhint="search" aria-label="Cliente"><button type="button" class="sup-x" id="crtCliX" aria-label="Quitar el cliente" hidden>×</button><div class="sup-sug" id="crtSugCli"></div></div>
-          <div class="sup-ac" id="crtAcPry"><i>🏗️</i><input type="text" id="crtPry" placeholder="PRY o proyecto" autocomplete="off" enterkeyhint="search" aria-label="Proyecto"><button type="button" class="sup-x" id="crtPryX" aria-label="Quitar el proyecto" hidden>×</button><div class="sup-sug" id="crtSug"></div></div>
-        </div>
         <div class="rsvm-seg ncm-mod rag-seg crt-seg">
           <button type="button" data-cf="todos" class="on" aria-pressed="true" style="--fam:#0a1e64"><i></i>Todos</button>
           <button type="button" data-cf="sincert" aria-pressed="false" style="--fam:#c2410c"><i></i>Falta certificado</button>
@@ -6077,6 +6073,10 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
           <button type="button" data-cf="completos" aria-pressed="false" style="--fam:#2e9d55"><i></i>Completos</button>
         </div>
         <label class="pmm-q ncs-q crt-q2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="crtQ" type="search" autocomplete="off" aria-label="Buscar"></label>
+        <div class="sup-fil crt-fil">
+          <div class="sup-ac" id="crtAcCli"><i>🏢</i><input type="text" id="crtCli" placeholder="Cliente" autocomplete="off" enterkeyhint="search" aria-label="Cliente"><button type="button" class="sup-x" id="crtCliX" aria-label="Quitar el cliente" hidden>×</button><div class="sup-sug" id="crtSugCli"></div></div>
+          <div class="sup-ac" id="crtAcPry"><i>🏗️</i><input type="text" id="crtPry" placeholder="PRY o proyecto" autocomplete="off" enterkeyhint="search" aria-label="Proyecto"><button type="button" class="sup-x" id="crtPryX" aria-label="Quitar el proyecto" hidden>×</button><div class="sup-sug" id="crtSug"></div></div>
+        </div>
         <button class="crt-limpiar" id="crtLimpiar" type="button" hidden>&times; Limpiar</button>
         <span class="crt-conteo" id="crtConteo"></span>
       </div></div>
@@ -6109,7 +6109,7 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=989" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=990" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
