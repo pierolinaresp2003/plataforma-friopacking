@@ -22330,6 +22330,8 @@ function appPendComprasHtml(soloLista, sinCaras){
       if(amb) l = l.filter(function(x){ return amb(x.o.oc, x.o.prov) && (q || APP_NC.est === 'ag' || x.pend); }); if((q || omitir) && !l.length) return '';
       return `<div class="m-pl-tit"><span>🚚 Por agencia</span><b>${l.length}</b></div><div class="m-sec-nota">${S.ag[4]}</div>` + (l.length ? '<div class="oc2-grid">' + l.map(cardAg).join('') + '</div>' : '<div class="ini-vacio">No hay OC enviadas por agencia.</div>'); }
     const x = S[k]; let l = k === 'ped' ? items : x[3];
+    // v991 (Piero: "a veces sale así vacío"): la cara elegida en Órdenes puede no tener pedidos; si no está entre los pedidos, se vuelve a Todos ANTES de filtrar.
+    if(k === 'ped' && sku && APP_PC.skuPer && !items.some(function(r){ return (r.persona || '-') === APP_PC.skuPer; })){ APP_PC.skuPer = ''; APP_NC.per = ''; }
     if(k === 'ped' && sku && APP_PC.skuPer) l = l.filter(function(r){ return (r.persona || '-') === APP_PC.skuPer; });   // sus pendientes (18.11.2026)
     if(amb && k !== 'ped') l = l.filter(function(o){ return amb(o.oc, o.prov); });
     if(q) l = k === 'ped' ? l.filter(pasa) : l.filter(function(o){ return ocHit.has(o.oc); });
@@ -22359,7 +22361,7 @@ function appPendComprasHtml(soloLista, sinCaras){
   if(soloLista === 'datos') return datos;
   // Dos módulos (18.11.2026): OC en tránsito en el mapa por distritos (a la derecha, lo elegido) y SKU sin OC en su listado de siempre.
   const no = `<div class="ini-vacio">No hay ${sku ? 'SKU sin OC' : 'OC ni pedidos'} con "${escapeHtml(APP_PC.q)}".</div>`;
-  const osaM = APP_PC.mod === 'osa', osaBloque = function(){ const caras = ncSkuPer(osa); let l = APP_PC.skuPer ? osa.filter(function(r){ return (r.persona || '-') === APP_PC.skuPer; }) : osa; if(q) l = l.filter(pasa);
+  const osaM = APP_PC.mod === 'osa', osaBloque = function(){ const caras = ncSkuPer(osa); let l = APP_PC.skuPer && osa.some(function(r){ return (r.persona || '-') === APP_PC.skuPer; }) ? osa.filter(function(r){ return (r.persona || '-') === APP_PC.skuPer; }) : osa; if(q) l = l.filter(pasa);
     return `<div class="ncs-fil">${caras}</div>` + (l.length ? osaTabla(l) : `<div class="ini-vacio">${q ? 'No hay OC sin aprobar con "' + escapeHtml(APP_PC.q) + '".' : '✅ No hay OC sin aprobar.'}</div>`); };
   const lista = osaM ? (q ? cliFiltro : '') + osaBloque() : sku ? (q ? cliFiltro : '') + bloque('ped')
     : q ? cliFiltro + (['venc', 'luego', 'ag', 'ent'].concat(APP_NC.d ? [] : ['ped']).map(function(k){ return bloque(k); }).join('') || no)
