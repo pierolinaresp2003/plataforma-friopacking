@@ -22257,30 +22257,39 @@ function appPendComprasHtml(soloLista, sinCaras){
           return uno ? g[1].map(fila).join('') : `<div class="skt-tg"><div class="skt-st">${ck(sel(g[1]), 'data-skuselt', 'Elegir este tipo para cotizar')}<b>${e(g[0].split(' · ').slice(1).join(' · '))}</b><em>${g[1].length} SKU</em></div>${g[1].map(fila).join('')}</div>`; }).join('')}</section>`; }).join(''); })()}</div>`; };
   // OC sin aprobar (26.11.2026): un bloque por persona y, dentro, cada OC con sus ítems; se eligen para cotizar igual que los SKU sin OC. En vez de la
   // última compra, el precio que trae la OC (y debajo la última compra anterior, para comparar).
+  // v984 (22.12.2026, Piero: "OC sin aprobación se quedó mal porque ya los formatos son distintos… hazlo así como en Pedidos y ponle Órdenes"; "que el
+  // filtro de persona esté como columna para la cara y no salga como fila"): la misma tabla de Pedidos, un grupo por OC (la que más espera primero, con
+  // su color: verde < 3 d.h., ámbar 3-4, rojo 5 o más) y el comprador como columna con su foto. Las casillas y la cotización funcionan igual.
   const osaTabla = function(l){ const e = escapeHtml, c = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }; cotCargar();
+    const fch = function(d){ if(!d) return '—'; d = d instanceof Date ? d : new Date(d); return isNaN(d) ? '—' : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
+    const dhDe = function(r){ return r.fOrden ? Math.max(0, busdayCount(r.fOrden, hoy) || 0) : 0; }, nCol = 15;
     const fila = function(r){
       const pryId = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '', cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
-      const dh = r.fOrden ? Math.max(0, busdayCount(r.fOrden, hoy) || 0) : 0, ck = cotKey(r), on = APP_PC.cot.indexOf(ck) !== -1, cots = cotDePedido(r), q = r.cantOrden != null ? r.cantOrden : r.cantPedido;
-      const pu = osaPrecio(r), uc0 = skuUltCompra(r.idProducto), uc = uc0 && uc0.oc !== r.codOrden ? uc0 : null;
-      const pre = `<span class="skt-l" title="${pu ? 'Precio en la OC ' + e(c(r.codOrden)) + ': ' + e(appSkuPrecio(pu.pu, pu.mon)) + ' c/u' : 'La OC no trae precio'}${uc ? ' · última compra: OC ' + e(c(uc.oc)) + ' del ' + e(fmtDate(uc.f)) + ' a ' + e(uc.prov) + (uc.pu != null ? ' · ' + e(appSkuPrecio(uc.pu, uc.mon)) + ' c/u' : '') : ''}"><b>${pu ? e(appSkuPrecio(pu.pu, pu.mon)) : 'Sin precio'}</b><small>${uc && uc.pu != null ? 'últ. <em>' + e(appSkuPrecio(uc.pu, uc.mon)) + '</em> · ' + e(gdCorto(uc.prov) || uc.prov || '') : 'sin compra anterior'}</small></span>`;
-      return `<button type="button" class="skt-f${on ? ' sel' : ''}" data-sku="${e(r.idProducto || '')}" data-skuped="${e(r.codPedido || '')}" data-skureq="${e(r.req || '')}" title="${e(r.producto || '')} · toca para ver su ficha">
-        <span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ck)}" role="checkbox" aria-checked="${on}" title="Elegir para cotizar"></span><span class="skt-d ${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}" title="OC emitida hace ${dh} días hábiles, sin aprobar">${dh}<small>d.h.</small></span>
-        <span class="skt-p">${e(r.producto || r.idProducto || '—')}</span>
-        <span class="skt-q"><span>${q != null ? appN(q, 2) : '—'} <small>${e(r.unidad || '')}</small></span></span>
-        ${pre}
-        <span class="skt-n" title="${r.codPedido ? 'Pedido ' + e(c(r.codPedido)) : 'Sin pedido'}${cots.length ? ' · cotizado en ' + e(cots.join(', ')) : ''}">${r.codPedido ? e(c(r.codPedido)) : '—'}${cots.length ? `<small class="skt-cotc">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</span>
-        <span class="skt-r" title="${r.req ? 'Requerimiento ' + e(c(r.req)) : 'Sin requerimiento'}">${r.req ? e(c(r.req)) : '<i>Directo</i>'}</span>
-        <span class="skt-c" title="${e([cli || 'Stock / sin proyecto', pryId].filter(Boolean).join(' · '))}">${e(cli || 'Stock')}</span>
-        ${r.solicitante ? `<span class="skt-s" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${e(titleCase(r.solicitante).split(' ').slice(0, 2).join(' '))}</span>` : '<span class="skt-s">—</span>'}
-        ${cotIcono(r)}</button>`; };
-    const sel = function(rs){ return rs.every(function(r){ return APP_PC.cot.indexOf(cotKey(r)) !== -1; }); };
-    const ck = function(on, attr, t){ return `<span class="skt-x${on ? ' on' : ''}" data-clic="1" ${attr}="1" role="checkbox" aria-checked="${on}" title="${t}"></span>`; };
-    const P = new Map(); l.forEach(function(r){ const k = r.persona || '-'; if(!P.has(k)) P.set(k, new Map()); const m = P.get(k); if(!m.has(r.codOrden)) m.set(r.codOrden, []); m.get(r.codOrden).push(r); });
-    const orden = [...P.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (a === '-') - (b === '-') || (ia === -1) - (ib === -1) || ia - ib || a.localeCompare(b); });
-    return `<div class="skt cot sin-u osa"><div class="skt-h"><span></span><span>Espera</span><span>Producto</span><span class="hq">Cantidad</span><span class="hl">Precio OC</span><span class="hn">Pedido</span><span>Req.</span><span class="hc">Cliente</span><span>Supervisor</span><span></span><span></span></div>${orden.map(function(p){
-      const m = P.get(p), rs = [].concat.apply([], [...m.values()]), nom = p === '-' ? 'Sin asignar' : String(PD_PERSONAS[p] || p);
-      return `<section class="skt-blk" style="--fam:#1f4fd1"><div class="skt-g">${ck(sel(rs), 'data-skuselg', 'Elegir todas las OC de ' + e(nom.split(' ')[0]) + ' para cotizar')}${ncAv(p === '-' ? '' : p)}<b>${e(nom)}</b><span>${appN(m.size)} OC · ${appN(rs.length)} ítem${rs.length === 1 ? '' : 's'}</span></div>${[...m.entries()].map(function(x){ const r0 = x[1][0];
-        return `<div class="skt-tg"><div class="skt-st">${ck(sel(x[1]), 'data-skuselt', 'Elegir toda la OC para cotizar')}<b><span class="osa-oc" data-clic="1" data-oc="${e(x[0])}" title="Ver la OC">OC ${e(c(x[0]))}</span> · ${e(appImpNombre(r0.proveedor || '') || 'Sin proveedor')}</b><em>${r0.fOrden ? 'emitida ' + appDDMM(r0.fOrden) + ' · ' : ''}${appN(x[1].length)} ítem${x[1].length === 1 ? '' : 's'}</em></div>${x[1].map(fila).join('')}</div>`; }).join('')}</section>`; }).join('')}</div>`; };
+      const dh = dhDe(r), ck = cotKey(r), on = APP_PC.cot.indexOf(ck) !== -1, cots = cotDePedido(r), q = r.cantOrden != null ? r.cantOrden : r.cantPedido;
+      const pu = osaPrecio(r), uc0 = skuUltCompra(r.idProducto), uc = uc0 && uc0.oc !== r.codOrden ? uc0 : null, nom = r.persona ? String(PD_PERSONAS[r.persona] || r.persona) : 'Sin asignar';
+      const sku = `data-sku="${e(r.idProducto || '')}" data-skuped="${e(r.codPedido || '')}" data-skureq="${e(r.req || '')}"`;
+      return `<tr class="skt-f${on ? ' sel' : ''}"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ck)}" role="checkbox" aria-checked="${on}" title="Elegir para cotizar"></span></td>
+        <td class="c"><span class="skt-d ${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}" title="OC emitida hace ${dh} días hábiles, sin aprobar">${dh}<small>d.h.</small></span></td>
+        <td class="c" title="${e(nom)}">${ncAv(r.persona || '')}</td>
+        <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span title="${e(cli || 'Stock / sin proyecto')}">${e(cli || 'Stock')}</span></td>
+        <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}"><span>${e(ctbNomCorto(r.solicitante))}</span></span>` : '—'}</td>
+        <td><button type="button" class="ctb-cod" ${sku} title="Ver la ficha del SKU">${e(r.idProducto || '—')}</button></td>
+        <td class="desc"><button type="button" class="ctb-desc" ${sku} title="${e(r.producto || '')}">${e(r.producto || '—')}</button></td>
+        <td class="n">${q != null ? appN(q, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
+        <td class="n nw" title="${pu ? 'Precio en la OC ' + e(c(r.codOrden)) : 'La OC no trae precio'}"><b>${pu ? e(appSkuPrecio(pu.pu, pu.mon)) : '—'}</b></td>
+        <td class="n nw" title="${uc ? 'Última compra: OC ' + e(c(uc.oc)) + ' del ' + e(fmtDate(uc.f)) + ' a ' + e(uc.prov) : 'Sin compra anterior'}">${uc && uc.pu != null ? e(appSkuPrecio(uc.pu, uc.mon)) : '—'}</td>
+        <td class="nw c">${r.codPedido ? e(c(r.codPedido)) : '—'}</td><td class="nw c">${r.req ? e(c(r.req)) : 'Directo'}</td>
+        <td class="cz">${cotIcono(r)}${cots.length ? `<small>${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</td></tr>`; };
+    const sel = function(rs){ return rs.length && rs.every(function(r){ return APP_PC.cot.indexOf(cotKey(r)) !== -1; }); };
+    const M = new Map(); l.forEach(function(r){ if(!M.has(r.codOrden)) M.set(r.codOrden, []); M.get(r.codOrden).push(r); });
+    const G = [...M.entries()].map(function(x){ return { oc:x[0], l:x[1], dh:Math.max.apply(null, x[1].map(dhDe)) }; }).sort(function(a, b){ return b.dh - a.dh || String(a.oc).localeCompare(String(b.oc)); });
+    return `<div class="skt cot ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
+      <th class="ck"><span class="skt-x${sel(l) ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${sel(l)}" title="Elegir todo para cotizar"></span></th>
+      <th class="c">Espera</th><th class="c">Comprador</th><th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th>Código</th><th class="desc">Descripción</th><th class="n">Cantidad</th><th>Unidad</th>
+      <th class="n">Precio OC</th><th class="n">Última compra</th><th class="c">Pedido</th><th class="c">Requerimiento</th><th class="cz">Cotiz.</th></tr></thead>
+      ${G.map(function(g){ const r0 = g.l[0], on = sel(g.l), col = g.dh >= 5 ? '#d64545' : g.dh >= 3 ? '#e08a1e' : '#2e9d55';
+        return `<tbody class="skt-blk ctb-g" style="--fam:${col}"><tr class="ctb-gh"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${on}" title="Elegir toda la OC para cotizar"></span></td>
+          <td colspan="${nCol - 1}"><div class="ctb-ghd"><i></i><b><span class="osa-oc" data-clic="1" data-oc="${e(g.oc)}" title="Ver la OC">OC ${e(c(g.oc))}</span> · ${e(appImpNombre(r0.proveedor || '') || 'Sin proveedor')}</b><span>${r0.fOrden ? 'emitida ' + fch(r0.fOrden) + ' · ' : ''}${appN(g.l.length)} ítem${g.l.length === 1 ? '' : 's'}</span></div></td></tr>${g.l.map(fila).join('')}</tbody>`; }).join('')}</table></div><div class="ctb-pie">${appN(G.length)} OC · ${appN(l.length)} ítems</div></div></div>`; };
   // Buscador general (05.10.2026, Piero): OC, pedido, req., código, producto, proveedor o proyecto, en
   // todos los estados a la vez. Una OC sale completa si cualquiera de sus ítems coincide.
   const q = polarNorm(APP_PC.q || ''), tope = Infinity;   // todo a la vista (05.10.2026)
@@ -22506,7 +22515,7 @@ function ncRefrescar(){ const w = document.querySelector('.ncm'); if(!w) return;
 function ncModulo(D){ const nOc = D.S.venc[3].concat(D.S.luego[3]).filter(function(o){ return !ncImp(o.oc); }).length + D.S.ag[3].filter(function(x){ return x.pend && !ncImp(x.o.oc); }).length;
   const m = APP_PC.mod === 'sku' || APP_PC.mod === 'osa' ? APP_PC.mod : 'oc', b = function(k, t, n){ return `<button type="button" data-pcmod="${k}" class="${m === k ? 'on' : ''}" style="--fam:${k === 'osa' ? '#d64545' : '#c2410c'}"><i></i>${t} <b>${appN(n)}</b></button>`; };   // v976: con color, como Regularizaciones
   if(APP.pantalla !== 'pendiente') return '';   // sin el botón "OC en tránsito" en Compras (v582, 27.11.2026, Piero: "quita esto")
-  return `<div class="rsvm-seg ncm-mod rag-seg">${b('sku', 'Pedidos', D.items.length)}${b('osa', 'OC sin Aprobación', new Set((D.osa || []).map(function(r){ return r.codOrden; })).size)}</div>`; }
+  return `<div class="rsvm-seg ncm-mod rag-seg">${b('sku', 'Pedidos', D.items.length)}${b('osa', 'Órdenes', new Set((D.osa || []).map(function(r){ return r.codOrden; })).size)}</div>`; }
 const NC_ICO = { pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>', lupa:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', gente:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.2c2.4-.3 4.3 1.2 4.9 4.3"/>',
   res:'<rect x="3" y="5" width="12" height="15" rx="2"/><rect x="7" y="2.5" width="12" height="15" rx="2"/><circle cx="13" cy="7.6" r="2"/><path d="M9.6 13.6c.7-1.6 2-2.4 3.4-2.4s2.7.8 3.4 2.4"/>' };
