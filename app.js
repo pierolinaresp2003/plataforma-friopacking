@@ -22498,9 +22498,9 @@ function ncRefrescar(){ const w = document.querySelector('.ncm'); if(!w) return;
   ['ncmMapa', 'ncmLado'].forEach(function(id){ const a = document.getElementById(id), b = t.querySelector('#' + id); if(a && b) a.innerHTML = b.innerHTML; }); ncmIniciar(); }
 // Los dos módulos: OC en tránsito (mapa) y SKU sin OC (listado aparte).
 function ncModulo(D){ const nOc = D.S.venc[3].concat(D.S.luego[3]).filter(function(o){ return !ncImp(o.oc); }).length + D.S.ag[3].filter(function(x){ return x.pend && !ncImp(x.o.oc); }).length;
-  const m = APP_PC.mod === 'sku' || APP_PC.mod === 'osa' ? APP_PC.mod : 'oc', b = function(k, t, n){ return `<button type="button" data-pcmod="${k}" class="${m === k ? 'on' : ''}">${t} <b>${appN(n)}</b></button>`; };
+  const m = APP_PC.mod === 'sku' || APP_PC.mod === 'osa' ? APP_PC.mod : 'oc', b = function(k, t, n){ return `<button type="button" data-pcmod="${k}" class="${m === k ? 'on' : ''}" style="--fam:${k === 'osa' ? '#d64545' : '#e08a1e'}"><i></i>${t} <b>${appN(n)}</b></button>`; };   // v976: con color, como Regularizaciones
   if(APP.pantalla !== 'pendiente') return '';   // sin el botón "OC en tránsito" en Compras (v582, 27.11.2026, Piero: "quita esto")
-  return `<div class="rsvm-seg ncm-mod">${b('sku', 'Ped. sin OC', D.items.length)}${b('osa', 'OC sin Aprobación', new Set((D.osa || []).map(function(r){ return r.codOrden; })).size)}</div>`; }
+  return `<div class="rsvm-seg ncm-mod rag-seg">${b('sku', 'Ped. sin OC', D.items.length)}${b('osa', 'OC sin Aprobación', new Set((D.osa || []).map(function(r){ return r.codOrden; })).size)}</div>`; }
 const NC_ICO = { pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>', lupa:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
   web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', gente:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.2c2.4-.3 4.3 1.2 4.9 4.3"/>',
   res:'<rect x="3" y="5" width="12" height="15" rx="2"/><rect x="7" y="2.5" width="12" height="15" rx="2"/><circle cx="13" cy="7.6" r="2"/><path d="M9.6 13.6c.7-1.6 2-2.4 3.4-2.4s2.7.8 3.4 2.4"/>' };
@@ -23394,8 +23394,8 @@ function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
   const T = cotRegFilas(), n = { '':T.length, sin:T.filter(function(x){ return x.est === 'sin'; }).length, oc:T.filter(function(x){ return x.est !== 'sin'; }).length };
-  const b = function(k, t){ return `<button type="button" data-crest="${k}" class="${(APP_CR.est || '') === k ? 'on' : ''}">${t} <b>${appN(n[k])}</b></button>`; };
-  return `<div class="ncs"><div class="cmp-top ncm-bar"><div class="ncm-izq"><div class="rsvm-seg ncm-mod">${b('', 'Todas')}${b('sin', 'Sin OC')}${b('oc', 'Con OC')}</div>
+  const CC = { '':'#0a1a5c', sin:'#e08a1e', oc:'#2e9d55' }, b = function(k, t){ return `<button type="button" data-crest="${k}" class="${(APP_CR.est || '') === k ? 'on' : ''}" style="--fam:${CC[k]}"><i></i>${t} <b>${appN(n[k])}</b></button>`; };   // v976: con color
+  return `<div class="ncs"><div class="cmp-top ncm-bar"><div class="ncm-izq"><div class="rsvm-seg ncm-mod rag-seg">${b('', 'Todas')}${b('sin', 'Sin OC')}${b('oc', 'Con OC')}</div>
       <label class="pmm-q ncs-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="crBusca" placeholder="Buscar COT, producto, código, pedido o proveedor" value="${e(APP_CR.q || '')}" autocomplete="off"></label></div></div>
     <div id="crLista">${appCotRegLista()}</div></div>`; }
 function cotAnalisisAbrir(cod, tab){ const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }; cod = String(cod || '').trim();
@@ -24062,8 +24062,8 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   return (q ? `<div class="cop-chs"><span class="cop-q">“${e(q)}”: ${appN(total)} OC</span></div>` : '')
     + (L.length || fk ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb">${th}${cuerpo}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(total)}${total > tope ? ` · <button type="button" class="ini-link" data-copmas="1">Ver más (${appN(total - tope)} restantes) ›</button>` : ''}</div></div></div>`
       : `<div class="ini-vacio">${q ? 'No hay OC con "' + e(q) + '".' : '✅ Nada en este estado.'}${copEstOff().length ? ' <button type="button" class="ini-link" data-copestv="">Quitar el filtro de estado</button>' : ''}</div>`); }
-function copVisSeg(){ const v = APP_NC.vista || 'lista', b = function(k, t, extra){ return `<button type="button" data-copvis="${k}" class="${v === k ? 'on' : ''}">${t}${extra || ''}</button>`; };
-  return `<div class="rsvm-seg ncm-mod cop-vis">${b('lista', 'Lista')}${b('res', 'Resumen')}</div>`; }   // v973: mismo selector que Pendiente
+function copVisSeg(){ const v = APP_NC.vista || 'lista', b = function(k, t, extra){ return `<button type="button" data-copvis="${k}" class="${v === k ? 'on' : ''}" style="--fam:${k === 'res' ? '#7c3aed' : '#1f5fbf'}"><i></i>${t}${extra || ''}</button>`; };   // v976: con color
+  return `<div class="rsvm-seg ncm-mod rag-seg cop-vis">${b('lista', 'Lista')}${b('res', 'Resumen')}</div>`; }   // v973: mismo selector que Pendiente
 // v973 (Piero: "el de compras también hazlo así, deja a las personas"): las fotos de cada comprador en una fila debajo de la barra, como en Pendiente.
 function ncPerCaras(){ const e = escapeHtml, per = APP_NC.per || '', n = new Map();
   ncItems(ncDatosTodos()).forEach(function(x){ if(ncEnEst(x, 'ab') && x.per) n.set(x.per, (n.get(x.per) || 0) + 1); });
