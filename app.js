@@ -18868,8 +18868,9 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const est = REG_AG.est && REG_AG.est !== 'todas' ? REG_AG.est : 'pend', nEst = function(k){ return V.filter(function(x){ return x.est === k; }).length; };
   // v971 (Piero: "eso del filtro hazlo así para los demás, por ejemplo para regularizaciones usa el mismo diseño"): el mismo selector que Cotizaciones.
   // v974 (Piero: "¿no se puede diferenciar la casilla de filtros visualmente?"): cada estado con su color; el elegido, relleno de ese color.
-  const chips = `<div class="rsvm-seg ncm-mod rag-seg">${G.map(function(g){ return `<button type="button" class="${est === g[0] ? 'on' : ''}" style="--fam:${g[2]}" data-ragest="${g[0]}"><i></i>${g[1]} <b>${appN(nEst(g[0]))}</b></button>`; }).join('')}</div>`;
-  const cuerpo = G.filter(function(g){ return est === 'todas' || g[0] === est; }).map(function(g){ const l = V.filter(function(x){ return x.est === g[0]; }); if(!l.length) return `<tbody><tr><td colspan="${nCol}" class="rag-vacio">No hay OC en «${g[1]}»${q || REG_AG.zona ? ' con este filtro' : ''}.</td></tr></tbody>`;
+  const chips = `<div class="rsvm-seg ncm-mod rag-seg">${G.map(function(g){ return `<button type="button" class="${est === g[0] ? 'on' : ''}" style="--fam:${g[0] === 'pend' ? '#0a1a5c' : g[2]}" data-ragest="${g[0]}"><i></i>${g[1]} <b>${appN(nEst(g[0]))}</b></button>`; }).join('')}</div>`;
+  const cuerpo = G.filter(function(g){ return q || est === 'todas' || g[0] === est; })   // v981: al buscar, en todos los estados
+.map(function(g){ const l = V.filter(function(x){ return x.est === g[0]; }); if(!l.length) return `<tbody><tr><td colspan="${nCol}" class="rag-vacio">No hay OC en «${g[1]}»${q || REG_AG.zona ? ' con este filtro' : ''}.</td></tr></tbody>`;
     const S = {}; l.forEach(function(x){ const c = +x.a.envio_costo; if(c > 0){ const m = x.a.envio_moneda || 'S/'; S[m] = (S[m] || 0) + c; } }), ms = Object.keys(S);
     return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} OC${ms.length ? ' · ' + ms.map(function(m){ return m + ' ' + appN(S[m], 2); }).join(' + ') + ' en envíos' : ''}</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
   REG_AG._seg = chips;   // v972: el filtro va en la barra de arriba, junto al buscador (como Pendiente)
@@ -22503,7 +22504,7 @@ function ncRefrescar(){ const w = document.querySelector('.ncm'); if(!w) return;
   ['ncmMapa', 'ncmLado'].forEach(function(id){ const a = document.getElementById(id), b = t.querySelector('#' + id); if(a && b) a.innerHTML = b.innerHTML; }); ncmIniciar(); }
 // Los dos módulos: OC en tránsito (mapa) y SKU sin OC (listado aparte).
 function ncModulo(D){ const nOc = D.S.venc[3].concat(D.S.luego[3]).filter(function(o){ return !ncImp(o.oc); }).length + D.S.ag[3].filter(function(x){ return x.pend && !ncImp(x.o.oc); }).length;
-  const m = APP_PC.mod === 'sku' || APP_PC.mod === 'osa' ? APP_PC.mod : 'oc', b = function(k, t, n){ return `<button type="button" data-pcmod="${k}" class="${m === k ? 'on' : ''}" style="--fam:${k === 'osa' ? '#d64545' : '#e08a1e'}"><i></i>${t} <b>${appN(n)}</b></button>`; };   // v976: con color, como Regularizaciones
+  const m = APP_PC.mod === 'sku' || APP_PC.mod === 'osa' ? APP_PC.mod : 'oc', b = function(k, t, n){ return `<button type="button" data-pcmod="${k}" class="${m === k ? 'on' : ''}" style="--fam:${k === 'osa' ? '#d64545' : '#0a1a5c'}"><i></i>${t} <b>${appN(n)}</b></button>`; };   // v976: con color, como Regularizaciones
   if(APP.pantalla !== 'pendiente') return '';   // sin el botón "OC en tránsito" en Compras (v582, 27.11.2026, Piero: "quita esto")
   return `<div class="rsvm-seg ncm-mod rag-seg">${b('sku', 'Pedidos', D.items.length)}${b('osa', 'OC sin Aprobación', new Set((D.osa || []).map(function(r){ return r.codOrden; })).size)}</div>`; }
 const NC_ICO = { pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>', lupa:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
@@ -23383,7 +23384,7 @@ function cotRegFilas(){ return appMemo('cotReg' + COTD.firma + '|' + getReqRows(
 const CR_GRUPOS = [['esp', 'Esperando respuestas', '#94a3b8'], ['of', 'Con ofertas', '#2f74d0'], ['par', 'OC parcial', '#e08a1e'], ['ok', 'Con OC', '#2e9d55']];
 function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const usd = function(v){ return 'US$ ' + v.toLocaleString('es-PE', { maximumFractionDigits:0 }); };
-  const q = polarNorm(APP_CR.q || ''), L = cotRegFilas().filter(function(x){ return (!APP_CR.est || (APP_CR.est === 'oc' ? x.est !== 'sin' : x.est === 'sin')) && (!q || q.split(' ').filter(Boolean).every(function(w){ return x.txt.indexOf(w) !== -1; })); });
+  const q = polarNorm(APP_CR.q || ''), ce = APP_CR.est === 'oc' ? 'oc' : 'sin', L = cotRegFilas().filter(function(x){ return (q || (ce === 'oc' ? x.est !== 'sin' : x.est === 'sin')) && (!q || q.split(' ').filter(Boolean).every(function(w){ return x.txt.indexOf(w) !== -1; })); });
   if(!L.length) return `<div class="ini-vacio">${q ? 'No hay cotizaciones con "' + e(APP_CR.q) + '".' : 'Todavía no hay cotizaciones en este estado.'}</div>`;
   const g0 = function(x){ return x.est === 'oc' ? 'ok' : x.est === 'par' ? 'par' : x.mejor != null ? 'of' : 'esp'; }, nCol = 11;
   const fila = function(x){ const s = x.s, K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null;
@@ -23399,8 +23400,9 @@ function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
   const T = cotRegFilas(), n = { '':T.length, sin:T.filter(function(x){ return x.est === 'sin'; }).length, oc:T.filter(function(x){ return x.est !== 'sin'; }).length };
-  const CC = { '':'#0a1a5c', sin:'#e08a1e', oc:'#2e9d55' }, b = function(k, t){ return `<button type="button" data-crest="${k}" class="${(APP_CR.est || '') === k ? 'on' : ''}" style="--fam:${CC[k]}"><i></i>${t} <b>${appN(n[k])}</b></button>`; };   // v976: con color
-  return `<div class="ncs"><div class="cmp-top ncm-bar"><div class="ncm-izq"><div class="rsvm-seg ncm-mod rag-seg">${b('', 'Todas')}${b('sin', 'Sin OC')}${b('oc', 'Con OC')}</div>
+  // v981 (Piero: "quita el «todos»… pero al buscar debe buscar en todos"; "ese color va primero"): Sin OC (azul oscuro) y Con OC; con texto en el buscador salen todas.
+  const ce = APP_CR.est === 'oc' ? 'oc' : 'sin', CC = { sin:'#0a1a5c', oc:'#2e9d55' }, b = function(k, t){ return `<button type="button" data-crest="${k}" class="${ce === k ? 'on' : ''}" style="--fam:${CC[k]}"><i></i>${t} <b>${appN(n[k])}</b></button>`; };   // v976: con color
+  return `<div class="ncs"><div class="cmp-top ncm-bar"><div class="ncm-izq"><div class="rsvm-seg ncm-mod rag-seg">${b('sin', 'Sin OC')}${b('oc', 'Con OC')}</div>
       <label class="pmm-q ncs-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="crBusca" placeholder="Buscar COT, producto, código, pedido o proveedor" value="${e(APP_CR.q || '')}" autocomplete="off"></label></div></div>
     <div id="crLista">${appCotRegLista()}</div></div>`; }
 function cotAnalisisAbrir(cod, tab){ const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }; cod = String(cod || '').trim();
