@@ -14462,7 +14462,7 @@ const APP_VISTAS = {
     // Sin Daily: el Daily y los reportes en imagen pasan a Gerencial (09.11.2026, Piero).
     // Sin Gasto y presupuesto; Certificados en su lugar y Equipos por origen al final (17.11.2026, Piero).
     // Importaciones pasa al módulo Comex (18.11.2026, Piero).
-    tabs:[['pendcompras','🧭','Compras'], ['pendiente','⏳','Pendiente'], ['cotreg','🧾','Cotizaciones'], ['almreg','🔁','Regularizaciones'], ['certificados','📄','Certificados'], ['skucons','🔎','Consulta'], ['rrp','📈','Re-pedidos'], ['polar']] },   // v963: Re-pedidos · v920: orden pedido por Piero   // v919: Regularizaciones (OC por agencia) también en Compras · v781 (11.12.2026, Piero: "borra «Compras por familia» y pon «Consulta»: un buscador general de códigos con su ficha del SKU")   // Pendiente = SKU sin OC y OC sin aprobar; Cotizaciones = registro de las COT (v573, 26.11.2026, Piero)
+    tabs:[['pendcompras','🧭','Compras'], ['pendiente','⏳','Pendiente'], ['cotreg','🧾','Cotizaciones'], ['almreg','🔁','Regularizaciones'], ['certificados','📄','Certificados'], ['rrp','📈','Re-pedidos'], ['polar']] },   // v963: Re-pedidos · v920: orden pedido por Piero   // v919: Regularizaciones (OC por agencia) también en Compras · v781 (11.12.2026, Piero: "borra «Compras por familia» y pon «Consulta»: un buscador general de códigos con su ficha del SKU")   // Pendiente = SKU sin OC y OC sin aprobar; Cotizaciones = registro de las COT (v573, 26.11.2026, Piero)
   // Comex (18.11.2026, Piero: "en comex debe pasar el módulo de importaciones de compras").
   comex:      { nombre:'Comex',      ico:'🚢', desc:'Importaciones: embarques en el mapa del mundo.',
     tabs:[['pendlog','🚢','Importaciones'], ['impnav','⚓','Naves'], ['polar']] },   // + Naves como en el Status de importaciones (18.11.2026)
@@ -14700,6 +14700,7 @@ function appConstruir(){
     `<header class="app-top"><button type="button" class="app-atras" id="appAtrasBtn" aria-label="Volver" title="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="app-atras" id="appCasaBtn" aria-label="Ir a los módulos" title="Ir a los módulos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h4.5v-5.5h4V20h4.5V9.5"/></svg></button>
        <div class="app-tit"><b id="appTit">Inicio</b><span id="appSubTit"></span></div><nav class="app-toptabs" id="appTopTabs" aria-label="Módulos"></nav>
        <button type="button" class="app-tema app-gdbtn" id="appGdBtn" title="Reporte gerencial" aria-label="Reporte gerencial" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+       <button type="button" class="app-tema app-tourbtn" id="appTourBtn" data-tourabrir="" title="¿Cómo funciona esta pantalla? (recorrido guiado)" aria-label="Recorrido guiado de esta pantalla">?</button>
        <button type="button" class="app-tema" id="appTemaBtn" aria-label="Cambiar a modo oscuro"></button>
        <button type="button" class="app-vista" id="appVistaBtn"></button><button type="button" class="app-carpeta" id="appCarpetaBtn" title="Cargar archivos" aria-label="Cargar archivos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg></button><button type="button" class="app-lado" id="appLadoBtn" aria-label="Ocultar o mostrar el menú" title="Ocultar / mostrar el menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></header>`);
   document.querySelector('.content').insertAdjacentHTML('afterbegin', '<div id="section-inicio" class="section"></div>');
@@ -17857,19 +17858,7 @@ function appSupObservar(){
 }
 // Video explicativo del app para Supervisores (09.11.2026, Piero: "en la vista de supervisor colocar el video para que se pueda ver,
 // en celular y en la web"). La primera vez sale una tarjeta grande; después de verlo queda un botón chico.
-function supVideoVisto(){ try{ return localStorage.getItem('fp-sup-video') === '1'; }catch(e){ return false; } }
-function supVideoHtml(){
-  return supVideoVisto() ? '<button type="button" class="sup-video mini" data-supvideo="1">🎬 Video: cómo usar el app</button>'
-    : '<button type="button" class="sup-video" data-supvideo="1"><img src="video-supervisor.jpg" alt=""><span><b>¿Primera vez? Mira cómo usar el app</b><small>Video de 1 minuto y medio con Leo</small></span><i>▶</i></button>';
-}
-function supVideoAbrir(btn){
-  try{ localStorage.setItem('fp-sup-video', '1'); }catch(e){}
-  if(btn) btn.outerHTML = supVideoHtml();
-  const capa = document.createElement('div'); capa.className = 'vid-capa';
-  capa.innerHTML = '<video src="video-supervisor.mp4" poster="video-supervisor.jpg" controls autoplay playsinline preload="auto"></video><button type="button" class="vid-x" aria-label="Cerrar">✕</button>';
-  capa.addEventListener('click', function(ev){ if(ev.target === capa || ev.target.closest('.vid-x')){ try{ capa.querySelector('video').pause(); }catch(e){} capa.remove(); } });
-  document.body.appendChild(capa);
-}
+// v970: sin video (Piero: "que no hayan videos guardados en el app"); en su lugar, el recorrido guiado del botón ? de arriba.
 // ---------- Supervisor › Proyectos (11.11.2026, Piero, con un tablero de referencia: "sigue este diseño aplicado para la data que
 // se tiene en proyectos… lo del kick off no, y tampoco lo de ingeniería, pero sí tienes el estado de los requerimientos, los
 // clientes/proyectos y el tipo de proyecto que se tiene en refrigerante"). Una columna por proyecto en curso (Estado "Pendiente"
@@ -18999,6 +18988,96 @@ document.addEventListener('click', function(ev){ const t = ev.target && ev.targe
   else if(t.dataset.rrpmas){ RRP.lim += 50; }
   rrpRedibujar(); });
 document.addEventListener('input', function(ev){ if(!ev.target || ev.target.id !== 'rrpBusca') return; clearTimeout(rrpRedibujar._t); rrpRedibujar._t = setTimeout(function(){ RRP.q = ev.target.value; RRP.lim = 40; rrpRedibujar(); }, 250); });
+// ===================================================================================================
+// Recorrido guiado (v970, 22.12.2026, Piero: "en lugar de un video como tutorial… que no hayan videos guardados en el app; que en lugar de eso sea
+// un tutorial guiado para los procesos… obvio depende el tutorial de la pestaña donde te encuentres"). El botón ? de arriba enseña, paso a paso y
+// sobre la misma pantalla, lo que hay en la pestaña abierta: resalta cada parte y explica para qué sirve. Cada pestaña tiene sus pasos (TOURS);
+// un paso cuya parte no está en pantalla se salta. Si la pestaña no tiene pasos propios, se arma un recorrido general (pestañas, buscador,
+// filtros, lista, Excel, Leo) con lo que sí está.
+// ===================================================================================================
+const TOUR = { i:0, L:[], p:'' };
+const TOURS = {
+  pendiente:[
+    { t:'SKU sin OC', d:'Aquí están los productos que ya tienen pedido pero todavía no tienen orden de compra. Este recorrido te enseña a cotizarlos.' },
+    { s:'[data-skuper]', t:'¿De quién son?', d:'Toca una foto para ver solo los pedidos de ese comprador. El primer botón (👥) muestra los de todos.' },
+    { s:'#section-inicio .ncs-q input, #section-inicio input[type=search]', t:'Buscar', d:'Escribe un código, producto, pedido, requerimiento, familia o cliente para encontrarlo rápido.' },
+    { s:'.ctb-ghd', t:'Agrupado por familia', d:'Los SKU salen juntos por familia (válvulas, tuberías, cables…), así puedes cotizar varios del mismo tipo a la vez.' },
+    { s:'[data-skuselsub], .ctb-gh .skt-x', t:'Elegir una familia entera', d:'Marca este cuadrito para elegir de una sola vez todos los productos del grupo.' },
+    { s:'[data-skusel]', t:'Elegir un producto', d:'O marca solo los productos que quieras cotizar.' },
+    { s:'td.cz, th.cz', t:'¿Ya se cotizó?', d:'Si el producto ya tiene una solicitud, aquí sale su código COT. Al cotizarlo otra vez se usa el mismo COT.' },
+    { s:'#ncsCot:not([hidden])', t:'Cotizar con proveedores', d:'Con productos elegidos aparece esta barra. Toca «Cotizar con proveedores» para abrir la ventana de cotización.' },
+    { t:'En la ventana de cotización', d:'1) Revisa los ítems. 2) Elige los proveedores (o escribe su correo). 3) Toca «Abrir correo»: la tabla ya queda copiada, en el correo pega con Ctrl + V y envíalo. El «Excel para cotizar» es para que el proveedor llene precio, moneda y plazo.' },
+    { t:'Confirma el envío', d:'Al volver al app te pregunta «¿Enviaste el correo?». Si no lo enviaste, toca «No se envió» y la COT se anula, así los productos no quedan marcados.' },
+    { s:'[data-pclxls]', t:'Excel', d:'Descarga el listado en Excel, agrupado por familia.' } ],
+  pendcompras:[
+    { t:'Compras', d:'El seguimiento de las órdenes de compra: cuáles están pendientes, cuándo llegan y qué falta.' },
+    { s:'#section-inicio input[type=search]', t:'Buscar', d:'Escribe una OC, proveedor, pedido o cliente.' },
+    { s:'[data-ncper], [data-skuper]', t:'Por comprador', d:'Filtra las OC de cada comprador.' },
+    { s:'[data-ncest]', t:'Estados', d:'Elige qué OC ver según su estado (pendientes, en tránsito, entregadas…).' },
+    { s:'[data-ncfoco], #section-inicio .m-lista, #section-inicio table', t:'La lista', d:'Toca una OC para ver su detalle: ítems, fechas, proveedor y correo.' } ],
+  cotreg:[
+    { t:'Cotizaciones', d:'Todas las solicitudes COT enviadas y las respuestas de los proveedores con sus precios, que se leen solas de la carpeta Cotizaciones.' },
+    { s:'#crBusca', t:'Buscar', d:'Busca por COT, código, producto o proveedor.' },
+    { s:'[data-crest]', t:'Estado', d:'Filtra por estado: con respuesta, sin respuesta, etc.' },
+    { s:'#crLista', t:'Cada solicitud', d:'Toca una COT para comparar los precios de cada proveedor y ver cuál conviene.' } ],
+  almreg:[
+    { t:'Regularizaciones', d:'Las OC que se pagaron por agencia y deben regularizarse con voucher, factura y guía.' },
+    { s:'[data-ragest]', t:'¿En qué paso está?', d:'Elige: las que faltan documentos, las que están listas para ingreso y las ya regularizadas.' },
+    { s:'#ragTabla', t:'La lista', d:'Cada OC muestra qué documento le falta. Cuando se completan los tres, pasa a lista para ingreso.' } ],
+  certificados:[
+    { t:'Certificados', d:'Los certificados de calidad y fichas técnicas por proyecto y producto.' },
+    { s:'#crtCli, #crtPry', t:'Elegir el proyecto', d:'Escribe el cliente o el PRY para ver sus productos.' },
+    { s:'#ct2Drop', t:'Subir documentos', d:'Arrastra aquí los PDF (también desde el correo) y luego eliges a qué productos corresponden. Se guardan solos en Drive.' },
+    { s:'.ct2-mail, .crt-mail', t:'Pedir al proveedor', d:'Este botón arma el correo al proveedor pidiendo lo que falta. En verde = ya se pidió.' } ],
+  rrp:[
+    { t:'Re-pedidos', d:'Muestra qué productos se pidieron más de una vez en el mismo proyecto, y cómo fue cada pedido.' },
+    { s:'.rrp-seg', t:'Año', d:'Elige el año que quieres revisar.' },
+    { s:'.rrp-res1', t:'Resumen', d:'Cuántos proyectos y productos se volvieron a pedir en el año.' },
+    { s:'.rrp-it[data-rrpp]', t:'Cada proyecto', d:'El número naranja es cuántos productos pidió más de una vez. Tócalo para ver cuáles son.' },
+    { s:'.rrp-pr', t:'Cada producto', d:'Cuántas veces se pidió y cómo terminaron esos pedidos. Tócalo para ver el historial de cada requerimiento.' },
+    { s:'.rrp-volver', t:'Volver', d:'Regresa a la lista de proyectos.' } ],
+  inventario:[
+    { t:'Inventario', d:'El stock de Lurín, Ica y Trujillo por familia, con el kardex de cada producto.' },
+    { s:'#invBusca', t:'Buscar', d:'Escribe un código o producto para ver su stock en cada sede.' },
+    { s:'#invLista', t:'Familias y productos', d:'Entra por familia y subfamilia, o toca un producto para ver su kardex (ingresos, salidas y códigos homologados).' } ],
+  supreq:[
+    { t:'Mis requerimientos', d:'Cómo va cada requerimiento: qué se compró, qué está en camino y qué ya salió a obra.' },
+    { s:'#section-inicio input', t:'Buscar', d:'Escribe el N° de requerimiento, el PRY o el cliente.' },
+    { s:'.sup-sug, #section-inicio .ini-card', t:'El detalle', d:'Toca un requerimiento para ver cada producto, en qué paso está y cuándo llega.' } ],
+};
+function tourVisible(el){ if(!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }
+function tourBuscar(sel){ if(!sel) return null; let L = []; try{ L = [...document.querySelectorAll(sel)]; }catch(e){} return L.find(tourVisible) || null; }
+function tourGeneral(){ const nom = (typeof APP_PANTALLAS === 'object' && APP_PANTALLAS[APP.pantalla]) || 'esta pantalla';
+  return [{ t:nom, d:'Te muestro las partes principales de esta pantalla.' },
+    { s:'#appTopTabs button.on, #appTabbar button.on', t:'Pestañas', d:'Aquí cambias de pestaña dentro del módulo.' },
+    { s:'#section-inicio input[type=search], #section-inicio input[type=text]', t:'Buscar', d:'Escribe lo que buscas (código, producto, OC, proyecto…) para filtrar al instante.' },
+    { s:'#section-inicio .rsvm-seg, #section-inicio .rag-ests, #section-inicio .m-chips, #section-inicio [aria-pressed]', t:'Filtros', d:'Elige qué parte de la información quieres ver.' },
+    { s:'#section-inicio table, #section-inicio .m-lista, #section-inicio .ini-card', t:'La información', d:'Toca una fila o tarjeta para ver su detalle.' },
+    { s:'#section-inicio [data-pclxls], #section-inicio [data-invxls], #section-inicio .inv-xls', t:'Excel', d:'Descarga en Excel lo que estás viendo.' }]; }
+function tourComun(){ return [{ s:'#appTemaBtn', t:'Modo claro u oscuro', d:'Cambia los colores de la pantalla.' }, { s:'.polar-fab, [data-tab="polar"]', t:'Leo', d:'Pregúntale a Leo lo que necesites: un requerimiento, un pedido, el stock de un producto…' }]; }
+function tourIniciar(p){ tourCerrar(); p = p || APP.pantalla || ''; const usados = new Set();
+  TOUR.L = (TOURS[p] || tourGeneral()).concat(tourComun()).map(function(x){ const el = x.s ? tourBuscar(x.s) : null; return x.s && !el ? null : Object.assign({}, x, { el:el }); })
+    .filter(function(x){ if(!x) return false; if(x.el){ if(usados.has(x.el)) return false; usados.add(x.el); } return true; });
+  if(!TOUR.L.length) return appToast('Esta pantalla no tiene recorrido todavía.');
+  TOUR.i = 0; TOUR.p = p;
+  const c = document.createElement('div'); c.id = 'tourCapa'; c.className = 'tour-capa';
+  c.innerHTML = '<div class="tour-hl"></div><div class="tour-pop" role="dialog" aria-live="polite"><small class="tour-n"></small><b class="tour-t"></b><p class="tour-d"></p><div class="tour-bt"><button type="button" data-tour="x" class="tour-sal">Salir</button><span></span><button type="button" data-tour="a">Atrás</button><button type="button" data-tour="s" class="ok">Siguiente</button></div></div>';
+  c.addEventListener('click', function(ev){ const b = ev.target.closest('[data-tour]'); if(b){ const k = b.dataset.tour; if(k === 'x') return tourCerrar(); if(k === 'a') return tourIr(TOUR.i - 1); if(k === 's') return TOUR.i >= TOUR.L.length - 1 ? tourCerrar() : tourIr(TOUR.i + 1); } else if(!ev.target.closest('.tour-pop')) tourIr(TOUR.i + 1 < TOUR.L.length ? TOUR.i + 1 : TOUR.i); });
+  document.body.appendChild(c); document.addEventListener('keydown', tourTecla); window.addEventListener('resize', tourPintar); window.addEventListener('scroll', tourPintar, true); tourIr(0); }
+function tourTecla(ev){ if(!document.getElementById('tourCapa')) return; if(ev.key === 'Escape') tourCerrar(); else if(ev.key === 'ArrowRight') tourIr(Math.min(TOUR.L.length - 1, TOUR.i + 1)); else if(ev.key === 'ArrowLeft') tourIr(TOUR.i - 1); }
+function tourCerrar(){ const c = document.getElementById('tourCapa'); if(c) c.remove(); document.removeEventListener('keydown', tourTecla); window.removeEventListener('resize', tourPintar); window.removeEventListener('scroll', tourPintar, true); }
+function tourIr(i){ if(i < 0 || i >= TOUR.L.length) return; TOUR.i = i; const x = TOUR.L[i]; if(x.el && x.el.scrollIntoView){ const r = x.el.getBoundingClientRect(); if(r.top < 70 || r.bottom > innerHeight - 40) x.el.scrollIntoView({ block:'center' }); } tourPintar(); }
+function tourPintar(){ const c = document.getElementById('tourCapa'); if(!c) return; const x = TOUR.L[TOUR.i], hl = c.querySelector('.tour-hl'), pop = c.querySelector('.tour-pop');
+  c.querySelector('.tour-n').textContent = 'Paso ' + (TOUR.i + 1) + ' de ' + TOUR.L.length; c.querySelector('.tour-t').textContent = x.t; c.querySelector('.tour-d').textContent = x.d;
+  c.querySelector('[data-tour="a"]').disabled = TOUR.i === 0; c.querySelector('[data-tour="s"]').textContent = TOUR.i >= TOUR.L.length - 1 ? 'Terminar' : 'Siguiente';
+  const W = innerWidth, H = innerHeight, pw = Math.min(360, W - 24);
+  pop.style.width = pw + 'px';
+  if(!x.el || !tourVisible(x.el)){ c.classList.add('sin'); hl.style.cssText = ''; pop.style.left = Math.round((W - pw) / 2) + 'px'; pop.style.top = Math.round(H / 2 - pop.offsetHeight / 2) + 'px'; return; }
+  c.classList.remove('sin'); const r = x.el.getBoundingClientRect(), m = 6, t = Math.max(4, r.top - m), l = Math.max(4, r.left - m), w = Math.min(W - 8, r.width + 2 * m), h = Math.min(H - 8, r.height + 2 * m);
+  hl.style.cssText = 'top:' + t + 'px;left:' + l + 'px;width:' + w + 'px;height:' + h + 'px;';
+  const ph = pop.offsetHeight; let top = t + h + 12; if(top + ph > H - 8) top = t - ph - 12; if(top < 8) top = Math.max(8, Math.min(H - ph - 8, t + 12));
+  pop.style.top = Math.round(top) + 'px'; pop.style.left = Math.round(Math.max(12, Math.min(W - pw - 12, l + w / 2 - pw / 2))) + 'px'; }
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-tourabrir]'); if(b) tourIniciar(b.dataset.tourabrir || ''); });
 document.addEventListener('change', function(ev){ if(!ev.target || !ev.target.dataset || !ev.target.dataset.regagzsel) return; REG_AG.zona = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });
 // v919 (Piero: "registrar correctamente las OC por agencia: en qué agencia, cuánto costó el envío y cuánto pesó; sale del voucher. Para el ingreso
 // Almacén necesita guía firmada, factura y voucher"): datos del envío en fp_oc_agencia (envio_costo, envio_moneda, envio_peso, envio_bultos).
@@ -23383,21 +23462,8 @@ function ncSkuVista(D, lista){ const e = escapeHtml;
       ${APP_PC.mod === 'osa' ? '' : INV_XLS_BTN.replace('pc-img-btn inv-xls', 'imx-ib').replace('data-invxls="1"', 'data-pclxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el listado para cotizar (agrupado por familia)')}${APP_PC.mod === 'osa' ? '' : PCW_BTN}${TUT_BTN}</div>${NCM.rep || ''}</div>
     <div id="pcLista">${lista}</div>${ncCotBarra()}</div>`; }
 // Tutorial de cómo cotizar (v625, 30.11.2026, Piero: "lo subes al app para que salga arriba como un tutorial cuando se entre a pendientes con un
-// icono de pregunta"): el video va en Supabase (bucket privado compras, tutoriales/cotizar.mp4), no en el repositorio público; se baja con la sesión.
-// El administrador puede cambiarlo desde la misma ventana.
-const TUT_COT = 'tutoriales/cotizar.mp4', TUT = { url:'' };
-const TUT_BTN = '<button type="button" class="imx-ib tut-b" data-tutcot="1" title="Tutorial: cómo cotizar (video con voz)" aria-label="Tutorial: cómo cotizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9"/><path d="M12 17.4h.01"/></svg></button>';
-async function tutCotAbrir(){ const e = escapeHtml, adm = !!(APP.usuario && APP.usuario.admin);
-  const f = rsvModal(`<header><div><small>Tutorial con voz</small><h3>Cómo cotizar desde la plataforma</h3></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
-    <div class="tut-v" id="tutV"><p class="rsv-nota">Cargando el video…</p></div>${adm ? '<label class="tut-sub">Cambiar el video (.mp4)<input type="file" accept="video/mp4" id="tutArch" hidden></label>' : ''}`);
-  f.classList.add('tut-modal');
-  const pon = function(){ const v = document.getElementById('tutV'); if(v) v.innerHTML = TUT.url ? `<video src="${e(TUT.url)}" controls autoplay playsinline></video>` : `<p class="rsv-nota">Todavía no hay video.${adm ? ' Súbelo abajo.' : ''}</p>`; };
-  f.addEventListener('change', async function(ev){ const x = ev.target; if(x.id !== 'tutArch' || !x.files[0]) return; const v = document.getElementById('tutV'); if(v) v.innerHTML = '<p class="rsv-nota">Subiendo el video…</p>';
-    try{ const r = await sbFetch('/storage/v1/object/compras/' + TUT_COT, { method:'POST', headers:{ 'Content-Type':'video/mp4', 'x-upsert':'true' }, body:x.files[0] }); if(!r.ok) throw new Error(r.status);
-      if(TUT.url) URL.revokeObjectURL(TUT.url); TUT.url = URL.createObjectURL(x.files[0]); appToast('Video subido ✔'); }catch(err){ appToast('No se pudo subir el video.'); } pon(); });
-  if(!TUT.url){ try{ const r = await sbFetch('/storage/v1/object/compras/' + TUT_COT); if(r.ok) TUT.url = URL.createObjectURL(await r.blob()); }catch(err){} }
-  pon(); }
-document.addEventListener('click', function(ev){ if(ev.target.closest && ev.target.closest('[data-tutcot]')) tutCotAbrir(); });
+// icono de pregunta"). v970: sin video; el ícono abre el recorrido guiado de Pendiente (tourIniciar).
+const TUT_BTN = '<button type="button" class="imx-ib tut-b" data-tourabrir="pendiente" title="Recorrido guiado: cómo cotizar" aria-label="Recorrido guiado: cómo cotizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9"/><path d="M12 17.4h.01"/></svg></button>';
 // ================= Operaciones de Compras (v579, 27.11.2026) =================
 // Piero: "en otra plataforma teníamos estas opciones para enviar correos de las OC… para las funciones de generar OPD y esas cosas, inclúyelo en
 // el app… En Compras coloca 2 vistas, la del mapa y otra más normal por líneas para que se vea el status de la compra… incluye las funciones…
@@ -29979,7 +30045,6 @@ function appClickInicio(e){
   if(b.dataset.pmzona !== undefined){ APP_PM.zona = b.dataset.pmzona; return appRenderInicio(); }
   if(b.dataset.pmrf !== undefined){ APP_PM.rf = b.dataset.pmrf; return appRenderInicio(); }
   if(b.dataset.supxls) return supExcel();
-  if(b.dataset.supvideo) return supVideoAbrir(b);
   if(b.dataset.supmios){ APP_SUP.mios = b.dataset.supmios === '1'; APP_SUP.cli = ''; APP_SUP.pry = ''; APP_SUP.paso = ''; return appRenderInicio(); }
   if(b.dataset.suppaso){ APP_SUP.paso = APP_SUP.paso === b.dataset.suppaso ? '' : b.dataset.suppaso; return appRenderInicio(); }
   if(b.dataset.supsk){ APP_SUP.sk = APP_SUP.sk === b.dataset.supsk ? '' : b.dataset.supsk; return appRenderInicio(); }
