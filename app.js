@@ -18863,17 +18863,20 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   // v960 (21.12.2026, Piero: "que se dividan en los que faltan docs, los que están listos para ingreso y en otro lado los regularizados"): un filtro por estado
   const est = REG_AG.est && REG_AG.est !== 'todas' ? REG_AG.est : 'pend', nEst = function(k){ return V.filter(function(x){ return x.est === k; }).length; };
   // v971 (Piero: "eso del filtro hazlo así para los demás, por ejemplo para regularizaciones usa el mismo diseño"): el mismo selector que Cotizaciones.
-  const chips = `<div class="rag-ests"><div class="rsvm-seg ncm-mod">${G.map(function(g){ return `<button type="button" class="${est === g[0] ? 'on' : ''}" data-ragest="${g[0]}">${g[1]} <b>${appN(nEst(g[0]))}</b></button>`; }).join('')}</div></div>`;
+  const chips = `<div class="rsvm-seg ncm-mod">${G.map(function(g){ return `<button type="button" class="${est === g[0] ? 'on' : ''}" data-ragest="${g[0]}">${g[1]} <b>${appN(nEst(g[0]))}</b></button>`; }).join('')}</div>`;
   const cuerpo = G.filter(function(g){ return est === 'todas' || g[0] === est; }).map(function(g){ const l = V.filter(function(x){ return x.est === g[0]; }); if(!l.length) return `<tbody><tr><td colspan="${nCol}" class="rag-vacio">No hay OC en «${g[1]}»${q || REG_AG.zona ? ' con este filtro' : ''}.</td></tr></tbody>`;
     const S = {}; l.forEach(function(x){ const c = +x.a.envio_costo; if(c > 0){ const m = x.a.envio_moneda || 'S/'; S[m] = (S[m] || 0) + c; } }), ms = Object.keys(S);
     return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} OC${ms.length ? ' · ' + ms.map(function(m){ return m + ' ' + appN(S[m], 2); }).join(' + ') + ' en envíos' : ''}</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
-  return V.length ? chips + `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb rag-ctb">${th}${cuerpo}</table></div></div></div>`
+  REG_AG._seg = chips;   // v972: el filtro va en la barra de arriba, junto al buscador (como Pendiente)
+  return V.length ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb rag-ctb">${th}${cuerpo}</table></div></div></div>`
     : `<div class="ini-vacio">${L.length ? 'No hay OC por agencia' + (q ? ' con "' + e(REG_AG.q) + '"' : '') + (REG_AG.zona ? ' en ' + titleCase(REG_AG.zona) : '') + '.' : 'Todavía no hay OC enviadas por agencia. Se marcan con el camión de la OC en Compras.'}</div>`; }
 function appRegAgHtml(){ const e = escapeHtml; setTimeout(function(){ try{ regAgMarcarIngresos(); }catch(err){} }, 0);
-  return `<div class="cop rag">${regVistas()}<div class="cmp-top ncm-bar"><div class="ncm-izq"><label class="pmm-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="regAgBusca" placeholder="Buscar OC, proveedor, agencia, producto o cliente" value="${e(REG_AG.q || '')}" autocomplete="off"></label></div></div>
-    <div id="ragTabla">${regAgTabla()}</div></div>`; }
-document.addEventListener('input', function(ev){ if(!ev.target || ev.target.id !== 'regAgBusca') return; REG_AG.q = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });
-document.addEventListener('click', function(ev){ const b = ev.target && ev.target.closest && ev.target.closest('[data-ragest]'); if(!b) return; REG_AG.est = b.dataset.ragest; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });   // v960
+  REG_AG._seg = ''; const tabla = regAgTabla();
+  return `<div class="cop rag">${regVistas()}<div class="cmp-top ncm-bar"><div class="ncm-izq"><span id="ragSeg">${REG_AG._seg}</span><label class="pmm-q ncs-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="regAgBusca" placeholder="Buscar OC, proveedor, agencia, producto o cliente" value="${e(REG_AG.q || '')}" autocomplete="off"></label></div></div>
+    <div id="ragTabla">${tabla}</div></div>`; }
+function regAgRepintar(){ const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); const g = document.getElementById('ragSeg'); if(g) g.innerHTML = REG_AG._seg || ''; }
+document.addEventListener('input', function(ev){ if(!ev.target || ev.target.id !== 'regAgBusca') return; REG_AG.q = ev.target.value; regAgRepintar(); });
+document.addEventListener('click', function(ev){ const b = ev.target && ev.target.closest && ev.target.closest('[data-ragest]'); if(!b) return; REG_AG.est = b.dataset.ragest; regAgRepintar(); });   // v960
 // ===================================================================================================
 // Compras › Re-pedidos (v963, 21.12.2026, Piero: "súbelo como un módulo en compras"). El mismo reporte que se armó aparte
 // («Requerimientos y re-pedidos por proyecto»), calculado aquí en vivo desde el Reporte Maestro ya cargado (getReqRows):
@@ -19046,7 +19049,13 @@ const TOURS = {
     { s:'#section-inicio input', t:'Buscar', d:'Escribe el N° de requerimiento, el PRY o el cliente.' },
     { s:'.sup-sug, #section-inicio .ini-card', t:'El detalle', d:'Toca un requerimiento para ver cada producto, en qué paso está y cuándo llega.' } ],
 };
-function tourVisible(el){ if(!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }
+// v973 (Piero: "está bien pero no sale tal cual lo que debe indicar"): un elemento cuenta solo si de verdad se ve: no está dentro de algo oculto ni
+// transparente, y si está en pantalla, es lo que hay en ese punto (no algo tapado por otra capa).
+function tourVisible(el, punto){ if(!el || !el.isConnected) return false; const r = el.getBoundingClientRect(); if(r.width < 2 || r.height < 2) return false;
+  if(el.checkVisibility ? !el.checkVisibility({ opacityProperty:true, visibilityProperty:true }) : el.offsetParent === null) return false;
+  for(let p = el; p && p !== document.body; p = p.parentElement){ const cs = getComputedStyle(p); if(cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; }
+  if(punto !== false){ const x = r.left + r.width / 2, y = r.top + r.height / 2; if(x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight){ const h = document.elementFromPoint(x, y); if(h && h !== el && !el.contains(h) && !h.contains(el)) return false; } }
+  return true; }
 function tourBuscar(sel){ if(!sel) return null; let L = []; try{ L = [...document.querySelectorAll(sel)]; }catch(e){} return L.find(tourVisible) || null; }
 function tourGeneral(){ const nom = (typeof APP_PANTALLAS === 'object' && APP_PANTALLAS[APP.pantalla]) || 'esta pantalla';
   return [{ t:nom, d:'Te muestro las partes principales de esta pantalla.' },
@@ -19073,7 +19082,7 @@ function tourPintar(){ const c = document.getElementById('tourCapa'); if(!c) ret
   c.querySelector('[data-tour="a"]').disabled = TOUR.i === 0; c.querySelector('[data-tour="s"]').textContent = TOUR.i >= TOUR.L.length - 1 ? 'Terminar' : 'Siguiente';
   const W = innerWidth, H = innerHeight, pw = Math.min(360, W - 24);
   pop.style.width = pw + 'px';
-  if(!x.el || !tourVisible(x.el)){ c.classList.add('sin'); hl.style.cssText = ''; pop.style.left = Math.round((W - pw) / 2) + 'px'; pop.style.top = Math.round(H / 2 - pop.offsetHeight / 2) + 'px'; return; }
+  if(!x.el || !tourVisible(x.el, false)){ c.classList.add('sin'); hl.style.cssText = ''; pop.style.left = Math.round((W - pw) / 2) + 'px'; pop.style.top = Math.round(H / 2 - pop.offsetHeight / 2) + 'px'; return; }
   c.classList.remove('sin'); const r = x.el.getBoundingClientRect(), m = 6, t = Math.max(4, r.top - m), l = Math.max(4, r.left - m), w = Math.min(W - 8, r.width + 2 * m), h = Math.min(H - 8, r.height + 2 * m);
   hl.style.cssText = 'top:' + t + 'px;left:' + l + 'px;width:' + w + 'px;height:' + h + 'px;';
   const ph = pop.offsetHeight; let top = t + h + 12; if(top + ph > H - 8) top = t - ph - 12; if(top < 8) top = Math.max(8, Math.min(H - ph - 8, t + 12));
@@ -23363,24 +23372,24 @@ function cotRegFilas(){ return appMemo('cotReg' + COTD.firma + '|' + getReqRows(
     .sort(function(a, b){ return String(b.s.creado || '').localeCompare(String(a.s.creado || '')); }); }); }
 // Tarjetas como las de las OC (v575, 26.11.2026, Piero: "no es llamativo, parece un borrador… hazlo siguiendo la idea del app en diseño"):
 // franja de color por estado, cuántos respondieron en grande, la COT, qué se cotizó, cliente y PRY, la mejor oferta y la OC si ya la tiene.
-// v971 (22.12.2026, Piero: "no me gusta cómo está cotizaciones, es muy grande y feo… no se diferencia cada cosa; debe estar en lista pero de mejor forma"):
-// una fila por COT con columnas fijas (estado, COT y fecha, qué se cotizó, respuestas, OC, monto), el estado con su color a la izquierda.
+// v972 (22.12.2026, Piero: "el formato de pendientes está ok, así debe ser cotizaciones… no cambies el formato"): la misma tabla de Pendiente
+// (encabezado, filas y grupos de color), agrupada por estado: esperando respuestas, con ofertas, OC parcial y con OC. Tocar una fila abre su comparativa.
+const CR_GRUPOS = [['esp', 'Esperando respuestas', '#94a3b8'], ['of', 'Con ofertas', '#2f74d0'], ['par', 'OC parcial', '#e08a1e'], ['ok', 'Con OC', '#2e9d55']];
 function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
   const usd = function(v){ return 'US$ ' + v.toLocaleString('es-PE', { maximumFractionDigits:0 }); };
   const q = polarNorm(APP_CR.q || ''), L = cotRegFilas().filter(function(x){ return (!APP_CR.est || (APP_CR.est === 'oc' ? x.est !== 'sin' : x.est === 'sin')) && (!q || q.split(' ').filter(Boolean).every(function(w){ return x.txt.indexOf(w) !== -1; })); });
   if(!L.length) return `<div class="ini-vacio">${q ? 'No hay cotizaciones con "' + e(APP_CR.q) + '".' : 'Todavía no hay cotizaciones en este estado.'}</div>`;
-  return `<div class="crl-w"><table class="crl"><thead><tr><th>Estado</th><th>COT</th><th>Qué se cotizó</th><th>Cliente · PRY</th><th class="c">Respuestas</th><th>OC · proveedor</th><th class="n">Monto</th></tr></thead><tbody>${L.map(function(x){ const s = x.s;
-    const est = x.est === 'oc' ? ['Con OC', 'ok'] : x.est === 'par' ? ['OC parcial', 'par'] : x.mejor != null ? ['Con ofertas', 'of'] : ['Esperando', 'esp'];
-    const K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null, cli = [x.clis.join(', '), x.prys.map(c).join(', ')].filter(Boolean).join(' · ') || 'Sin proyecto';
-    const monto = K && K.F.length ? `<b>${usd(K.pag)}</b><small>${x.est === 'par' ? 'en OC (parcial)' : 'en OC'}</small>` : x.mejor != null ? `<b>${usd(x.mejor)}</b><small>mejor oferta</small>` : '<span class="crl-nd">—</span>';
-    return `<tr class="crl-r e-${est[1]}" data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
-      <td><span class="crl-e e-${est[1]}">${est[0]}</span></td>
-      <td class="crl-cot"><b>${e(c(s.cot))}</b><small>${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</small></td>
-      <td class="crl-q"><b title="${e(x.tipo)}">${e(x.tipo || 'Productos')}</b><small>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</small></td>
-      <td class="crl-cli"><span title="${e(cli)}">${e(cli)}</span></td>
-      <td class="c"><span class="crl-rs${x.resp ? ' si' : ''}"><b>${appN(x.resp)}</b> de ${appN(x.inv)}</span></td>
-      <td class="crl-oc">${x.ocs.length ? `<b>${e(x.ocs.map(c).join(', '))}</b><small>${e(x.provOc.join(', ') || '')}</small>` : '<span class="crl-nd">—</span>'}</td>
-      <td class="n">${monto}${A ? `<small class="aho ${A[0]}">${e(A[1].replace(/ vs .*/, ''))}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`; }
+  const g0 = function(x){ return x.est === 'oc' ? 'ok' : x.est === 'par' ? 'par' : x.mejor != null ? 'of' : 'esp'; }, nCol = 11;
+  const fila = function(x){ const s = x.s, K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null;
+    const monto = K && K.F.length ? usd(K.pag) : x.mejor != null ? usd(x.mejor) : '—';
+    return `<tr data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}"><td class="b nw">${e(s.cot)}</td><td class="nw">${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</td>
+      <td>${e(x.clis.join(', ') || '—')}</td><td class="nw">${x.prys.map(function(y){ return `<span class="pry">${e(y)}</span>`; }).join(' ') || '—'}</td><td class="desc">${e(x.tipo || 'Productos')}</td><td class="n">${appN(x.its.length)}</td>
+      <td class="c nw"><b>${appN(x.resp)}</b> de ${appN(x.inv)}</td><td class="nw">${x.ocs.length ? e(x.ocs.map(c).join(', ')) : '—'}</td><td>${e(x.provOc.join(', ') || '—')}</td>
+      <td class="n nw"><b>${monto}</b>${K && K.F.length ? '' : x.mejor != null ? ' <small>mejor oferta</small>' : ''}</td><td class="nw">${A ? `<span class="aho ${A[0]}">${e(A[1].replace(/ vs .*/, ''))}</span>` : '—'}</td></tr>`; };
+  const th = `<thead><tr><th>COT</th><th>Fecha</th><th>Cliente</th><th>ID proyecto</th><th class="desc">Qué se cotizó</th><th class="n">Productos</th><th class="c">Respuestas</th><th>OC</th><th>Proveedor</th><th class="n">Monto</th><th>Ahorro</th></tr></thead>`;
+  const cuerpo = CR_GRUPOS.map(function(g){ const l = L.filter(function(x){ return g0(x) === g[0]; }); if(!l.length) return '';
+    return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} COT</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
+  return `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb crt-ctb">${th}${cuerpo}</table></div></div></div>`; }
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
   const T = cotRegFilas(), n = { '':T.length, sin:T.filter(function(x){ return x.est === 'sin'; }).length, oc:T.filter(function(x){ return x.est !== 'sin'; }).length };
