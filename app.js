@@ -15015,7 +15015,7 @@ body.app-pc .rqm-desc{font-size:20px !important;font-weight:800;margin-top:6px;}
   body.app-pc.lado-off .app-top .app-lado{display:flex;}
   /* Web: en vez del desplegable de vista, solo la carpeta para cargar archivos (14.10.2026, Piero); solo Compras y Almacén. */
   body.app-pc .app-top .app-vista{display:none;}
-  body.app-pc.vista-compras .app-top .app-carpeta, body.app-pc.vista-almacen .app-top .app-carpeta{display:flex;}
+  /* v978: cargar archivos va en la pantalla de inicio (Buenos días), no dentro de los módulos */
   body.app-pc .app-side-logo{gap:12px;padding-left:16px;} body.app-pc .app-side-logo img{cursor:pointer;}
   body.app-pc .app-tabbar .app-lado-in{padding:0;gap:0;font-size:0;} body.app-pc .app-tabbar .app-lado-in svg{width:18px;height:18px;flex:0 0 auto;}
   body.app-pc .app-lado-in{display:flex;flex:0 0 auto;width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;align-items:center;justify-content:center;cursor:pointer;padding:0;margin:0 !important;}
@@ -15161,14 +15161,15 @@ function appLanzador(forzar){
     el._desdeLogo = !!forzar; return; }
   el._filas = filas; el._correo = correo;
   el.innerHTML = `<div class="pz"><div class="pz-fondo" aria-hidden="true"><i class="pz-iso i1"></i><i class="pz-iso i2"></i><i class="pz-iso o i3"></i><i class="pz-iso i4"></i></div><header class="pz-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
-      ${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
+      ${vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzcarga="1" title="Cargar los archivos de Master Data (hasta 7)">📂 Cargar archivos</button>' : ''}${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
     <main class="pz-main"><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${hoy}</p>
       <div class="pz-mods">${filas}</div></main></div>`;
   el.classList.add('abierto'); el._desdeLogo = !!forzar;
 }
 document.addEventListener('click', function(e){
   if(e.target.closest('[data-lado]')){ e.stopPropagation(); return appMenuFlotante(); }
-  if(e.target.closest('.app-top .app-logo, .app-side-logo img') && APP.usuario) appLanzador(true);   // también con un solo módulo: ahí está "Cambiar de usuario"
+  if(e.target.closest('.app-top .app-logo, .app-side-logo img') && APP.usuario) appLanzador(true);
+  if(e.target.closest('[data-lzcarga]')){ const f = document.getElementById('fileInput'); if(f) f.click(); }   // v978: cargar archivos desde el inicio   // también con un solo módulo: ahí está "Cambiar de usuario"
   // Volver en la barra de arriba, a la izquierda del título (14.10.2026, Piero: "el botón para retroceder debe estar
   // en la barra de arriba ... ya no coloques ahí el logo"). Sin nada atrás, abre la pantalla de módulos.
   if(e.target.closest('#appCasaBtn') && APP.usuario){ if(GD_MODO){ location.href = './?app'; return; } appLanzador(true); return; }   // casa: a la pantalla de módulos (14.10.2026, Piero); desde Gerencial, a la del aplicativo (23.11.2026)
