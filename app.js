@@ -19081,10 +19081,11 @@ function tourIr(i){ if(i < 0 || i >= TOUR.L.length) return; TOUR.i = i; const x 
 function tourPintar(){ const c = document.getElementById('tourCapa'); if(!c) return; const x = TOUR.L[TOUR.i], hl = c.querySelector('.tour-hl'), pop = c.querySelector('.tour-pop');
   c.querySelector('.tour-n').textContent = 'Paso ' + (TOUR.i + 1) + ' de ' + TOUR.L.length; c.querySelector('.tour-t').textContent = x.t; c.querySelector('.tour-d').textContent = x.d;
   c.querySelector('[data-tour="a"]').disabled = TOUR.i === 0; c.querySelector('[data-tour="s"]').textContent = TOUR.i >= TOUR.L.length - 1 ? 'Terminar' : 'Siguiente';
-  const W = innerWidth, H = innerHeight, pw = Math.min(360, W - 24);
+  // v977: en la PC la página va con zoom (html{zoom:.75}); las medidas de pantalla se pasan a la escala de la capa, si no el marco salía corrido y más chico.
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, W = innerWidth / z, H = innerHeight / z, pw = Math.min(360, W - 24);
   pop.style.width = pw + 'px';
   if(!x.el || !tourVisible(x.el, false)){ c.classList.add('sin'); hl.style.cssText = ''; pop.style.left = Math.round((W - pw) / 2) + 'px'; pop.style.top = Math.round(H / 2 - pop.offsetHeight / 2) + 'px'; return; }
-  c.classList.remove('sin'); const r = x.el.getBoundingClientRect(), m = 6, t = Math.max(4, r.top - m), l = Math.max(4, r.left - m), w = Math.min(W - 8, r.width + 2 * m), h = Math.min(H - 8, r.height + 2 * m);
+  c.classList.remove('sin'); const r0 = x.el.getBoundingClientRect(), r = { top:r0.top / z, left:r0.left / z, width:r0.width / z, height:r0.height / z }, m = 6, t = Math.max(4, r.top - m), l = Math.max(4, r.left - m), w = Math.min(W - 8, r.width + 2 * m), h = Math.min(H - 8, r.height + 2 * m);
   hl.style.cssText = 'top:' + t + 'px;left:' + l + 'px;width:' + w + 'px;height:' + h + 'px;';
   const ph = pop.offsetHeight; let top = t + h + 12; if(top + ph > H - 8) top = t - ph - 12; if(top < 8) top = Math.max(8, Math.min(H - ph - 8, t + 12));
   pop.style.top = Math.round(top) + 'px'; pop.style.left = Math.round(Math.max(12, Math.min(W - pw - 12, l + w / 2 - pw / 2))) + 'px'; }
