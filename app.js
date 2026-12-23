@@ -15063,7 +15063,7 @@ function appAtras(){
   if(leo) { if(sup) return false; polarCerrar(); return true; }
   if(sup){ polarAbrir(); return true; }
   const lz = document.getElementById('appLanz');
-  if(lz && lz.classList.contains('abierto')){ if(lz._desdeLogo){ lz.classList.remove('abierto'); return true; } if(APP_NAV.length){ lz.classList.remove('abierto'); appNavVolver(); return true; } return false; }
+  if(lz && lz.classList.contains('abierto')){ if(lz._desdeLogo){ lz.classList.remove('abierto'); if(appRenderFondo._salto) appRenderFondo(); return true; } if(APP_NAV.length){ lz.classList.remove('abierto'); appNavVolver(); return true; } return false; }
   if(appNavVolver()) return true;
   const casa = APP.vista === 'super' ? 'suppry' : APP.vista === 'compras' ? 'pendcompras' : APP.vista === 'almacen' ? 'almseg' : APP.vista === 'gerencial' ? 'gdport' : 'inicio';
   if(!APP.enInicio || APP.pantalla !== casa){ appInicio(); return true; }
@@ -15244,12 +15244,12 @@ function pzResumen(){ if(!appHayDatos()) return null; return appMemo('pzRes', fu
 // en este equipo y el cálculo (~1 s en el celular) se hace en un rato libre, solo si la portada sigue abierta; al terminar cambia solo el texto.
 function pzResumenYa(){ const u = APP.usuario ? APP.usuario.correo : '';
   if(appHayDatos()){ if(APP_MEMO.firma === appFirmaDatos() && APP_MEMO.m.has('pzRes')) return pzResumen();
-    if(!pzResumenYa._p){ pzResumenYa._p = true; const ric = window.requestIdleCallback || function(f){ return setTimeout(f, 300); };
-      ric(function cuenta(){ const lz = document.getElementById('appLanz'); if(!lz || !lz.classList.contains('abierto') || lz.classList.contains('fuera')){ pzResumenYa._p = false; return; }
-        if(Date.now() - APP_TOQUE < 1200) return setTimeout(cuenta, 700); pzResumenYa._p = false;
-        const R = pzResumen(); try{ localStorage.setItem('fp-pzres', JSON.stringify({ u:u, l:(R && R.linea) || '' })); }catch(e){}
-        if(lz.classList.contains('abierto') && !lz.classList.contains('fuera')) appLanzador(lz._desdeLogo); }, { timeout:2500 }); } }
+    // v1074 (Piero: "la pestaña de inicio, cuando vuelvo a cargar y doy click en abrir módulos, se queda colgada un rato"): ese cálculo (~1,5 s seguidos)
+    // corría justo mientras uno elegía el módulo y trababa el clic. Ya no se hace en la portada: sale la última línea guardada en este equipo y se
+    // vuelve a calcular dentro del módulo, en los ratos libres (pzResumenGuardar en appPrecalentar).
+  }
   try{ const c = JSON.parse(localStorage.getItem('fp-pzres') || 'null'); if(c && c.u === u && c.l) return { linea:c.l }; }catch(e){} return null; }
+function pzResumenGuardar(){ const u = APP.usuario ? APP.usuario.correo : ''; if(!u || !appHayDatos()) return; const R = pzResumen(); try{ localStorage.setItem('fp-pzres', JSON.stringify({ u:u, l:(R && R.linea) || '' })); }catch(e){} }
 // Módulos de la portada: los permitidos más Gerencial (vive en su link con clave) para quien lo tenga (18.11.2026).
 function appModulosPortada(){ const vs = appVistasPermitidas().filter(function(k){ return APP_VISTAS[k]; });
   return APP.usuario && !GD_MODO && !appSinGer() && (APP_ACCESO[APP.usuario.tipo] || []).indexOf('gerencial') !== -1 ? ['gerencial'].concat(vs) : vs; }
@@ -17012,13 +17012,16 @@ function appPrecalentar(){ const sig = (APP.vista || '') + '|' + appFirmaDatos()
   // de Compras en v781 y su cálculo (~1 s en una PC lenta) se seguía adelantando al abrir; ahora se arma solo si alguien la abre.
   if(v === 'compras') T.push(function(){ pdFilas(); }, function(){ appEntregadas(); }, function(){ appInvIndice(); }, function(){ cresCalentar(); }, function(){ if(COTD.ok) appPantallaHtml('cotreg'); });   // v887
   if(v === 'almacen') T.push(function(){ supRsvMapa(); }, function(){ regDatos(); });
+  T.push(function(){ supGrupos(); }, function(){ pzResumenGuardar(); });   // v1074: la línea de la portada, al final y sin apuro
   // Sin estorbar (26.11.2026): si se tocó la pantalla hace menos de 1,2 s, espera; así un cálculo adelantado no traba el toque.
   let i = 0; (function paso(){ ric(function(){ if(appPrecalentar._s !== sig) return; if(Date.now() - APP_TOQUE < 1200) return setTimeout(paso, 700); try{ T[i](); }catch(e){} i++; if(i < T.length) paso(); }, { timeout:4000 }); })(); }
 let APP_TOQUE = 0; ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ window.addEventListener(t, function(){ APP_TOQUE = Date.now(); }, { passive:true, capture:true }); });
 // Repintado por datos que llegan solos (18.11.2026, Piero: "al refrescar la página los módulos como que cargan más de 1 vez"): al abrir llegan
 // los datos, los recojos, las agencias y las reservas, cada uno por su lado, y cada uno volvía a armar la pantalla (el mapa y las animaciones
 // se veían de nuevo). Ahora se juntan en un solo repintado y, si lo que se ve no cambió, la pantalla no se toca.
-function appRenderFondo(){ clearTimeout(appRenderFondo._t); appRenderFondo._t = setTimeout(function(){ if(!APP.enInicio) return; APP._fondo = true; try{ appRenderInicio(); } finally{ APP._fondo = false; } }, 150); }
+function appRenderFondo(){ clearTimeout(appRenderFondo._t); appRenderFondo._t = setTimeout(function(){ if(!APP.enInicio) return;
+    const lz = document.getElementById('appLanz'); if(lz && lz.classList.contains('abierto') && !lz.classList.contains('fuera')){ appRenderFondo._salto = true; return; }   // v1074: se arma al elegir el módulo
+    appRenderFondo._salto = false; APP._fondo = true; try{ appRenderInicio(); } finally{ APP._fondo = false; } }, 150); }
 function appPonerInicio(cont, html){ if(APP._fondo && cont._h === html && cont.firstChild) return false; cont.innerHTML = html; cont._h = html; return true; }
 function appRenderInicio(){
   const cont = document.getElementById('section-inicio');
