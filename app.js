@@ -25144,7 +25144,7 @@ async function rqResumenImgs(btn, opt){
     <div style="font-size:46px;font-weight:800;line-height:1.1;margin-top:8px">${e(opt.titulo)}</div>
     <div style="font-size:24px;margin-top:10px;opacity:.9">${e(opt.cli || '')}${opt.sub ? ' · ' + e(opt.sub) : ''}</div>
     ${sub ? `<div style="font-size:30px;font-weight:800;margin-top:18px;color:#fff">${sub}</div>` : ''}
-    <div style="position:absolute;right:56px;top:46px;font-size:19px;opacity:.85">Datos al ${e(corte)}</div></div>
+    <div style="position:absolute;right:56px;top:40px;text-align:right">${appLogo() ? `<img src="${appLogo()}" style="height:52px;background:#fff;padding:10px 16px;border-radius:16px;display:inline-block">` : ''}<div style="font-size:19px;opacity:.85;margin-top:12px">Datos al ${e(corte)}</div></div></div>
     <div style="display:flex;height:8px">${['ok', 'desp', 'cam', 'comp'].map(function(k){ return `<i style="flex:1;background:${H(k)}"></i>`; }).join('')}</div>`; };
   const pie = '<div style="padding:22px 56px 30px;font-size:17px;color:#7a869a;border-top:2px solid #e6ebf3;margin-top:20px">Grupo Friopacking · Logística y Almacén</div>';
   const hoja = function(html){ return `<div id="proImgInner" style="${F}width:1080px;background:#fff;color:#1a2434">${html}${pie}</div>`; };
