@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1067" as="script">
+<link rel="preload" href="app.min.js?v=1068" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -5898,6 +5898,39 @@ html:not([data-theme="dark"]) body::before{content:'';position:fixed;inset:0;z-i
 .fp-fondo{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.5;}
 .fp-fondo .pz-iso{display:block;}
 @media print{ .fp-fondo{display:none;} }
+/* v1068 (Piero: "que las OC también tengan un diseño así más amigable siguiendo de ejemplo lo de requerimiento; casi no hay espacios en blanco y la info
+   importante se ve a simple vista"): cabecera como la del requerimiento y los ítems en filas compactas bajo una barra azul de títulos */
+.ocx3{gap:14px;}
+.ocx3 .ocx3-head{grid-template-columns:auto minmax(0,1fr) minmax(300px,auto);gap:24px;padding:18px 22px;}
+.ocx3-head .pmx-meta > p{margin-bottom:10px;} .ocx3-head .pmx-meta dl{gap:6px 24px;}
+.ocx3-comp dd{display:flex;align-items:center;gap:6px;}
+.ocx3-nt{display:block;font-size:12px;font-weight:700;color:var(--ink-soft);} .ocx3-nt.t-mal,.ocx3-nt.t-prox,.ocx3-nt.t-cam,.ocx3-nt.t-ok{color:var(--tn);}
+.ocx3-t.t-mal,.ocx3-nt.t-mal{--tn:#d1453b;--tb:#fdecea;} .ocx3-t.t-prox,.ocx3-nt.t-prox{--tn:#b7791f;--tb:#fbf1de;} .ocx3-t.t-cam,.ocx3-nt.t-cam{--tn:#1f6fd6;--tb:#e6f0fd;} .ocx3-t.t-ok,.ocx3-nt.t-ok{--tn:#1e8a4f;--tb:#e6f4ec;} .ocx3-t.t-neu{--tn:#5b6b84;--tb:#eef2f7;}
+html[data-theme="dark"] .ocx3-t.t-mal{--tn:#ff8a80;--tb:rgba(209,69,59,.22);} html[data-theme="dark"] .ocx3-t.t-prox{--tn:#f2c46b;--tb:rgba(201,138,18,.22);} html[data-theme="dark"] .ocx3-t.t-cam{--tn:#8fb4f5;--tb:rgba(31,111,214,.24);} html[data-theme="dark"] .ocx3-t.t-ok{--tn:#6fd39a;--tb:rgba(30,138,79,.24);} html[data-theme="dark"] .ocx3-t.t-neu{--tn:#b6c4d6;--tb:rgba(255,255,255,.06);}
+.ocx3-head .pmx-chip.ocx3-t{background:var(--tb);color:var(--tn);font-weight:800;}
+.ocx3-head .rqx-obs.ocx3-est{background:var(--tb);color:var(--tn);font-weight:700;} .ocx3-head .rqx-obs.ocx3-est small{color:inherit;opacity:.8;}
+.ocx3-head .ocx2-acc{align-self:auto;justify-content:flex-end;} .ocx3-head .ocx2-b{width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--card) 90%,transparent);}
+.ocx3-big b{color:var(--tn) !important;} .ocx3-big small{color:var(--tn);font-weight:700;}
+.ocx3-m b{font-size:16px !important;white-space:normal;line-height:1.25;}
+.ocx3-ks .ocx2-ahod{flex:none;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:0;border-radius:12px;padding:9px 11px;background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
+.ocx3-ks .ocx2-ahod b{font-size:16px;line-height:1.25;white-space:normal;} .ocx3-ks .ocx2-ahod small{font-size:11.5px;font-weight:400;text-transform:none;letter-spacing:0;}
+.ocx3{--ocx3-g:minmax(0,1.5fr) minmax(0,1fr) 150px 110px 120px 170px;} .ocx3.sinp{--ocx3-g:minmax(0,1.5fr) minmax(0,1fr) 150px 110px;}
+.ocx3-cab{display:grid;grid-template-columns:var(--ocx3-g);gap:14px;align-items:center;margin:0 0 6px;padding:9px 17px;border-radius:12px;background:#0a1e64;color:#fff;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;}
+.ocx3-cab .r{text-align:right;} html[data-theme="dark"] .ocx3-cab{background:#1a2a48;}
+.ocx3 .ocx2-its{gap:6px;}
+.ocx3 .ocx2-it{grid-template-columns:var(--ocx3-g);gap:14px;padding:9px 16px;border-radius:12px;}
+.ocx3 .ocx2-it-t{gap:3px;} .ocx3 .ocx2-it-t > span{min-width:0;} .ocx3 .ocx2-it-t > span button{flex:none;}
+.ocx3 .ocx2-it-t .ocx2-it-o{flex:1 1 140px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ocx3 .ocx2-it-q{gap:4px;}
+.ocx3 .ocx2-it-p b{white-space:nowrap;} .ocx3 .ocx2-it-p b small{font-weight:600;}
+.ocx2-it-a{text-align:right;min-width:0;} .ocx2-it-a .ocx2-aho{display:block;font-style:normal;line-height:1.25;} .ocx2-it-a .ocx2-aho b{font-size:12.5px;font-weight:800;white-space:nowrap;}
+.ocx2-it-a .ocx2-aho small{display:block;font-size:10.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ocx2-it-a .ocx2-aho.ok b{color:#1a9c86;} .ocx2-it-a .ocx2-aho.up b{color:#cf5a5a;} .ocx2-it-a .ocx2-aho.neu b{color:var(--ink-soft);font-weight:700;}
+@media (max-width:1200px){ .ocx3 .ocx3-head{grid-template-columns:auto minmax(0,1fr);} .ocx3 .ocx3-head > .rqx-der{grid-column:1 / -1;} }
+@media (max-width:900px){ .ocx3-cab{display:none;} .ocx3 .ocx2-it{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;}
+  .ocx3 .ocx2-it-t, .ocx3 .ocx2-it-r{grid-column:1 / -1;grid-row:auto;} .ocx3 .ocx2-it-q{grid-column:1;grid-row:3;} .ocx3 .ocx2-it-st{grid-column:2;grid-row:3;justify-self:end;}
+  .ocx3 .ocx2-it-p{grid-column:1;grid-row:4;text-align:left;} .ocx3 .ocx2-it-a{grid-column:2;grid-row:4;} }
+@media (max-width:600px){ .ocx3 .ocx3-head{grid-template-columns:1fr;padding:16px;} }
 </style>
 </head>
 <body>
@@ -6371,7 +6404,7 @@ html:not([data-theme="dark"]) body::before{content:'';position:fixed;inset:0;z-i
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1067" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1068" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

@@ -21996,7 +21996,6 @@ function appOCHtml(d){
   else if(eta && eta < hoy){ p = 4; ico = OC2_ICO.alerta; tono = 'mal'; }
   else { p = 3 + appOcTramo(imp.etd, eta); ico = OC2_ICO.barco; }
   const nombres = imp ? ['Emitida', 'Aprobada', 'Fábrica', 'Zarpe', 'Lurín'] : ['Emitida', 'Aprobada', 'Entrega', 'Lurín'];
-  const via = appOcViaje({ n:pasos.map(function(x, i){ return [nombres[i], dm(x[2])]; }), p:p, ico:ico });
   const falta = d.pend && !fin ? (fPact ? busdayCount(hoy, fPact) : eta && eta > hoy ? busdayCount(hoy, eta) : null) : null;
   const big = tono === 'ok' ? ['✓', d.pend ? 'cerrada' : 'completa'] : atraso > 0 ? [atraso, 'd.h. de atraso'] : d.sinAprobar ? ['—', 'sin aprobar']
     : falta != null && falta >= 0 ? [falta, falta === 1 ? 'd.h. falta' : 'd.h. faltan'] : [d.pend, d.pend === 1 ? 'ítem falta' : 'ítems faltan'];
@@ -22004,6 +22003,9 @@ function appOCHtml(d){
   const esImp = d.f0.origen === 'importado' || /^0002-/.test(cod), sinEmoji = function(t){ return String(t || '').replace(/^[^0-9A-Za-zÁÉÍÓÚáéíóúÑñ]+/, ''); };
   const clis = [...new Set(d.items.map(function(i){ const y = i.r.proyecto || ''; return /^pedido directo|^sin proyecto/i.test(y) || !y ? 'Stock / sin proyecto' : appImpNombre(y); }))];
   const dato = function(k, v, cls){ return v ? `<div class="ocx2-d${cls ? ' ' + cls : ''}"><small>${k}</small><b>${v}</b></div>` : ''; };
+  // v1068 (Piero: "que las OC también tengan un diseño así más amigable siguiendo de ejemplo lo de requerimiento… casi no hay espacios en blanco"): la cabecera usa
+  // la del requerimiento (dona, datos en línea, banda del estado e indicadores a la derecha) y los ítems van en filas bajo una barra de títulos.
+  const dd = function(k, v, cls){ return v ? `<div${cls ? ' class="' + cls + '"' : ''}><dt>${k}</dt><dd>${v}</dd></div>` : ''; };
   const pago = d.cond || ocCondDe(cod), ag = APP_AG.m[cod];
   // Cotización de la OC (v653, 02.12.2026, Piero: "que al entrar en la OC te dé la opción de acceder a la cotización… en caso exista"): la COT de sus ítems.
   const cotsDe = function(){ try{ const o = COTD.sol.map(function(x){ return x.cot; }), l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))]; return l.sort(function(a, b){ return o.indexOf(a) - o.indexOf(b); }); }catch(err){ return []; } }, cots = cotsDe();
@@ -22024,12 +22026,11 @@ function appOCHtml(d){
   const it = function(i, ix){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
     const st = !abierta ? ['ok', 'Llegó'] : i.x > 0 ? ['cam', 'En parte'] : atraso > 0 ? ['mal', 'Falta'] : ['neu', 'Falta'];
     return `<div class="ocx2-it st-${st[0]}">
-      <div class="ocx2-it-t"><b>${rqTxt(r.producto || r.idProducto)}</b><span>${r.idProducto ? `<button type="button" class="ocv-it-c" data-sku="${e(r.idProducto)}" title="Ver la ficha del producto">${e(r.idProducto)}</button>` : ''}${r.codRequerimiento ? `<button type="button" class="ocv-req" data-ocreq="${e(r.codRequerimiento)}">Req. ${e(r.codRequerimiento.replace(/^000\d-0*/, ''))}</button>` : '<small>Directo</small>'}</span>
-        ${r.obs ? `<small class="ocx2-it-o" title="Observación del req.">${e(r.obs)}</small>` : ''}</div>
+      <div class="ocx2-it-t"><b>${rqTxt(r.producto || r.idProducto)}</b><span>${r.idProducto ? `<button type="button" class="ocv-it-c" data-sku="${e(r.idProducto)}" title="Ver la ficha del producto">${e(r.idProducto)}</button>` : ''}${r.codRequerimiento ? `<button type="button" class="ocv-req" data-ocreq="${e(r.codRequerimiento)}">Req. ${e(r.codRequerimiento.replace(/^000\d-0*/, ''))}</button>` : '<small>Directo</small>'}${r.obs ? `<small class="ocx2-it-o" title="Observación del req.: ${e(r.obs)}">${e(r.obs)}</small>` : ''}</span></div>
       ${quien(r)}
       <div class="ocx2-it-q"><span><b>${polarNum(q)}</b><small>/ ${polarNum(i.q)} ${um}</small></span><i><em style="width:${pc}%"></em></i></div>
       <em class="ocx2-it-st">${st[1]}${i.fRec && !abierta ? ' · ' + e(dm(i.fRec)) : ''}</em>
-      ${!polarSinPrecios() && r.precioUnit != null ? `<div class="ocx2-it-p"><b>${e(r.moneda ? r.moneda + ' ' : '')}${Number(r.precioUnit).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 })}</b><small>c/u</small><span class="ocx2-aho-w" data-ahoix="${ix}">${ocAhoItem(AH, ix)}</span></div>` : '<div class="ocx2-it-p"></div>'}
+      ${polarSinPrecios() ? '' : r.precioUnit != null ? `<div class="ocx2-it-p"><b>${e(r.moneda ? r.moneda + ' ' : '')}${Number(r.precioUnit).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 })} <small>c/u</small></b></div><div class="ocx2-it-a" data-ahoix="${ix}">${ocAhoItem(AH, ix)}</div>` : '<div class="ocx2-it-p"></div><div class="ocx2-it-a"></div>'}
     </div>`; };
   const finNota = fin && OC_FIN[cod] && (OC_FIN[cod].motivo || OC_FIN[cod].por) ? `<div class="oc-nota">✔ ${e([OC_FIN[cod].motivo, OC_FIN[cod].por, OC_FIN[cod].f].filter(Boolean).join(' · '))}</div>` : '';
   const lado = (imp ? embOCHtml(cod) : '') + finNota;
@@ -22037,20 +22038,20 @@ function appOCHtml(d){
   const cotBtn = function(l){ return ico2(`data-occot="${e(l[0])}"`, 'Ver la cotización ' + l.join(', '), '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 17v-3M12 17v-6M16 17v-4"/>'); };   // v653
   return `<div class="oc-cab"><button type="button" class="atras" data-occerrar="1" aria-label="Volver">‹</button>
       <div class="tx"><b>OC ${e(corto)}</b><span>${e(polarCorta(d.f0.proveedor || 'Sin proveedor', 40))}</span></div></div>
-    <div class="oc-cuerpo ocv ocx ocx2">
-      <section class="ocx2-hero t-${tono}">
-        <div class="ocx2-top"><span class="oc2-big"><b>${e(String(big[0]))}</b><small>${e(big[1])}</small></span>
-          <div class="ocx2-id"><div class="oc2-l1"><span class="oc2-cods"><small>OC</small>${e(corto)}</span><em class="oc2-est">${e(atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0])}</em><em>${esImp ? 'Importación' : 'Nacional'}</em>${ag ? '<em class="ag">Por agencia</em>' : ''}</div>
-            <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><small>${e(clis.slice(0, 3).join(' · '))}</small></div>
-          <div class="ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
-        <div class="ocx2-ds"><div class="ocx2-d ocx2-rec"><small>Recibido</small><b>${appN(rec)} de ${appN(n)} · ${pctV}%</b><i><em style="width:${pctV}%"></em></i></div>
-          ${polarSinPrecios() ? '' : dato('Monto', e(d.montos)) + dato('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase())) + ocAhoDato(AH)}
-          ${dato('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx2-comp')}${dato('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</div>
-        ${via}
-        ${ag ? `<div class="oc2-pie"><span class="ag">${OC2_ICO.camion}${e(appAgTxt(ag, true))}</span></div>` : ''}
+    <div class="oc-cuerpo ocv ocx ocx2 ocx3${polarSinPrecios() ? ' sinp' : ''}">
+      <section class="pmx-head rqx-head ocx3-head${pryFondo(d.items.length && d.items.every(function(i){ return i.r.idProyecto === d.items[0].r.idProyecto; }) ? d.items[0].r.idProyecto : '', clis.join(' '))}">
+        <div class="pmx-dona">${pmDona(pctV, 128, 10, 'recibido')}<span class="pmx-dona-n"><b>${appN(rec)}</b> de ${appN(n)} ítems</span></div>
+        <div class="pmx-meta"><div class="pmx-chips"><span class="pmx-chip">OC ${e(corto)}</span><span class="pmx-chip ocx3-t t-${tono}">${e(atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0])}</span><span class="pmx-chip">${esImp ? 'Importación' : 'Nacional'}</span>${ag ? '<span class="pmx-chip">Por agencia</span>' : ''}</div>
+          <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><p>${e(clis.slice(0, 3).join(' · '))}</p>
+          <dl>${dd('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx3-comp')}${polarSinPrecios() ? '' : dd('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase()))}
+            ${pasos.map(function(x){ return x[2] || (!x[3] && x[4]) ? dd(e(x[1]), (x[2] ? rqFecha(x[2]) : '') + (x[4] ? `<small class="ocx3-nt${!x[3] && /vencida|falta|atrasad/i.test(x[4]) ? ' t-' + tono : ''}">${e(x[4])}</small>` : '')) : ''; }).join('')}${dd('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</dl>
+          <div class="rqx-obs ocx3-est ocx3-t t-${tono}"><small>Estado</small>${e(sinEmoji(est[1]))}${ag ? ' · ' + e(appAgTxt(ag, true)) : ''}</div></div>
+        <div class="rqx-der"><div class="rqx-exp ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div>
+          <div class="pmx-ks rqx-k4 ocx3-ks"><div class="pmx-k ocx3-big ocx3-t t-${tono}"><b>${e(String(big[0]))}</b><small>${e(big[1])}</small></div>${/ítem/.test(big[1]) ? '' : `<div class="pmx-k"><b>${appN(fin ? 0 : d.pend)}</b><small>${(fin ? 0 : d.pend) === 1 ? 'ítem por llegar' : 'ítems por llegar'}</small></div>`}
+            ${polarSinPrecios() ? '' : `<div class="pmx-k ocx3-m"><b>${e(d.montos || '—')}</b><small>monto</small></div>` + ocAhoDato(AH)}</div></div>
       </section>
       <div class="ocv-grid${lado ? '' : ' solo'}">
-        <div class="ocv-main"><div class="ocx2-tit">Ítems <b>${n}</b></div><div class="ocx2-its">${d.items.map(it).join('')}</div></div>
+        <div class="ocv-main"><div class="ocx3-cab"><span>Producto · ${appN(n)} ítem${n === 1 ? '' : 's'}</span><span>Pidió · proyecto</span><span>Recibido</span><span>Estado</span>${polarSinPrecios() ? '' : '<span class="r">Precio</span><span class="r">Ahorro</span>'}</div><div class="ocx2-its">${d.items.map(it).join('')}</div></div>
         ${lado ? `<aside class="ocv-side">${lado}</aside>` : ''}
       </div>
     </div>`;
