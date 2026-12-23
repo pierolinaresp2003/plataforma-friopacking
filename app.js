@@ -22092,7 +22092,7 @@ function appOCHtml(d){
   return `<div class="oc-cab"><button type="button" class="atras" data-occerrar="1" aria-label="Volver">‹</button>
       <div class="tx"><b>OC ${e(corto)}</b><span>${e(polarCorta(d.f0.proveedor || 'Sin proveedor', 40))}</span></div></div>
     <div class="oc-cuerpo ocv ocx ocx2 ocx3${polarSinPrecios() ? ' sinp' : ''}">
-      <section class="pmx-head rqx-head ocx3-head${pryFondo(d.items.length && d.items.every(function(i){ return i.r.idProyecto === d.items[0].r.idProyecto; }) ? d.items[0].r.idProyecto : '', clis.join(' '))}">
+      <section class="pmx-head rqx-head ocx3-head${ocFondo(d)}">
         <div class="pmx-dona">${pmDona(pctV, 128, 10, 'recibido')}<span class="pmx-dona-n"><b>${appN(rec)}</b> de ${appN(n)} ítems</span>${!fin && d.pend ? `<em class="ocx3-pl">${appN(d.pend)} ${d.pend === 1 ? 'ítem por llegar' : 'ítems por llegar'}</em>` : ''}</div>
         <div class="pmx-meta"><div class="pmx-chips"><span class="pmx-chip">OC ${e(corto)}</span><span class="pmx-chip">${esImp ? 'Importación' : 'Nacional'}</span>${ag ? `<span class="pmx-chip">${e(appAgTxt(ag, true) || 'Por agencia')}</span>` : ''}<span class="pmx-chip ocx3-t t-${tono}">${e((atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0]) + (atraso > 0 ? ' · ' + atraso + ' d.h. de atraso' : falta != null && falta >= 0 && !d.sinAprobar ? (falta === 0 ? ' · vence hoy' : ' · faltan ' + falta + ' d.h.') : ''))}</span></div>
           <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><p>${e(clis.slice(0, 3).join(' · '))}</p>
@@ -22107,6 +22107,21 @@ function appOCHtml(d){
       </div>
     </div>`;
 }
+// Foto de la OC según lo que vende el proveedor (v1079, Piero: "¿no se puede tener las fotos en base a las familias de proveedores, a lo que vende cada uno?"):
+// la familia del maestro (fam3De) con más líneas de OC de ese proveedor en todo el histórico; si no hay maestro, la familia de Nisira. Fotos en fotos/oc
+// (Wikimedia Commons, licencias libres; ver fotos/CREDITOS.md).
+const OC_FOTOS = [['frio', /EQUIPOS? DE FRIO|COMPRESOR|CONDENSA|EVAPORA|REFRIGERACION/], ['valvulas', /VALVULA/], ['tuberias', /TUBERIA|TUBO|ACCESORIOS? (DE )?(COBRE|PVC|INOX)/],
+  ['electrico', /ELECTRIC|AUTOMATIZ|CABLE/], ['instrumentacion', /INSTRUMENT|CONTROL DE FRIO|MANOMETRO|SENSOR/], ['ventilacion', /VENTILA|BOMBEO|BOMBA/], ['cerramientos', /CERRAMIENTO|CAMARA|PANEL|PUERTA/],
+  ['estructuras', /ESTRUCTURA|OBRA CIVIL|ACERO|VIGA/], ['ferreteria', /FERRETER|CONSUMIBLE|PERNO|TORNILL/], ['seguridad', /SEGURIDAD|PERSONAL|EPP/], ['insumos', /INSUMO|GAS|REFRIGERANTE|SOLDADURA/], ['oficina', /OFICINA|TECNOLOG|UTILES/]];
+function ocProvFam(prov){ const M = appMemo('ocProvFam', function(){ const m = new Map();
+    getReqRows().concat(typeof PEDIDO_SIN_REQ_ROWS !== 'undefined' ? PEDIDO_SIN_REQ_ROWS || [] : []).forEach(function(r){ if(!r.codOrden || !r.proveedor) return; let f = '';
+      try{ const t = fam3De(r.idProducto); f = t && t[0] ? t[0] : ''; }catch(err){} if(!f) f = r.familia || ''; if(!f || /^sin familia|^otros$/i.test(f)) return;
+      const o = m.get(r.proveedor) || m.set(r.proveedor, {}).get(r.proveedor); o[f] = (o[f] || 0) + 1; }); return m; });
+  const o = M.get(prov); if(!o) return ''; return Object.keys(o).sort(function(a, b){ return o[b] - o[a]; })[0] || ''; }
+function ocFondo(d){ let f = ocProvFam(d.f0.proveedor || '');
+  if(!f){ const c = {}; d.items.forEach(function(i){ let x = ''; try{ const t = fam3De(i.r.idProducto); x = t && t[0] ? t[0] : ''; }catch(err){} x = x || i.r.familia || ''; if(x) c[x] = (c[x] || 0) + 1; }); f = Object.keys(c).sort(function(a, b){ return c[b] - c[a]; })[0] || ''; }
+  const t = sinAcentos(String(f)).toUpperCase(), k = (OC_FOTOS.find(function(x){ return x[1].test(t); }) || [])[0];
+  return ` con-fondo" style="--fondo:url('${k ? 'fotos/oc/' + k : 'fotos/pry/frio'}.jpg')`; }
 const OC3_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
 // v1076: fecha de llegada de UN producto de la OC (fent_items); queda en el historial con la fecha que tenía antes
 function ocFitEditar(b, el){ const cod = b.dataset.ocfit, p = b.dataset.ocfitp, me = APP_COP.meta[cod] || {}, fi = me.fent_items || {}; if(b.previousElementSibling && b.previousElementSibling.matches('input.ocx3-fe')) return;
