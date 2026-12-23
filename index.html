@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=992" as="script">
+<link rel="preload" href="app.min.js?v=993" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -49,8 +49,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Exo+2:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- v993: html2canvas y jszip se cargan después de abrir el app (solo se usan al exportar imágenes/PDF/zip) -->
+<script>addEventListener('load', function(){ setTimeout(function(){ ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'].forEach(function(u){ var s = document.createElement('script'); s.src = u; s.async = true; document.head.appendChild(s); }); }, 1500); });</script>
 <script>
   // Aplica el tema guardado ANTES de pintar la página, para que no haya parpadeo.
   (function(){
@@ -1817,11 +1817,11 @@
     #section-inicio.tr-izq{animation:appPasoIzq .24s cubic-bezier(.22,.8,.2,1);}
     .section.tr-sube{animation:appSubeSuave .45s cubic-bezier(.22,.8,.2,1);}
     /* Primera entrada al inicio: las tarjetas llegan una tras otra. */
-    #section-inicio.tr-entrada > *{animation:appSubeSuave .6s cubic-bezier(.22,.8,.2,1) both;}
-    #section-inicio.tr-entrada > *:nth-child(2){animation-delay:.08s;} #section-inicio.tr-entrada > *:nth-child(3){animation-delay:.16s;}
-    #section-inicio.tr-entrada > *:nth-child(4){animation-delay:.24s;} #section-inicio.tr-entrada > *:nth-child(n+5){animation-delay:.32s;}
-    .app-top.tr-entrada{animation:appFundido .5s ease-out both;}
-    .app-tabbar.tr-entrada{animation:appHojaSube .6s .15s cubic-bezier(.22,.8,.2,1) both;}
+    #section-inicio.tr-entrada > *{animation:appSubeSuave .3s cubic-bezier(.22,.8,.2,1) both;}
+    #section-inicio.tr-entrada > *:nth-child(2){animation-delay:.03s;} #section-inicio.tr-entrada > *:nth-child(3){animation-delay:.06s;}
+    #section-inicio.tr-entrada > *:nth-child(4){animation-delay:.09s;} #section-inicio.tr-entrada > *:nth-child(n+5){animation-delay:.12s;}
+    .app-top.tr-entrada{animation:appFundido .25s ease-out both;}
+    .app-tabbar.tr-entrada{animation:appHojaSube .3s .05s cubic-bezier(.22,.8,.2,1) both;}
     /* Hoja de abajo (menú ☰): el fondo se oscurece y la hoja sube; al cerrar, baja. */
     .app-sheet-fondo.abierto{animation:appFundido .28s ease-out;}
     .app-sheet-fondo.abierto .app-sheet{animation:appHojaSube .42s cubic-bezier(.22,.8,.2,1);}
@@ -6109,7 +6109,7 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=992" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=993" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

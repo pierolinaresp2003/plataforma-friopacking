@@ -15213,10 +15213,10 @@ function appArrancar(){
 function appSplashFuera(){
   const sp = document.getElementById('appSplash');
   if(!sp || sp.classList.contains('fuera')) return;
-  const minimo = 1100 - (performance.now ? performance.now() : 0);
+  const minimo = 350 - (performance.now ? performance.now() : 0);   // v993 (Piero: "optimiza, sigue lenta"): antes 1100 ms mínimo; ahora sale en cuanto hay datos
   setTimeout(function(){
     sp.classList.add('fuera');
-    setTimeout(function(){ sp.style.display = 'none'; }, 600);
+    setTimeout(function(){ sp.style.display = 'none'; }, 250);
   }, Math.max(0, minimo));
   return Math.max(0, minimo);
 }
