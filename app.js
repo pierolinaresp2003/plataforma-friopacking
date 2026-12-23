@@ -12956,7 +12956,7 @@ function rqVistaTarjetas(cont, filas){
   // Lo que ya se envió: plegado, con la misma tarjeta y los mismos círculos de arriba (29.09.2026, Piero).
   // Las tarjetas se arman recién al abrirlo, para que buscar no se ponga lento.
   const listosHtml = (listos.length ? `<details class="rqm-listos" id="rqListos"><summary>✅ Ya se envió a obra · ${listos.length} ítem${listos.length === 1 ? '' : 's'}</summary><div></div></details>` : '')
-    + (archivados.length ? `<details class="rqm-listos arch" id="rqArch"><summary>🗄️ Archivados · ${archivados.length} ítem${archivados.length === 1 ? '' : 's'}</summary><div>${archivados.map(function(r, k){ return tarjeta(r, ver.length + listosVer.length + k); }).join('')}</div></details>` : '');
+    + (archivados.length ? `<details class="rqm-listos arch" id="rqArch"${RQ.verArch ? ' open' : ' hidden'}><summary>🗄️ Archivados · ${archivados.length} ítem${archivados.length === 1 ? '' : 's'}</summary><div>${archivados.map(function(r, k){ return tarjeta(r, ver.length + listosVer.length + k); }).join('')}</div></details>` : '');
   const nada = soloFalta && !orden.length ? '<div class="rqm-tip">✅ No falta nada: todo lo pedido ya llegó a obra.</div>' : '';
   cont.innerHTML = `<div class="rqm${unSoloReq ? ' cub' : ''}">${cab}${orden.length ? '' : nada}${tarjetas ? rqCabFilas(unSoloReq) : ''}${tarjetas}${listosHtml}</div>` + rqMasHtml(ver.length, orden.length, soloFalta ? 'ítems por llegar' : 'ítems', 30);
   rqEngancharMas();
@@ -13569,7 +13569,7 @@ document.addEventListener('click', function(e){
   if(rcp){ const rqm = rcp.closest('.rqm'); if(!rqm) return; const on = rqm.dataset.fil !== 'comp'; if(on) rqm.dataset.fil = 'comp'; else delete rqm.dataset.fil;
     rqm.querySelectorAll('[data-rqpaso]').forEach(function(x){ x.classList.remove('sel'); }); rcp.classList.toggle('sel', on);
     const f = document.getElementById('rqmFiltro'); if(f) f.innerHTML = on ? `Mostrando lo que debe pasar a <b>Compras</b> · ${rqm.querySelectorAll('.rqm-card[data-comp]').length} ítems <button type="button" data-rqcomp="1">✕ Ver todos</button>` : ''; return; }
-  if(e.target.closest && e.target.closest('[data-rqarch]')){ const d = document.getElementById('rqArch'); if(d){ d.open = true; d.scrollIntoView({ block:'start', behavior:'smooth' }); } return; }
+  if(e.target.closest && e.target.closest('[data-rqarch]')){ const d = document.getElementById('rqArch'); if(d){ RQ.verArch = d.hidden; d.hidden = !RQ.verArch; d.open = RQ.verArch; if(RQ.verArch) d.scrollIntoView({ block:'start', behavior:'smooth' }); } return; }   // v997 (Piero): los archivados solo salen al tocar su ícono; otro toque los oculta
   const rps = e.target.closest ? e.target.closest('[data-rqpaso]') : null;
   if(rps){ rqFiltrarPaso(rps); return; }
   const rx = e.target.closest ? e.target.closest('[data-reqxls]') : null;
