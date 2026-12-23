@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1092" as="script">
+<link rel="preload" href="app.min.js?v=1093" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6009,8 +6009,8 @@ html[data-theme="dark"] .srg-pad{background:#f8fafc;} html[data-theme="dark"] .s
 html[data-theme="dark"] .ct2-ghd em{background:#26262a;}
 /* v1091 (Piero: "un fondo a la parte de arriba que dice Sonepar junto con el cliente, de repente verde; lo de abajo dejarlo así"):
    verde solo arriba (proveedor, cliente, datos); la línea de tiempo y lo de abajo quedan en blanco */
-.ocx3-head.ocx3-color::before{background:radial-gradient(45% 140% at 100% 0%,rgba(16,185,129,.20),transparent 65%),linear-gradient(115deg,#e2f6ea 0%,#d5f1e2 50%,#e4f6ee 100%);}
-html[data-theme="dark"] .ocx3-head.ocx3-color::before{background:radial-gradient(45% 140% at 100% 0%,rgba(16,185,129,.18),transparent 65%),linear-gradient(115deg,rgba(16,185,129,.14) 0%,rgba(5,150,105,.12) 50%,rgba(52,211,153,.10) 100%);}
+.ocx3-head.ocx3-color::before{background:radial-gradient(45% 150% at 100% 0%,rgba(18,175,207,.22),transparent 65%),radial-gradient(35% 120% at 0% 100%,rgba(31,79,209,.12),transparent 70%),linear-gradient(115deg,#dce7ff 0%,#d8eafc 55%,#dff3fb 100%);}   /* v1093: azul hielo (Piero: "el verde queda muy mal, otro color que resalte") */
+html[data-theme="dark"] .ocx3-head.ocx3-color::before{background:radial-gradient(45% 150% at 100% 0%,rgba(18,175,207,.20),transparent 65%),linear-gradient(115deg,rgba(31,79,209,.22) 0%,rgba(29,78,216,.16) 55%,rgba(18,175,207,.14) 100%);}
 .ocx3-head.ocx3-color .ocx3-via{position:relative;}
 .ocx3-head.ocx3-color .ocx3-via::before{content:'';position:absolute;z-index:-1;top:-9px;left:-100vw;right:-100vw;bottom:-100vh;background:var(--card);pointer-events:none;}
 .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:rgba(255,255,255,.7);}
@@ -6022,6 +6022,36 @@ html[data-theme="dark"] .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:
 .crt-pick .sup-ac input{font-size:18px;font-weight:800;padding:16px 0;}
 .crt-pick .sup-ac input::placeholder{font-size:16px;font-weight:600;}
 @media (max-width:720px){ .crt-pick{grid-template-columns:1fr;} }
+/* v1093: Cotización · Resumen / Análisis de precios, menos texto, "Esperando respuestas" */
+.cot3-seg{margin:0 0 14px;}
+.cot-an [data-cot3p][hidden]{display:none !important;}
+.cot3-ley{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:4px 2px 10px;font-size:12px;color:var(--ink-soft);}
+.cot3-ley span{display:inline-flex;align-items:center;gap:6px;}
+.cot3-ley i.m{display:inline-block;width:14px;height:14px;border-radius:4px;background:#e2f3ea;border:1px solid #b6e0c8;}
+.cot3-ley b{font:800 12px Inter,sans-serif;} .cot3-ley b.dn,.cot3-x .dn{color:#1b7f4a;} .cot3-ley b.up,.cot3-x .up{color:#c2410c;}
+.cot3-ok{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#1b7f4a;color:#fff;font:800 10px/1 Inter,sans-serif;font-style:normal;margin-right:5px;vertical-align:1px;}
+.cot3-ctx{display:inline-block;font:700 12.5px Inter,sans-serif;color:var(--ink);background:var(--surface-2);border-radius:999px;padding:5px 12px;margin:0 0 10px;}
+.cot-cmp.cot2-t td.c .cot3-x{display:block;font:700 11px Inter,sans-serif;color:var(--ink-soft);margin-top:2px;} .cot3-x .alt{color:#b45309;}
+.cot-cmp.cot2-t td.c.cer{box-shadow:inset 0 0 0 2px #1b7f4a;}
+.cot-cmp.cot2-t th.c.cie{background:#1b7f4a;color:#fff;width:130px;}
+.cot-cmp.cot2-t td.c.cie{color:#1b7f4a;background:color-mix(in srgb,#1b7f4a 7%,transparent);} .cot-cmp.cot2-t td.c.cie small{display:block;font:600 11px Inter,sans-serif;color:var(--ink-soft);white-space:normal;margin-top:2px;}
+html[data-theme="dark"] .cot-cmp.cot2-t td.c.cie{color:#5fc28f;} html[data-theme="dark"] .cot3-x .dn,html[data-theme="dark"] .cot3-ley b.dn{color:#5fc28f;}
+.cot3-esp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:46px 20px 40px;margin:0 0 14px;border-radius:20px;border:1px solid var(--border);background:radial-gradient(45% 120% at 100% 0%,rgba(45,212,191,.16),transparent 65%),linear-gradient(115deg,#eef3ff 0%,#e9f6f6 100%);}
+.cot3-esp-i{display:grid;place-items:center;width:66px;height:66px;border-radius:50%;background:#fff;color:#1f4fd1;box-shadow:0 14px 30px -18px rgba(31,79,209,.6);margin-bottom:4px;} .cot3-esp-i svg{width:32px;height:32px;}
+.cot3-esp b{font:800 clamp(22px,3vw,30px) Inter,sans-serif;color:#0a1e64;letter-spacing:-.01em;} .cot3-esp > span{font-size:15px;font-weight:600;color:var(--ink);} .cot3-esp small{font-size:13px;color:var(--ink-soft);}
+html[data-theme="dark"] .cot3-esp{background:radial-gradient(45% 120% at 100% 0%,rgba(45,212,191,.14),transparent 65%),linear-gradient(115deg,rgba(143,180,245,.10),rgba(45,212,191,.08));} html[data-theme="dark"] .cot3-esp b{color:#c9d6ff;} html[data-theme="dark"] .cot3-esp-i{background:#26262a;color:#8fb4f5;}
+.cot3-pide{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 16px 6px;}
+.cot3-pide > small{font:800 11.5px Inter,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);padding-bottom:6px;}
+.cot3-pide span{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 0;border-top:1px solid var(--border);font-size:13px;} .cot3-pide span b{font-weight:700;color:var(--ink);} .cot3-pide em{font-style:normal;font-weight:700;color:var(--ink-soft);white-space:nowrap;}
+/* v1093 (Piero: "que resalten, casi ni se notan lo de cliente y PRY"): panel azul con las dos casillas en blanco */
+.crt-pick{position:relative;padding:30px 14px 14px;border-radius:20px;background:radial-gradient(40% 140% at 100% 0%,rgba(18,175,207,.45),transparent 65%),linear-gradient(115deg,#0a1e64 0%,#1f4fd1 100%);box-shadow:0 18px 36px -26px rgba(10,30,100,.8);}
+.crt-pick::before{content:'Filtra por cliente y proyecto';position:absolute;left:18px;top:9px;font:800 11.5px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.85);}
+.crt-pick .sup-ac{background:#fff;border:2px solid #fff;}
+.crt-pick .sup-ac:focus-within{border-color:#7dd3fc;box-shadow:0 0 0 4px rgba(125,211,252,.35);}
+.crt-pick .sup-ac.lleno{background:#eaf2ff;border-color:#7dd3fc;}
+.crt-pick .sup-ac input{color:#0a1e64;} .crt-pick .sup-ac input::placeholder{color:#3c4c7a;}
+html[data-theme="dark"] .crt-pick{background:radial-gradient(40% 140% at 100% 0%,rgba(18,175,207,.25),transparent 65%),linear-gradient(115deg,#13204a 0%,#1d3a8f 100%);}
+html[data-theme="dark"] .crt-pick .sup-ac{background:#1d1d21;border-color:#2c3a66;} html[data-theme="dark"] .crt-pick .sup-ac input{color:#e6ecff;} html[data-theme="dark"] .crt-pick .sup-ac input::placeholder{color:#9fb0d8;}
 </style>
 </head>
 <body>
@@ -6495,7 +6525,7 @@ html[data-theme="dark"] .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1092" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1093" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
