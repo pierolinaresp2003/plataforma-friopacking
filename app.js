@@ -25046,6 +25046,7 @@ async function appPanelPdf(){
 const RQR_G = { comp:['Por comprar', [224, 49, 49], 'E03131', 'FDE8E8', 'No hay stock ni OC que lo cubra'], desp:['Para despachar', [214, 140, 10], 'D68C0A', 'FEF3DC', 'Hay stock en almacén para enviar a obra'],
   cam:['En camino', [47, 111, 224], '2F6FE0', 'E6EEFC', 'Llega con una OC o ya salió hacia la obra'], rev:['En revisión', [91, 63, 176], '5B3FB0', 'EFEAFD', 'Sin dato de stock: hay que revisarlo'],
   ok:['En obra', [34, 163, 90], '22A35A', 'E3F4E8', 'Ya llegó a obra o salió completo'] };
+const RQR_VER = ['desp', 'cam', 'comp', 'rev', 'ok'];   // v1055 (Piero: "primero para despachar, luego en camino, luego falta comprar y al final lo enviado"): orden en que se muestran
 const RQR_ORD = ['comp', 'desp', 'cam', 'rev', 'ok'], RQR_LOG = 'Javier Centeno · Marycarmen Condori';
 function rqrNom(c){ c = String(c || '').trim(); if(!c || !/[A-Za-z]/.test(c)) return ''; const p = pdPersona(c); return PD_PERSONAS[p] || titleCase(c); }
 function rqrDatos(cod, lista){
@@ -25113,7 +25114,22 @@ function rqrImpDe(oc){ const k = String(oc || '').replace(/^000\d-0*/, ''); if(!
   const corto = E[0] + (st === 'tr' && x.eta ? ' · ETA ' + rqFecha(x.eta) : st === 'em' && x.etd ? ' · zarpa ' + rqFecha(x.etd) : st === 'ar' ? ' · falta ingreso a Lurín' : '');
   const largo = [E[0] + (via ? ' ' + via : ''), nave ? 'nave ' + nave : '', st === 'em' || st === 'bo' || st === 'bk' ? (x.etd ? 'zarpe ' + rqFecha(x.etd) : '') : '',
     x.eta && st !== 'ar' ? 'ETA ' + (pto ? pto + ' ' : '') + rqFecha(x.eta) : '', st === 'ar' ? 'en Perú, falta el ingreso a Lurín' : lur ? 'Lurín aprox. ' + rqFecha(lur) : ''].filter(Boolean).join('  ·  ');
-  return { st:st, corto:corto, largo:largo, lur:st === 'ar' ? null : lur }; }
+  return { st:st, corto:corto, largo:largo, lur:st === 'ar' ? null : lur, eta:x.eta || null, pto:pto, via:via, nave:nave }; }
+// v1054 (Piero: "revisa los 3 formatos, imágenes, PDF y Excel: que las cosas sean precisas y que nada quede como texto sin más"): cada ítem en datos
+// cortos y fijos, iguales en los 3 formatos: cuánto pidió, cuánto falta, dónde está (stock, OC, guía), la fecha clave y la importación.
+function rqrCampos(x){ const o = x.o, r = x.r, q = +r.cantidad || 0, sal = +r.cantSalida || 0, ox = x.ocx, im = ox ? rqrImpDe(ox.oc) : null, ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); };
+  const c = { g:x.g, pide:q, sal:sal, fSal:r.fSalida || null, guia:r.docSalida || '', falta:0, ref:'—', ref2:'', fT:'', fD:null, f2:'', atr:0, imp:im, acc:'—', oc:ox ? ocC(ox.oc) : '', prov:ox ? ox.prov : '' };
+  if(x.g === 'comp'){ c.falta = o.comp || Math.max(0, q - sal); c.ref = o.k === 'com' ? 'En Compras' : 'Sin stock ni OC'; c.ref2 = o.k === 'com' ? 'falta emitir la OC' : ''; c.acc = o.k === 'com' ? 'Emitir OC' : 'Pasar a Compras'; }
+  else if(x.g === 'desp'){ c.falta = o.desp || Math.max(0, q - sal); c.ref = 'Stock en Lurín'; c.acc = o.rv ? 'Reservar y despachar' : 'Despachar'; }
+  else if(x.g === 'cam'){
+    if(o.aObra){ c.falta = 0; c.ref = c.guia ? 'Guía ' + c.guia : 'Salió a obra'; c.fT = 'Salió'; c.fD = c.fSal; c.acc = 'Confirmar llegada a obra'; }
+    else { c.falta = o.cam || Math.max(0, q - sal); c.ref = ox ? 'OC ' + c.oc : 'En camino'; c.ref2 = c.prov ? polarCorta(c.prov, 24) : ''; c.acc = 'Seguir la OC';
+      if(im){ c.fT = im.st === 'ar' ? 'En Perú' : 'Lurín aprox.'; c.fD = im.lur || null; c.f2 = im.st === 'ar' ? 'falta ingreso a Lurín' : im.eta ? 'ETA ' + (im.pto || '') + ' ' + rqFecha(im.eta) : IMX_EST[im.st][0]; }
+      else if(ox && ox.f){ c.fT = 'Pactada'; c.fD = ox.f; } c.atr = ox ? ox.at || 0 : 0; } }
+  else if(x.g === 'rev'){ c.falta = o.nd || q; c.ref = 'Sin dato de stock'; c.acc = 'Revisar stock'; }
+  else { c.falta = 0; c.ref = c.guia ? 'Guía ' + c.guia : 'En obra'; c.fT = sal > 0 ? 'Salió' : ''; c.fD = sal > 0 ? c.fSal : null; c.acc = '—'; }
+  if(x.g !== 'ok' && !o.aObra && sal > 0) c.ref2 = (c.ref2 ? c.ref2 + ' · ' : '') + 'ya salió ' + Number(sal).toLocaleString('es-PE', { maximumFractionDigits:2 }) + (c.fSal ? ' (' + rqFecha(c.fSal) + ')' : '');
+  return c; }
 // v1049 (Piero: "no me estás dando el detalle completo: pones que algo salió el 22 y no dices cuánto"): cada detalle con su cantidad y su fecha
 function rqrDetTxt(x){ const o = x.o, r = x.r, s = [], nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, u = ' ' + String(r.unidad || '').toLowerCase(), q = function(v){ return nn(v) + u; };
   const ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); }, sal = +r.cantSalida || 0, fS = r.fSalida ? ' el ' + rqFecha(r.fSalida) : '', guia = r.docSalida ? ' (guía ' + r.docSalida + ')' : '';
@@ -25128,62 +25144,99 @@ function rqrDetTxt(x){ const o = x.o, r = x.r, s = [], nn = function(v){ return 
   return s.join(' · '); }
 // El mismo código del mismo req va en una sola fila (el estado que más falta y sus detalles juntos)
 function rqrUnir(D){ const U = new Map(); D.L.forEach(function(x){ const k = x.r.codRequerimiento + '|' + x.r.idProducto, d = rqrDetTxt(x); let u = U.get(k);
-    if(!u){ u = { r:x.r, g:x.g, n:x.n, ds:[], sum:0, tot:0 }; U.set(k, u); }
-    u.sum += +x.r.cantidad || 0; u.tot = Math.max(u.tot, +x.r.cantReqTotal || 0); if(RQR_ORD.indexOf(x.g) < RQR_ORD.indexOf(u.g)) u.g = x.g; if(u.ds.indexOf(d) === -1) u.ds.push(d); });
-  return [...U.values()]; }
-// v1052 (Piero: "así como hay PDF y Excel, también uno de imágenes… que lo baje en zip para compartir por WhatsApp"): portada con el resumen,
-// una imagen por subfamilia (en partes de 10 ítems) y las OC pendientes con su importación; 1080 px de ancho, todo en un .zip.
+    const cp = rqrCampos(x);
+    if(!u){ u = { r:x.r, g:x.g, n:x.n, ds:[], sum:0, tot:0, c:cp, falta:0, xs:[] }; U.set(k, u); }
+    u.xs.push(x); u.sum += +x.r.cantidad || 0; u.tot = Math.max(u.tot, +x.r.cantReqTotal || 0); u.falta += cp.falta;
+    if(RQR_ORD.indexOf(x.g) < RQR_ORD.indexOf(u.g)){ u.g = x.g; u.c = cp; } if(u.ds.indexOf(d) === -1) u.ds.push(d); (u.cs = u.cs || []).push(cp); });
+  // v1054 (Piero: "si él lo pone en partes, en la realidad deberían juntarse"): las partes del mismo código se suman; si están en sitios distintos se dice cuánto en cada uno
+  const nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
+  return [...U.values()].map(function(u){ const q = u.tot || u.sum; u.falta = Math.min(u.falta, q);
+    const G = new Map(); u.cs.forEach(function(c){ if(!(c.falta > 0)) return; G.set(c.ref, (G.get(c.ref) || 0) + c.falta); });
+    if(G.size > 1) u.c = Object.assign({}, u.c, { ref:[...G].map(function(p){ return p[0] + ': ' + nn(p[1]); }).join(' · ') });
+    return u; }); }
+// v1052/v1054 (Piero: "así como hay PDF y Excel, también uno de imágenes… en zip para compartir por WhatsApp… que las cosas sean precisas y que nada
+// quede como texto sin más"): lienzo fijo 1080 × 1350 (4:5, estándar de las infografías nuevas), 44 px de margen abajo por la hora de WhatsApp,
+// cifras grandes y cada ítem en campos fijos (pidió, falta, dónde está, fecha clave). Portada · cada subfamilia en partes · OC pendientes.
 async function rqResumenImgs(btn, opt){
   const D = rqrDatos('', opt.lista); if(!D) return appToast('No hay ítems.');
-  if(typeof html2canvas === 'undefined'){ appToast('Preparando imágenes…'); await new Promise(function(ok){ const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }); }
-  if(typeof JSZip === 'undefined') await new Promise(function(ok){ const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });
+  const carga = function(ok, u){ const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = ok; document.head.appendChild(s); };
+  if(typeof html2canvas === 'undefined') await new Promise(function(ok){ carga(ok, 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'); });
+  if(typeof JSZip === 'undefined') await new Promise(function(ok){ carga(ok, 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); });
+  if(typeof html2canvas === 'undefined') return appToast('No se pudo preparar las imágenes: revisa tu conexión.');
   const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, H = function(k){ return '#' + RQR_G[k][2]; }, Hc = function(k){ return '#' + RQR_G[k][3]; };
-  const U = rqrUnir(D), corte = rqFecha(D.corte), F = "font-family:Sora,Inter,Arial,sans-serif;";
-  const cab = function(sub){ return `<div style="background:linear-gradient(110deg,#0c225c,#1f4f8f 60%,#12afcf);padding:44px 56px 38px;color:#fff;position:relative">
-    <div style="font-size:20px;font-weight:700;letter-spacing:.16em;color:#8ce2d2">RESUMEN${opt.titulo === 'Todas las familias' ? '' : ' POR FAMILIA'}</div>
-    <div style="font-size:46px;font-weight:800;line-height:1.1;margin-top:8px">${e(opt.titulo)}</div>
-    <div style="font-size:24px;margin-top:10px;opacity:.9">${e(opt.cli || '')}${opt.sub ? ' · ' + e(opt.sub) : ''}</div>
-    ${sub ? `<div style="font-size:30px;font-weight:800;margin-top:18px;color:#fff">${sub}</div>` : ''}
-    <div style="position:absolute;right:56px;top:40px;text-align:right">${appLogo() ? `<img src="${appLogo()}" style="height:52px;background:#fff;padding:10px 16px;border-radius:16px;display:inline-block">` : ''}<div style="font-size:19px;opacity:.85;margin-top:12px">Datos al ${e(corte)}</div></div></div>
-    <div style="display:flex;height:8px">${['ok', 'desp', 'cam', 'comp'].map(function(k){ return `<i style="flex:1;background:${H(k)}"></i>`; }).join('')}</div>`; };
-  const pie = '<div style="padding:22px 56px 30px;font-size:17px;color:#7a869a;border-top:2px solid #e6ebf3;margin-top:20px">Grupo Friopacking · Logística y Almacén</div>';
-  const hoja = function(html){ return `<div id="proImgInner" style="${F}width:1080px;background:#fff;color:#1a2434">${html}${pie}</div>`; };
-  const barra = function(L, alto){ return `<div style="display:flex;height:${alto}px;border-radius:${alto / 2}px;overflow:hidden;background:#e2e8f2">${['ok', 'cam', 'desp', 'rev', 'comp'].map(function(k){ const v = L.filter(function(u){ return u.g === k; }).length; return v ? `<i style="width:${v / L.length * 100}%;background:${H(k)}"></i>` : ''; }).join('')}</div>`; };
-  const chip = function(k, big){ return `<span style="display:inline-block;padding:${big ? '8px 18px' : '6px 14px'};border-radius:999px;background:${Hc(k)};color:${H(k)};font-weight:800;font-size:${big ? 22 : 19}px;white-space:nowrap">${e(RQR_G[k][0])}</span>`; };
+  const U = rqrUnir(D), corte = rqFecha(D.corte), ORDB = RQR_VER, logo = appLogo();
+  const NU = {}; ORDB.forEach(function(k){ NU[k] = U.filter(function(u){ return u.g === k; }).length; }); const nT = U.length, pct = nT ? Math.round(NU.ok / nT * 100) : 0;
+  const B = 'text-shadow:0 0 .4px currentColor,0 0 .4px currentColor;';   // negrita reforzada (plantilla de infografías)
+  const cab = function(sub, pag){ return `<div style="height:196px;box-sizing:border-box;background:linear-gradient(110deg,#0c225c,#1f4f8f 60%,#12afcf);padding:34px 48px 0;color:#fff;position:relative">
+      <div style="font-size:19px;font-weight:800;letter-spacing:.16em;color:#8ce2d2">${opt.titulo === 'Todas las familias' ? 'RESUMEN' : 'RESUMEN POR FAMILIA'}</div>
+      <div style="font-size:44px;font-weight:800;line-height:1.08;margin-top:6px;max-width:740px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${B}">${e(opt.titulo)}</div>
+      <div style="font-size:22px;margin-top:8px;opacity:.92;max-width:740px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e(opt.cli || '')}${opt.sub ? ' · ' + e(opt.sub) : ''}</div>
+      <div style="position:absolute;right:48px;top:30px;text-align:right">${logo ? `<img src="${logo}" style="height:50px;background:#fff;padding:9px 15px;border-radius:15px">` : ''}<div style="font-size:18px;opacity:.85;margin-top:10px">Datos al ${e(corte)}</div></div></div>
+    <div style="display:flex;height:8px">${['desp', 'cam', 'comp', 'ok'].map(function(k){ return `<i style="flex:1;background:${H(k)}"></i>`; }).join('')}</div>
+    ${sub ? `<div style="display:flex;align-items:baseline;gap:14px;padding:22px 48px 0"><b style="font-size:32px;color:#0c225c;${B}">${sub}</b>${pag ? `<span style="font-size:20px;color:#7a869a;font-weight:700">${pag}</span>` : ''}</div>` : ''}`; };
+  const hoja = function(html, n, N){ return `<div id="proImgInner" style="font-family:Inter,Arial,sans-serif;width:1080px;height:1350px;box-sizing:border-box;padding-bottom:44px;background:#fff;color:#1a2434;position:relative;overflow:hidden">${html}
+    <div style="position:absolute;left:48px;right:48px;bottom:44px;display:flex;justify-content:space-between;font-size:17px;color:#8a94a8;border-top:2px solid #e6ebf3;padding-top:12px"><span>Grupo Friopacking · Logística y Almacén</span><span>${n} / ${N}</span></div></div>`; };
+  const barra = function(L, alto){ const n = L.length || 1; return `<div style="display:flex;height:${alto}px;border-radius:${alto / 2}px;overflow:hidden;background:#e2e8f2">${ORDB.map(function(k){ const v = L.filter(function(u){ return u.g === k; }).length; return v ? `<i style="width:${v / n * 100}%;background:${H(k)}"></i>` : ''; }).join('')}</div>`; };
+  const chip = function(k){ return `<span style="display:inline-block;padding:7px 16px;border-radius:999px;background:${Hc(k)};color:${H(k)};font-weight:800;font-size:19px;white-space:nowrap">${e(RQR_G[k][0])}</span>`; };
+  const campo = function(t, v, col, v2){ return `<div style="min-width:0"><div style="font-size:14px;font-weight:800;letter-spacing:.06em;color:#8a94a8;text-transform:uppercase">${t}</div><div style="font-size:21px;font-weight:800;color:${col || '#16263f'};margin-top:3px;line-height:1.2">${v}</div>${v2 ? `<div style="font-size:16px;color:#6b7785;margin-top:2px;line-height:1.25">${v2}</div>` : ''}</div>`; };
   const subDe = function(u){ const f = fam3De(u.r.idProducto); return f && f[1] ? String(f[1]) : 'Sin subfamilia'; };
   const S = new Map(); U.forEach(function(u){ const k = subDe(u); if(!S.has(k)) S.set(k, []); S.get(k).push(u); });
   const subs = [...S].sort(function(a, b){ return a[0] === 'Sin subfamilia' ? 1 : b[0] === 'Sin subfamilia' ? -1 : b[1].length - a[1].length; });
-  const ok = U.filter(function(u){ return u.g === 'ok'; }).length, pct = U.length ? Math.round(ok / U.length * 100) : 0;
   const IM = D.ocs.map(function(o){ return [o, rqrImpDe(o.oc)]; }), cuI = {}; IM.forEach(function(p){ if(p[1]) cuI[p[1].st] = (cuI[p[1].st] || 0) + 1; });
   const prox = IM.map(function(p){ return p[1] && p[1].lur; }).filter(Boolean).sort(function(a, b){ return a - b; })[0];
-  const partes = [];
-  // 1) Portada: avance, estados, importaciones y cada subfamilia en una línea
-  partes.push(hoja(cab('') + `<div style="padding:40px 56px 0">
-    <div style="display:flex;align-items:center;gap:40px"><div><div style="font-size:110px;font-weight:800;color:${H('ok')};line-height:1">${pct}%</div><div style="font-size:24px;font-weight:700;color:#7a869a;letter-spacing:.08em">EN OBRA</div></div>
-      <div style="flex:1"><div style="font-size:24px;font-weight:700;color:#4a5a78;margin-bottom:14px">${nn(ok)} de ${nn(U.length)} ítems ya están en obra</div>${barra(U, 26)}
-        <div style="display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:20px">${RQR_ORD.map(function(k){ const v = U.filter(function(u){ return u.g === k; }).length; return v || k !== 'rev' ? `<span style="font-size:22px;color:#4a5a78"><b style="font-size:34px;color:${H(k)}">${nn(v)}</b> ${e(RQR_G[k][0])}</span>` : ''; }).join('')}</div></div></div>
-    ${IM.some(function(p){ return p[1]; }) ? `<div style="margin-top:34px;padding:22px 28px;border-radius:22px;background:#e6eefc;font-size:22px"><b style="color:${H('cam')}">Importaciones</b> · ${IMX_ORD.filter(function(k){ return cuI[k]; }).map(function(k){ return cuI[k] + ' ' + IMX_EST[k][0].toLowerCase(); }).join(' · ')}${prox ? `<br><span style="color:#4a5a78">Próxima llegada a Lurín aprox. <b>${e(rqFecha(prox))}</b></span>` : ''}</div>` : ''}
-    <div style="margin-top:38px;font-size:28px;font-weight:800;color:#0c225c">Por subfamilia</div>
-    ${subs.map(function(p){ const L = p[1], o2 = L.filter(function(u){ return u.g === 'ok'; }).length;
-      return `<div style="display:flex;align-items:center;gap:22px;padding:18px 0;border-bottom:2px solid #eef2f7"><div style="flex:1;min-width:0"><div style="font-size:25px;font-weight:800;color:#12304a">${e(fam3Tit(p[0]))}</div>
-        <div style="font-size:19px;color:#6b7785;margin-top:4px">${nn(L.length)} ítems · ${Math.round(o2 / L.length * 100)}% en obra · ${RQR_ORD.filter(function(k){ return k !== 'ok' && L.some(function(u){ return u.g === k; }); }).map(function(k){ return L.filter(function(u){ return u.g === k; }).length + ' ' + RQR_G[k][0].toLowerCase(); }).join(' · ') || 'todo en obra'}</div></div>
-        <div style="width:260px">${barra(L, 16)}</div></div>`; }).join('')}</div>`));
-  // 2) Cada subfamilia, sus ítems (10 por imagen): req y fecha, producto completo, cantidad, estado y detalle
-  subs.forEach(function(p){ const L = p[1].slice().sort(function(a, b){ return RQR_ORD.indexOf(a.g) - RQR_ORD.indexOf(b.g) || (+a.r.fReq || 0) - (+b.r.fReq || 0); }), nP = Math.ceil(L.length / 10);
-    for(let k = 0; k < nP; k++){ const T0 = L.slice(k * 10, k * 10 + 10);
-      partes.push(hoja(cab(e(fam3Tit(p[0])) + (nP > 1 ? ` <span style="font-weight:600;opacity:.8">· parte ${k + 1} de ${nP}</span>` : '')) + `<div style="padding:22px 40px 0">${T0.map(function(u, i){ const r = u.r, q = u.tot || u.sum;
-        return `<div style="display:flex;gap:22px;align-items:flex-start;padding:22px 18px;border-radius:18px;${i % 2 ? '' : 'background:#f4f7fc;'}">
-          <div style="width:118px;flex:none;text-align:center"><div style="font-size:24px;font-weight:800;color:#0c225c">${e(String(r.codRequerimiento || '').replace(/^000\d-0*/, ''))}</div><div style="font-size:16px;color:#7a869a;margin-top:3px">${e(r.fReq ? rqFecha(r.fReq) : '')}</div></div>
-          <div style="flex:1;min-width:0"><div style="font-size:21px;font-weight:800;color:#16263f;line-height:1.3">${e(r.producto || '')}</div><div style="font-size:16px;color:#8a94a8;margin-top:3px">${e(r.idProducto || '')}</div>
-            <div style="font-size:19px;color:#2b3d5c;margin-top:10px;line-height:1.4">${e(u.ds.join(' · '))}</div></div>
-          <div style="width:200px;flex:none;text-align:center"><div style="font-size:26px;font-weight:800;color:#16263f">${nn(q)} <span style="font-size:17px;color:#7a869a;font-weight:600">${e(String(r.unidad || '').toLowerCase())}</span></div><div style="margin-top:10px">${chip(u.g)}</div></div></div>`; }).join('')}</div>`)); } });
-  // 3) OC pendientes con su estado de importación
-  if(D.ocs.length){ const O = D.ocs.slice(0, 14);
-    partes.push(hoja(cab('OC pendientes · ' + D.ocs.length + (D.tarde ? ' · ' + D.tarde + ' con atraso' : '')) + `<div style="padding:26px 40px 0">${O.map(function(o){ const im = rqrImpDe(o.oc), at = o.at > 0;
-      return `<div style="padding:20px 22px;border:2px solid #e6ebf3;border-radius:18px;margin-bottom:14px"><div style="display:flex;align-items:center;gap:18px"><b style="font-size:26px;color:#0c225c">OC ${e(D.ocC(o.oc))}</b><span style="flex:1;font-size:21px;color:#2b3d5c">${e(o.prov)}</span>
-        <b style="font-size:20px;color:${at ? H('comp') : H('ok')}">${at ? o.at + ' d.h. de atraso' : 'a tiempo'}</b></div><div style="font-size:18px;color:#6b7785;margin-top:6px">${o.f ? 'Fecha pactada ' + e(rqFecha(o.f)) : 'Sin fecha pactada'}</div>
-        ${im ? `<div style="margin-top:12px;padding:12px 16px;border-radius:12px;background:#e6eefc;font-size:19px"><b style="color:${H('cam')}">Importación</b> · ${e(im.largo)}</div>` : ''}</div>`; }).join('')}${D.ocs.length > 14 ? `<div style="font-size:19px;color:#7a869a">y ${D.ocs.length - 14} OC más</div>` : ''}</div>`)); }
-  await generarPartesEnZip(btn, partes, opt.archivo.replace(/\s+/g, '-'), 1);
+  const P = [];   // [html, subtítulo, página]
+  // 1) Portada
+  const subFila = function(p){ const L = p[1], o2 = L.filter(function(u){ return u.g === 'ok'; }).length;
+    return `<div style="display:grid;grid-template-columns:1fr 250px;gap:22px;align-items:center;padding:15px 0;border-bottom:2px solid #eef2f7"><div style="min-width:0"><div style="font-size:24px;font-weight:800;color:#12304a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e(fam3Tit(p[0]))}</div>
+      <div style="display:flex;gap:16px;margin-top:6px;font-size:18px;color:#6b7785"><span><b style="color:#16263f">${nn(L.length)}</b> ítems</span><span><b style="color:${H('ok')}">${Math.round(o2 / L.length * 100)}%</b> en obra</span>${ORDB.filter(function(k){ return k !== 'ok' && L.some(function(u){ return u.g === k; }); }).map(function(k){ return `<span><b style="color:${H(k)}">${L.filter(function(u){ return u.g === k; }).length}</b> ${e(RQR_G[k][0].toLowerCase())}</span>`; }).join('')}</div></div>${barra(L, 16)}</div>`; };
+  const imp = IM.some(function(p){ return p[1]; });
+  const portada = `<div style="padding:30px 48px 0"><div style="display:flex;align-items:center;gap:36px">
+      <div style="width:250px;flex:none"><div style="font-size:120px;font-weight:800;color:${H('ok')};line-height:1;letter-spacing:-.025em;${B}">${pct}%</div><div style="font-size:22px;font-weight:800;color:#7a869a;letter-spacing:.1em;margin-top:6px">EN OBRA</div><div style="font-size:20px;color:#6b7785;margin-top:4px">${nn(NU.ok)} de ${nn(nT)} ítems</div></div>
+      <div style="flex:1;min-width:0">${barra(U, 24)}<div style="display:grid;grid-template-columns:repeat(${ORDB.filter(function(k){ return NU[k] || k !== 'rev'; }).length},1fr);gap:12px;margin-top:18px">${ORDB.filter(function(k){ return NU[k] || k !== 'rev'; }).map(function(k){
+        return `<div style="background:#f4f7fc;border-radius:16px;padding:14px 14px 12px;border-top:5px solid ${H(k)}"><div style="font-size:44px;font-weight:800;color:${NU[k] ? H(k) : '#9aa5b8'};line-height:1;letter-spacing:-.025em;${B}">${nn(NU[k])}</div><div style="font-size:16px;color:#6b7785;margin-top:4px">ítems · ${nT ? Math.round(NU[k] / nT * 100) : 0}%</div><div style="font-size:17px;font-weight:800;color:${H(k)};margin-top:4px">${e(RQR_G[k][0])}</div></div>`; }).join('')}</div></div></div>
+    ${imp ? `<div style="margin-top:24px;padding:18px 24px;border-radius:18px;background:#e6eefc;display:flex;align-items:center;gap:26px"><b style="font-size:22px;color:${H('cam')}">Importaciones</b>${IMX_ORD.filter(function(k){ return cuI[k]; }).map(function(k){ return `<span style="font-size:20px;color:#2b3d5c"><b style="font-size:28px;color:#0c225c">${cuI[k]}</b> ${e(IMX_EST[k][0].toLowerCase())}</span>`; }).join('')}${prox ? `<span style="margin-left:auto;font-size:18px;color:#4a5a78;text-align:right">Próxima llegada a Lurín<br><b style="font-size:22px;color:#0c225c">${e(rqFecha(prox))}</b></span>` : ''}</div>` : ''}
+    <div style="margin-top:22px;font-size:26px;font-weight:800;color:#0c225c;${B}">Por subfamilia</div>`;
+  const porPortada = imp ? 6 : 7, sub1 = subs.slice(0, porPortada), subR = subs.slice(porPortada);
+  P.push([cab('') + portada + sub1.map(subFila).join('') + '</div>']);
+  for(let k = 0; k < subR.length; k += 10) P.push([cab('Por subfamilia', subR.length > 10 ? '(continúa)' : '') + `<div style="padding:8px 48px 0">${subR.slice(k, k + 10).map(subFila).join('')}</div>`]);
+  // 2) Cada subfamilia: tarjetas con campos fijos; entran las que caben en el lienzo
+  const alto = function(u){ return 134 + 29 * Math.max(0, Math.ceil(String(u.r.producto || '').length / 54) - 1) + (u.c.ref2 || u.c.f2 || u.c.atr ? 20 : 0); }, ZONA = 1350 - 196 - 8 - 62 - 16 - 44 - 52;   // v1055: llena el lienzo
+  const tarjeta = function(u, i){ const r = u.r, c = u.c, um = e(String(r.unidad || '').toLowerCase()), q = u.tot || u.sum, fa = u.falta;
+    const imT = u.g === 'cam' && c.imp ? IMX_EST[c.imp.st][0] + (c.imp.via ? ' ' + c.imp.via : '') : '';
+    const fecha = c.fT || c.atr ? campo(e(c.fT || 'Fecha'), c.fD ? e(rqFecha(c.fD)) : '—', c.atr > 0 ? H('comp') : '', c.atr > 0 ? '<b style="color:' + H('comp') + '">' + c.atr + ' d.h. de atraso</b>' : e(c.f2 || '')) : campo('Fecha', '—', '#9aa5b8');
+    return `<div style="padding:16px 20px;border-radius:18px;${i % 2 ? 'border:2px solid #eef2f7;' : 'background:#f4f7fc;border:2px solid #f4f7fc;'}margin-bottom:10px">
+      <div style="display:grid;grid-template-columns:120px 1fr auto;gap:18px;align-items:start"><div style="text-align:center"><div style="font-size:24px;font-weight:800;color:#0c225c;${B}">${e(String(r.codRequerimiento || '').replace(/^000\d-0*/, ''))}</div><div style="font-size:15px;color:#7a869a;margin-top:2px">${e(r.fReq ? rqFecha(r.fReq) : '')}</div></div>
+        <div style="min-width:0"><div style="font-size:21px;font-weight:800;color:#16263f;line-height:1.35">${e(r.producto || '')}</div><div style="font-size:15px;color:#8a94a8;margin-top:2px">${e(r.idProducto || '')}</div></div>
+        <div style="text-align:right">${chip(u.g)}${imT ? `<div style="font-size:15px;font-weight:700;color:${H('cam')};margin-top:6px">${e(imT)}</div>` : ''}</div></div>
+      <div style="display:grid;grid-template-columns:120px 150px 150px 1fr 220px;gap:18px;margin-top:12px;align-items:start"><div></div>
+        ${campo('Pidió', nn(q) + ' <span style="font-size:15px;color:#8a94a8">' + um + '</span>')}${campo('Falta', fa > 0 ? nn(fa) + ' <span style="font-size:15px;color:#8a94a8">' + um + '</span>' : 'Completo', fa > 0 ? H(u.g) : H('ok'))}
+        ${campo('Dónde está', e(c.ref), '', e(c.ref2 || ''))}${fecha}</div></div>`; };
+  subs.forEach(function(p){ const L = p[1].slice().sort(function(a, b){ return RQR_VER.indexOf(a.g) - RQR_VER.indexOf(b.g) || (+a.r.fReq || 0) - (+b.r.fReq || 0); }), grupos = []; let g = [], usado = 0;
+    L.forEach(function(u){ const h = alto(u) + 10; if(g.length && usado + h > ZONA){ grupos.push(g); g = []; usado = 0; } g.push(u); usado += h; }); if(g.length) grupos.push(g);
+    grupos.forEach(function(G, k){ P.push([cab(e(fam3Tit(p[0])), grupos.length > 1 ? 'parte ' + (k + 1) + ' de ' + grupos.length : nn(L.length) + ' ítems') + `<div style="padding:16px 40px 0">${G.map(tarjeta).join('')}</div>`]); }); });
+  // 3) OC pendientes con su importación
+  const ocT = function(o){ const im = rqrImpDe(o.oc), at = o.at > 0;
+    return `<div style="padding:16px 22px;border:2px solid #e6ebf3;border-radius:18px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:18px"><b style="font-size:26px;color:#0c225c;${B}">OC ${e(D.ocC(o.oc))}</b><span style="flex:1;min-width:0;font-size:21px;font-weight:700;color:#2b3d5c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e(o.prov)}</span>
+      <span style="padding:6px 14px;border-radius:999px;font-size:18px;font-weight:800;background:${at ? Hc('comp') : Hc('ok')};color:${at ? H('comp') : H('ok')}">${at ? o.at + ' d.h. de atraso' : 'A tiempo'}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:12px">${campo('Pactada', o.f ? e(rqFecha(o.f)) : '—')}${campo('Ítems', nn(o.its.length))}
+        ${im ? campo('Importación', e(IMX_EST[im.st][0]), H('cam'), e([im.via, im.nave].filter(Boolean).join(' · '))) + campo(im.st === 'ar' ? 'En Perú' : 'Llega a Lurín', im.lur ? e(rqFecha(im.lur)) : '—', '', im.eta && im.st !== 'ar' ? 'ETA ' + e((im.pto ? im.pto + ' ' : '') + rqFecha(im.eta)) : '') : campo('Importación', '—', '#9aa5b8') + '<div></div>'}</div></div>`; };
+  for(let k = 0; k < D.ocs.length; k += 7) P.push([cab('OC pendientes', nn(D.ocs.length) + ' OC' + (D.tarde ? ' · ' + D.tarde + ' con atraso' : '')) + `<div style="padding:16px 40px 0">${D.ocs.slice(k, k + 7).map(ocT).join('')}</div>`]);
+  const partes = P.map(function(p, i){ return hoja(p[0], i + 1, P.length); });
+  // Captura sin tocar el zoom de la pantalla (Piero: "al bajar las imágenes se hace un zoom en la pantalla que no debería existir"): el 100% se pone
+  // solo en la copia que dibuja html2canvas, con el tamaño fijo del lienzo.
+  const t0 = btn.textContent; btn.disabled = true; const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-99999px;top:0;';
+  document.body.appendChild(host);
+  try{ const imgs = [];
+    for(let i = 0; i < partes.length; i++){ btn.textContent = 'Imagen ' + (i + 1) + ' de ' + partes.length + '…'; host.innerHTML = partes[i]; await new Promise(function(r){ setTimeout(r, 60); });
+      const cv = await html2canvas(host.firstElementChild, { scale:1, width:1080, height:1350, windowWidth:1080, windowHeight:1350, backgroundColor:'#ffffff', logging:false,
+        onclone:function(doc){ doc.documentElement.style.zoom = '1'; doc.documentElement.style.setProperty('--zm', '1'); } });
+      imgs.push({ n:opt.archivo.replace(/\s+/g, '-') + '-' + String(i + 1).padStart(2, '0') + '.png', b:await new Promise(function(r){ cv.toBlob(r, 'image/png'); }) }); }
+    if(imgs.length === 1) descargarBlob(imgs[0].b, imgs[0].n);
+    else if(typeof JSZip !== 'undefined'){ btn.textContent = 'Armando el zip…'; const z = new JSZip(); imgs.forEach(function(x){ z.file(x.n, x.b); }); descargarBlob(await z.generateAsync({ type:'blob', compression:'STORE' }), opt.archivo + '.zip'); }
+    else for(const x of imgs){ descargarBlob(x.b, x.n); await new Promise(function(r){ setTimeout(r, 400); }); }
+    appToast('Imágenes listas ✔'); }
+  catch(err){ console.error(err); appToast('No se pudo armar las imágenes.'); }
+  finally{ host.remove(); btn.textContent = t0; btn.disabled = false; }
 }
 async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, archivo } para el resumen por familia de un cliente/PRY
   const D = rqrDatos(cod, opt && opt.lista); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
@@ -25200,7 +25253,7 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
   const r0 = D.r0, ocC = D.ocC, corte = rqFecha(D.corte), logo = appLogo(), nRq = T(cod).replace(/^000\d-0*/, '');
   // Cabecera
   const cab = function(grande){ const h = grande ? 32 : 13; col(NAVY, 'setFillColor'); pdf.rect(0, 0, W, h, 'F');
-    ['ok', 'desp', 'cam', 'comp'].forEach(function(k, i){ col(RQR_G[k][1], 'setFillColor'); pdf.rect(W / 4 * i, h, W / 4, 1.2, 'F'); });
+    ['desp', 'cam', 'comp', 'ok'].forEach(function(k, i){ col(RQR_G[k][1], 'setFillColor'); pdf.rect(W / 4 * i, h, W / 4, 1.2, 'F'); });
     // v1049 (Piero: "arriba no se lee nada"): el logo va sobre una placa blanca
     if(logo){ try{ const lw = grande ? 38 : 22, lh = grande ? 12.2 : 7, lx = M + 3, ly = grande ? 9.8 : 3; col(BLANCO, 'setFillColor'); pdf.roundedRect(M, ly - (grande ? 3 : 1.6), lw + 6, lh + (grande ? 6 : 3.2), 3, 3, 'F'); pdf.addImage(logo, 'PNG', lx, ly, lw, lh); }catch(err){} }
     if(grande){ fu('bold', 7.5, [140, 226, 210]); pdf.text(opt ? 'RESUMEN POR FAMILIA' : 'RESUMEN DEL REQUERIMIENTO', W - M, 11, { align:'right' }); fu('bold', opt ? 16 : 22, BLANCO); pdf.text(opt ? corta(opt.titulo, 120) : 'Req. ' + nRq, W - M, 21, { align:'right' });
@@ -25212,19 +25265,21 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
   fu('bold', 17, NAVY); pdf.text(corta(opt && opt.cli ? opt.cli : rqrCliente(r0), CW), M, y + 2); y += 7.5;
   fu('normal', 9.5, SOFT); pdf.text(corta(opt ? opt.sub : [r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join('  ·  '), CW), M, y); y += 5.5;
   const nReqs = new Set(D.L.map(function(x){ return x.r.codRequerimiento; })).size;
-  fu('normal', 9, INK); pdf.text(T((opt ? nReqs + ' requerimientos' : 'Pidió ' + titleCase(r0.responsable || '-') + '   ·   ' + rqFecha(r0.fReq)) + '   ·   ' + D.L.length + ' ítems' + (D.arch ? ' (+' + D.arch + ' archivados)' : '')), M, y); y += 7;
-  // Avance: % en obra y barra por estado
-  col(FONDO, 'setFillColor'); pdf.roundedRect(M, y, CW, 27, 3, 3, 'F');
-  fu('bold', 28, RQR_G.ok[1]); pdf.text(D.pct + '%', M + 6, y + 15); fu('bold', 8, SOFT); pdf.text('EN OBRA', M + 6, y + 21.5);
-  const bx = M + 44, bw = CW - 50, by = y + 8; let xx = bx;
-  fu('bold', 8, SOFT); pdf.text(D.n.ok + ' de ' + D.L.length + ' ítems ya están en obra', bx, y + 6);
-  col([226, 232, 242], 'setFillColor'); pdf.roundedRect(bx, by, bw, 5.5, 2.75, 2.75, 'F');
-  RQR_ORD.slice().reverse().forEach(function(k){ const v = D.n[k]; if(!v || !D.L.length) return; const w = bw * v / D.L.length; col(RQR_G[k][1], 'setFillColor'); pdf.rect(xx, by, w, 5.5, 'F'); xx += w; });
-  // tarjetas por estado debajo de la barra
-  const ks = RQR_ORD.filter(function(k){ return D.n[k] || k !== 'rev'; }), tw = (bw - (ks.length - 1) * 2.5) / ks.length;
-  ks.forEach(function(k, i){ const x = bx + i * (tw + 2.5), G = RQR_G[k]; col(G[1], 'setFillColor'); pdf.circle(x + 1.6, y + 19.3, 1.3, 'F');
-    fu('bold', 11, D.n[k] ? G[1] : SOFT); pdf.text(String(D.n[k] || 0), x + 4.2, y + 20.4); fu('normal', 7.5, SOFT); pdf.text(G[0], x + 4.2 + pdf.getTextWidth(String(D.n[k] || 0)) * 11 / 7.5 + 1.6, y + 20.2); });
-  y += 34;
+  fu('normal', 9, INK); pdf.text(T((opt ? nReqs + ' requerimientos' : 'Pidió ' + titleCase(r0.responsable || '-') + '   ·   creado el ' + rqFecha(r0.fReq)) + '   ·   ' + rqrUnir(D).length + ' ítems' + (D.arch ? '   ·   ' + D.arch + ' archivados (no cuentan)' : '')), M, y); y += 7;
+  // Avance · v1054 (Piero: "440 qué? … y no están ordenados: primero el verde y abajo el rojo"): la barra y las tarjetas en el mismo orden
+  // (por comprar → para despachar → en camino → en obra), cada una con «ítems» y su %; los conteos son de las filas que se ven abajo.
+  const U = rqrUnir(D), NU = {}; RQR_ORD.forEach(function(k){ NU[k] = U.filter(function(u){ return u.g === k; }).length; });
+  const nT = U.length, pctU = nT ? Math.round(NU.ok / nT * 100) : 0;
+  col(FONDO, 'setFillColor'); pdf.roundedRect(M, y, CW, 34, 3, 3, 'F');
+  fu('bold', 30, RQR_G.ok[1]); pdf.text(pctU + '%', M + 7, y + 16); fu('bold', 8, SOFT); pdf.text('EN OBRA', M + 7, y + 22.5); fu('normal', 7.5, SOFT); pdf.text(nn(NU.ok) + ' de ' + nn(nT) + ' ítems', M + 7, y + 27);
+  const bx = M + 48, bw = CW - 54, by = y + 6; let xx = bx; const ORDB = RQR_VER;
+  col([226, 232, 242], 'setFillColor'); pdf.roundedRect(bx, by, bw, 5, 2.5, 2.5, 'F');
+  ORDB.forEach(function(k){ const v = NU[k]; if(!v || !nT) return; const w = bw * v / nT; col(RQR_G[k][1], 'setFillColor'); pdf.rect(xx, by, w, 5, 'F'); xx += w; });
+  const ks = ORDB.filter(function(k){ return NU[k] || k !== 'rev'; }), tw = (bw - (ks.length - 1) * 3) / ks.length;
+  ks.forEach(function(k, i){ const x = bx + i * (tw + 3), G = RQR_G[k], v = NU[k] || 0; col(BLANCO, 'setFillColor'); pdf.roundedRect(x, y + 14, tw, 16, 2, 2, 'F'); col(G[1], 'setFillColor'); pdf.rect(x, y + 14, tw, 1.3, 'F');
+    fu('bold', 14, v ? G[1] : SOFT); pdf.text(nn(v), x + 3, y + 22.5); const w0 = pdf.getTextWidth(nn(v)); fu('normal', 7, SOFT); pdf.text('ítems · ' + (nT ? Math.round(v / nT * 100) : 0) + '%', x + 4 + w0, y + 22.3);
+    fu('bold', 7.5, G[1]); pdf.text(G[0], x + 3, y + 27.4); });
+  y += 41;
   // v1043: importaciones del req/familia en una línea: cuántas OC en cada estado y la próxima llegada a Lurín
   const IM = D.ocs.map(function(o){ return rqrImpDe(o.oc); }).filter(Boolean);
   if(IM.length){ const cu = {}; IM.forEach(function(m){ cu[m.st] = (cu[m.st] || 0) + 1; });
@@ -25232,42 +25287,44 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
     col([230, 238, 252], 'setFillColor'); pdf.roundedRect(M, y - 3, CW, 9, 2.2, 2.2, 'F'); fu('bold', 8.5, RQR_G.cam[1]); pdf.text('Importaciones', M + 4, y + 2.6);
     fu('normal', 8, INK); pdf.text(T(IMX_ORD.filter(function(k){ return cu[k]; }).map(function(k){ return cu[k] + ' ' + IMX_EST[k][0].toLowerCase(); }).join('  ·  ') + (prox ? '   |   próxima llegada a Lurín aprox. ' + rqFecha(prox) : '')), M + 28, y + 2.6);
     y += 11; }
-  // Lista de ítems · v1043 (Piero: "estás repitiendo el req en cada fila si son del mismo req… todo bien centrado… la fecha de creación del req y su
-  // estado general… en el PDF por familia, subdividido por subfamilias… y el status de importación, que también lo tienes, de forma muy precisa")
-  // v1046 (Piero: "que no se agrupen por req, eso hará larguísimo el PDF"): el req va en su columna, con su fecha de creación debajo
-  const C = (opt ? [['Req.', 17]] : []).concat([['Producto', opt ? 74 : 82], ['Cant.', 22], ['Estado', 25], ['Detalle', CW - (opt ? 138 : 129)]]), X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
-  const cen = (opt ? [true] : []).concat([false, true, true, false]), o0 = opt ? 1 : 0;
-  const thead = function(){ col(NAVY, 'setFillColor'); pdf.roundedRect(M, y, CW, 7, 1.8, 1.8, 'F'); fu('bold', 7.5, BLANCO);
-    C.forEach(function(c, i){ if(cen[i]) pdf.text(c[0].toUpperCase(), X[i] + c[1] / 2, y + 4.7, { align:'center' }); else pdf.text(c[0].toUpperCase(), X[i] + 2.5, y + 4.7); }); y += 8.5; };
-  const U = rqrUnir(D);   // v1052: el detalle y la unión del mismo código del req salen de rqrDetTxt / rqrUnir (los usan el PDF y las imágenes)
-  const ord = function(a, b){ return RQR_ORD.indexOf(a.g) - RQR_ORD.indexOf(b.g) || a.n - b.n; };
-  // v1048 (Piero: "escribe el nombre en pequeño para que pueda leerse completo"): descripción y detalle en letra chica, hasta en 2 renglones
-  const lineas = function(t, w, sz, b){ fu(b ? 'bold' : 'normal', sz, INK); return pdf.splitTextToSize(T(t), w); };   // v1049: completo, sin «...»
-  const fila = function(u, i){ const a = o0, G = RQR_G[u.g] || RQR_G.rev, r = u.r, um = String(r.unidad || '').toLowerCase(), q = u.tot || u.sum;
-    const lp = lineas(r.producto, C[a][1] - 4, 6.7, true), ld = lineas(u.ds.join(' · '), C[a + 3][1] - 4, 6.6, false), h = Math.max(7.4, 3.6 + lp.length * 2.7 + 2.4, 2.6 + ld.length * 2.8 + 1.6);
+  // Lista de ítems · v1054: columnas fijas y cortas en vez de frases: Pidió · Estado (y la importación debajo) · Falta · Dónde está · Fecha clave
+  const C = (opt ? [['Req.', 16]] : []).concat([['Producto', opt ? 54 : 70], ['Pidió', 18], ['Estado', 25], ['Falta', 18], ['Dónde está', 32], ['Fecha clave', CW - (opt ? 163 : 163)]]), X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
+  const o0 = opt ? 1 : 0, cen = (opt ? [true] : []).concat([false, true, true, true, false, false]);
+  const thead = function(){ col(NAVY, 'setFillColor'); pdf.roundedRect(M, y, CW, 7, 1.8, 1.8, 'F'); fu('bold', 7, BLANCO);
+    C.forEach(function(c, i){ if(cen[i]) pdf.text(c[0].toUpperCase(), X[i] + c[1] / 2, y + 4.7, { align:'center' }); else pdf.text(c[0].toUpperCase(), X[i] + 2, y + 4.7); }); y += 8.5; };
+  const ord = function(a, b){ return RQR_VER.indexOf(a.g) - RQR_VER.indexOf(b.g) || (+a.r.fReq || 0) - (+b.r.fReq || 0) || a.n - b.n; };
+  const lineas = function(t, w, sz, b){ fu(b ? 'bold' : 'normal', sz, INK); return pdf.splitTextToSize(T(t), w); };
+  const fila = function(u, i){ const a = o0, G = RQR_G[u.g] || RQR_G.rev, r = u.r, c = u.c, um = T(String(r.unidad || '').toLowerCase()), q = u.tot || u.sum;
+    const lp = lineas(r.producto, C[a][1] - 3, 6.6, true), lr = lineas(c.ref, C[a + 4][1] - 3, 7, true), lr2 = c.ref2 ? lineas(c.ref2, C[a + 4][1] - 3, 6.2, false) : [];
+    const h = Math.max(8.6, 3.4 + lp.length * 2.6 + 2.4, 3.2 + lr.length * 2.8 + lr2.length * 2.5 + 1.4);
     if(y + h > BOT){ pdf.addPage(); y = cab(false); thead(); }
     if(i % 2 === 0){ col(FONDO, 'setFillColor'); pdf.rect(M, y - 1, CW, h, 'F'); }
-    const mid = y - 1 + h / 2;
-    if(opt){ fu('bold', 7.8, NAVY); pdf.text(T(r.codRequerimiento).replace(/^000\d-0*/, ''), X[0] + C[0][1] / 2, mid - .5, { align:'center' }); fu('normal', 6.2, SOFT); pdf.text(r.fReq ? rqFecha(r.fReq) : '', X[0] + C[0][1] / 2, mid + 2.3, { align:'center' }); }
-    fu('bold', 6.7, INK); lp.forEach(function(t, k){ pdf.text(t, X[a] + 2.5, y + 2.3 + k * 2.7); }); fu('normal', 6, SOFT); pdf.text(T(r.idProducto), X[a] + 2.5, y + 2.3 + lp.length * 2.7 + .2);
-    fu('bold', 8, INK); const qt = nn(q) + ' ' + T(um), qw = pdf.getTextWidth(qt); pdf.text(qt, X[a + 1] + C[a + 1][1] / 2 - qw / 2, mid + 1);
-    col(hex(G[3]), 'setFillColor'); pdf.roundedRect(X[a + 2] + 1.5, mid - 2.4, C[a + 2][1] - 3, 4.8, 2.4, 2.4, 'F'); fu('bold', 7, G[1]); pdf.text(G[0], X[a + 2] + C[a + 2][1] / 2, mid + .8, { align:'center' });
-    fu('normal', 6.6, INK); ld.forEach(function(t, k){ pdf.text(t, X[a + 3] + 2.5, mid + 1 - (ld.length - 1) * 1.4 + k * 2.8); });
+    const mid = y - 1 + h / 2, cx = function(j){ return X[j] + C[j][1] / 2; };
+    if(opt){ fu('bold', 7.6, NAVY); pdf.text(T(r.codRequerimiento).replace(/^000\d-0*/, ''), cx(0), mid - .4, { align:'center' }); fu('normal', 6, SOFT); pdf.text(r.fReq ? rqFecha(r.fReq) : '', cx(0), mid + 2.4, { align:'center' }); }
+    fu('bold', 6.6, INK); lp.forEach(function(t, k){ pdf.text(t, X[a] + 2, y + 2.3 + k * 2.6); }); fu('normal', 5.8, SOFT); pdf.text(T(r.idProducto), X[a] + 2, y + 2.3 + lp.length * 2.6 + .2);
+    fu('bold', 7.8, INK); pdf.text(nn(q), cx(a + 1), mid + .2, { align:'center' }); fu('normal', 5.8, SOFT); pdf.text(um, cx(a + 1), mid + 2.8, { align:'center' });
+    const im = u.g === 'cam' && c.imp ? T(IMX_EST[c.imp.st][0] + (c.imp.via ? ' ' + c.imp.via : '')) : '';
+    col(hex(G[3]), 'setFillColor'); pdf.roundedRect(X[a + 2] + 1.2, mid - (im ? 3.6 : 2.4), C[a + 2][1] - 2.4, 4.8, 2.4, 2.4, 'F'); fu('bold', 6.8, G[1]); pdf.text(G[0], cx(a + 2), mid + (im ? -.4 : .8), { align:'center' });
+    if(im){ fu('normal', 5.8, RQR_G.cam[1]); pdf.text(corta(im, C[a + 2][1] - 1), cx(a + 2), mid + 3.4, { align:'center' }); }
+    const fa = u.falta; fu('bold', 7.8, fa > 0 ? RQR_G[u.g === 'ok' ? 'ok' : u.g][1] : RQR_G.ok[1]); pdf.text(fa > 0 ? nn(fa) : '0', cx(a + 3), mid + .2, { align:'center' }); fu('normal', 5.8, SOFT); pdf.text(fa > 0 ? um : 'completo', cx(a + 3), mid + 2.8, { align:'center' });
+    const hR = lr.length * 2.8 + lr2.length * 2.5; let yy = mid - hR / 2 + 2.1; fu('bold', 7, INK); lr.forEach(function(t){ pdf.text(t, X[a + 4] + 2, yy); yy += 2.8; });
+    fu('normal', 6.2, SOFT); lr2.forEach(function(t){ pdf.text(t, X[a + 4] + 2, yy - .3); yy += 2.5; });
+    const fx = X[a + 5] + 2, f1 = c.fD ? rqFecha(c.fD) : (c.fT === 'Pactada' || !c.fT ? '' : '—'), l2 = c.atr > 0 ? c.atr + ' d.h. de atraso' : c.f2;
+    if(c.fT || l2){ fu('normal', 5.8, SOFT); pdf.text(T(c.fT || ''), fx, mid - 2); fu('bold', 7.4, INK); pdf.text(T(f1 || '—'), fx, mid + 1.2); if(l2){ fu(c.atr > 0 ? 'bold' : 'normal', 6, c.atr > 0 ? RQR_G.comp[1] : SOFT); pdf.text(corta(l2, C[a + 5][1] - 3), fx, mid + 3.8); } }
+    else { fu('normal', 7, SOFT); pdf.text('—', fx, mid + 1); }
     y += h; };
-  const V = U;
-  if(!opt){ fu('bold', 10.5, NAVY); pdf.text('Ítems', M, y); fu('normal', 8, SOFT); pdf.text('ordenados por lo que falta', M + 13, y); y += 3.5; thead(); V.sort(ord).forEach(fila); }
+  if(!opt){ fu('bold', 10.5, NAVY); pdf.text('Ítems', M, y); fu('normal', 8, SOFT); pdf.text('ordenados por lo que falta', M + 13, y); y += 3.5; thead(); U.slice().sort(ord).forEach(fila); }
   else {
-    // Por subfamilia (del maestro de familias: si se edita el maestro, el reporte sale con lo nuevo) y, dentro, por req.
-    const S = new Map(); V.forEach(function(u){ const f = fam3De(u.r.idProducto), k = f && f[1] ? String(f[1]) : 'Sin subfamilia'; if(!S.has(k)) S.set(k, []); S.get(k).push(u); });
+    // Por subfamilia (del maestro de familias: si se edita el maestro, el reporte sale con lo nuevo)
+    const S = new Map(); U.forEach(function(u){ const f = fam3De(u.r.idProducto), k = f && f[1] ? String(f[1]) : 'Sin subfamilia'; if(!S.has(k)) S.set(k, []); S.get(k).push(u); });
     const subs = [...S].sort(function(a, b){ return a[0] === 'Sin subfamilia' ? 1 : b[0] === 'Sin subfamilia' ? -1 : b[1].length - a[1].length; });
     subs.forEach(function(p, si){ const L = p[1], ok = L.filter(function(u){ return u.g === 'ok'; }).length;
-      if(y + 24 > BOT){ pdf.addPage(); y = cab(false); } else if(si) y += 3;   // v1046: aprovecha la hoja: solo salta si no entra el título y 1 fila
-      fu('bold', 11.5, NAVY); const tt = T(fam3Tit(p[0])), tw0 = pdf.getTextWidth(tt); pdf.text(tt, M, y + 4); fu('normal', 8, SOFT); pdf.text(L.length + ' ítems  ·  ' + Math.round(ok / L.length * 100) + '% en obra', M + tw0 + 3, y + 4);
-      // mini barra de la subfamilia
-      const bw2 = 46, bx2 = M + CW - bw2; let x2 = bx2; col([226, 232, 242], 'setFillColor'); pdf.roundedRect(bx2, y + 1.6, bw2, 3, 1.5, 1.5, 'F');
-      RQR_ORD.slice().reverse().forEach(function(k){ const v = L.filter(function(u){ return u.g === k; }).length; if(!v) return; const w = bw2 * v / L.length; col(RQR_G[k][1], 'setFillColor'); pdf.rect(x2, y + 1.6, w, 3, 'F'); x2 += w; });
-      y += 7.5; thead();
-      L.sort(function(a, b){ return RQR_ORD.indexOf(a.g) - RQR_ORD.indexOf(b.g) || (+a.r.fReq || 0) - (+b.r.fReq || 0); }).forEach(fila); });
+      if(y + 26 > BOT){ pdf.addPage(); y = cab(false); } else if(si) y += 3;
+      fu('bold', 11.5, NAVY); const tt = T(fam3Tit(p[0])), tw0 = pdf.getTextWidth(tt); pdf.text(tt, M, y + 4);
+      fu('normal', 8, SOFT); pdf.text(T(nn(L.length) + ' ítems  ·  ' + Math.round(ok / L.length * 100) + '% en obra  ·  ' + ORDB.filter(function(k){ return k !== 'ok' && L.some(function(u){ return u.g === k; }); }).map(function(k){ return L.filter(function(u){ return u.g === k; }).length + ' ' + RQR_G[k][0].toLowerCase(); }).join('  ·  ')), M + tw0 + 3, y + 4);
+      const bw2 = 40, bx2 = M + CW - bw2; let x2 = bx2; col([226, 232, 242], 'setFillColor'); pdf.roundedRect(bx2, y + 1.6, bw2, 3, 1.5, 1.5, 'F');
+      ORDB.forEach(function(k){ const v = L.filter(function(u){ return u.g === k; }).length; if(!v) return; const w = bw2 * v / L.length; col(RQR_G[k][1], 'setFillColor'); pdf.rect(x2, y + 1.6, w, 3, 'F'); x2 += w; });
+      y += 7.5; thead(); L.slice().sort(ord).forEach(fila); });
   }
   // OC pendientes
   if(D.ocs.length){ y += 5; if(y + 20 > BOT){ pdf.addPage(); y = cab(false); }
@@ -25313,24 +25370,30 @@ async function rqResumenExcel(cod, opt){   // v1040: opt igual que en el PDF
   const wsE = wb.addWorksheet('Enviado a obra', { views:[{ showGridLines:false, state:'frozen', ySplit:3 }] });
   // --- Ítems: uno por fila, con su estado, qué hacer, el reparto de la cantidad y su responsable ---
   const CI = [[opt ? 'Req.' : 'N°', opt ? 9 : 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Estado', 15], ['Qué hacer', 20, 'w'], ['Detalle', 40, 'w'], ['Ya salió', 9, 'n'], ['Para despachar', 10, 'n'], ['En camino', 10, 'n'], ['Por comprar', 10, 'n'],
-    ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Comprador (OC)', 22, 'w'], ['Pedido', 13], ['OC', 14, 'w'], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n']];
+    ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Comprador (OC)', 22, 'w'], ['Pedido', 13], ['OC', 14, 'w'], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n'],
+    ['Falta', 10, 'n'], ['Fecha clave', 12], ['Fecha', 12, 'f'], ['Importación', 15], ['Vía', 11], ['Nave', 18, 'w'], ['ETA Perú', 12, 'f'], ['Llega a Lurín (aprox.)', 13, 'f'], ['Fecha de salida', 12, 'f'], ['Guía de salida', 16]].concat(opt ? [['Subfamilia', 24, 'w'], ['Fecha del req.', 12, 'f']] : []);
   titulo(wsI, CI.length, (opt ? 'Ítems · ' + opt.titulo : 'Ítems del requerimiento ' + cod)); cabeza(wsI, 3, CI);
-  const nI = D.L.length, fI = 4, lI = Math.max(fI, fI + nI - 1);
-  filas(wsI, fI, CI, D.L.map(function(x, i){ const r = x.r, o = x.o, q = +r.cantidad || 0, ox = x.ocx, f = i + fI, at = ox ? ox.at : 0;
-      return [opt ? String(r.codRequerimiento || '').replace(/^000\d-0*/, '') : x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[x.g][0], x.pl, x.sub, o.ok, o.desp, o.cam, o.comp,
+  // v1054: una fila por código del req (las partes sumadas), «Qué hacer» y «Dónde está» cortos, y al final la fecha clave y la importación
+  const UE = rqrUnir(D).sort(function(a, b){ return RQR_VER.indexOf(a.g) - RQR_VER.indexOf(b.g) || (+a.r.fReq || 0) - (+b.r.fReq || 0) || a.n - b.n; }), NE = {}; RQR_ORD.forEach(function(k){ NE[k] = UE.filter(function(u){ return u.g === k; }).length; });
+  const pctE = UE.length ? Math.round(NE.ok / UE.length * 100) : 0, prin = function(u){ return u.xs.find(function(x){ return x.g === u.g; }) || u.xs[0]; };
+  const sumO = function(u, k){ return u.xs.reduce(function(t, x){ return t + (+x.o[k] || 0); }, 0); };
+  const nI = UE.length, fI = 4, lI = Math.max(fI, fI + nI - 1);
+  filas(wsI, fI, CI, UE.map(function(u, i){ const x = prin(u), r = u.r, c = u.c, q = u.tot || u.sum, o = { ok:Math.min(q, sumO(u, 'ok')), desp:sumO(u, 'desp'), cam:sumO(u, 'cam'), comp:sumO(u, 'comp') }, ox = x.ocx, f = i + fI, at = ox ? ox.at : 0, im = c.imp;
+      return [opt ? String(r.codRequerimiento || '').replace(/^000\d-0*/, '') : i + 1, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[u.g][0], c.acc, c.ref + (c.ref2 ? ' · ' + c.ref2 : ''), o.ok, o.desp, o.cam, o.comp,
         { formula:'IF(E' + f + '>0,I' + f + '/E' + f + ',0)', result:q > 0 ? o.ok / q : 0 }, x.resp || '', x.comp || '', String(r.codPedido || '').replace(/^000\d-0*/, ''), x.oq.length ? x.oq.map(function(o){ return D.ocC(o.oc) + (o.sr ? ' (sin req.)' : ''); }).join(', ') : String(r.codOrden || '').replace(/^000\d-0*/, ''),
-        ox ? ox.prov : (r.proveedor ? appImpNombre(r.proveedor) || r.proveedor : ''), ox ? fecha(ox.f) : fecha(r.fCompromiso), at || 0]; }),
-    function(rw, i){ const x = D.L[i], G = RQR_G[x.g], e = rw.getCell(6); e.fill = fill(A(G[3])); e.font = { bold:true, color:{ argb:A(G[2]) } };
-      rw.getCell(7).font = { bold:true, color:{ argb:A(G[2]) } }; rw.getCell(3).font = { bold:true };
+        ox ? ox.prov : (r.proveedor ? appImpNombre(r.proveedor) || r.proveedor : ''), ox ? fecha(ox.f) : fecha(r.fCompromiso), at || 0,
+        u.falta, c.fT || '', fecha(c.fD), im ? IMX_EST[im.st][0] : '', im ? im.via : '', im ? im.nave : '', im && im.eta ? fecha(im.eta) : null, im && im.lur ? fecha(im.lur) : null, fecha(c.fSal), c.guia || ''].concat(opt ? [(fam3De(r.idProducto) || [])[1] || 'Sin subfamilia', fecha(r.fReq)] : []); }),
+    function(rw, i){ const x = UE[i], G = RQR_G[x.g], e = rw.getCell(6); e.fill = fill(A(G[3])); e.font = { bold:true, color:{ argb:A(G[2]) } };
+      rw.getCell(7).font = { bold:true, color:{ argb:A(G[2]) } }; rw.getCell(3).font = { bold:true }; if(+rw.getCell(21).value > 0) rw.getCell(21).font = { bold:true, color:{ argb:A(G[2]) } };
       [[9, 'ok'], [10, 'desp'], [11, 'cam'], [12, 'comp']].forEach(function(p){ if(+rw.getCell(p[0]).value > 0) rw.getCell(p[0]).font = { bold:true, color:{ argb:A(RQR_G[p[1]][2]) } }; });
       if(+rw.getCell(20).value > 0) rw.getCell(20).font = { bold:true, color:{ argb:A(RQR_G.comp[2]) } }; if(x.comp) rw.getCell(15).font = { bold:true, color:{ argb:A(RQR_G.cam[2]) } }; });
   if(nI){ barra(wsI, 'M' + fI + ':M' + lI, A(RQR_G.ok[2])); wsI.autoFilter = { from:{ row:3, column:1 }, to:{ row:lI, column:CI.length } }; }
   // --- OC pendientes con su responsable ---
-  const CO = [['OC', 11], ['Proveedor', 36, 'w'], ['Responsable (comprador)', 26, 'w'], ['Fecha pactada', 13, 'f'], ['Días de atraso', 10, 'n'], ['Estado', 14], ['Ítems', 7, 'n'], ['Qué trae', 70, 'w']];
+  const CO = [['OC', 11], ['Proveedor', 36, 'w'], ['Responsable (comprador)', 26, 'w'], ['Fecha pactada', 13, 'f'], ['Días de atraso', 10, 'n'], ['Estado', 14], ['Ítems', 7, 'n'], ['Qué trae', 70, 'w'], ['Importación', 15], ['Vía', 11], ['Nave', 18, 'w'], ['ETA Perú', 12, 'f'], ['Llega a Lurín (aprox.)', 13, 'f']];
   titulo(wsO, CO.length, (opt ? 'OC pendientes · ' + opt.titulo : 'OC pendientes del requerimiento ' + cod)); cabeza(wsO, 3, CO);
   const nO = D.ocs.length, lO = Math.max(4, 3 + nO);
   if(nO) filas(wsO, 4, CO, D.ocs.map(function(o, i){ const f = i + 4; return [D.ocC(o.oc), o.prov, o.resp || '', fecha(o.f), o.at, { formula:'IF(E' + f + '>0,"Atrasada",IF(D' + f + '="","Sin fecha","A tiempo"))', result:o.at > 0 ? 'Atrasada' : o.f ? 'A tiempo' : 'Sin fecha' }, o.its.length,
-      o.its.map(function(z){ return polarCorta(z.it.r.producto || '', 70) + ' (' + polarNum(z.q) + ' ' + (z.it.r.unidad || '') + ')'; }).join('\n')]; }),
+      o.its.map(function(z){ return polarCorta(z.it.r.producto || '', 70) + ' (' + polarNum(z.q) + ' ' + (z.it.r.unidad || '') + ')'; }).join('\n')].concat((function(){ const m = rqrImpDe(o.oc); return m ? [IMX_EST[m.st][0], m.via || '', m.nave || '', m.eta ? fecha(m.eta) : null, m.lur ? fecha(m.lur) : null] : ['', '', '', null, null]; })()); }),
     function(rw, i){ rw.getCell(1).font = { bold:true, color:{ argb:NAVY } }; rw.getCell(3).font = { bold:true }; rw.height = Math.max(30, 15 * D.ocs[i].its.length); });
   else { wsO.getCell(4, 1).value = 'No hay OC pendientes para este requerimiento.'; wsO.getCell(4, 1).font = { italic:true, color:{ argb:SOFT } }; }
   if(nO){ wsO.addConditionalFormatting({ ref:'F4:F' + lO, rules:[{ type:'expression', formulae:['$E4>0'], style:{ font:{ bold:true, color:{ argb:A(RQR_G.comp[2]) } }, fill:{ type:'pattern', pattern:'solid', bgColor:{ argb:A(RQR_G.comp[3]) } } } },
@@ -25355,28 +25418,28 @@ async function rqResumenExcel(cod, opt){   // v1040: opt igual que en el PDF
   const et = function(f, t){ const c = wsR.getCell(f, 2); c.value = t; c.font = { bold:true, size:12, color:{ argb:NAVY } }; wsR.getRow(f).height = 22; };
   let f = 4; et(f, 'Datos'); f++;
   const ob = [...new Set(D.L.map(function(x){ return String(x.r.obs || '').trim(); }).filter(Boolean))].join(' / ');
-  [['Cliente', cli], ['Proyecto', [r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join(' · ')], ['Pidió', titleCase(r0.responsable || '—') + (appAreaDe(r0.responsable) ? ' · ' + appAreaDe(r0.responsable) : '')], ['Fecha del requerimiento', fecha(r0.fReq)],
-   ['Ítems', D.L.length + (D.arch ? ' (+' + D.arch + ' archivados)' : '')]].concat(ob ? [['Observación', ob]] : []).forEach(function(d){ wsR.getCell(f, 2).value = d[0]; wsR.getCell(f, 2).font = { bold:true, color:{ argb:SOFT } };
+  (opt ? [['Cliente', opt.cli || cli], ['Proyecto', opt.sub || ''], ['Familia', opt.titulo], ['Requerimientos', new Set(UE.map(function(u){ return u.r.codRequerimiento; })).size]] : [['Cliente', cli], ['Proyecto', [r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join(' · ')], ['Pidió', titleCase(r0.responsable || '—') + (appAreaDe(r0.responsable) ? ' · ' + appAreaDe(r0.responsable) : '')], ['Fecha del requerimiento', fecha(r0.fReq)]]).concat([
+   ['Ítems', UE.length + (D.arch ? ' · ' + D.arch + ' archivados (no cuentan)' : '')]]).concat(ob && !opt ? [['Observación', ob]] : []).forEach(function(d){ wsR.getCell(f, 2).value = d[0]; wsR.getCell(f, 2).font = { bold:true, color:{ argb:SOFT } };
     wsR.mergeCells(f, 3, f, 6); const c = wsR.getCell(f, 3); c.value = d[1]; c.font = { bold:true }; c.alignment = { wrapText:true, vertical:'middle', horizontal:'left' }; if(d[1] instanceof Date) c.numFmt = 'dd/mm/yyyy';
     wsR.getRow(f).height = d[0] === 'Observación' ? Math.min(60, 15 * Math.ceil(String(d[1]).length / 90)) || 18 : 18; f++; });
   f++; et(f, 'Avance'); f++;
   const rI = "'Ítems'!$F$" + fI + ':$F$' + lI;
-  wsR.getCell(f, 2).value = { formula:nI ? 'COUNTIF(' + rI + ',"En obra")/' + nI : '0', result:D.pct / 100 }; wsR.getCell(f, 2).numFmt = PF; wsR.getCell(f, 2).font = { bold:true, size:26, color:{ argb:A(RQR_G.ok[2]) } };
-  wsR.mergeCells(f, 3, f, 6); wsR.getCell(f, 3).value = 'del requerimiento ya está en obra (' + D.n.ok + ' de ' + D.L.length + ' ítems)'; wsR.getCell(f, 3).font = { size:11, color:{ argb:SOFT } }; wsR.getCell(f, 3).alignment = { vertical:'middle' };
+  wsR.getCell(f, 2).value = { formula:nI ? 'COUNTIF(' + rI + ',"En obra")/' + nI : '0', result:pctE / 100 }; wsR.getCell(f, 2).numFmt = PF; wsR.getCell(f, 2).font = { bold:true, size:26, color:{ argb:A(RQR_G.ok[2]) } };
+  wsR.mergeCells(f, 3, f, 6); wsR.getCell(f, 3).value = 'en obra · ' + NE.ok + ' de ' + UE.length + ' ítems'; wsR.getCell(f, 3).font = { size:11, color:{ argb:SOFT } }; wsR.getCell(f, 3).alignment = { vertical:'middle' };
   wsR.getRow(f).height = 36; barra(wsR, 'B' + f, A(RQR_G.ok[2])); f += 2;
   et(f, 'Por estado'); f++;
   const hR = wsR.getRow(f); hR.values = ['', 'Estado', 'Ítems', '% del total', 'Qué significa', 'Responsable']; hR.height = 22;
   hR.eachCell(function(c, j){ if(j < 2) return; c.font = { bold:true, color:{ argb:NAVY } }; c.fill = fill('FFE9F0FF'); c.border = { bottom:{ style:'medium', color:{ argb:NAVY } } }; c.alignment = { vertical:'middle' }; });
-  f++; const f0 = f, ks = ['comp', 'desp', 'cam'].concat(D.n.rev ? ['rev'] : [], ['ok']), fT = f0 + ks.length;
+  f++; const f0 = f, ks = ['desp', 'cam', 'comp'].concat(NE.rev ? ['rev'] : [], ['ok']), fT = f0 + ks.length;
   ks.forEach(function(k, i){ const G = RQR_G[k], rw = f0 + i, l = D.L.filter(function(x){ return x.g === k; });
     const resp = k === 'ok' ? '—' : [...new Set([].concat.apply([], l.map(function(x){ return x.P.map(function(z){ return rqrNom(z.c); }); })).filter(Boolean))].join(' · ') || '—';
     wsR.getCell(rw, 2).value = G[0]; wsR.getCell(rw, 2).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(rw, 2).fill = fill(A(G[3]));
-    wsR.getCell(rw, 3).value = { formula:nI ? 'COUNTIF(' + rI + ',B' + rw + ')' : '0', result:D.n[k] }; wsR.getCell(rw, 3).font = { bold:true, size:12 };
-    wsR.getCell(rw, 4).value = { formula:'IF($C$' + fT + '>0,C' + rw + '/$C$' + fT + ',0)', result:D.L.length ? D.n[k] / D.L.length : 0 }; wsR.getCell(rw, 4).numFmt = PF; barra(wsR, 'D' + rw, A(G[2]));
+    wsR.getCell(rw, 3).value = { formula:nI ? 'COUNTIF(' + rI + ',B' + rw + ')' : '0', result:NE[k] }; wsR.getCell(rw, 3).font = { bold:true, size:12 };
+    wsR.getCell(rw, 4).value = { formula:'IF($C$' + fT + '>0,C' + rw + '/$C$' + fT + ',0)', result:UE.length ? NE[k] / UE.length : 0 }; wsR.getCell(rw, 4).numFmt = PF; barra(wsR, 'D' + rw, A(G[2]));
     wsR.getCell(rw, 5).value = G[4]; wsR.getCell(rw, 6).value = resp; [5, 6].forEach(function(j){ wsR.getCell(rw, j).alignment = { wrapText:true, vertical:'middle' }; });
     for(let j = 2; j <= 6; j++) wsR.getCell(rw, j).border = borde; wsR.getRow(rw).height = 30; });
   wsR.getCell(fT, 2).value = 'Total'; wsR.getCell(fT, 2).font = { bold:true };
-  wsR.getCell(fT, 3).value = { formula:'SUM(C' + f0 + ':C' + (fT - 1) + ')', result:D.L.length }; wsR.getCell(fT, 3).font = { bold:true, size:12 };
+  wsR.getCell(fT, 3).value = { formula:'SUM(C' + f0 + ':C' + (fT - 1) + ')', result:UE.length }; wsR.getCell(fT, 3).font = { bold:true, size:12 };
   wsR.getCell(fT, 4).value = { formula:'SUM(D' + f0 + ':D' + (fT - 1) + ')', result:D.L.length ? 1 : 0 }; wsR.getCell(fT, 4).numFmt = PF;
   for(let j = 2; j <= 6; j++) wsR.getCell(fT, j).border = { top:{ style:'thin', color:{ argb:NAVY } } };
   f = fT + 1; wsR.getCell(f, 2).value = 'OC pendientes'; wsR.getCell(f, 2).font = { bold:true, color:{ argb:SOFT } };
@@ -25391,15 +25454,18 @@ async function rqResumenExcel(cod, opt){   // v1040: opt igual que en el PDF
       wsR.getCell(f, 4).value = q.n; wsR.getCell(f, 4).font = { bold:true, size:12 }; wsR.mergeCells(f, 5, f, 6); const c = wsR.getCell(f, 5); c.value = q.txt; if(q.tarde) c.font = { color:{ argb:A(RQR_G.comp[2]) } };
       [2, 3, 4, 5].forEach(function(j){ wsR.getCell(f, j).alignment = { wrapText:true, vertical:'middle' }; wsR.getCell(f, j).border = borde; }); wsR.getRow(f).height = Math.max(22, 15 * Math.ceil(q.txt.length / 80)); f++; });
     f--; }
-  f += 2; et(f, 'En pocas palabras'); f++;
-  D.frases.forEach(function(x){ const G = RQR_G[x[0]]; wsR.getCell(f, 2).value = x[1]; wsR.getCell(f, 2).font = { bold:true, color:{ argb:A(G[2]) } }; wsR.getCell(f, 2).alignment = { vertical:'top' };
-    wsR.mergeCells(f, 3, f, 6); const c = wsR.getCell(f, 3); c.value = x[2]; c.alignment = { wrapText:true, vertical:'top' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(x[2].length / 105)); f++; });
-  f++; et(f, 'Cómo leerlo'); f++;
-  [['ok', 'En obra', 'Ya llegó a obra o ya salió completo del almacén.'], ['desp', 'Para despachar', 'Hay stock en el almacén: falta reservarlo o enviarlo a obra.'], ['cam', 'En camino', 'Viene con una orden de compra o ya salió una parte hacia la obra.'],
-   ['comp', 'Por comprar', 'No hay stock ni OC que lo cubra: hay que pasarlo a Compras, o Compras debe emitir la OC.'], ['', 'Responsable', 'Quién tiene el siguiente paso: Logística (reservar o pasar a Compras) o Almacén (despachar). Comprador: quien emite la OC o sigue la OC en camino.'],
-   ['', 'Hojas', 'Ítems: el detalle de cada ítem (se puede filtrar). OC pendientes: cada OC con su comprador y si está atrasada. Enviado a obra: solo lo que ya salió completo (lo que salió en parte está en Ítems, con lo que le falta).']].forEach(function(l){
-    const c = wsR.getCell(f, 2); c.value = l[1]; c.font = { bold:true, color:{ argb:l[0] ? A(RQR_G[l[0]][2]) : NAVY } }; if(l[0]) c.fill = fill(A(RQR_G[l[0]][3]));
-    wsR.mergeCells(f, 3, f, 6); const d = wsR.getCell(f, 3); d.value = l[2]; d.alignment = { wrapText:true, vertical:'middle' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(l[2].length / 105)); f++; });
+  // v1054 (Piero: "que nada quede como texto sin más"): en vez de «En pocas palabras» y «Cómo leerlo», tablas con números
+  const tabla = function(tit, H, datos, pinta){ f += 2; et(f, tit); f++; const h = wsR.getRow(f); H.forEach(function(t, j){ const c = wsR.getCell(f, j + 2); c.value = t; c.font = { bold:true, color:{ argb:NAVY } }; c.fill = fill('FFE9F0FF'); c.border = { bottom:{ style:'medium', color:{ argb:NAVY } } }; c.alignment = { vertical:'middle', wrapText:true }; }); h.height = 30; f++;
+    datos.forEach(function(d){ d.forEach(function(v, j){ const c = wsR.getCell(f, j + 2); c.value = v; c.border = borde; c.alignment = { vertical:'middle', wrapText:true }; if(v instanceof Date) c.numFmt = 'dd/mm/yyyy'; }); if(pinta) pinta(f, d); wsR.getRow(f).height = 22; f++; }); f--; };
+  const SB = new Map(); UE.forEach(function(u){ const k = (fam3De(u.r.idProducto) || [])[1] || 'Sin subfamilia'; if(!SB.has(k)) SB.set(k, []); SB.get(k).push(u); });
+  if(SB.size > 1 || opt){ [7, 8, 9, 10].forEach(function(c){ if(!wsR.getColumn(c).width || wsR.getColumn(c).width < 12) wsR.getColumn(c).width = 13; });
+    tabla('Por subfamilia', ['Subfamilia', 'Ítems', '% en obra', 'Para despachar', 'En camino', 'Por comprar', 'En obra'],
+      [...SB].sort(function(a, b){ return b[1].length - a[1].length; }).map(function(p){ const L = p[1], n = function(k){ return L.filter(function(u){ return u.g === k; }).length; }; return [fam3Tit(p[0]), L.length, L.length ? n('ok') / L.length : 0, n('desp'), n('cam'), n('comp'), n('ok')]; }),
+      function(fr){ wsR.getCell(fr, 2).font = { bold:true }; wsR.getCell(fr, 4).numFmt = PF; barra(wsR, 'D' + fr, A(RQR_G.ok[2])); [['desp', 5], ['cam', 6], ['comp', 7], ['ok', 8]].forEach(function(p){ if(+wsR.getCell(fr, p[1]).value > 0) wsR.getCell(fr, p[1]).font = { bold:true, color:{ argb:A(RQR_G[p[0]][2]) } }; }); }); }
+  const IMs = D.ocs.map(function(o){ return [o, rqrImpDe(o.oc)]; }).filter(function(p){ return p[1]; });
+  if(IMs.length){ [7, 8].forEach(function(c){ if(!wsR.getColumn(c).width || wsR.getColumn(c).width < 13) wsR.getColumn(c).width = 13; });
+    tabla('Importaciones', ['OC', 'Proveedor', 'Estado', 'Vía', 'Nave', 'ETA Perú', 'Llega a Lurín (aprox.)'], IMs.map(function(p){ const o = p[0], m = p[1]; return [D.ocC(o.oc), o.prov, IMX_EST[m.st][0], m.via || '', m.nave || '', m.eta ? fecha(m.eta) : null, m.lur ? fecha(m.lur) : null]; }),
+      function(fr){ wsR.getCell(fr, 2).font = { bold:true, color:{ argb:NAVY } }; wsR.getCell(fr, 4).font = { bold:true, color:{ argb:A(RQR_G.cam[2]) } }; }); }
   const buf = await wb.xlsx.writeBuffer();
   descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), (opt ? opt.archivo : 'Resumen Req ' + nRq + ' - Grupo Friopacking') + '.xlsx'); appToast('Excel listo ✔');
   }catch(err){ console.error(err); appToast('No se pudo armar el Excel.'); }
