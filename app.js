@@ -12963,7 +12963,7 @@ function rqVistaTarjetas(cont, filas){
   // un filtro de colores (Todos · Por comprar · Para despachar · En camino · En revisión) en vez de los títulos que partían la lista.
   const CUBC = { comp:'#c2410c', desp:'#e08a1e', cam:'#2f74d0', rev:'#7c5cd6', ok:'#2e9d55' };
   if(unSoloReq && RQ.cubf && !(RQ.cubf === 'fin' ? listos.length : RQ.cubf === 'arch' ? archivados.length : cubN[RQ.cubf])) RQ.cubf = '';
-  const cubSeg = unSoloReq && ver.length ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg"><button type="button" data-rqcubf="" class="${RQ.cubf ? '' : 'on'}" style="--fam:#0a1e64"><i></i>Todos <b>${appN(ver.length)}</b></button>${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}${listos.length ? `<button type="button" data-rqcubf="fin" class="${RQ.cubf === 'fin' ? 'on' : ''}" style="--fam:#2e9d55"><i></i>Finalizados <b>${appN(listos.length)}</b></button>` : ''}${archivados.length ? `<button type="button" data-rqcubf="arch" class="${RQ.cubf === 'arch' ? 'on' : ''}" style="--fam:#8a93ab"><i></i>Archivados <b>${appN(archivados.length)}</b></button>` : ''}</div>${RQ_CUB_LEY}</div>` : '';
+  const cubSeg = unSoloReq && ver.length ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg">${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}${listos.length ? `<button type="button" data-rqcubf="fin" class="${RQ.cubf === 'fin' ? 'on' : ''}" style="--fam:#2e9d55"><i></i>Finalizados <b>${appN(listos.length)}</b></button>` : ''}${archivados.length ? `<button type="button" data-rqcubf="arch" class="${RQ.cubf === 'arch' ? 'on' : ''}" style="--fam:#8a93ab"><i></i>Archivados <b>${appN(archivados.length)}</b></button>` : ''}</div>${RQ_CUB_LEY}</div>` : '';
   const tarjetas = unSoloReq ? ver.map(function(r, i){ return tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
 
   // Lo que ya se envió: plegado, con la misma tarjeta y los mismos círculos de arriba (29.09.2026, Piero).
@@ -13471,13 +13471,21 @@ function rqArchTok(t){ return sinAcentos(String(t || '').toUpperCase()).replace(
 function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' + r.idProducto + '|' + (RQ.filas || []).length, function(){
   const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }, f0 = r.fReq ? +r.fReq : 0, nro = c0(r.codRequerimiento);
   const L = (RQ.filas || []).filter(function(x){ return x !== r && x.idProyecto === r.idProyecto && x.codRequerimiento !== r.codRequerimiento && (x.fReq ? +x.fReq : 0) >= f0 && x.estadoCalc !== 'Archivado'; });
-  const ref = L.find(function(x){ const o = String(x.obs || ''); return (nro && new RegExp('\\b0*' + nro + '\\b').test(o)) || (r.idProducto && o.indexOf(r.idProducto) !== -1); });
   // v1018: medidas como «3G2.5», «2.5», «90» (sin MM2/AWG) y, entre los parecidos, el que más palabras comparte (color, tipo).
   const nums = function(t){ return (sinAcentos(String(t || '').toUpperCase()).match(/\d+(?:[.,]\d+)?(?:\s*[XG]\s*\d+(?:[.,]\d+)?)*/g) || []).map(function(n){ return n.replace(/\s+/g, '').replace(',', '.').replace(/^0+(?=\d)/, ''); }); };
   const hom = typeof homGrupo === 'function' ? homGrupo(r.idProducto) : [r.idProducto], tA = rqArchTok(r.producto), numA = nums(r.producto);
   const puntaje = function(x){ if(x.idProducto === r.idProducto || hom.indexOf(x.idProducto) !== -1) return 100; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length || tA[0].split('/')[0] !== tB[0].split('/')[0]) return 0;
     const nB = nums(x.producto), nOk = numA.filter(function(w){ return nB.indexOf(w) !== -1; }).length, wOk = tA.filter(function(w){ return tB.indexOf(w) !== -1; }).length;
     if(numA.length ? nOk < Math.ceil(numA.length * .5) : wOk < Math.ceil(tA.length * .6)) return 0; return nOk * 3 + wOk; };
+  // v1024 (Piero: "salen 2 en req 24107 pero en ese req solo hay un ítem"): cada línea que cita el req reemplaza a UN solo archivado: al más parecido a ella.
+  const pts = function(a, b){ const hA = typeof homGrupo === 'function' ? homGrupo(a.idProducto) : [a.idProducto]; if(b.idProducto === a.idProducto || hA.indexOf(b.idProducto) !== -1) return 100;
+    const ta = rqArchTok(a.producto), tb = rqArchTok(b.producto); if(!ta.length || !tb.length || ta[0].split('/')[0] !== tb[0].split('/')[0]) return 0;
+    const na = nums(a.producto), nb = nums(b.producto); return na.filter(function(w){ return nb.indexOf(w) !== -1; }).length * 3 + ta.filter(function(w){ return tb.indexOf(w) !== -1; }).length; };
+  const hermanos = (RQ.filas || []).filter(function(x){ return x.codRequerimiento === r.codRequerimiento && x.estadoCalc === 'Archivado'; });
+  const ref = L.find(function(x){ const o = String(x.obs || ''); if(r.idProducto && o.indexOf(r.idProducto) !== -1) return true;
+    if(!(nro && new RegExp('\\b0*' + nro + '\\b').test(o))) return false; if(hermanos.length < 2) return true;
+    const sc = hermanos.map(function(h){ return [h, pts(x, h)]; }).sort(function(a, b){ return b[1] - a[1]; });
+    return sc[0][1] > 0 && sc[0][0] === r; });
   const sim = L.map(function(x){ return [x, puntaje(x)]; }).filter(function(p){ return p[1] > 0; }).sort(function(a, b){ return b[1] - a[1] || (a[0].fReq || 0) - (b[0].fReq || 0); }).map(function(p){ return p[0]; })[0];
   const lnk = function(x){ return `<button type="button" class="rq-archref" data-ocreq="${e(x.codRequerimiento)}" title="Abrir el req. ${e(c0(x.codRequerimiento))}">req. ${e(c0(x.codRequerimiento))}</button>`; };
   if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b> · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
@@ -13618,8 +13626,8 @@ document.addEventListener('click', function(e){
   if(rcp){ const rqm = rcp.closest('.rqm'); if(!rqm) return; const on = rqm.dataset.fil !== 'comp'; if(on) rqm.dataset.fil = 'comp'; else delete rqm.dataset.fil;
     rqm.querySelectorAll('[data-rqpaso]').forEach(function(x){ x.classList.remove('sel'); }); rcp.classList.toggle('sel', on);
     const f = document.getElementById('rqmFiltro'); if(f) f.innerHTML = on ? `Mostrando lo que debe pasar a <b>Compras</b> · ${rqm.querySelectorAll('.rqm-card[data-comp]').length} ítems <button type="button" data-rqcomp="1">✕ Ver todos</button>` : ''; return; }
-  const rcf = e.target.closest && e.target.closest('[data-rqcubf]'); if(rcf){ const rqm = rcf.closest('.rqm'); RQ.cubf = rcf.dataset.rqcubf;   // v1008: filtro de colores del req
-    if(rqm){ if(RQ.cubf) rqm.dataset.cubf = RQ.cubf; else delete rqm.dataset.cubf; rcf.parentNode.querySelectorAll('[data-rqcubf]').forEach(function(x){ x.classList.toggle('on', x === rcf); });
+  const rcf = e.target.closest && e.target.closest('[data-rqcubf]'); if(rcf){ const rqm = rcf.closest('.rqm'); RQ.cubf = RQ.cubf === rcf.dataset.rqcubf ? '' : rcf.dataset.rqcubf;   // v1024: sin «Todos», tocar el filtro activo lo quita   // v1008: filtro de colores del req
+    if(rqm){ if(RQ.cubf) rqm.dataset.cubf = RQ.cubf; else delete rqm.dataset.cubf; rcf.parentNode.querySelectorAll('[data-rqcubf]').forEach(function(x){ x.classList.toggle('on', !!RQ.cubf && x === rcf); });
       // v1011 (Piero: "que también salga un filtro de finalizados y archivados ahí"): abren su bloque y ocultan la lista; los demás filtros los cierran
       [['rqListos', 'fin', 'verFin', '[data-rqfin]'], ['rqArch', 'arch', 'verArch', '[data-rqarch]']].forEach(function(x){ const d = document.getElementById(x[0]); if(!d) return; const ver = RQ.cubf === x[1];
         RQ[x[2]] = ver; d.hidden = !ver; if(d.open !== ver){ d.open = ver; d.dispatchEvent(new Event('toggle')); } const bt = rqm.querySelector(x[3]); if(bt) bt.classList.toggle('on', ver); }); } return; }
