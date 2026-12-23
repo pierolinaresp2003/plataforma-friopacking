@@ -22062,7 +22062,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
       <td>${r.idProducto && kdxOk && !skuTieneKdx(r.idProducto) && !skuTieneHist(r.idProducto) ? `<span class="ctb-cod0" title="Código nuevo: sin kardex ni compras">${e(r.idProducto)}</span>` : `<button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="${r.idProducto && skuTieneKdx(r.idProducto) ? 'Ver su kardex' : 'Ver su historial de compras'}"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button>`}</td>
       <td class="desc"><button type="button" class="ctb-desc" ${sku} title="${e(r.producto || '')}">${e(r.producto || '—')}</button></td>
       <td class="n">${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'}</td><td>${e(r.unidad || '')}</td>
-      <td class="nw c">${r.req ? e(r.req) : 'Directo'}</td><td class="nw c">${fch(r.fReq)}</td>
+      <td class="nw c">${r.req ? `<button type="button" class="ctb-cod" data-ocreq="${e(r.req)}" title="Ver el requerimiento">${e(r.req)}</button>` : 'Directo'}</td><td class="nw c">${fch(r.fReq)}</td>
       <td class="c">${(function(){ const os = ocT.get(String(r.idProducto || '').trim()) || [], c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); };
         if(os.length) return `<button type="button" class="ctb-si" data-oc="${e(os[0].oc)}" title="${e('En tránsito (sin requerimiento): ' + os.map(function(o){ return 'OC ' + c0(o.oc) + ' · ' + appN(o.q, 2) + ' ' + (r.unidad || ''); }).join(', ') + ' · toca para ver la OC')}">Sí${os.length > 1 ? ' · ' + os.length : ''}</button>`;
         return '—'; })()}</td>
@@ -30004,6 +30004,7 @@ function appNormReq(t){
 }
 function appClickInicio(e){
   const b = e.target.closest('button, [data-clic]'); if(!b || b.type === 'submit') return;
+  if(b.dataset.ocreq){ e.stopPropagation(); return appAbrirReq(b.dataset.ocreq); }   // v994 (Piero: "al presionar el req. que dirija a su pestaña y se pueda regresar a Pendiente")
   if(b.dataset.correo){ e.stopPropagation(); return appCorreoToggle(b); }
   if(b.dataset.cotreg){ const s0 = COTD.sol.find(function(x){ return x.cot === b.dataset.cotreg; }); return s0 ? cotComparativaAbrir(s0, '') : null; }   // registro de cotizaciones (v573)
   if(b.dataset.crest !== undefined){ APP_CR.est = b.dataset.crest; return appRenderInicio(); }
