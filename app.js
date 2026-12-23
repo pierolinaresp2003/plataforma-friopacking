@@ -14588,7 +14588,7 @@ const APP_VISTAS = {
     // Sin Daily: el Daily y los reportes en imagen pasan a Gerencial (09.11.2026, Piero).
     // Sin Gasto y presupuesto; Certificados en su lugar y Equipos por origen al final (17.11.2026, Piero).
     // Importaciones pasa al módulo Comex (18.11.2026, Piero).
-    tabs:[['pendcompras','🧭','Compras'], ['pendiente','⏳','Pendiente'], ['cotreg','🧾','Cotizaciones'], ['almreg','🔁','Regularizaciones'], ['certificados','📄','Certificados'], ['rrp','📈','Re-pedidos'], ['cmprep','📊','Reportes'], ['polar']] },   // v963: Re-pedidos · v920: orden pedido por Piero   // v919: Regularizaciones (OC por agencia) también en Compras · v781 (11.12.2026, Piero: "borra «Compras por familia» y pon «Consulta»: un buscador general de códigos con su ficha del SKU")   // Pendiente = SKU sin OC y OC sin aprobar; Cotizaciones = registro de las COT (v573, 26.11.2026, Piero)
+    tabs:[['pendcompras','🧭','Compras'], ['pendiente','⏳','Pendiente'], ['cotreg','🧾','Cotizaciones'], ['almreg','🔁','Regularizaciones'], ['certificados','📄','Certificados'], ['polar']] },   // v1064 (Piero: "Reportes ponlo como un módulo en Gerencial y quita Re-pedidos")   // v963: Re-pedidos · v920: orden pedido por Piero   // v919: Regularizaciones (OC por agencia) también en Compras · v781 (11.12.2026, Piero: "borra «Compras por familia» y pon «Consulta»: un buscador general de códigos con su ficha del SKU")   // Pendiente = SKU sin OC y OC sin aprobar; Cotizaciones = registro de las COT (v573, 26.11.2026, Piero)
   // Comex (18.11.2026, Piero: "en comex debe pasar el módulo de importaciones de compras").
   comex:      { nombre:'Comex',      ico:'🚢', desc:'Importaciones: embarques en el mapa del mundo.',
     tabs:[['pendlog','🚢','Importaciones'], ['impnav','⚓','Naves'], ['polar']] },   // + Naves como en el Status de importaciones (18.11.2026)
@@ -15247,7 +15247,7 @@ function appLanzador(forzar){
       el._yendo = true; b.classList.add('pulsado'); el.classList.add('fuera');
       const v = b.dataset.lzv, desdeLogo = el._desdeLogo;
       if(desdeLogo) appNavPush(); else APP_NAV.length = 0;   // al arrancar no hay a dónde volver
-      appNavAtras = true; try{ if(v !== APP.vista) appElegirVista(v); else appInicio(); } finally{ appNavAtras = false; }
+      appNavAtras = true; try{ if(v !== APP.vista) appElegirVista(v, b.dataset.lzp); else appInicio(b.dataset.lzp); } finally{ appNavAtras = false; }
       APP_NAV.push({ lz:1 });
       setTimeout(function(){ el.classList.remove('abierto', 'fuera', 'pz-ya'); b.classList.remove('pulsado'); el._yendo = false; }, 180); }); }
   const ext = { gerencial:'Resumen de todo Logística: cada persona, sus números y su Daily', compras:'Seguimiento de OC, certificados y equipos por origen', comex:'Importaciones: embarques en el mapa del mundo', almacen:'Requerimientos, reservas, regularizaciones e inventario', operario:'Validar las reservas de stock', super:'Trazabilidad de requerimientos, stock por producto y certificados', frioteam:'Stock por sede y kardex' };
@@ -15270,6 +15270,7 @@ function appLanzador(forzar){
   // v825 (15.12.2026, Piero: "en gerencial que haya un desglose de 2026 que es lo que ya tenemos de reporte ejecutivo y gerencial y otro de 2027 que aún no
   // incluya nada porque eso lo vamos a crear"): Gerencial se abre como Logística: 2026 lleva al Resumen ejecutivo y Gerencial de hoy; 2027 aún vacío.
   const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, '2026 · Diciembre', 'Directorio de diciembre', GD_LINK + '=2026-12')}${gdA(i + 1, '2026 · Noviembre', 'Resumen ejecutivo y Gerencial')}`   // v949: diciembre (nuevo) y noviembre (el anterior)
+    + (vs.indexOf('compras') !== -1 ? `<button type="button" class="pz-mod pz-gerencial" data-lzv="compras" data-lzp="cmprep" style="--i:${i + 2}"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>Reportes de Compras</b><span>Por comprador: pedidos, gestión, zona y familia, pendientes</span></span>${abrir}</button>` : '')   // v1064: Reportes sale de Compras y vive aquí
     + `<div class="pz-mod pz-gerencial" aria-disabled="true" style="--i:${i + 2};opacity:.6;cursor:default"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>2027</b><span>Por crear · aún sin contenido</span></span></div></div></div>`; };
   const resto = vs.filter(function(k){ return k !== 'gerencial'; });
   const filas = vs.indexOf('gerencial') !== -1 && resto.length
@@ -15527,7 +15528,7 @@ function appCerrarUsuario(){
   appBienvenida();
 }
 
-function appElegirVista(v){
+function appElegirVista(v, p){   // v1064: p = pantalla con la que se abre (Reportes de Compras desde Gerencial)
   if(v === 'gerencial' && !GD_MODO){ try{ sessionStorage.setItem('fp-gd-salto', '1'); }catch(err){} location.href = GD_LINK; return; }   // Gerencial vive en su link (11.11.2026)
   if(appVistasPermitidas().indexOf(v) === -1) return;
   appNavPush();
@@ -15541,7 +15542,7 @@ function appElegirVista(v){
   }
   appCerrarSheet();
   polarCerrar(true);
-  appNavAtras = true; try{ appInicio(); } finally{ appNavAtras = false; }
+  appNavAtras = true; try{ appInicio(p); } finally{ appNavAtras = false; }
   polarSugerencias();
 }
 
