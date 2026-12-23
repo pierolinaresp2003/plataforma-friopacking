@@ -12951,7 +12951,7 @@ function rqVistaTarjetas(cont, filas){
   const listosVer = listos;
   RQ.tarjetas = ver.concat(listosVer, archivados);
   const tarjeta = function(r, iTarjeta){ return rqFilaHtml(r, iTarjeta, unSoloReq ? 0 : 1); };
-  const tarjetas = unSoloReq ? ver.map(function(r, i){ return (i && ver[i - 1]._cubG === r._cubG ? '' : rqCubGh(r._cubG, cubN[r._cubG])) + tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
+  const tarjetas = unSoloReq ? ver.map(function(r, i){ return (i && ver[i - 1]._cubG === r._cubG ? '' : rqCubGh(r._cubG, cubN[r._cubG], i > 0)) + tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
 
   // Lo que ya se envió: plegado, con la misma tarjeta y los mismos círculos de arriba (29.09.2026, Piero).
   // Las tarjetas se arman recién al abrirlo, para que buscar no se ponga lento.
@@ -13448,16 +13448,14 @@ function rqReservasDe(codigo){
 }
 // Bloque visual de cobertura de una línea pendiente: barra Lima / en camino / falta y la OC que llega.
 // v1004 (Piero: "lo de stock debe verse de otra forma… a la derecha del producto, entre producto y área"): el stock en una línea dentro de la fila.
+// v1004/v1005 (Piero: "más claro, no como una pestaña: Lurín, Ica, Trujillo y En camino"): el stock en 4 datos dentro de la fila.
 function rqCobMini(r){ const x = rqFifoDe(r); if(!x) return '';
   const s0 = typeof pmStock === 'function' ? pmStock(String(r.idProducto || '').trim()) : null, otras = s0 ? s0.i + s0.t : 0;
   if(!(x.asig > 0 || x.cam.length || x.antes > 0 || otras > 0)) return '';
-  const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, um = escapeHtml(x.um), ok = x.sinCubrir <= 0.001;
-  const pc = function(v){ return x.falta > 0 ? Math.max(0, Math.min(100, v / x.falta * 100)).toFixed(1) : 0; };
+  const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const ri = s0 ? resProd(r.idProducto, 'Ica') : 0, rt = s0 ? resProd(r.idProducto, 'Trujillo') : 0;
-  const c = function(cls, t, v){ return `<i class="${cls}${v > 0 ? '' : ' cero'}">${t} <b>${n(v)}</b></i>`; };
-  return `<button type="button" class="rq-cm ${ok ? 'ok' : x.asig > 0 || x.camQ > 0 ? 'par' : 'nada'}" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Ver el stock por almacén">
-    <span class="rq-cm-t">${ok ? 'Stock cubre' : 'Stock'} <b>${n(x.asig + x.camQ)} de ${n(x.falta)}</b> ${um}</span><span class="rq-cm-bar"><i class="l" style="width:${pc(x.asig)}%"></i><i class="c" style="width:${pc(x.camQ)}%"></i></span>
-    <span class="rq-cm-s">${c('l', 'Lurín', x.lima)}${x.camQ > 0 ? c('c', 'En camino', x.camQ) : ''}${s0 ? c('o', 'Ica', Math.max(0, s0.i - ri)) + c('o', 'Trujillo', Math.max(0, s0.t - rt)) : ''}${x.sinCubrir > 0 ? c('f', 'Sin cubrir', x.sinCubrir) : ''}</span></button>`; }
+  const c = function(cls, t, v){ return `<span class="${cls}${v > 0 ? '' : ' cero'}"><small>${t}</small><b>${n(v)}</b></span>`; };
+  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', x.lima)}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('o', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
 function rqCobHtml(r){
   // Stock más visual (11.11.2026, Piero): cuánto falta en grande y una tarjeta por almacén, con lo que hay en Ica y Trujillo.
   const x = rqFifoDe(r); if(!x) return '';
@@ -13572,7 +13570,8 @@ document.addEventListener('click', function(e){
   const rpd = e.target.closest && e.target.closest('[data-rqped]'); if(rpd){ rqPedAbrir(rpd.dataset.rqped); return; }
   const roc = e.target.closest && e.target.closest('[data-rqoc]'); if(roc){ const el = document.getElementById('appOC'); if(el && el.contains(roc)){ (el._pila = el._pila || []).push(el.innerHTML); appOCAbrir(roc.dataset.rqoc, true); } else appOCAbrir(roc.dataset.rqoc); return; }
   const rrq = e.target.closest && e.target.closest('[data-ocreq]'); if(rrq && !rrq.closest('#appOC')){ appAbrirReq(rrq.dataset.ocreq); return; }
-  const fxb = e.target.closest && e.target.closest('[data-rqxab]'); if(fxb && !e.target.closest('[data-altip]')){ const d = fxb.nextElementSibling, ab = d.hidden; if(ab && !d.dataset.ok){ const q = RQ_FILA_REG[+d.dataset.ri]; if(q){ d.innerHTML = rqFilaDet(q[0], q[1]); d.dataset.ok = '1'; } } d.hidden = !ab; fxb.setAttribute('aria-expanded', ab); fxb.parentNode.classList.toggle('ab', ab); return; }
+  const fxb = e.target.closest && e.target.closest('[data-rqxab]'); if(fxb && !e.target.closest('[data-altip]')){ if(e.isTrusted && Date.now() - (fxb._t || 0) < 450) return; if(e.isTrusted) fxb._t = Date.now();   // v1005 (Piero: "a veces se buguea, como doble click")
+    const d = fxb.nextElementSibling, ab = d.hidden; if(ab && !d.dataset.ok){ const q = RQ_FILA_REG[+d.dataset.ri]; if(q){ d.innerHTML = rqFilaDet(q[0], q[1]); d.dataset.ok = '1'; } } d.hidden = !ab; fxb.setAttribute('aria-expanded', ab); fxb.parentNode.classList.toggle('ab', ab); return; }
   const skb = e.target.closest && e.target.closest('[data-rqskf],[data-rqskv]');
   if(skb){ const rqm = skb.closest('.rqm'), w = skb.closest('.rqx-skf-w'); if(!rqm || !w) return;
     if(skb.dataset.rqskv !== undefined){ const v = skb.dataset.rqskv; if(v) rqm.dataset.skf = v; else delete rqm.dataset.skf; w.querySelector('.rqx-skf-b').classList.toggle('on', !!v); const pp = w.querySelector('.rqx-skf-pop'); if(pp) pp.remove(); return; }
@@ -18313,7 +18312,7 @@ function rqRespHtml(L){ const e = escapeHtml; if(!L.length) return '';
   const avs = L.map(function(z){ const a = pmRespAv(z.c); return z.rol === 'comp' && A.length ? a.replace(/^<(img|i)/, '<$1 class="oc"') : a; }).join('');
   const lab = (A.length ? `<small>${e(A.map(uno).join(' · '))}</small>` : '') + (B.length ? `<small${A.length ? ' class="oc"' : ''}>${A.length ? 'OC: ' : ''}${e(B.map(uno).join(' · '))}</small>` : '');
   return L.length === 1 ? `<span class="pm-resp" title="${e(tit)}">${avs}${lab}</span>` : `<span class="pm-resp dos" title="${e(tit)}"><span class="pm-resp-avs">${avs}</span>${lab}</span>`; }
-function rqCubGh(g, n){ const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[4]; return `<div class="rqx-gh g-${g}"><b>${c[1]}</b><span>${appN(n)} ítem${n === 1 ? '' : 's'}</span>${c[3] ? `<small>${c[3]}</small>` : ''}${RQ_CUB_LEY}</div>`; }
+function rqCubGh(g, n, sinLey){ const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[4]; return `<div class="rqx-gh g-${g}"><b>${c[1]}</b><span>${appN(n)} ítem${n === 1 ? '' : 's'}</span>${c[3] ? `<small>${c[3]}</small>` : ''}${sinLey ? '' : RQ_CUB_LEY}</div>`; }   // v1005: la leyenda solo en el primer grupo
 // Mini leyenda de los colores de la barra, a la derecha del título del grupo (v615, Piero: "como icono para abrir y ver qué significan los colores")
 const RQ_CUB_LEY = '<details class="rqx-ley"><summary title="¿Qué significan los colores?" aria-label="Qué significan los colores"><i class="ok"></i><i class="desp"></i><i class="cam"></i><i class="comp"></i></summary>'
   + '<div><span><i class="ok"></i>Salió / en obra</span><span><i class="desp"></i>Para despachar</span><span><i class="cam"></i>En camino</span><span><i class="comp"></i>Por comprar</span><span><i class="pre"></i>Rayado: aún en revisión (falta reservar o pasar a Compras)</span></div></details>';
