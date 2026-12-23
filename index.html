@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=994" as="script">
+<link rel="preload" href="app.min.js?v=995" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -3709,7 +3709,25 @@ html[data-theme="dark"] .con-fondo::before{opacity:.85;filter:saturate(1.1) brig
 .ocx-lst .st-com .ocx-bar em{background:#d97706;} .ocx-lst .st-oc .ocx-bar em{background:#2563eb;} .ocx-lst .rqx-sk small{display:block;font-size:11.5px;color:var(--ink-soft);margin-top:4px;}
 .ocx-lst .ocx-tarde .rqx-st b{color:#b42318 !important;} .ocx-pu{font-size:12px;color:var(--ink-soft);} .ocx-pu b{color:var(--ink);}
 .ocx-obs{margin:0 16px 12px;background:var(--surface-2);border-radius:10px;padding:7px 11px;font-size:12.5px;color:var(--ink);} .ocx-obs small{display:block;font-size:10.5px;font-weight:700;color:var(--ink-soft);}
-.rqx-hs{display:flex;flex-wrap:wrap;gap:8px;} .rqx-hs > .rqx-h{flex:1 1 170px;}
+.rqx-hs{display:flex;flex-wrap:wrap;gap:8px;}
+/* v995: detalle del ítem como línea de tiempo */
+.rqx-tl{display:flex;align-items:stretch;overflow-x:auto;padding:8px 2px 6px;margin-top:4px;}
+.rqx-st{position:relative;flex:1 1 0;min-width:210px;padding:52px 14px 0 0;display:flex;flex-direction:column;}
+.rqx-st::before{content:'';position:absolute;top:20px;left:44px;right:4px;height:4px;border-radius:4px;background:#2e9d55;}
+.rqx-st:last-child::before{display:none;}
+.rqx-st:has(+ .rqx-st.pend)::before{background:repeating-linear-gradient(90deg,#e08a1e 0 8px,transparent 8px 14px);}
+.rqx-dot{position:absolute;top:0;left:0;width:42px;height:42px;border-radius:50%;background:#e8f6ee;border:3px solid #2e9d55;display:grid;place-items:center;font-size:19px;box-shadow:0 6px 14px -6px rgba(46,157,85,.6);}
+.rqx-st:not(.pend):has(+ .rqx-st.pend) .rqx-dot,.rqx-st:not(.pend):last-child .rqx-dot{background:#2e9d55;box-shadow:0 0 0 5px rgba(46,157,85,.18);}
+.rqx-st.pend .rqx-dot{background:#fff4e5;border:3px dashed #e08a1e;box-shadow:none;}
+.rqx-st > .rqx-h{flex:1;width:100%;border-top:3px solid #2e9d55;}
+.rqx-st.pend > .rqx-h{border-top-color:#e08a1e;background:#fff8ef;}
+.rqx-st .rqx-h small{font-size:12px;} .rqx-st .rqx-h b{font-size:14.5px;} .rqx-st .rqx-h em{font-size:12px;}
+html[data-theme="dark"] .rqx-dot{background:#123524;} html[data-theme="dark"] .rqx-st.pend .rqx-dot{background:#3a2a12;} html[data-theme="dark"] .rqx-st.pend > .rqx-h{background:#2a2215;}
+/* v995: encabezado del req más grande */
+.rqx-head .pmx-chip,.rqx-head .pm-rf{font-size:14px !important;padding:5px 12px !important;}
+.rqx-head .pmx-meta dl dt{font-size:13px !important;} .rqx-head .pmx-meta dl dd{font-size:17px !important;}
+.rqx-head .pmx-meta h2{font-size:28px !important;} .rqx-head .pmx-meta > p{font-size:15px !important;}
+.rqx-head .rqx-obs small{font-size:13px !important;} .rqx-head .rqx-obs{font-size:15px !important;} .rqx-hs > .rqx-h{flex:1 1 170px;}
 /* Fichas del detalle alineadas con las columnas de la fila (v611): historia bajo Producto, salida bajo Área→Responsable, lo que viene bajo Stock; sin huecos. */
 .rqx-hs.al > div{display:flex;flex-wrap:wrap;gap:8px;min-width:0;} .rqx-hs.al .rqx-h{flex:1 1 170px;}
 /* Con más fichas al lado (cobertura, partes, reservas) queda como antes: la historia a la izquierda y lo demás en horizontal (v612). */
@@ -6109,7 +6127,7 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=994" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=995" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
