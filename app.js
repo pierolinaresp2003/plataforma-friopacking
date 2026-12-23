@@ -2844,9 +2844,10 @@ async function publishSnapshot(){
       await sbFetch('/storage/v1/object/datos/' + GERENCIAL_JSON_PATH, { method:'POST', headers:{ 'Content-Type':'application/json', 'x-upsert':'true', 'cache-control':'no-cache' },
         body:JSON.stringify(dir) }); }catch(e){ console.warn('gerencial.json no publicado', e); }
     let nU = 0; try{ nU = await sbSincronizarUsuarios(snapshot.accesos || APP_ACCESOS_BASE); }catch(e){ console.warn('usuarios', e); }
-    showPublishBanner("✅ Publicado el " + new Date().toLocaleString('es-PE', { maximumFractionDigits:2 }) + " — solo lo ven los usuarios con su clave."
-      + (mantenidos.length ? " Se mantuvo lo anterior de: " + escapeHtml(mantenidos.join(', ')) + "." : "")
-      + " <span style=\"opacity:.7\">(" + mb(jsonStr.length) + " comprimidos a " + mb(gz.length) + (nU ? " · " + nU + " usuarios al día" : "") + ")</span>", false);
+    // v1099 (Piero: "quita eso, no es necesario"): sin el aviso de "Publicado…"; solo se avisa si se mantuvo algo de antes
+    if(mantenidos.length) showPublishBanner("Se mantuvo lo anterior de: " + escapeHtml(mantenidos.join(', ')) + ".", false);
+    else { const pb = document.getElementById('publishBanner'), pt = document.getElementById('publishToast'); if(pb) pb.style.display = 'none'; if(pt) pt.style.display = 'none'; clearTimeout(showPublishBanner._t); }
+    void nU; void mb;
   }catch(err){
     console.error(err);
     showPublishBanner("❌ No se pudo publicar: " + err.message, true);
