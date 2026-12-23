@@ -13455,7 +13455,7 @@ function rqCobMini(r){ const x = rqFifoDe(r); if(!x) return '';
   const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const ri = s0 ? resProd(r.idProducto, 'Ica') : 0, rt = s0 ? resProd(r.idProducto, 'Trujillo') : 0;
   const c = function(cls, t, v){ return `<span class="${cls}${v > 0 ? '' : ' cero'}"><small>${t}</small><b>${n(v)}</b></span>`; };
-  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', x.lima)}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('o', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
+  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', x.lima)}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('t', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
 function rqCobHtml(r){
   // Stock más visual (11.11.2026, Piero): cuánto falta en grande y una tarjeta por almacén, con lo que hay en Ica y Trujillo.
   const x = rqFifoDe(r); if(!x) return '';
