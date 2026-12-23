@@ -17928,9 +17928,8 @@ function supResumenHtml(l){
   const sub = APP_SUP.pry ? (pryNombre(APP_SUP.pry) || APP_SUP.cli || '') : (APP_SUP.cli ? 'Todos sus proyectos' : 'Todos los proyectos');
   const K = { rev:['rev', 'en revisión'], com:['oc', 'en Compras'], oc:['cam', 'OC en camino'], alm:['alm', 'en almacén'], sal:['sal', 'en camino a obra'], obra:['ok', 'en obra'] };
   const sel = APP_SUP.paso ? SUP_PASOS.find(function(p){ return p[0] === APP_SUP.paso; }) : null;
-  return `<div class="sup-res pmx-head sup-head${pryFondo(APP_SUP.pry, APP_SUP.cli)}"><div class="pmx-dona">${pmDona(pct, 120, 10, 'atendido')}<span class="pmx-dona-n"><b>${appN(itemsOk)}</b> de ${appN(itemsTot)} ítems</span></div>
-    <div class="pmx-meta"><h2>${cliLogo(APP_SUP.cli || (pryInfo(APP_SUP.pry) || {}).cl)}${e(polarCorta(tit, 50))}</h2><p>${e(polarCorta(sub, 60))}</p>
-      <dl><div><dt>Requerimientos</dt><dd>${appN(l.length)}</dd></div><div><dt>Con pendientes</dt><dd>${appN(pend)}</dd></div><div><dt>Ítems por llegar</dt><dd>${appN(itemsTot - itemsOk)}</dd></div></dl>
+  return `<div class="sup-res pmx-head sup-head${pryFondo(APP_SUP.pry, APP_SUP.cli)}"><div class="pmx-dona">${pmDona(pct, 120, 10, 'atendido')}</div>
+    <div class="pmx-meta"><h2 class="sup-tit">${cliLogo(APP_SUP.cli || (pryInfo(APP_SUP.pry) || {}).cl)}${e(polarCorta(tit, 50))}</h2><p>${e(polarCorta(sub, 60))}</p>
       ${APP_SUP.fin && appVeAlmRq() ? `<div class="sup-fil-on"><span class="pmf-fil ok">Mostrando ${SUP_FIN_TXT[APP_SUP.fin]} <button type="button" data-supfin="${APP_SUP.fin}" aria-label="Quitar filtro">×</button></span></div>` : ''}
       ${sel ? `<div class="sup-fil-on"><span class="pmf-fil ${K[sel[0]][0]}">Req. con ítems ${K[sel[0]][1]} <button type="button" data-suppaso="${sel[0]}" aria-label="Quitar filtro">×</button></span></div>` : ''}</div>${supAreasHtml(l)}
     <div class="rqx-der">${(function(){ const C = []; l.forEach(function(g){ g.items.forEach(function(r){ if(rqPasaCompras(r)) C.push(r); }); }); supResumenHtml._comp = C;
@@ -20521,7 +20520,7 @@ function appSupReqHtml(){
   return `<div class="sup">
     <div class="sup-fil">${ac('cli', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>', 'Cliente', APP_SUP.cli)}${ac('pry', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>', 'PRY o proyecto', pryTxt)}</div>
     ${supResumenHtml(l0)}
-    <div class="m-buscar pc-buscar-gen"><input type="search" id="supBusca" placeholder="🔍 N° de req. o producto" value="${e(APP_SUP.q)}"><span class="sup-xlsw">${INV_XLS_BTN.replace('data-invxls="1"', 'data-supxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el estado de los productos de lo filtrado')}${supPryTl()}</span></div>
+    <div class="m-buscar pc-buscar-gen"><input type="search" id="supBusca" placeholder="🔍 N° de req. o producto" value="${e(APP_SUP.q)}">${APP_SUP.cli || APP_SUP.pry ? '<button type="button" class="pc-img-btn sup-famb" data-supfam="1" title="Resumen por familia en PDF o Excel" aria-label="Resumen por familia"><svg viewBox="0 0 24 24"><path d="M6 2.8h8.2L19 7.6v13.6H6z" fill="#d93025"/><path d="M14.2 2.8v4.8H19" fill="#f28b82"/><path d="M8.6 16.6h7.8M8.6 13.4h7.8M8.6 10.2h4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg></button>' : ''}<span class="sup-xlsw">${INV_XLS_BTN.replace('data-invxls="1"', 'data-supxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el estado de los productos de lo filtrado')}${supPryTl()}</span></div>
     ${appVeAlmRq() ? supSkChips(l) : ''}
     <div id="supLista">${APP_SUP.paso ? (function(){ const L = supSkuItems(l); return `<div class="rqm rqm-lista sup-sku">${rqCabFilas()}${supSkuFilas(L, 0, 40)}</div>${L.length > 40 ? '<div class="sup-mas" id="supMas"></div>' : ''}`; })()
       : (function(){ const lc = supCardsDe(l); return lc.slice(0, n0).map(supCard).join('') + (lc.length > n0 ? '<div class="sup-mas" id="supMas"></div>' : '') + (lc.length ? '' : `<div class="ini-card"><div class="ini-vacio">${supSoloMios() && !G.l.length ? 'No encontré requerimientos a tu nombre.' : APP_SUP.fin ? 'No hay requerimientos ' + SUP_FIN_TXT[APP_SUP.fin] + ' con ese filtro.' : 'No hay requerimientos pendientes con ese filtro.'}</div></div>`); })()}</div></div>`;
@@ -20530,6 +20529,25 @@ function appSupReqHtml(){
 // (KPIs, dónde están los ítems y una fila por req. con su avance), hoja 2 con cada producto, su estado en color y cómo va.
 const SUP_XLS_EST = { rev:['En revisión', 'FFFDE2E1', 'FFB42318'], com:['En Compras', 'FFFFF1D6', 'FFB54708'], oc:['Con OC, por llegar', 'FFE3EEFB', 'FF1F5FA8'],
   alm:['En almacén', 'FFEFEAFB', 'FF5B3FA8'], sal:['Enviado a obra', 'FFDDF3F1', 'FF0E7C70'], obra:['En obra', 'FFE2F3EA', 'FF1B7F4A'], arch:['Archivado', 'FFEFF1F4', 'FF6B7785'] };
+// v1040 (Piero: "cuando se filtre un PRY, a la izquierda del Excel una opción para descargar el reporte en PDF según la familia que se quiera
+// consultar (las familias que hemos creado), para ver el resumen de forma simple; lo mismo en Excel"): menú con las familias del maestro de 3 niveles.
+function supFamDe(r){ const f = fam3De(r.idProducto); return f && f[0] ? String(f[0]) : 'Sin familia'; }
+function supFamMenu(btn){ document.querySelectorAll('.rqr-menu').forEach(function(m){ m.remove(); }); const e = escapeHtml;
+  const rows = [].concat.apply([], supConPaso(supFiltrados()).map(function(g){ return g.items; })).filter(function(r){ return r.estadoCalc !== 'Archivado'; });
+  if(!rows.length) return appToast('No hay ítems con ese filtro.');
+  const F = new Map(); rows.forEach(function(r){ const f = supFamDe(r); F.set(f, (F.get(f) || 0) + 1); });
+  const L = [['', 'Todas las familias', rows.length]].concat([...F].sort(function(a, b){ return a[0] === 'Sin familia' ? 1 : b[0] === 'Sin familia' ? -1 : b[1] - a[1]; }).map(function(x){ return [x[0], x[0], x[1]]; }));
+  const m = document.createElement('div'); m.className = 'rqr-menu sup-fammenu'; supFamMenu._rows = rows;
+  m.innerHTML = '<div class="sfm-t">Resumen por familia</div><div class="sfm-l">' + L.map(function(x){ return `<div class="sfm-f"><span><b>${e(titleCase(x[1]))}</b><small>${appN(x[2])} ítems</small></span><button type="button" data-sfpdf="${e(x[0])}" title="Descargar en PDF">PDF</button><button type="button" data-sfxls="${e(x[0])}" title="Descargar en Excel" class="x">Excel</button></div>`; }).join('') + '</div>';
+  document.body.appendChild(m); const b = btn.getBoundingClientRect(); m.style.top = Math.round(b.bottom + 6) + 'px'; m.style.left = Math.round(Math.max(8, Math.min(innerWidth - 368, b.right - 360))) + 'px'; }
+function supFamOpt(fam){ const rows = (supFamMenu._rows || []).filter(function(r){ return !fam || supFamDe(r) === fam; });
+  const t = fam ? titleCase(fam) : 'Todas las familias', quien = APP_SUP.pry ? APP_SUP.pry + (pryNombre(APP_SUP.pry) ? ' · ' + pryNombre(APP_SUP.pry) : '') : (APP_SUP.cli || '') + ' · todos sus proyectos';
+  return { lista:rows, titulo:t, sub:quien, archivo:('Resumen ' + t + ' - ' + (APP_SUP.pry || APP_SUP.cli || 'Friopacking')).replace(/[^\w .\-áéíóúñÁÉÍÓÚÑ]+/g, ' ').replace(/\s+/g, ' ').trim(), cod:(rows[0] || {}).codRequerimiento || '' }; }
+document.addEventListener('click', function(ev){ const t = ev.target; if(!t || !t.closest) return; const p = t.closest('[data-sfpdf]'), x = t.closest('[data-sfxls]');
+  if(!p && !x){ if(!t.closest('.sup-fammenu') && !t.closest('[data-supfam]')) document.querySelectorAll('.sup-fammenu').forEach(function(m){ m.remove(); }); return; }
+  document.querySelectorAll('.rqr-menu').forEach(function(m){ m.remove(); });
+  const o = supFamOpt(p ? p.dataset.sfpdf : x.dataset.sfxls); if(!o.lista.length) return appToast('No hay ítems en esa familia.');
+  if(p) rqResumenPdf(o.cod, o); else rqResumenExcel(o.cod, o); });
 async function supExcel(){
   const l = supConPaso(supFiltrados()); if(!l.length) return appToast('No hay requerimientos con ese filtro.');
   let EJ; try{ EJ = await appCargarExcelJs(); }catch(err){ appToast('No se pudo preparar el Excel: revisa tu conexión.'); return; }
@@ -24983,9 +25001,9 @@ const RQR_G = { comp:['Por comprar', [224, 49, 49], 'E03131', 'FDE8E8', 'No hay 
   ok:['En obra', [34, 163, 90], '22A35A', 'E3F4E8', 'Ya llegó a obra o salió completo'] };
 const RQR_ORD = ['comp', 'desp', 'cam', 'rev', 'ok'], RQR_LOG = 'Javier Centeno · Marycarmen Condori';
 function rqrNom(c){ c = String(c || '').trim(); if(!c || !/[A-Za-z]/.test(c)) return ''; const p = pdPersona(c); return PD_PERSONAS[p] || titleCase(c); }
-function rqrDatos(cod){
+function rqrDatos(cod, lista){
   rqPreparar();
-  const todos = RQ.filas.filter(function(r){ return r.codRequerimiento === cod; }); if(!todos.length) return null;
+  const todos = lista || RQ.filas.filter(function(r){ return r.codRequerimiento === cod; }); if(!todos.length) return null;   // v1040: o una lista (cliente/PRY por familia)
   const items = todos.filter(function(r){ return r.estadoCalc !== 'Archivado'; }), corte = appIndCorte();
   const ocC = function(c){ return String(c || '').replace(/^000\d-0*/, ''); }, atr = function(f){ const d = f ? busdayCount(f, corte) || 0 : 0; return d > 0 ? d : 0; };
   // OC pendientes del req: la OC del ítem, la OC sin req. que toma en revisión o, si salió una parte, la OC abierta del código (repartidas hasta cubrir lo en camino, v622)
@@ -25037,8 +25055,8 @@ function rqrDatos(cod){
 function rqrCliente(r0){ const c = appImpNombre(r0.proyecto || '') || r0.proyecto || '—'; return SUP_CLI_UNIR[c] || c; }
 // v1039 (Piero: "en el PDF de Resumen debe salir el resumen de todo el requerimiento, simple y con el mejor diseño; solo lo necesario para ver
 // el estado en líneas generales"): una página limpia: cabecera, avance, cuántos ítems hay en cada estado, la lista de ítems con su estado y las OC pendientes.
-async function rqResumenPdf(cod){
-  const D = rqrDatos(cod); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
+async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, archivo } para el resumen por familia de un cliente/PRY
+  const D = rqrDatos(cod, opt && opt.lista); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
   appToast('Preparando el resumen en PDF…');
   let JsPDF; try{ JsPDF = await appCargarJsPdf(); }catch(err){ appToast('No se pudo preparar el PDF: revisa tu conexión.'); return; }
   try{
@@ -25054,15 +25072,16 @@ async function rqResumenPdf(cod){
   const cab = function(grande){ const h = grande ? 32 : 13; col(NAVY, 'setFillColor'); pdf.rect(0, 0, W, h, 'F');
     ['ok', 'desp', 'cam', 'comp'].forEach(function(k, i){ col(RQR_G[k][1], 'setFillColor'); pdf.rect(W / 4 * i, h, W / 4, 1.2, 'F'); });
     if(logo){ try{ pdf.addImage(logo, 'PNG', M, grande ? 9.5 : 2.6, grande ? 38 : 24, grande ? 12.2 : 7.7); }catch(err){} }
-    if(grande){ fu('bold', 7.5, [140, 226, 210]); pdf.text('RESUMEN DEL REQUERIMIENTO', W - M, 11, { align:'right' }); fu('bold', 22, BLANCO); pdf.text('Req. ' + nRq, W - M, 21, { align:'right' });
+    if(grande){ fu('bold', 7.5, [140, 226, 210]); pdf.text(opt ? 'RESUMEN POR FAMILIA' : 'RESUMEN DEL REQUERIMIENTO', W - M, 11, { align:'right' }); fu('bold', opt ? 16 : 22, BLANCO); pdf.text(opt ? corta(opt.titulo, 120) : 'Req. ' + nRq, W - M, 21, { align:'right' });
       fu('normal', 8, [190, 206, 240]); pdf.text('Datos al ' + corte, W - M, 26.5, { align:'right' }); }
-    else { fu('bold', 9.5, BLANCO); pdf.text('Req. ' + nRq + '  ·  resumen', W - M, 8.4, { align:'right' }); }
+    else { fu('bold', 9.5, BLANCO); pdf.text(opt ? corta(opt.titulo, 120) : 'Req. ' + nRq + '  ·  resumen', W - M, 8.4, { align:'right' }); }
     return h + 8; };
   let y = cab(true);
   // Cliente, proyecto y quién pidió
   fu('bold', 17, NAVY); pdf.text(corta(rqrCliente(r0), CW), M, y + 2); y += 7.5;
-  fu('normal', 9.5, SOFT); pdf.text(corta([r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join('  ·  '), CW), M, y); y += 5.5;
-  fu('normal', 9, INK); pdf.text(T('Pidió ' + titleCase(r0.responsable || '-') + '   ·   ' + rqFecha(r0.fReq) + '   ·   ' + D.L.length + ' ítems' + (D.arch ? ' (+' + D.arch + ' archivados)' : '')), M, y); y += 7;
+  fu('normal', 9.5, SOFT); pdf.text(corta(opt ? opt.sub : [r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join('  ·  '), CW), M, y); y += 5.5;
+  const nReqs = new Set(D.L.map(function(x){ return x.r.codRequerimiento; })).size;
+  fu('normal', 9, INK); pdf.text(T((opt ? nReqs + ' requerimientos' : 'Pidió ' + titleCase(r0.responsable || '-') + '   ·   ' + rqFecha(r0.fReq)) + '   ·   ' + D.L.length + ' ítems' + (D.arch ? ' (+' + D.arch + ' archivados)' : '')), M, y); y += 7;
   // Avance: % en obra y barra por estado
   col(FONDO, 'setFillColor'); pdf.roundedRect(M, y, CW, 27, 3, 3, 'F');
   fu('bold', 28, RQR_G.ok[1]); pdf.text(D.pct + '%', M + 6, y + 15); fu('bold', 8, SOFT); pdf.text('EN OBRA', M + 6, y + 21.5);
@@ -25076,7 +25095,7 @@ async function rqResumenPdf(cod){
     fu('bold', 11, D.n[k] ? G[1] : SOFT); pdf.text(String(D.n[k] || 0), x + 4.2, y + 20.4); fu('normal', 7.5, SOFT); pdf.text(G[0], x + 4.2 + pdf.getTextWidth(String(D.n[k] || 0)) * 11 / 7.5 + 1.6, y + 20.2); });
   y += 34;
   // Lista de ítems
-  const C = [['#', 7], ['Producto', 74], ['Cant.', 21], ['Estado', 27], ['Detalle', CW - 129]], X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
+  const C = [[opt ? 'Req.' : '#', opt ? 13 : 7], ['Producto', opt ? 68 : 74], ['Cant.', 21], ['Estado', 27], ['Detalle', CW - 129]], X = []; C.reduce(function(a, c){ X.push(a); return a + c[1]; }, M);
   const thead = function(){ col(NAVY, 'setFillColor'); pdf.roundedRect(M, y, CW, 7, 1.8, 1.8, 'F'); fu('bold', 7.5, BLANCO); C.forEach(function(c, i){ pdf.text(c[0].toUpperCase(), X[i] + 2.5, y + 4.7); }); y += 8.5; };
   fu('bold', 10.5, NAVY); pdf.text('Ítems', M, y); fu('normal', 8, SOFT); pdf.text('ordenados por lo que falta', M + 13, y); y += 3.5; thead();
   const det = function(x){ const o = x.o, r = x.r, s = [];
@@ -25091,7 +25110,7 @@ async function rqResumenPdf(cod){
   L.forEach(function(x, i){ if(y + 7.5 > BOT){ pdf.addPage(); y = cab(false); thead(); }
     const G = RQR_G[x.g] || RQR_G.rev, r = x.r, um = String(r.unidad || '').toLowerCase();
     if(i % 2 === 0){ col(FONDO, 'setFillColor'); pdf.rect(M, y - 1, CW, 7.4, 'F'); }
-    fu('normal', 7.5, SOFT); pdf.text(String(i + 1), X[0] + 2.5, y + 3.6);
+    fu(opt ? 'bold' : 'normal', 7.5, SOFT); pdf.text(opt ? T(r.codRequerimiento).replace(/^000\d-0*/, '') : String(i + 1), X[0] + 2.5, y + 3.6);
     fu('bold', 7.8, INK); pdf.text(corta(r.producto, C[1][1] - 4), X[1] + 2.5, y + 2.6); fu('normal', 6.3, SOFT); pdf.text(T(r.idProducto), X[1] + 2.5, y + 5.4);
     fu('bold', 8, INK); pdf.text(nn(r.cantidad), X[2] + 2.5, y + 3.6); fu('normal', 6.5, SOFT); pdf.text(T(um), X[2] + 3.5 + pdf.getTextWidth(nn(r.cantidad)) * 8 / 6.5, y + 3.6);
     col(hex(G[3]), 'setFillColor'); pdf.roundedRect(X[3] + 1.5, y + .3, C[3][1] - 3, 4.8, 2.4, 2.4, 'F'); fu('bold', 7, G[1]); pdf.text(G[0], X[3] + C[3][1] / 2, y + 3.5, { align:'center' });
@@ -25109,13 +25128,13 @@ async function rqResumenPdf(cod){
     if(D.ocs.length > 10){ fu('normal', 7.5, SOFT); pdf.text('y ' + (D.ocs.length - 10) + ' OC más', M, y + 2); } }
   const np = pdf.internal.getNumberOfPages(); for(let k = 1; k <= np; k++){ pdf.setPage(k); col(LINEA, 'setDrawColor'); pdf.setLineWidth(.2); pdf.line(M, 286, W - M, 286);
     fu('normal', 7, SOFT); pdf.text('Grupo Friopacking · Logística y Almacén · datos al ' + corte, M, 290.5); pdf.text(k + ' / ' + np, W - M, 290.5, { align:'right' }); }
-  pdf.save('Resumen Req ' + nRq + ' - Grupo Friopacking.pdf'); appToast('PDF listo ✔');
+  pdf.save(opt ? opt.archivo + '.pdf' : 'Resumen Req ' + nRq + ' - Grupo Friopacking.pdf'); appToast('PDF listo ✔');
   }catch(err){ console.error(err); appToast('No se pudo armar el PDF.'); }
 }
 // Excel del resumen: hoja Resumen con fórmulas que cuentan desde la hoja Ítems (si se filtra o corrige un estado, se recalcula),
 // barras de datos en los % y colores por estado; hojas de OC pendientes y de lo enviado a obra.
-async function rqResumenExcel(cod){
-  const D = rqrDatos(cod); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
+async function rqResumenExcel(cod, opt){   // v1040: opt igual que en el PDF
+  const D = rqrDatos(cod, opt && opt.lista); if(!D){ appToast('No encontré el requerimiento ' + cod + '.'); return; }
   appToast('Preparando el resumen en Excel…');
   let X; try{ X = await appCargarExcelJs(); }catch(err){ appToast('No se pudo preparar el Excel: revisa tu conexión.'); return; }
   try{
@@ -25123,7 +25142,7 @@ async function rqResumenExcel(cod){
   const NAVY = 'FF0A1E64', TEAL = 'FF0F7896', SOFT = 'FF5A6878', A = function(h){ return 'FF' + h; }, fill = function(c){ return { type:'pattern', pattern:'solid', fgColor:{ argb:c } }; };
   const borde = { bottom:{ style:'thin', color:{ argb:'FFE3E9F1' } } }, r0 = D.r0, corte = D.corte, nRq = String(cod).replace(/^000\d-0*/, ''), QF = '[=0]"-";General', PF = '0%';
   const fecha = function(d){ return d ? new Date(+d) : null; }, cli = rqrCliente(r0);
-  const sub = cli + (r0.idProyecto ? '  ·  ' + r0.idProyecto : '') + (pryNombre(r0.idProyecto) ? '  ·  ' + pryNombre(r0.idProyecto) : '') + '  ·  datos al ' + rqFecha(corte) + '  ·  generado el ' + rqFecha(new Date());
+  const sub = (opt ? opt.sub : cli + (r0.idProyecto ? '  ·  ' + r0.idProyecto : '') + (pryNombre(r0.idProyecto) ? '  ·  ' + pryNombre(r0.idProyecto) : '')) + '  ·  datos al ' + rqFecha(corte) + '  ·  generado el ' + rqFecha(new Date());
   const titulo = function(ws, nc, t){ ws.mergeCells(1, 1, 1, nc); const a = ws.getCell(1, 1); a.value = t; a.font = { bold:true, size:16, color:{ argb:'FFFFFFFF' } }; a.fill = fill(NAVY); a.alignment = { vertical:'middle', indent:1 }; ws.getRow(1).height = 32;
     ws.mergeCells(2, 1, 2, nc); const b = ws.getCell(2, 1); b.value = sub; b.font = { size:10, color:{ argb:'FFFFFFFF' } }; b.fill = fill(TEAL); b.alignment = { vertical:'middle', indent:1 }; ws.getRow(2).height = 20; };
   const cabeza = function(ws, fila, cols){ const h = ws.getRow(fila); h.values = cols.map(function(c){ return c[0]; }); h.height = 32;
@@ -25139,12 +25158,12 @@ async function rqResumenExcel(cod){
   const wsO = wb.addWorksheet('OC pendientes', { views:[{ showGridLines:false, state:'frozen', ySplit:3 }] });
   const wsE = wb.addWorksheet('Enviado a obra', { views:[{ showGridLines:false, state:'frozen', ySplit:3 }] });
   // --- Ítems: uno por fila, con su estado, qué hacer, el reparto de la cantidad y su responsable ---
-  const CI = [['N°', 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Estado', 15], ['Qué hacer', 20, 'w'], ['Detalle', 40, 'w'], ['Ya salió', 9, 'n'], ['Para despachar', 10, 'n'], ['En camino', 10, 'n'], ['Por comprar', 10, 'n'],
+  const CI = [[opt ? 'Req.' : 'N°', opt ? 9 : 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Estado', 15], ['Qué hacer', 20, 'w'], ['Detalle', 40, 'w'], ['Ya salió', 9, 'n'], ['Para despachar', 10, 'n'], ['En camino', 10, 'n'], ['Por comprar', 10, 'n'],
     ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Comprador (OC)', 22, 'w'], ['Pedido', 13], ['OC', 14, 'w'], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n']];
-  titulo(wsI, CI.length, 'Ítems del requerimiento ' + cod); cabeza(wsI, 3, CI);
+  titulo(wsI, CI.length, (opt ? 'Ítems · ' + opt.titulo : 'Ítems del requerimiento ' + cod)); cabeza(wsI, 3, CI);
   const nI = D.L.length, fI = 4, lI = Math.max(fI, fI + nI - 1);
   filas(wsI, fI, CI, D.L.map(function(x, i){ const r = x.r, o = x.o, q = +r.cantidad || 0, ox = x.ocx, f = i + fI, at = ox ? ox.at : 0;
-      return [x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[x.g][0], x.pl, x.sub, o.ok, o.desp, o.cam, o.comp,
+      return [opt ? String(r.codRequerimiento || '').replace(/^000\d-0*/, '') : x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[x.g][0], x.pl, x.sub, o.ok, o.desp, o.cam, o.comp,
         { formula:'IF(E' + f + '>0,I' + f + '/E' + f + ',0)', result:q > 0 ? o.ok / q : 0 }, x.resp || '', x.comp || '', String(r.codPedido || '').replace(/^000\d-0*/, ''), x.oq.length ? x.oq.map(function(o){ return D.ocC(o.oc) + (o.sr ? ' (sin req.)' : ''); }).join(', ') : String(r.codOrden || '').replace(/^000\d-0*/, ''),
         ox ? ox.prov : (r.proveedor ? appImpNombre(r.proveedor) || r.proveedor : ''), ox ? fecha(ox.f) : fecha(r.fCompromiso), at || 0]; }),
     function(rw, i){ const x = D.L[i], G = RQR_G[x.g], e = rw.getCell(6); e.fill = fill(A(G[3])); e.font = { bold:true, color:{ argb:A(G[2]) } };
@@ -25154,7 +25173,7 @@ async function rqResumenExcel(cod){
   if(nI){ barra(wsI, 'M' + fI + ':M' + lI, A(RQR_G.ok[2])); wsI.autoFilter = { from:{ row:3, column:1 }, to:{ row:lI, column:CI.length } }; }
   // --- OC pendientes con su responsable ---
   const CO = [['OC', 11], ['Proveedor', 36, 'w'], ['Responsable (comprador)', 26, 'w'], ['Fecha pactada', 13, 'f'], ['Días de atraso', 10, 'n'], ['Estado', 14], ['Ítems', 7, 'n'], ['Qué trae', 70, 'w']];
-  titulo(wsO, CO.length, 'OC pendientes del requerimiento ' + cod); cabeza(wsO, 3, CO);
+  titulo(wsO, CO.length, (opt ? 'OC pendientes · ' + opt.titulo : 'OC pendientes del requerimiento ' + cod)); cabeza(wsO, 3, CO);
   const nO = D.ocs.length, lO = Math.max(4, 3 + nO);
   if(nO) filas(wsO, 4, CO, D.ocs.map(function(o, i){ const f = i + 4; return [D.ocC(o.oc), o.prov, o.resp || '', fecha(o.f), o.at, { formula:'IF(E' + f + '>0,"Atrasada",IF(D' + f + '="","Sin fecha","A tiempo"))', result:o.at > 0 ? 'Atrasada' : o.f ? 'A tiempo' : 'Sin fecha' }, o.its.length,
       o.its.map(function(z){ return polarCorta(z.it.r.producto || '', 70) + ' (' + polarNum(z.q) + ' ' + (z.it.r.unidad || '') + ')'; }).join('\n')]; }),
@@ -25165,7 +25184,7 @@ async function rqResumenExcel(cod){
     wsO.autoFilter = { from:{ row:3, column:1 }, to:{ row:lO, column:CO.length } }; }
   // --- Lo enviado a obra ---
   const CE = [['N°', 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Enviado', 9, 'n'], ['% enviado', 13, 'p'], ['Salió', 12, 'f'], ['Desde', 12], ['Guía de salida', 16], ['Recibido en obra', 11, 'n'], ['Fecha en obra', 12, 'f'], ['Guía de ingreso', 16], ['Estado', 12]];
-  titulo(wsE, CE.length, 'Lo enviado a obra · requerimiento ' + cod); cabeza(wsE, 3, CE);
+  titulo(wsE, CE.length, (opt ? 'Lo enviado a obra · ' + opt.titulo : 'Lo enviado a obra · requerimiento ' + cod)); cabeza(wsE, 3, CE);
   const nE = D.env.length, lE = Math.max(4, 3 + nE);
   if(nE) filas(wsE, 4, CE, D.env.map(function(x, i){ const r = x.r, f = i + 4, q = +r.cantidad || 0, s = +r.cantSalida || +r.cantObra || q;
       return [x.n, r.idProducto || '', r.producto || '', r.unidad || '', q, s, { formula:'IF(E' + f + '>0,F' + f + '/E' + f + ',0)', result:q > 0 ? s / q : 0 }, fecha(r.fSalida), r.sedeSalida || '', r.docSalida || '', +r.cantObra || 0, fecha(r.fObra), r.docObra || '',
@@ -25178,7 +25197,7 @@ async function rqResumenExcel(cod){
     wsE.autoFilter = { from:{ row:3, column:1 }, to:{ row:lE, column:CE.length } }; }
   // --- Resumen: datos, avance, tabla por estado (fórmulas sobre la hoja Ítems), en pocas palabras y cómo leerlo ---
   [3, 24, 11, 11, 46, 40].forEach(function(w, i){ wsR.getColumn(i + 1).width = w; });
-  titulo(wsR, 6, 'Resumen del requerimiento ' + cod);
+  titulo(wsR, 6, opt ? 'Resumen · ' + opt.titulo : 'Resumen del requerimiento ' + cod);
   const et = function(f, t){ const c = wsR.getCell(f, 2); c.value = t; c.font = { bold:true, size:12, color:{ argb:NAVY } }; wsR.getRow(f).height = 22; };
   let f = 4; et(f, 'Datos'); f++;
   const ob = [...new Set(D.L.map(function(x){ return String(x.r.obs || '').trim(); }).filter(Boolean))].join(' / ');
@@ -25228,7 +25247,7 @@ async function rqResumenExcel(cod){
     const c = wsR.getCell(f, 2); c.value = l[1]; c.font = { bold:true, color:{ argb:l[0] ? A(RQR_G[l[0]][2]) : NAVY } }; if(l[0]) c.fill = fill(A(RQR_G[l[0]][3]));
     wsR.mergeCells(f, 3, f, 6); const d = wsR.getCell(f, 3); d.value = l[2]; d.alignment = { wrapText:true, vertical:'middle' }; wsR.getRow(f).height = Math.max(18, 15 * Math.ceil(l[2].length / 105)); f++; });
   const buf = await wb.xlsx.writeBuffer();
-  descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Resumen Req ' + nRq + ' - Grupo Friopacking.xlsx'); appToast('Excel listo ✔');
+  descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), (opt ? opt.archivo : 'Resumen Req ' + nRq + ' - Grupo Friopacking') + '.xlsx'); appToast('Excel listo ✔');
   }catch(err){ console.error(err); appToast('No se pudo armar el Excel.'); }
 }
 // Almacén elige entre el resumen y la hoja con formato Nisira (la que ya usaba para las reservas)
@@ -30172,6 +30191,7 @@ function appClickInicio(e){
   if(b.dataset.pmzona !== undefined){ APP_PM.zona = b.dataset.pmzona; return appRenderInicio(); }
   if(b.dataset.pmrf !== undefined){ APP_PM.rf = b.dataset.pmrf; return appRenderInicio(); }
   if(b.dataset.supxls) return supExcel();
+  if(b.dataset.supfam){ e.stopPropagation(); return supFamMenu(b); }
   if(b.dataset.supmios){ APP_SUP.mios = b.dataset.supmios === '1'; APP_SUP.cli = ''; APP_SUP.pry = ''; APP_SUP.paso = ''; return appRenderInicio(); }
   if(b.dataset.suppaso){ APP_SUP.paso = APP_SUP.paso === b.dataset.suppaso ? '' : b.dataset.suppaso; return appRenderInicio(); }
   if(b.dataset.supsk){ APP_SUP.sk = APP_SUP.sk === b.dataset.supsk ? '' : b.dataset.supsk; return appRenderInicio(); }
