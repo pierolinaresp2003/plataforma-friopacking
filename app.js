@@ -12502,6 +12502,7 @@ function rqEstadoReal(r){
   // Archivado es solo el req archivado (19.11.2026, Piero: "estos archivados corresponden a los pedidos archivados, eso está mal; deben
   // corresponder a los req que se archivan"): si se archivó el pedido y el req sigue activo, queda En revisión como si no tuviera pedido.
   if(r.codPedido){ if(arch(r.estado)) return 'Archivado'; if(arch(r.estadoPedido)){ r.pedArch = true; return 'En Revisión'; } return 'Pedido pendiente'; }
+  if(r.pedPrest && !arch(r.estado)) return 'Pedido pendiente';   // v1070: lo cubre el pedido abierto de su otro ítem (rqPrestarPedido)
   if(arch(r.estado)) return 'Archivado';
   return /revisi/.test(sinAcentos(String(r.estado||'')).toLowerCase()) ? 'En Revisión' : (r.estado || '—');
 }
@@ -12570,10 +12571,11 @@ function rqPreparar(){
   // Por eso acá no se descarta ni se fusiona nada; solo se funden las continuaciones de OC (que no son
   // ítems), se reparte la salida y se calcula el estado.
   RQ.filas = rqRepartirSalida(rqFundirContinuaciones(rows), true);   // true: ya son copias (29.10.2026, velocidad: una sola copia de cada fila)
+  rqPrestarPedido(RQ.filas);
   const vias = {};
   RQ.filas.forEach(function(r){
     r.via = rqViaReal(r);
-    r.partido = rqEsPartido(r);
+    r.partido = rqEsPartido(r) || !!(r.pedPrest && r.fSalida);   // v1070: salió una parte y el resto lo cubre el pedido de su otro ítem
     r.estadoCalc = rqEstadoReal(r);
     if(r.via) (vias[r.codRequerimiento + '|' + r.idProducto] = vias[r.codRequerimiento + '|' + r.idProducto] || {})[r.via] = 1;
   });
@@ -12665,6 +12667,19 @@ function rqFundirContinuaciones(rows){
 // cuando una parte salió de stock y otra se compró, Nisira suele despacharlas juntas en una sola
 // guía (el 0001-0021874 sacó 720 m que cubrían sus ítems de 240 y 480). Separarlos dejaba el ítem
 // con OC como "sin salida" y lo contaba como reserva fantasma (25.09.2026).
+// v1070 (Piero, req 24234: "sale que falta pasar a Compras eso… ¿el resto ya está despachado?"): el mismo producto en dos ítems; el del pedido
+// 17205 (18 m) quedó cubierto con lo que salió de Trujillo y el faltante (6.3 m) cayó en el otro ítem, que no tiene pedido → decía "Pasar a Compras"
+// aunque Compras ya tiene ese pedido abierto. Si el pedido abierto (sin OC) de un ítem ya cubierto alcanza para lo que le falta al otro, ese otro
+// cuenta como "en Compras" con ese pedido (pedPrest), sin copiarle el código de pedido (no se duplica en Pendiente ni en los tiempos).
+function rqPrestarPedido(F){ const G = new Map();
+  F.forEach(function(r){ const k = r.codRequerimiento + '|' + r.idProducto; (G.get(k) || G.set(k, []).get(k)).push(r); });
+  G.forEach(function(g){ if(g.length < 2) return;
+    const libre = g.filter(function(r){ return r.codPedido && !r.codOrden && !/archiv|anul/i.test(String(r.estadoPedido || '') + ' ' + String(r.estado || '')) && r.cantidad > 0 && r.cantSalida >= r.cantidad * 0.98; });
+    if(!libre.length) return; let k = 0, disp = +libre[0].cantPedido || 0;
+    g.forEach(function(r){ if(r.codPedido || r.codOrden || r.fObra || !(r.cantidad > 0) || /archiv/i.test(String(r.estado || ''))) return;
+      const falta = r.cantidad - (r.cantSalida || 0); if(falta <= r.cantidad * 0.02) return;
+      while(k < libre.length && disp < falta * 0.98){ k++; disp = k < libre.length ? +libre[k].cantPedido || 0 : 0; } if(k >= libre.length) return;
+      const p = libre[k]; disp -= falta; r.pedPrest = p.codPedido; if(!r.fPedido) r.fPedido = p.fPedido; if(!r.responsablePedido) r.responsablePedido = p.responsablePedido; }); }); }
 function rqRepartirSalida(rows, yaCopias){
   const copias = yaCopias ? rows : rows.map(function(r){ return { ...r }; });
   const grupos = new Map();
@@ -12847,9 +12862,9 @@ function rqPasoDetalle(r, j){
       r.codPedido ? 'Lo pasó a pedido de compra: ' + (function(c){ return PD_PERSONAS[pdPersona(c)] || c; })(responsableD1For(r.codPedido)) + (r.fPedido ? ' el ' + rqFecha(r.fPedido) : '') : '') };
   if(j === 1){
     if(directo) return { ico:'🛒', cls:'', titulo:'No pasó por Compras', lineas:['Se atendió directo del stock del almacén.'] };
-    if(!r.codPedido) return { ico:'🛒', cls:'espera', titulo:'Todavía no pasa a Compras', lineas:['El almacén aún está revisando si sale de stock o se compra.'] };
+    if(!r.codPedido && !r.pedPrest) return { ico:'🛒', cls:'espera', titulo:'Todavía no pasa a Compras', lineas:['El almacén aún está revisando si sale de stock o se compra.'] };
     return { ico:'🛒', cls:'ok', titulo:'Pasó a Compras' + (r.fPedido ? ' el ' + rqFecha(r.fPedido) : ''),
-      lineas: lin(r.partido ? n(r.cantSalida) + um + (r.cantSalida === 1 ? ' ya salió' : ' ya salieron') + ' del stock; el resto se envió a pedido.' : '', 'Pedido ' + r.codPedido + (r.cantPedido != null ? ' · ' + n(r.cantPedido) + um : ''), r.responsablePedido ? 'Lo recibió ' + r.responsablePedido : '',
+      lineas: lin(r.partido ? n(r.cantSalida) + um + (r.cantSalida === 1 ? ' ya salió' : ' ya salieron') + ' del stock; el resto se envió a pedido.' : '', 'Pedido ' + (r.codPedido || r.pedPrest + ' (del otro ítem igual)') + (r.cantPedido != null ? ' · ' + n(r.cantPedido) + um : ''), r.responsablePedido ? 'Lo recibió ' + r.responsablePedido : '',
         !r.codOrden && r.fPedido ? 'Sin OC todavía, ' + rqHace(r.fPedido) : '') };
   }
   if(j === 2){
@@ -13724,7 +13739,7 @@ const RQ_IMG_TRAMOS = [
 // (25.09.2026, Piero: "debe verse toda la trazabilidad").
 const RQ_PASOS = [
   { n:'REQUERI-\nMIENTO', f:'fReq',    ok:function(r){ return !!r.fReq; } },
-  { n:'PEDIDO A\nCOMPRAS', f:'fPedido', ok:function(r){ return !!r.codPedido; } },
+  { n:'PEDIDO A\nCOMPRAS', f:'fPedido', ok:function(r){ return !!(r.codPedido || r.pedPrest); } },
   { n:'ORDEN DE\nCOMPRA', f:'fOrden',  ok:function(r){ return !!r.codOrden; } },
   { n:'EN\nALMACÉN',      f:'fRecep',  ok:function(r){ return !!(r.fRecep || (r.cantRecep != null && r.cantRecep > 0) || r.guia); } },
   { n:'SALIÓ A\nOBRA',    f:'fSalida', ok:function(r){ return !!r.fSalida; } },
@@ -18430,7 +18445,7 @@ function rqCubTxt(r, ST, o){ const nn = function(v){ return Number(v || 0).toLoc
     if(o.g !== 'desp' && o.desp) s.push((o.sd ? 'stock en ' + o.sd.s : 'stock') + ' para ' + nn(o.desp)); if(o.g === 'desp') s.push(o.sd ? 'stock en ' + o.sd.s : 'hay stock');
     if(o.g !== 'cam' && o.cam) s.push(nn(o.cam) + ' en camino'); if(o.g === 'cam'){ const oq = rqCamOcs(r, o); s.push(oq.length ? oq.map(function(x){ return oc(x.oc); }).join(', ') + ' sin req.' : 'OC sin req.'); }
     if(o.g !== 'comp' && o.comp) s.push(nn(o.comp) + ' a comprar'); s.push(rv); }
-  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.desp) s.push(nn(o.desp) + ' en almacén'); if(o.cam){ const oq = rqCamOcs(r, o); s.push(nn(o.cam) + ' en camino' + (oq.length ? ' (' + oq.map(function(x){ return oc(x.oc); }).join(', ') + ')' : '')); } } }
+  else if(o.g === 'comp'){ pl = (k === 'com' ? 'Comprar ' : 'Pasar a Compras ') + nn(o.comp); if(k === 'com') s.push('en Compras ' + (r.pedPrest ? '(pedido ' + String(r.pedPrest).replace(/^000\d-0*/, '') + ') ' : '') + (ST[2] || '')); else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); if(o.desp) s.push(nn(o.desp) + ' en almacén'); if(o.cam){ const oq = rqCamOcs(r, o); s.push(nn(o.cam) + ' en camino' + (oq.length ? ' (' + oq.map(function(x){ return oc(x.oc); }).join(', ') + ')' : '')); } } }
   else if(o.g === 'desp'){ pl = 'Despachar ' + nn(o.desp); s.push(k === 'oc' ? 'llegó una parte · ' + nn(o.cam) + ' en camino' : 'en almacén'); if(o.ok) s.push('salieron ' + nn(o.ok)); if(k !== 'oc' && o.cam) s.push(nn(o.cam) + ' en camino'); }
   else if(o.g === 'cam'){ if(o.aObra){ pl = 'En camino a obra'; if(ST[2]) s.push(ST[2]); }
     else { pl = 'En camino ' + nn(o.cam); if(k === 'oc'){ if(r.codOrden) s.push(oc(r.codOrden)); if(ST[2]) s.push(ST[2]); } else { s.push('salieron ' + nn(o.ok) + ' de ' + nn(o.q)); const oq = rqCamOcs(r, o); if(oq.length) s.push(oq.map(function(x){ return oc(x.oc); }).join(', ')); } } }
