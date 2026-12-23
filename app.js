@@ -21984,12 +21984,18 @@ function appOCHtml(d){
   const imp = d.imp;
   // v1071 (Piero: "si edito la fecha para que llegue tal día y solo falta un ítem, ¿esa fecha se guarda solo para ese?"): la fecha corregida en Compras
   // (fp_oc_meta.fent_manual, una por OC) vale para lo que falta llegar; lo recibido conserva su fecha. Antes esta vista seguía mostrando la de Nisira.
-  const mOC = APP_COP.meta[cod], fMan = !imp && d.pend && !fin && mOC && mOC.fent_manual ? new Date(mOC.fent_manual + 'T12:00:00Z') : null;
+  const mOC = APP_COP.meta[cod], fItems = (mOC && mOC.fent_items) || {}, fGen = mOC && mOC.fent_manual ? new Date(mOC.fent_manual + 'T12:00:00Z') : null;
+  // v1076 (Piero: "¿y si dos productos tienen fechas distintas de llegada en una misma OC? habilita hacerlo por producto"): cada producto que falta puede tener
+  // su fecha (fent_items); si no, vale la general. La OC toma la más próxima de lo que falta y avisa si hay varias.
+  const abiertos = !imp && d.pend && !fin ? d.items.filter(function(i){ return i.abierta; }) : [], efI = function(i){ const x = fItems[i.r.idProducto]; return x ? new Date(x + 'T12:00:00Z') : fGen || d.fComp || null; };
+  const hayCorr = abiertos.some(function(i){ return fItems[i.r.idProducto]; }) || (!!fGen && abiertos.length > 0), efL = abiertos.map(efI).filter(Boolean);
+  const fMan = hayCorr && efL.length ? new Date(Math.min.apply(null, efL.map(Number))) : null, nFechas = new Set(efL.map(function(f){ return isoDay(f); })).size;
   if(!APP_COP.t && !imp) copCargar(false).then(function(){ const m = APP_COP.meta[cod], el = document.getElementById('appOC'); if(!fMan && m && m.fent_manual && el && el.querySelector('.ocx2-acc[data-oc="' + cod + '"]')){ const d2 = appOCDatos(cod); if(d2) el.innerHTML = appOCHtml(d2); } });
   const fHist = (mOC && mOC.fent_hist || []).filter(function(h){ return h.f; }), fdm = function(t){ return t ? String(t).slice(8, 10) + '/' + String(t).slice(5, 7) : ''; };
   const fHistTit = fHist.map(function(h){ return fdm(String(h.en).slice(0, 10)) + ': ' + (h.ant ? fdm(h.ant) : '—') + ' → ' + fdm(h.f) + (h.it && h.it.length ? ' (' + h.it.length + ' ítem' + (h.it.length === 1 ? '' : 's') + ' por llegar)' : '') + (h.por ? ' · ' + String(h.por).split('@')[0] : ''); }).join('\n');
   // la fecha de cada ítem que falta: el último cambio en que ese ítem estaba pendiente, y cuántas veces se le cambió
-  const fItem = function(p){ let f = null, n = 0; fHist.forEach(function(h){ if(!h.it || !h.it.length || h.it.some(function(x){ return x.p === p; })){ f = h.f; n++; } }); return f ? { f:new Date(f + 'T12:00:00Z'), n:n } : fMan ? { f:fMan, n:0 } : null; };
+  const fItem = function(p){ let n = 0; fHist.forEach(function(h){ if(!h.it || !h.it.length || h.it.some(function(x){ return x.p === p; })) n++; });
+    return fItems[p] ? { f:new Date(fItems[p] + 'T12:00:00Z'), n:n, propia:true } : fGen ? { f:fGen, n:n } : null; };
   const fPact = imp ? null : fMan || d.fComp;   // importación: sin entrega real ni zarpe, la fecha queda por definir
   const atraso = fPact && d.pend && !fin && !(imp && (imp.etd || imp.fReal)) ? busdayCount(fPact, hoy) : 0;
   const est = fin ? ['ok', '✔ Finalizada (OC Finalizadas.xlsx)'] : !d.pend ? ['ok', '✅ Atendida completa'] : d.sinAprobar ? ['espera', '⏳ Sin aprobar']
@@ -22009,7 +22015,7 @@ function appOCHtml(d){
     : [
       ['🧾', 'Emitida', d.fOrden, !!d.fOrden, ''],
       ['🖋️', 'Aprobada', d.fAprob, !!d.fAprob, d.sinAprobar ? 'falta aprobar' : ''],
-      ['📅', 'Entrega pactada', fPact, !!fPact && (!d.pend || fin), (fMan ? (fHist.length > 1 ? 'reprogramada ' + fHist.length + ' veces · ' : 'corregida · ') : '') + (atraso > 0 ? 'vencida hace ' + atraso + ' d.h.' : (fPact && d.pend ? (busdayCount(hoy, fPact) > 0 ? 'faltan ' + busdayCount(hoy, fPact) + ' d.h.' : 'hoy') : ''))],
+      ['📅', 'Entrega pactada', fPact, !!fPact && (!d.pend || fin), (fMan ? (fHist.length > 1 ? 'reprogramada ' + fHist.length + ' veces · ' : 'corregida · ') + (nFechas > 1 ? nFechas + ' fechas · ' : '') : '') + (atraso > 0 ? 'vencida hace ' + atraso + ' d.h.' : (fPact && d.pend ? (busdayCount(hoy, fPact) > 0 ? 'faltan ' + busdayCount(hoy, fPact) + ' d.h.' : 'hoy') : ''))],
       ['🏬', d.pend && !fin ? (rec ? 'Recibida en parte' : 'Recepción') : 'Recibida', d.fRecep, !d.pend || fin, d.fRecep ? 'última recepción' : '']];
   // Vista de la OC con el diseño de las tarjetas de Compras (17.11.2026, Piero: "rediseña la pestaña de la OC, quítale lo del presupuesto";
   // minimalista, pocas letras): número grande, proveedor y cliente, cuatro datos, el recorrido con el marcador en su etapa y los ítems.
@@ -22061,8 +22067,9 @@ function appOCHtml(d){
       <div class="ocx2-it-ob">${r.obs ? `${r.codRequerimiento ? '' : '<small>Obs. del pedido</small>'}${e(r.obs)}` : ''}</div>
       ${quien(r)}
       <div class="ocx2-it-q"><span><b>${polarNum(q)}</b><small>/ ${polarNum(i.q)} ${um}</small></span><i><em style="width:${pc}%"></em></i></div>
-      ${(function(){ const fi = abierta && fMan ? fItem(r.idProducto) : null;   // v1072: para cuándo se espera lo que falta (fecha corregida)
-        return `<em class="ocx2-it-st"${fi ? ` title="${e('Fecha corregida' + (fi.n > 1 ? ', cambiada ' + fi.n + ' veces' : ''))}"` : ''}>${st[1]}${i.fRec && !abierta ? ' · ' + e(dm(i.fRec)) : fi ? ' · llega ' + e(dm(fi.f)) + (fi.n > 1 ? ' ×' + fi.n : '') : ''}</em>`; })()}
+      ${(function(){ const fi = abierta && hayCorr ? fItem(r.idProducto) : null;   // v1072: para cuándo se espera lo que falta (fecha corregida)
+        const bt = abierta && !fin && !imp && !polarSinPrecios() ? `<button type="button" class="ocx3-fib" data-ocfit="${e(cod)}" data-ocfitp="${e(r.idProducto || '')}" data-ocfitq="${Math.round((i.q - (i.x || 0)) * 1000) / 1000}" title="Fecha de llegada de este producto">${OC3_CAL}</button>` : '';
+        return `<span class="ocx3-stw"><em class="ocx2-it-st"${fi ? ` title="${e((fi.propia ? 'Fecha de este producto' : 'Fecha corregida de la OC') + (fi.n > 1 ? ', cambiada ' + fi.n + ' veces' : ''))}"` : ''}>${st[1]}${i.fRec && !abierta ? ' · ' + e(dm(i.fRec)) : fi ? ' · llega ' + e(dm(fi.f)) + (fi.n > 1 ? ' ×' + fi.n : '') : ''}</em>${bt}</span>`; })()}
       ${polarSinPrecios() ? '' : r.precioUnit != null ? `<div class="ocx2-it-p"><b>${e(r.moneda ? r.moneda + ' ' : '')}${Number(r.precioUnit).toLocaleString('es-PE', { minimumFractionDigits:2, maximumFractionDigits:2 })} <small>c/u</small></b></div><div class="ocx2-it-a" data-ahoix="${ix}">${ocAhoItem(AH, ix)}</div>` : '<div class="ocx2-it-p"></div><div class="ocx2-it-a"></div>'}
     </div>`; };
   const finNota = fin && OC_FIN[cod] && (OC_FIN[cod].motivo || OC_FIN[cod].por) ? `<div class="oc-nota">✔ ${e([OC_FIN[cod].motivo, OC_FIN[cod].por, OC_FIN[cod].f].filter(Boolean).join(' · '))}</div>` : '';
@@ -22087,6 +22094,16 @@ function appOCHtml(d){
       </div>
     </div>`;
 }
+const OC3_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+// v1076: fecha de llegada de UN producto de la OC (fent_items); queda en el historial con la fecha que tenía antes
+function ocFitEditar(b, el){ const cod = b.dataset.ocfit, p = b.dataset.ocfitp, me = APP_COP.meta[cod] || {}, fi = me.fent_items || {}; if(b.previousElementSibling && b.previousElementSibling.matches('input.ocx3-fe')) return;
+  b.insertAdjacentHTML('beforebegin', `<input type="date" class="ocx3-fe chico" value="${escapeHtml(fi[p] || me.fent_manual || '')}" title="Fecha de llegada de este producto (vacío = la de la OC)">`); const i = b.previousElementSibling, ini = i.value; i.focus(); try{ i.showPicker(); }catch(err){}
+  const fin = async function(){ i.onblur = i.onkeydown = null; if(i.value === ini){ i.remove(); return; } i.disabled = true;
+    let ant = fi[p] || me.fent_manual || null; if(!ant){ try{ const d = appOCDatos(cod); if(d && d.fComp) ant = isoDay(d.fComp); }catch(err){} }
+    const nf = Object.assign({}, fi); if(i.value) nf[p] = i.value; else delete nf[p];
+    await copMetaGuardar(cod, { fent_items:nf, fent_hist:(me.fent_hist || []).concat([{ f:i.value || null, ant:ant, en:new Date().toISOString(), por:copYo(), it:[{ p:p, q:+b.dataset.ocfitq || 0 }], solo:1 }]) });
+    const d = appOCDatos(cod); if(d && document.body.contains(i)) el.innerHTML = appOCHtml(d); };
+  i.onkeydown = function(ev){ if(ev.key === 'Escape'){ i.value = ini; i.blur(); } else if(ev.key === 'Enter') i.blur(); }; i.onblur = function(){ setTimeout(fin, 150); }; }
 // v1072: cambiar la fecha de entrega desde la misma OC (la de toda la OC; vale para lo que falta llegar y queda en el historial)
 function ocFentEditar(b, el){ const cod = b.dataset.ocfent, me = APP_COP.meta[cod] || {}; if(b.previousElementSibling && b.previousElementSibling.matches('input.ocx3-fe')) return;
   b.insertAdjacentHTML('beforebegin', `<input type="date" class="ocx3-fe" value="${escapeHtml(me.fent_manual || '')}" title="Nueva fecha de entrega (vacío = la de Nisira)">`); const i = b.previousElementSibling, ini = i.value; i.focus(); try{ i.showPicker(); }catch(err){}
@@ -22167,6 +22184,7 @@ function appPanelMostrar(html){
     if(b.dataset.taragregar !== undefined || b.dataset.tarest || b.dataset.tarcom || b.dataset.tarborrar) return appTareaAccion(b, el);
     if(b.dataset.gdf) return b.dataset.gdf.indexOf('ir|') === 0 ? (appOCCerrar(), appInicio(b.dataset.gdf.slice(3))) : gdFormAccion(b, el);
     if(b.dataset.ocfent) return ocFentEditar(b, el);   // v1072
+    if(b.dataset.ocfit) return ocFitEditar(b, el);   // v1076
     if(b.dataset.oc){ (el._pila = el._pila || []).push(el.innerHTML); return appOCAbrir(b.dataset.oc, true); }
     if(b.dataset.skukdx){ el._pila = []; appOCCerrar(); const d = { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, sku:b.dataset.skukdx }, v = appVistaConInv();
       if(v && v !== APP.vista) appElegirVista(v); appAbrirInv(b.dataset.skukdx); if(APP_INV.kdx) APP_INV.desde = Object.assign(d, { kdx:APP_INV.kdx }); return; }   // "atrás" vuelve de donde vino (30.10.2026)   // código → kardex en Inventario (29.10.2026, Piero)
@@ -24093,9 +24111,10 @@ async function copMetaGuardar(oc, cambios){ const prev = APP_COP.meta[oc] || {};
   // cambia"): cada cambio de la fecha de entrega queda en fent_hist con la fecha anterior, quién, cuándo y los ítems que faltaban llegar en ese momento.
   if(Object.prototype.hasOwnProperty.call(cambios, 'fent_manual') && (cambios.fent_manual || null) !== (prev.fent_manual || null)){ let it = [], ant = prev.fent_manual || null;
     try{ const d = appOCDatos(oc); if(d){ if(!ant && d.fComp) ant = isoDay(d.fComp); it = d.items.filter(function(i){ return i.abierta; }).map(function(i){ return { p:i.r.idProducto, q:Math.round((i.q - (i.x || 0)) * 1000) / 1000 }; }); } }catch(err){}
-    cambios = Object.assign({}, cambios, { fent_hist:(prev.fent_hist || []).concat([{ f:cambios.fent_manual || null, ant:ant, en:new Date().toISOString(), por:copYo(), it:it }]) }); }
+    const fi = Object.assign({}, prev.fent_items || {}); it.forEach(function(x){ delete fi[x.p]; });   // v1076: la fecha general vale para todo lo que falta (quita las de cada producto)
+    cambios = Object.assign({ fent_items:fi }, cambios, { fent_hist:(prev.fent_hist || []).concat([{ f:cambios.fent_manual || null, ant:ant, en:new Date().toISOString(), por:copYo(), it:it }]) }); }
   const m = Object.assign({}, prev.oc ? prev : { oc:oc }, cambios, { oc:oc, por:copYo(), actualizado:new Date().toISOString() }); APP_COP.meta[oc] = m; APP_COP.v++;
-  try{ const r = await sbFetch('/rest/v1/fp_oc_meta?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([{ oc:oc, reg:!!m.reg, fent_manual:m.fent_manual || null, obs:m.obs || null, urgente:!!m.urgente, urgente_motivo:m.urgente_motivo || null, fent_hist:m.fent_hist || [], por:m.por, actualizado:m.actualizado }]) });
+  try{ const r = await sbFetch('/rest/v1/fp_oc_meta?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([{ oc:oc, reg:!!m.reg, fent_manual:m.fent_manual || null, obs:m.obs || null, urgente:!!m.urgente, urgente_motivo:m.urgente_motivo || null, fent_hist:m.fent_hist || [], fent_items:m.fent_items || {}, por:m.por, actualizado:m.actualizado }]) });
     if(!r.ok) throw new Error(r.status); }catch(err){ appToast('No se pudo guardar en Supabase (' + (err.message || err) + ').'); } copRefrescar(); }
 // OC urgente (v833, 15.12.2026, Piero: "en 'compras' en el filtro de cada comprador debes añadir una opción para que puedan colocar si una oc es
 // urgente o no" y "que estas urgentes marcadas salgan primero en el reporte con la observación del motivo"): el ⚡ de la fila de la OC pide el motivo;
@@ -24323,7 +24342,7 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   const avR = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
   const fila = function(x){ const o = x.o, s = x.s, oc = o.oc, me = APP_COP.meta[oc] || {}, p = pry.get(oc), ent = x.st === 'ent';
     const cli = (ent ? [...(o.clis || [])] : [...(o.prys || [])].map(appImpNombre)).filter(function(c){ return c && !/^stock \/ sin proyecto$/i.test(c); }).slice(0, 2).join(' · ');
-    const fm = me.fent_manual ? new Date(me.fent_manual + 'T12:00:00Z') : null, fe = ent ? o.f : fm || o.f;
+    const fmL = [me.fent_manual].concat(Object.values(me.fent_items || {})).filter(Boolean).sort(), fm = fmL.length ? new Date(fmL[0] + 'T12:00:00Z') : null, fe = ent ? o.f : fm || o.f;
     const dias = ent ? (o.anul ? 'anulada' : o.atraso != null ? (o.atraso > 0 ? o.atraso + ' d.h. tarde' : 'a tiempo') : '') : !fe ? 'sin fecha' : fm ? ((me.fent_hist || []).filter(function(h){ return h.f; }).length > 1 ? 'reprogramada ×' + (me.fent_hist || []).filter(function(h){ return h.f; }).length : 'corregida') : o.d > 0 ? o.d + ' d.h. de atraso' : o.d === 0 ? 'vence hoy' : 'faltan ' + (-o.d) + ' d.h.';
     const mt = monto.get(oc), apr = o.fb ? copF(o.fb) : s[0] === 'sa' ? 'Pendiente' : '—';
     const chip = s[0] === 'ag' || s[0] === 'agr' ? `<button type="button" class="cop-est k-${s[0]}" data-ocag="${e(oc)}" title="Ver o editar el envío por agencia">${s[1]}</button>`
