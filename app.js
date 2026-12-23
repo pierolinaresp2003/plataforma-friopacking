@@ -12123,11 +12123,21 @@ function ct2VistaProyectos(cont){
   if(!prys.size){ cont.innerHTML = '<div class="pmf-vacio">' + (CRT.leyendo ? '⟳ Consultando…' : 'Ningún proyecto con ese filtro.') + '</div>'; return; }
   const L = [...prys.entries()].sort(function(a, b){ return b[1].filas.length - a[1].filas.length; });
   const colP = function(p){ return p >= 100 ? '#2e9d55' : p > 0 ? '#e08a1e' : '#c2410c'; };
-  cont.innerHTML = `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-tb"><thead><tr><th class="c">Avance</th><th>ID proyecto</th><th>Cliente</th><th>Proyecto</th><th class="c">Productos</th><th class="c">Con certificado</th><th class="c">Falta certificado</th><th class="c">Falta ficha</th></tr></thead>
-    <tbody>${L.slice(0, CT2.topeP).map(function(x){ const id = x[0], p = x[1], l = p.filas, c = l.filter(function(f){ return crtTiene(f, 'cert'); }).length, fi = l.filter(function(f){ return crtTiene(f, 'ficha'); }).length, pc = ct2Pct(c, l.length);
-      return `<tr data-crtpry="${e(id)}"><td class="c"><b class="ct2-pct" style="color:${colP(pc)}">${pc}%</b></td><td class="pry nw">${crtMarca(id)}</td><td>${crtMarca(p.cli && p.cli !== '—' ? p.cli : p.nombre)}</td><td>${e(pryNombre(id) || p.nombre || '')}</td>
-        <td class="c">${appN(l.length)}</td><td class="c">${appN(c)}</td><td class="c">${l.length - c ? `<b style="color:#c2410c">${appN(l.length - c)}</b>` : '—'}</td><td class="c">${l.length - fi ? `<b style="color:#e08a1e">${appN(l.length - fi)}</b>` : '—'}</td></tr>`; }).join('')}</tbody></table></div>
-    <div class="ctb-pie">${appN(prys.size)} proyectos · ${appN(tot)} productos · ${ct2Pct(nC, tot)}% con certificado${L.length > CT2.topeP ? ` · <button type="button" class="ini-link" data-ct2masp="1">Ver más proyectos (${appN(L.length - CT2.topeP)}) ›</button>` : ''}</div></div></div>`;
+  // v1087 (Piero: "mejora todo lo que es certificados siguiendo los estilos; ahora no se entiende nada, es demasiado confuso"): arriba el resumen de los
+  // proyectos activos; abajo la tabla de Pendiente agrupada por avance (sin ningún certificado · en avance · completos), con barra de avance y "Abrir".
+  const nF = base.filter(function(f){ return crtTiene(f, 'ficha'); }).length, nPv = base.filter(function(f){ const p = crtPlazo(f); return p && p.vencido; }).length;
+  const kp = `<div class="ct2-kpis"><div><b>${appN(prys.size)}</b><small>proyectos activos</small></div><div><b>${appN(tot)}</b><small>productos con OC o salida de stock</small></div>
+    <div class="ok"><b>${appN(nC)}</b><small>con certificado · ${ct2Pct(nC, tot)}%</small></div><div class="mal"><b>${appN(tot - nC)}</b><small>falta certificado</small></div><div class="prox"><b>${appN(tot - nF)}</b><small>falta ficha técnica</small></div>${nPv ? `<div class="mal"><b>${appN(nPv)}</b><small>con plazo vencido (5 d.h.)</small></div>` : ''}</div>
+    <p class="ct2-ayuda">Toca un proyecto para ver sus productos por proveedor, subir el certificado o la ficha, o pedírselos al proveedor por correo.</p>`;
+  const vis = L.slice(0, CT2.topeP), GR = [['cero', 'Sin ningún certificado', '#c2410c'], ['avz', 'En avance', '#e08a1e'], ['ok', 'Completos', '#2e9d55']];
+  const pcDe = function(p){ return ct2Pct(p.filas.filter(function(f){ return crtTiene(f, 'cert'); }).length, p.filas.length); }, grDe = function(p){ const pc = pcDe(p); return pc >= 100 ? 'ok' : pc > 0 ? 'avz' : 'cero'; };
+  const filaP = function(x){ const id = x[0], p = x[1], l = p.filas, c = l.filter(function(f){ return crtTiene(f, 'cert'); }).length, fi = l.filter(function(f){ return crtTiene(f, 'ficha'); }).length, pc = ct2Pct(c, l.length);
+    return `<tr class="skt-f ct2-pf" data-crtpry="${e(id)}" title="Ver los productos del proyecto"><td class="c"><span class="ct2-av"><b style="color:${colP(pc)}">${pc}%</b><i><em style="width:${pc}%;background:${colP(pc)}"></em></i></span></td><td class="pry nw">${crtMarca(id)}</td><td class="ct2-cli">${crtMarca(p.cli && p.cli !== '—' ? p.cli : p.nombre)}</td><td>${e(pryNombre(id) || p.nombre || '')}</td>
+      <td class="c"><b>${appN(l.length)}</b></td><td class="c">${c ? `<b style="color:#2e9d55">${appN(c)}</b>` : '0'}</td><td class="c">${l.length - c ? `<b style="color:#c2410c">${appN(l.length - c)}</b>` : '—'}</td><td class="c">${l.length - fi ? `<b style="color:#e08a1e">${appN(l.length - fi)}</b>` : '—'}</td><td class="c"><span class="ct2-abr">Abrir ›</span></td></tr>`; };
+  cont.innerHTML = kp + `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-tb"><thead><tr><th class="c">Avance</th><th>ID proyecto</th><th>Cliente</th><th>Proyecto</th><th class="c">Productos</th><th class="c">Con certificado</th><th class="c">Falta certificado</th><th class="c">Falta ficha</th><th></th></tr></thead>
+    ${GR.map(function(g){ const l = vis.filter(function(x){ return grDe(x[1]) === g[0]; }); if(!l.length) return '';
+      return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="9"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} proyecto${l.length === 1 ? '' : 's'}</span></div></td></tr>${l.map(filaP).join('')}</tbody>`; }).join('')}</table></div>
+    <div class="ctb-pie">${appN(prys.size)} proyectos activos · ${appN(tot)} productos · ${ct2Pct(nC, tot)}% con certificado${L.length > CT2.topeP ? ` · <button type="button" class="ini-link" data-ct2masp="1">Ver más proyectos (${appN(L.length - CT2.topeP)}) ›</button>` : ''}</div></div></div>`;
   cont.querySelectorAll('[data-crtpry]').forEach(function(b){ b.addEventListener('click', function(){ CRT.pry = b.dataset.crtpry; CRT.abiertos.clear(); CT2.tope = 40; CT2.up = null; crtRefrescarPry(); crtDibujar(); window.scrollTo(0, 0); }); });
   const mp = cont.querySelector('[data-ct2masp]'); if(mp) mp.addEventListener('click', function(){ CT2.topeP += 60; crtDibujar(); });
 }
@@ -12163,8 +12173,8 @@ function ct2Item(f){ const e = escapeHtml, falta = !crtTiene(f, 'cert') || !crtT
 // v987: el producto como fila de tabla (mismas acciones que ct2Item).
 function ct2Fila(f){ const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }, falta = !crtTiene(f, 'cert') || !crtTiene(f, 'ficha'), c = !crtSoloVer() && falta ? crtCorreoDe(f) : null, env = c && crtMailEnviado(f);
   const oc = f.oc || (f.lotes && f.lotes[0] && f.lotes[0][0]) || '', r = rqNomUsr(f.usuario);
-  return `<tr class="ct2-it ${crtEstado(f)}" data-crtk="${e(crtClave(f))}"><td class="nw">${crtMarca(f.codigo)}</td><td><b>${crtMarca(f.producto)}</b>${crtPlazoHtml(f)}${f.nota ? `<div class="crt-nota">${f.nota.html}</div>` : ''}</td>
-    <td class="c nw">${oc ? crtMarca(c0(oc)) : '—'}${f.oc ? '' : '<br><small class="ct2-stk">de stock</small>'}</td><td>${crtMarca(ct2ProvNom(f))}</td><td class="c nw">${crtMarca(c0(f.req))}</td><td class="c nw">${e(f.fecha || '—')}</td><td>${r ? e(r) : '—'}</td>
+  return `<tr class="skt-f ct2-it ${crtEstado(f)}" data-crtk="${e(crtClave(f))}"><td class="nw ct2-cod">${crtMarca(f.codigo)}</td><td class="ct2-pr"><b>${crtMarca(f.producto)}</b>${crtPlazoHtml(f)}${f.nota ? `<div class="crt-nota">${f.nota.html}</div>` : ''}</td>
+    <td class="c nw">${oc ? `<b class="ct2-ocb">${crtMarca(c0(oc))}</b>` : '—'}${f.oc ? '' : '<br><small class="ct2-stk">de stock</small>'}</td><td class="c nw">${crtMarca(c0(f.req))}</td><td class="c nw">${e(f.fecha || '—')}</td><td>${r ? e(r) : '—'}</td>
     <td class="c"><div class="ct2-docs">${ct2Pill(f, 'cert')}</div></td><td class="c"><div class="ct2-docs">${ct2Pill(f, 'ficha')}</div></td>${crtSoloVer() ? '' : `<td class="c">${c ? `<button type="button" class="ct2-mail${c.sin ? ' sin' : ''}${env ? ' enviado' : ''}" data-crtmail="${e(crtClave(f))}" title="${c.sin ? 'El proveedor no tiene correo en DB Proveedores' : (env ? 'Ya se generó la solicitud al proveedor · clic para volver a generar' : 'Pedir solo este producto al proveedor')}">${CT2_ICO.mail}${env ? '<i class="ct2-mail-ok" aria-label="ya solicitado">✓</i>' : ''}</button>` : '—'}</td>`}</tr>`; }
 // Panel para subir: archivo → tipo → productos → Guardar
 function ct2UpHtml(delPry){ const e = escapeHtml, U = CT2.up;
@@ -12205,6 +12215,10 @@ function ct2VistaProyecto(cont){
   // Tres grupos por estado (20.11.2026, Piero): falta enviar correo · enviado por correo · finalizados.
   // Finalizado = tiene certificado Y ficha. Enviado = ya se generó la solicitud (compartido vía maestro). Si no, falta enviar.
   const ct2Fin = function(f){ return crtTiene(f, 'cert') && crtTiene(f, 'ficha'); };
+  // v1087: cada proveedor es un grupo de la tabla (como las familias en Pendiente), con su correo completo; los productos en filas.
+  const grupoT = function(g){ const c = g.filas.filter(function(f){ return crtTiene(f, 'cert'); }).length, nOc = new Set(g.filas.map(function(f){ return (crtProvDe(f) || {}).oc || ''; }).filter(Boolean)).size;
+      const fg = !crtSoloVer() && g.filas.some(function(ff){ return !crtTiene(ff, 'cert') || !crtTiene(ff, 'ficha'); }), col = c === g.filas.length ? '#2e9d55' : c ? '#e08a1e' : '#c2410c';
+      return `<tbody class="skt-blk ctb-g" style="--fam:${col}"><tr class="ctb-gh"><td colspan="${crtSoloVer() ? 8 : 9}"><div class="ctb-ghd ct2-ghd"><i></i><b>${crtMarca(g.prov || 'Sin proveedor')}</b><span>${g.filas.length} producto${g.filas.length === 1 ? '' : 's'}${nOc ? ' · ' + nOc + ' OC' : ''}</span><em class="${c === g.filas.length ? 'ok' : c ? 'prox' : 'mal'}">${c}/${g.filas.length} con certificado</em>${fg ? `<button type="button" class="ct2-gmail" data-crtmailprov="${e(crtClave(g.filas[0]))}" title="Un solo correo al proveedor con TODO lo que le falta">${CT2_ICO.mail}Correo completo</button>` : ''}</div></td></tr>${g.filas.map(ct2Fila).join('')}</tbody>`; };
   const cardG = function(g, i){ const c = g.filas.filter(function(f){ return crtTiene(f, 'cert'); }).length, nOc = new Set(g.filas.map(function(f){ return (crtProvDe(f) || {}).oc || ''; }).filter(Boolean)).size;
       return `<div class="ct2-g" style="animation-delay:${Math.min(i, 12) * 25}ms"><div class="ct2-gh"><b>${crtMarca(g.prov || 'Sin proveedor')}</b><small>${g.filas.length} producto${g.filas.length === 1 ? '' : 's'}${nOc ? ' · ' + nOc + ' OC' : ''}</small>${crtSoloVer() ? '' : (function(){ var fg = g.filas.some(function(ff){ return !crtTiene(ff, 'cert') || !crtTiene(ff, 'ficha'); }); return fg ? ('<button type="button" class="ct2-gmail" data-crtmailprov="' + e(crtClave(g.filas[0])) + '" title="Un solo correo al proveedor con TODO lo que le falta">' + CT2_ICO.mail + 'Correo completo</button>') : ''; })()}<em class="${c === g.filas.length ? 'ok' : c ? 'prox' : 'mal'}">${c}/${g.filas.length} con certificado</em></div>
         ${g.filas.map(ct2Item).join('')}</div>`; };
@@ -12217,11 +12231,13 @@ function ct2VistaProyecto(cont){
   // Al tocar una, la lista muestra solo ese estado. "Todos" apila los 3. Un estado vacío queda deshabilitado.
   if(CT2.estado !== 'todos' && !secciones.some(function(s){ return s.id === CT2.estado && s.fs.length; })) CT2.estado = 'todos';
   const CE = { todos:'#0a1e64', falta:'#c2410c', env:'#e08a1e', fin:'#2e9d55' };   // v987: filtro de color como el resto
-  const tabs = `<div class="rsvm-seg ncm-mod rag-seg ct2-seg" style="margin:6px 0 10px">${[{ id:'todos', t:'Todos', n:vis.length }].concat(secciones.map(function(s){ return { id:s.id, t:s.t, n:s.fs.length }; })).map(function(x){
+  // v1087: sin "Todos" (como en el resto): tocar el estado activo vuelve a mostrar todo
+  const tabs = `<div class="rsvm-seg ncm-mod rag-seg ct2-seg" style="margin:6px 0 10px">${secciones.map(function(s){ return { id:s.id, t:s.t, n:s.fs.length }; }).map(function(x){
       return `<button type="button" class="${CT2.estado === x.id ? 'on' : ''}" data-ct2est="${x.id}" style="--fam:${CE[x.id]}"${x.n || x.id === 'todos' ? '' : ' disabled'}><i></i>${x.t} <b>${appN(x.n)}</b></button>`; }).join('')}</div>`;
   const mostrar = CT2.estado === 'todos' ? secciones.filter(function(s){ return s.fs.length; }) : secciones.filter(function(s){ return s.id === CT2.estado; });
-  const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor
-      return `<section class="ct2-sec ${s.cls}">${CT2.estado === 'todos' ? `<h3 class="ct2-sec-h"><span class="ct2-sec-p"></span>${s.t}<em>${appN(s.fs.length)}</em></h3>` : ''}<div class="ct2-lista">${Gs.map(cardG).join('')}</div></section>`; };
+  const thP = `<thead><tr><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th>Pidió</th><th class="c">Certificado</th><th class="c">Ficha técnica</th>${crtSoloVer() ? '' : '<th class="c">Pedir</th>'}</tr></thead>`;
+  const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor · v1087: en la tabla de Pendiente
+      return `<section class="ct2-sec ${s.cls}">${CT2.estado === 'todos' ? `<h3 class="ct2-sec-h"><span class="ct2-sec-p"></span>${s.t}<em>${appN(s.fs.length)}</em></h3>` : ''}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${Gs.map(grupoT).join('')}</table></div></div></div></section>`; };
   const lista = vis.length ? (tabs + (mostrar.length ? mostrar.map(pinta).join('') : '<div class="pmf-vacio">Nada en este estado.</div>'))
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
   cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${lista}</div>`;
@@ -12239,7 +12255,7 @@ function ct2Enlazar(cont, delPry){
   cont.querySelectorAll('[data-crtpedido]').forEach(function(c){ c.addEventListener('change', function(){ crtPedidoMarcar(c.dataset.crtpedido, c.checked); const h = c.closest('.crt-hecho'); if(h) h.classList.toggle('si', c.checked); }); });
   cont.querySelectorAll('[data-ct2ped]').forEach(function(b){ b.addEventListener('click', function(){ CRT.pedAbierto = !CRT.pedAbierto; crtDibujar(); }); });
   const mas = cont.querySelector('[data-ct2mas]'); if(mas) mas.addEventListener('click', function(){ CT2.tope += 40; crtDibujar(); });
-  cont.querySelectorAll('[data-ct2est]').forEach(function(b){ b.addEventListener('click', function(){ CT2.estado = b.dataset.ct2est; crtDibujar(); }); });
+  cont.querySelectorAll('[data-ct2est]').forEach(function(b){ b.addEventListener('click', function(){ CT2.estado = CT2.estado === b.dataset.ct2est ? 'todos' : b.dataset.ct2est; crtDibujar(); }); });
   // Panel de subida
   const drop = document.getElementById('ct2Drop'), inp = document.getElementById('ct2Arch');
   const iniciar = function(fs){ fs = [...(fs || [])]; if(!fs.length) return; CT2.up = { files:fs, tipo:'cert', sel:new Set(), q:'', todos:false }; crtDibujar(); const q = document.getElementById('ct2Q'); if(q) q.focus(); };
