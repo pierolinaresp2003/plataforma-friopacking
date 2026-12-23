@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1091" as="script">
+<link rel="preload" href="app.min.js?v=1092" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6015,6 +6015,13 @@ html[data-theme="dark"] .ocx3-head.ocx3-color::before{background:radial-gradient
 .ocx3-head.ocx3-color .ocx3-via::before{content:'';position:absolute;z-index:-1;top:-9px;left:-100vw;right:-100vw;bottom:-100vh;background:var(--card);pointer-events:none;}
 .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:rgba(255,255,255,.7);}
 html[data-theme="dark"] .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:rgba(0,0,0,.25);}
+/* v1092: Certificados · cliente y proyecto primero y en grande */
+.crt-pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px;}
+.crt-pick .sup-ac{min-height:60px;border-radius:16px;padding:0 10px 0 16px;box-shadow:0 12px 28px -24px rgba(16,24,40,.55);}
+.crt-pick .sup-ac > i{font-size:22px;}
+.crt-pick .sup-ac input{font-size:18px;font-weight:800;padding:16px 0;}
+.crt-pick .sup-ac input::placeholder{font-size:16px;font-weight:600;}
+@media (max-width:720px){ .crt-pick{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
@@ -6444,6 +6451,11 @@ html[data-theme="dark"] .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:
       <div class="note" id="crtNota" style="display:none;"></div>
 
       <!-- v987 (Piero: "a certificados también dale el formato del resto"): filtro de color + buscador en una barra, como Pendiente. v990: cliente y PRY a la derecha. -->
+      <!-- v1092 (Piero: "que arriba salga en grande primero el cliente y proyecto a filtrar, que sea lo primero que se vea") -->
+      <div class="sup-fil crt-fil crt-pick">
+          <div class="sup-ac" id="crtAcCli"><i>🏢</i><input type="text" id="crtCli" placeholder="Elige el cliente" autocomplete="off" enterkeyhint="search" aria-label="Cliente"><button type="button" class="sup-x" id="crtCliX" aria-label="Quitar el cliente" hidden>×</button><div class="sup-sug" id="crtSugCli"></div></div>
+          <div class="sup-ac" id="crtAcPry"><i>🏗️</i><input type="text" id="crtPry" placeholder="Elige el proyecto (PRY o nombre)" autocomplete="off" enterkeyhint="search" aria-label="Proyecto"><button type="button" class="sup-x" id="crtPryX" aria-label="Quitar el proyecto" hidden>×</button><div class="sup-sug" id="crtSug"></div></div>
+        </div>
       <div class="cmp-top ncm-bar crt-bar2"><div class="ncm-izq">
         <div class="rsvm-seg ncm-mod rag-seg crt-seg">
           <button type="button" data-cf="sincert" aria-pressed="false" style="--fam:#c2410c"><i></i>Falta certificado</button>
@@ -6451,10 +6463,6 @@ html[data-theme="dark"] .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:
           <button type="button" data-cf="completos" aria-pressed="false" style="--fam:#2e9d55"><i></i>Completos</button>
         </div>
         <label class="pmm-q ncs-q crt-q2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="crtQ" type="search" autocomplete="off" aria-label="Buscar"></label>
-        <div class="sup-fil crt-fil">
-          <div class="sup-ac" id="crtAcCli"><i>🏢</i><input type="text" id="crtCli" placeholder="Cliente" autocomplete="off" enterkeyhint="search" aria-label="Cliente"><button type="button" class="sup-x" id="crtCliX" aria-label="Quitar el cliente" hidden>×</button><div class="sup-sug" id="crtSugCli"></div></div>
-          <div class="sup-ac" id="crtAcPry"><i>🏗️</i><input type="text" id="crtPry" placeholder="PRY o proyecto" autocomplete="off" enterkeyhint="search" aria-label="Proyecto"><button type="button" class="sup-x" id="crtPryX" aria-label="Quitar el proyecto" hidden>×</button><div class="sup-sug" id="crtSug"></div></div>
-        </div>
         <button class="crt-limpiar" id="crtLimpiar" type="button" hidden>&times; Limpiar</button>
         <span class="crt-conteo" id="crtConteo"></span>
       </div></div>
@@ -6487,7 +6495,7 @@ html[data-theme="dark"] .ocx3-head.ocx3-color .pmx-chip:not(.ocx3-t){background:
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1091" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1092" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
