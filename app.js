@@ -22369,15 +22369,19 @@ function appPendComprasHtml(soloLista, sinCaras){
   const ocs = new Map(), peds = new Map();
   filas.forEach(function(r){
     const pry = /^pedido directo/i.test(r.proyecto || '') ? 'Stock / sin proyecto' : (r.proyecto || '');
-    if(r.tipo === 'oc'){ const o = ocs.get(r.codOrden) || { oc:r.codOrden, prov:r.proveedor, f:r.fCompromiso, persona:r.persona, n:0, prys:new Set(), est:pdEstadoOC(r), fo:null, fb:null };
-      o.n++; if(pry) o.prys.add(pry); if(!o.fo && r.fOrden) o.fo = r.fOrden; if(!o.fb && r.fAprob) o.fb = r.fAprob; ocs.set(r.codOrden, o); }
+    if(r.tipo === 'oc'){ const o = ocs.get(r.codOrden) || { oc:r.codOrden, prov:r.proveedor, f:r.fCompromiso, persona:r.persona, n:0, prys:new Set(), ps:new Set(), est:pdEstadoOC(r), fo:null, fb:null };
+      o.n++; if(r.idProducto) o.ps.add(r.idProducto); if(pry) o.prys.add(pry); if(!o.fo && r.fOrden) o.fo = r.fOrden; if(!o.fb && r.fAprob) o.fb = r.fAprob; ocs.set(r.codOrden, o); }
     else { const p = peds.get(r.codPedido) || { ped:r.codPedido, f:r.fPedido, persona:r.persona, prys:new Set(), n:0 }; p.n++; if(pry) p.prys.add(pry); peds.set(r.codPedido, p); }
   });
   // Sin "Esta semana" (13.10.2026, Piero): todo lo que no está vencido va en "Más adelante".
   // Las enviadas por agencia van aparte y no cuentan como vencidas ni más adelante del comprador (17.11.2026, Piero).
   const venc = [], luego = [], agP = [];
-  [...ocs.values()].forEach(function(o){ const d = o.f ? busdayCount(o.f, hoy) : 0; o.d = d; if(ocPorAgencia(o.oc)) agP.push(o); else if(o.f && d > 0 && !ocEnTransito(o.oc)) venc.push(o); else luego.push(o); });
-  venc.sort(function(a,b){ return b.d - a.d; }); luego.sort(function(a,b){ return (a.f || 9e15) - (b.f || 9e15); });
+  // v1077 (Piero: "si ya le cambié la fecha, ¿no debería salir como en camino y ya no en vencida?"): manda la fecha corregida (la general o la de cada
+  // producto que falta, la más próxima); solo es vencida si esa fecha ya pasó.
+  [...ocs.values()].forEach(function(o){ const me = APP_COP.meta[o.oc] || {}, fi = me.fent_items || {}, fl = [...o.ps].map(function(p){ return fi[p] || me.fent_manual || ''; }).filter(Boolean).sort();
+    if(!fl.length && me.fent_manual) fl.push(me.fent_manual); o.fMan = fl.length ? new Date(fl[0] + 'T12:00:00Z') : null;
+    const fe = o.fMan || o.f, d = fe ? busdayCount(fe, hoy) : 0; o.d = d; if(ocPorAgencia(o.oc)) agP.push(o); else if(fe && d > 0 && !ocEnTransito(o.oc)) venc.push(o); else luego.push(o); });
+  venc.sort(function(a,b){ return b.d - a.d; }); luego.sort(function(a,b){ return ((a.fMan || a.f) || 9e15) - ((b.fMan || b.f) || 9e15); });
   const pl = [...peds.values()].sort(function(a,b){ return (a.f || 0) - (b.f || 0); });
   const nom = function(p){ return (PD_PERSONAS[p] || p || '—').split(' ')[0]; };
   const prysTxt = function(x){ const l = [...x.prys].map(appImpNombre); return l.length ? polarCorta(l.slice(0, 2).join(' · '), 40) + (l.length > 2 ? ' +' + (l.length - 2) : '') : ''; };
@@ -24342,8 +24346,9 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   const avR = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
   const fila = function(x){ const o = x.o, s = x.s, oc = o.oc, me = APP_COP.meta[oc] || {}, p = pry.get(oc), ent = x.st === 'ent';
     const cli = (ent ? [...(o.clis || [])] : [...(o.prys || [])].map(appImpNombre)).filter(function(c){ return c && !/^stock \/ sin proyecto$/i.test(c); }).slice(0, 2).join(' · ');
-    const fmL = [me.fent_manual].concat(Object.values(me.fent_items || {})).filter(Boolean).sort(), fm = fmL.length ? new Date(fmL[0] + 'T12:00:00Z') : null, fe = ent ? o.f : fm || o.f;
-    const dias = ent ? (o.anul ? 'anulada' : o.atraso != null ? (o.atraso > 0 ? o.atraso + ' d.h. tarde' : 'a tiempo') : '') : !fe ? 'sin fecha' : fm ? ((me.fent_hist || []).filter(function(h){ return h.f; }).length > 1 ? 'reprogramada ×' + (me.fent_hist || []).filter(function(h){ return h.f; }).length : 'corregida') : o.d > 0 ? o.d + ' d.h. de atraso' : o.d === 0 ? 'vence hoy' : 'faltan ' + (-o.d) + ' d.h.';
+    const fmL = [me.fent_manual].concat(Object.values(me.fent_items || {})).filter(Boolean).sort(), fm = o.fMan !== undefined ? o.fMan : fmL.length ? new Date(fmL[0] + 'T12:00:00Z') : null, fe = ent ? o.f : fm || o.f;
+    const dias = ent ? (o.anul ? 'anulada' : o.atraso != null ? (o.atraso > 0 ? o.atraso + ' d.h. tarde' : 'a tiempo') : '') : !fe ? 'sin fecha' : fm ? (function(){ const nh = (me.fent_hist || []).filter(function(h){ return h.f; }).length, tg = nh > 1 ? 'reprogramada ×' + nh : 'corregida';
+      return o.d > 0 ? o.d + ' d.h. de atraso · ' + tg : tg + (o.d === 0 ? ' · vence hoy' : o.d < 0 ? ' · faltan ' + (-o.d) + ' d.h.' : ''); })() : o.d > 0 ? o.d + ' d.h. de atraso' : o.d === 0 ? 'vence hoy' : 'faltan ' + (-o.d) + ' d.h.';
     const mt = monto.get(oc), apr = o.fb ? copF(o.fb) : s[0] === 'sa' ? 'Pendiente' : '—';
     const chip = s[0] === 'ag' || s[0] === 'agr' ? `<button type="button" class="cop-est k-${s[0]}" data-ocag="${e(oc)}" title="Ver o editar el envío por agencia">${s[1]}</button>`
       : s[0] === 'prc' ? `<button type="button" class="cop-est k-${s[0]}" data-ocrec="${e(oc)}" title="Ver la ficha de recojo">${s[1]}</button>` : `<i class="cop-est k-${s[0]}">${s[1]}</i>`;
