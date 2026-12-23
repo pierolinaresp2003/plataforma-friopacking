@@ -26035,6 +26035,7 @@ function appOcCard(t){ const e = escapeHtml, ag = t.agOc ? APP_AG.m[t.agOc] : nu
         <b class="oc2-prov" title="${e(t.a[1] || '')}">${e(t.a[1] || '—')}</b><small class="oc2-cli">${e(t.b[1] || '—')}</small></span>
       <span class="oc2-q">${appQuienAv(t.quien)}<small>${e(t.quien || '')}</small>${t.correo || t.agOc || t.rcOc ? `<span class="oc2-acc">${t.correo ? appCorreoBtn(t.correo) : ''}${t.agOc ? appAgBtn(t.agOc) : ''}${t.rcOc ? appRecBtn(t.rcOc) : ''}</span>` : ''}</span></div>
     ${t.via ? appOcViaje(t.via) : ''}
+    ${(t.datos || []).filter(function(d){ return d[1]; }).length ? `<div class="oc2-dat">${t.datos.filter(function(d){ return d[1]; }).map(function(d){ return `<span><small>${e(d[0])}</small><b title="${e(d[1])}">${e(d[1])}</b></span>`; }).join('')}</div>` : ''}
     ${(t.chips || []).filter(Boolean).length || ag || rc ? `<div class="oc2-pie">${ag ? `<span class="ag">${OC2_ICO.camion}${e(appAgTxt(ag))}</span>` : ''}${rc}${(t.chips || []).filter(Boolean).map(function(c){ return `<span>${c}</span>`; }).join('')}</div>` : ''}
   </div>`; }
 // Recorrido de 4 pasos (Emitida → Aprobada → Entrega → Lurín, o Fábrica → Zarpe → Llegada → Lurín) con el marcador en p (0 a 3).
@@ -26096,7 +26097,9 @@ function appImpEmbCard(x, k, S){
   return appOcCard({ cls:k === 'bo' ? 'bk' : k, tono:tono, big:big, est:APP_IMP_SEC[k][1], flag:flag, codLbl:'OC',
     cods:e.oc.map(function(c){ return [c.replace(/^0002-0*/, ''), S.existe.has(c) ? 'data-oc="' + escapeHtml(c) + '"' : '']; }),
     a:['Proveedor', prov || '—'], b:['Proyecto', pry.slice(0, 3).join(' · ') || 'Stock / sin proyecto'], via:via,
-    chips:[e.mt, ctwOrigen(e.ds), ctwCarga(e)[1], e.nave ? '🚢 ' + titleCase(e.nave) : '', e.nv && !/terrestre/i.test(e.nv) ? e.nv.toUpperCase() : '', e.bk ? 'Booking ' + e.bk : '', e.ag ? '🚚 ' + e.ag : '', e.rf ? 'Ref ' + e.rf : '', e.dt ? e.dt + ' días de tránsito' : ''],
+    // v1062 (Piero: "lo que esté en puerto Callao o Chancay, que se vea mejor"): los datos del embarque en una grilla con su nombre, no como etiquetas sueltas
+    datos:[['Material', e.mt ? titleCase(e.mt) : ''], ['Origen', titleCase(ctwOrigen(e.ds) || '')], ['Carga', (function(){ const c = ctwCarga(e)[1] || ''; return /confirmar/i.test(c) ? 'Por confirmar' : titleCase(c); })()],
+      ['Nave', [e.nave ? titleCase(e.nave) : '', e.nv && !/terrestre/i.test(e.nv) ? titleCase(e.nv) : ''].filter(Boolean).join(' · ')], ['Booking', e.bk || ''], ['Agente de carga', e.ag ? titleCase(e.ag) : ''], ['Referencia', e.rf || ''], ['Tránsito', e.dt ? e.dt + ' días' : '']],
     quien:g ? [...g.personas].map(nom).filter(Boolean).join(' · ') : '' });
 }
 // Tarjeta de un grupo de OC importadas (Nisira); la usan la lista y el panel del país en el mapa (17.11.2026).
@@ -26516,6 +26519,11 @@ function impFicha(x, I){ const e = escapeHtml, E = (x.x && x.x.e) || (x.g && x.g
   const cuando = !b ? 'ETA por confirmar' : tarde ? 'Debió llegar a Lurín hace ' + dd(-dLu) : dias > 0 ? 'Llega a ' + ptoT + ' en ' + dd(dias) : dias === 0 ? 'Llega a ' + ptoT + ' hoy' : 'En ' + ptoT + ' · a Lurín ' + (dLu === 0 ? 'hoy' : 'en ' + dd(dLu));
   const fch = function(d){ return d ? fmtDate(d) : '—'; }, prov = (x.g && x.g.prov) || x.prov || '';
   const dato = function(k, v){ return v ? `<div><small>${k}</small><b title="${e(v)}">${e(v)}</b></div>` : ''; };
+  // v1061 (Piero: "acá no redundes información… detalla todo fácil de entender pero que no falte nada"): sin la tarjeta repetida de abajo;
+  // lo único que traía de más (comprador, tipo de carga, días de tránsito y las OC para abrir) pasa a los datos de arriba.
+  const datoH = function(k, h){ return h ? `<div><small>${k}</small><b>${h}</b></div>` : ''; }, G0 = (x.x && x.x.g) || x.g || null;
+  const quien = G0 && G0.personas ? [...G0.personas].map(function(q){ return titleCase(String(PD_PERSONAS[q] || q || '').split(' ').slice(0, 2).join(' ')); }).filter(Boolean).join(' · ') : '';
+  const carga = (function(){ try{ const c = ctwCarga(E)[1] || ''; return /confirmar/i.test(c) ? 'Por confirmar' : titleCase(c); }catch(err){ return ''; } })();
   const n = I.filter(function(y){ return y.a === x.a; }).length;
   return `<div class="imx-pan imx-fi" style="--fc:${color}"><header><i class="imx-fic"><svg viewBox="-14 -12 28 22"><path d="${IMX_BARCO_MIN}"/></svg></i><div><h3 title="${e(tit)}">${e(tit)}</h3><span>${e(sub)}</span></div><button type="button" class="pmm-x" data-impais="" aria-label="Cerrar">×</button></header>
     <div class="imx-fi-est"><b>${e(enCamino && tarde ? 'Atrasado' : est[0])}</b><span>${e(cuando)}</span></div>${impFichaNave(x)}
@@ -26524,9 +26532,9 @@ function impFicha(x, I){ const e = escapeHtml, E = (x.x && x.x.e) || (x.g && x.g
       <div class="imx-fi-bar"><i style="width:${pct === null ? 0 : (pct * 100).toFixed(1)}%"></i><svg viewBox="-14 -12 28 22" style="left:${pct === null ? 0 : (pct * 100).toFixed(1)}%"><path d="${IMX_BARCO_MIN}"/></svg></div>
       ${pct !== null ? `<small class="imx-fi-pc">${Math.round(pct * 100)}% del viaje${o && o.ll[0] > 10 && o.ll[1] > -98 && o.ll[1] < 60 ? ' · vía canal de Panamá' : ''}</small>` : ''}
       ${lu ? `<div class="imx-fi-lu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IMX_ICO.cd}</svg><span><b>Lurín ~${fch(lu)}</b><small>${aLu} días después ${pto === 'Chancay' ? 'de Chancay' : 'del Callao'} (${IMX_A_LURIN_TX[tLu]})</small></span></div>` : ''}</div>
-    <div class="imx-fi-gr">${dato('Proveedor', titleCase(prov))}${dato(ocs.length > 1 ? 'OC' : 'OC', ocs.join(', '))}${dato('Agente de carga', E.ag ? titleCase(E.ag) : '')}${dato('Referencia', E.rf || '')}${dato('Material', E.mt ? titleCase(E.mt) : '')}${dato('Proyecto', (x.pry || []).join(', '))}</div>
+    <div class="imx-fi-gr">${dato('Proveedor', titleCase(prov))}${datoH('OC', x.ocs.map(function(c){ const t = e(c.replace(/^000\d-0*/, '')); return S && S.existe && S.existe.has(c) ? `<button type="button" class="imx-fi-oc" data-oc="${e(c)}" title="Abrir la OC">${t}</button>` : t; }).join(', '))}
+      ${dato('Comprador', quien)}${dato('Proyecto', (x.pry || []).join(', '))}${dato('Material', E.mt ? titleCase(E.mt) : '')}${dato('Carga', carga)}${dato('Agente de carga', E.ag ? titleCase(E.ag) : '')}${dato('Referencia', E.rf || '')}${dato('Tránsito', E.dt ? E.dt + ' días' : a && b ? Math.round((b - a) / 864e5) + ' días' : '')}</div>
     ${impLinks(x)}
-    <div class="imx-cards"><div class="imx-c" data-imk="${e(x.ocs[0])}">${x.x ? appImpEmbCard(x.x, x.sec, S) : appImpGrupoCard(x.g)}</div></div>
     ${x.a && n > 1 ? `<button type="button" class="imx-fi-mas" data-imver="${x.a}"><img src="${impFlag(x.a, 40)}" alt="">Ver los ${appN(n)} embarques de ${e(impPaisNom(x.a))} ›</button>` : ''}</div>`; }
 // Bloque de la nave en la ficha (como la pestaña Naves del Status de importaciones): dónde está, próxima escala, ETA a Perú e itinerario.
 function impFichaNave(x){ const g0 = impNave(x) && impNavesGrupos().find(function(g){ return g.L.some(function(y){ return y === x; }); }); if(g0) return impNaveCard(g0, true); const nv = impNave(x); if(!nv) return ''; const e = escapeHtml, sn = nv.s, st = impNvEstado(sn), E = sn.escalas, pe = E.find(function(z){ return z.pe; }), corto = function(t){ return String(t).split(',')[0]; };
@@ -26558,7 +26566,9 @@ function impLado(I){ const e = escapeHtml, sel = impSel(I), por = {};
     : sel.est ? `<i class="imx-pi" style="background:${IMX_EST[sel.est][1]}"></i><div><h3>${EN[sel.est]}</h3><span>${appN(L.length)} embarque${L.length === 1 ? '' : 's'} · ${appN(nO)} OC</span><span class="imx-fls">${paises.slice(0, 8).map(function(a){ return `<img src="${impFlag(a, 40)}" alt="" title="${e(impPaisNom(a))}">`; }).join('')}</span></div>`
     : `<img src="${impFlag(sel.pais)}" alt=""><div><h3>${e(impPaisNom(sel.pais))}</h3><span>${appN(L.length)} embarque${L.length === 1 ? '' : 's'} · ${appN(nO)} OC${pan}</span><span class="imx-org">${e(orig)}</span>${impBarra(L)}</div>`;
   return `<div class="imx-pan"><header>${cab}<button type="button" class="pmm-x" data-impais="" aria-label="Cerrar">×</button></header>
-    <div class="imx-cards">${L.map(function(x){ return `<div class="imx-c${APP_PL.foco && APP_PL.foco === x.ocs[0] ? ' foco' : ''}" data-imk="${e(x.ocs[0])}">${x.x ? appImpEmbCard(x.x, x.sec, S) : appImpGrupoCard(x.g)}${impLinks(x)}</div>`; }).join('') || '<div class="pmf-vacio">Sin embarques con esa búsqueda.</div>'}</div>
+    <div class="imx-cards">${L.map(function(x){ return `<div class="imx-c${APP_PL.foco && APP_PL.foco === x.ocs[0] ? ' foco' : ''}" data-imk="${e(x.ocs[0])}">${x.x ? appImpEmbCard(x.x, x.sec, S) : appImpGrupoCard(x.g)}${impLinks(x)}</div>`; }).join('') || '<div class="pmf-vacio">Sin embarques con esa búsqueda.</div>'}
+    ${(sel.est === 'ar' || sel.pto) ? (function(){ const q = polarNorm(APP_PL.q || ''), H = impHistLurin().filter(function(x){ return (!q || x.txt.indexOf(q) !== -1) && (!sel.pto || x.pto === sel.pto); });
+      return H.length ? `<div class="imx-his imx-his-in"><div class="imx-his-t"><b>Ya llegaron${sel.pto ? ' por ' + e(sel.pto) : ' a Perú'}</b><span>${appN(H.length)} embarque${H.length === 1 ? '' : 's'} · ${appN(H.reduce(function(s, x){ return s + x.ocs.length; }, 0))} OC · últimos 12 meses</span></div><div class="imx-hl">${impHistLista(H)}</div></div>` : ''; })() : ''}</div>
     <small class="imx-nota">ETD: zarpe · ETA: llegada estimada (Seguimiento de contenedores de Camila; si no está, Nisira) · toca una OC para ver su detalle.</small></div>`; }
 // Historial de lo entregado en Lurín (v692, 07.12.2026, Piero: "y un historial de lo que se ha entregado en Lurín también"): los embarques que ya
 // llegaron al almacén en los últimos 12 meses, por mes y del más reciente al más antiguo. Del Seguimiento de contenedores: con LLEGADA ALM. LURÍN,
@@ -26580,6 +26590,15 @@ function impHistLurin(){ return appMemo('impHist|' + (EMB_DATA.rows || []).lengt
     out.push({ f:g.rec, ocs:[g.oc], prov:ctwProv(g.prov) || '—', a:impPaisDe('', g.prov, g.oc), nave:'', nv:'', modo:'', pto:'', etd:null, dT:g.fo ? dias(g.fo, g.rec) : null, dE:null, src:'Nisira',
       txt:polarNorm([g.oc, g.prov].join(' ')) }); });
   return out.sort(function(a, b){ return a.f < b.f ? 1 : a.f > b.f ? -1 : 0; }); }); }
+// v1062 (Piero: "en Perú coloca el historial de las OC de importación que ya llegaron, según el detalle de importaciones"): la lista por mes se
+// reutiliza en el panel de Perú y en el de cada puerto (ahí solo las que llegaron por ese puerto).
+function impHistLista(H){ const e = escapeHtml, M = new Map(); H.forEach(function(x){ const k = x.f.slice(0, 7); (M.get(k) || M.set(k, []).get(k)).push(x); });
+  const fila = function(x){ const oc = x.ocs.map(function(c){ return `<button type="button" data-oc="${e(c)}" title="Ver la OC">${e(c.replace(/^000\d-0*/, ''))}</button>`; }).join(', ');
+    const via = [x.nave + (x.nv ? ' · ' + x.nv : ''), x.pto ? (x.pto === 'Aeropuerto' ? 'aéreo' : 'por ' + x.pto) : ''].filter(Boolean).join(' · ');
+    const bd = x.dE == null ? '' : x.dE <= 0 ? '<em class="ok">a tiempo</em>' : `<em class="tarde">+${x.dE} d</em>`;
+    return `<div class="imx-hf">${x.a ? `<img src="${impFlag(x.a, 40)}" alt="" title="${e(impPaisNom(x.a))}">` : '<i></i>'}<div class="t"><b title="${e(x.prov)}">${e(x.prov)}</b><span>OC ${oc}${via ? ' · ' + e(via) : ''}</span></div>
+      <div class="d"><b>${x.f.slice(8, 10)}/${x.f.slice(5, 7)}</b>${x.dT != null ? `<small>${x.dT} d ${x.src === 'Nisira' ? 'desde la OC' : 'desde el zarpe'}</small>` : ''}${bd}</div></div>`; };
+  return [...M.entries()].map(function(m){ return `<h4>${POLAR_MESES[+m[0].slice(5, 7) - 1]} ${m[0].slice(0, 4)}<small>${m[1].length}</small></h4>` + m[1].map(fila).join(''); }).join(''); }
 function impHistHtml(){ const e = escapeHtml, q = polarNorm(APP_PL.q || ''), H = impHistLurin().filter(function(x){ return !q || x.txt.indexOf(q) !== -1; }), M = new Map();
   H.forEach(function(x){ const k = x.f.slice(0, 7); (M.get(k) || M.set(k, []).get(k)).push(x); });
   const nO = H.reduce(function(s, x){ return s + x.ocs.length; }, 0), conE = H.filter(function(x){ return x.dE != null; }), aT = conE.filter(function(x){ return x.dE <= 0; }).length;
