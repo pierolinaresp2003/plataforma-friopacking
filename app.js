@@ -13447,6 +13447,17 @@ function rqReservasDe(codigo){
   return (rqFifo().res.get(codigo) || []).map(function(y){ return { req:y.r.codRequerimiento, proyecto:y.r.proyecto, q:y.q, fReq:y.r.fReq || null, llego:!!y.llego }; });
 }
 // Bloque visual de cobertura de una línea pendiente: barra Lima / en camino / falta y la OC que llega.
+// v1004 (Piero: "lo de stock debe verse de otra forma… a la derecha del producto, entre producto y área"): el stock en una línea dentro de la fila.
+function rqCobMini(r){ const x = rqFifoDe(r); if(!x) return '';
+  const s0 = typeof pmStock === 'function' ? pmStock(String(r.idProducto || '').trim()) : null, otras = s0 ? s0.i + s0.t : 0;
+  if(!(x.asig > 0 || x.cam.length || x.antes > 0 || otras > 0)) return '';
+  const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, um = escapeHtml(x.um), ok = x.sinCubrir <= 0.001;
+  const pc = function(v){ return x.falta > 0 ? Math.max(0, Math.min(100, v / x.falta * 100)).toFixed(1) : 0; };
+  const ri = s0 ? resProd(r.idProducto, 'Ica') : 0, rt = s0 ? resProd(r.idProducto, 'Trujillo') : 0;
+  const c = function(cls, t, v){ return `<i class="${cls}${v > 0 ? '' : ' cero'}">${t} <b>${n(v)}</b></i>`; };
+  return `<button type="button" class="rq-cm ${ok ? 'ok' : x.asig > 0 || x.camQ > 0 ? 'par' : 'nada'}" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Ver el stock por almacén">
+    <span class="rq-cm-t">${ok ? 'Stock cubre' : 'Stock'} <b>${n(x.asig + x.camQ)} de ${n(x.falta)}</b> ${um}</span><span class="rq-cm-bar"><i class="l" style="width:${pc(x.asig)}%"></i><i class="c" style="width:${pc(x.camQ)}%"></i></span>
+    <span class="rq-cm-s">${c('l', 'Lurín', x.lima)}${x.camQ > 0 ? c('c', 'En camino', x.camQ) : ''}${s0 ? c('o', 'Ica', Math.max(0, s0.i - ri)) + c('o', 'Trujillo', Math.max(0, s0.t - rt)) : ''}${x.sinCubrir > 0 ? c('f', 'Sin cubrir', x.sinCubrir) : ''}</span></button>`; }
 function rqCobHtml(r){
   // Stock más visual (11.11.2026, Piero): cuánto falta en grande y una tarjeta por almacén, con lo que hay en Ica y Trujillo.
   const x = rqFifoDe(r); if(!x) return '';
@@ -18357,7 +18368,7 @@ function rqFilaHtml(r, i, conReq){
   const parTxt = '';
   return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${parChip ? (ocP.length ? 'cam' : 'comp') : skc}"${CB ? ` data-cub="${CB.g}"` : ''}${aCompras || (parChip && !ocP.length) ? ' data-comp="1"' : ''}>
     <div class="rqx-fila" data-rqxab="1" role="button" tabindex="0" aria-expanded="false">
-      <span class="rqx-t"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span>
+      <span class="rqx-t${rqCobMini(r) ? ' cm' : ''}"><span class="rqx-tn"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span>${rqCobMini(r)}</span>
       <span class="rqx-ar" title="Área de quien pidió">${escapeHtml(appAreaDe(r.responsable) || '—')}</span>
       <span class="rqx-q"><b>${nn(r.cantidad)}</b>${um}</span>
       ${CB ? rqCubCelda(r, ST, CB) : `<span class="rqx-st"><b>${ST[1]}</b>${ST[2] ? `<small>${escapeHtml(ST[2])}</small>` : ''}${pmAlerta(r)}</span>`}
@@ -18399,8 +18410,12 @@ function rqFilaDet(r, conReq){ const um = escapeHtml(r.unidad || ''), nn = funct
       const ETP = [['📝', 'Requerimiento'], ['🛒', 'Pedido'], ['🧾', 'Orden de compra'], ['🏬', 'Almacén'], ['🚚', 'Salida a obra'], ['🏗️', 'Recibido en obra']];
       const hechos = h.concat(hS), idx = function(x){ const ic = icDe(x); return ['📝', '🛒', '🧾', '🏬', '🚚', '🏗️'].indexOf(ic); };
       let ult = -1; hechos.forEach(function(x){ ult = Math.max(ult, idx(x)); });
-      const fut = ETP.slice(ult + 1 + (hC.length ? 1 : 0)).map(function(t){ return `<div class="rqx-tp fut"><span class="rqx-dot">${t[0]}</span><div class="rqx-h"><span><small>${t[1]}</small><b>Pendiente</b></span></div></div>`; });
-      void cH; return `<div class="rqx-tl">${hechos.map(function(x){ return st(icDe(x), x, false); }).join('')}${hC.map(function(x){ return st(icDe(x), x, true); }).join('')}${fut.join('')}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
+      // v1004 (Piero: "tienen distinto formato el de arriba y el de abajo"): siempre los 6 pasos en el mismo lugar. Lo hecho en su paso; lo que se saltó
+      // (de stock: sin OC ni almacén) dice "No aplica"; lo que falta ocupa el paso siguiente; el resto, "Pendiente".
+      const slot = new Array(6).fill(null); hechos.forEach(function(x){ const i = idx(x); if(i >= 0 && !slot[i]) slot[i] = st(icDe(x), x, false); });
+      if(hC.length && ult + 1 < 6) slot[ult + 1] = st(icDe(hC[0]), hC[0], true);
+      const vac = function(i, txt){ return `<div class="rqx-tp fut"><span class="rqx-dot">${ETP[i][0]}</span><div class="rqx-h"><span><small>${ETP[i][1]}</small><b>${txt}</b></span></div></div>`; };
+      void cH; return `<div class="rqx-tl">${slot.map(function(x, i){ return x || vac(i, i < ult ? 'No aplica' : 'Pendiente'); }).join('')}</div>`; })()  + rqPartesHtml(r) + rsvHtml(r); }
 // Detalle del pedido al tocar su ficha (13.11.2026, Piero): quién lo generó, cuándo (con hora), comprador, estado y sus ítems con su OC
 function rqPedAbrir(cp){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, c = function(v){ return e(String(v || '').replace(/^000\d-0*/, '')); };
   const L = (RQ.filas || []).filter(function(r){ return r.codPedido === cp; }); if(!L.length) return appToast('No encontré el pedido.');
