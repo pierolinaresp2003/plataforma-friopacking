@@ -12576,7 +12576,7 @@ function rqPreparar(){
   G.forEach(function(L){ const pa = L.filter(function(r){ return r.pedArch; }); if(!pa.length) return;
     const vivo = L.some(function(r){ return !r.pedArch && r.estadoCalc !== 'Archivado'; });
     pa.forEach(function(r, k){ if(vivo || k > 0){ r.estadoCalc = 'Archivado'; r.pedReemp = true; } }); });
-  RQ.filas.forEach(function(r){ if(r.pedArch && !r.pedReemp) Object.assign(r, { pedArchCod:r.codPedido, codPedido:'', cantPedido:null, fPedido:null, estadoPedido:'', responsablePedido:'' }); });
+  RQ.filas.forEach(function(r){ if(r.pedArch && !r.pedReemp) Object.assign(r, { pedArchCod:r.codPedido, pedArchResp:r.responsablePedido || '', codPedido:'', cantPedido:null, fPedido:null, estadoPedido:'', responsablePedido:'' }); });
   G.forEach(function(L){ L = L.filter(function(r){ return !r.pedArch; }); if(!L.length) return; const r0 = L[0], tot = r0.cantidad; if(!r0.fReq || r0.fReq < PD_PARCIAL_DESDE) return;   // solo requerimientos de 2026
     // v1010 (Piero: "¿y si fuera una alerta real? estás poniendo que se atendieron los 3500 solo porque salieron 1500"): aunque ya haya salido o
     // llegado a obra, si el pedido fue por menos que el requerimiento y lo movido no lo completa, el resto sale "En revisión". No sale si el resto
@@ -13462,12 +13462,16 @@ function rqReservasDe(codigo){
 // Bloque visual de cobertura de una línea pendiente: barra Lima / en camino / falta y la OC que llega.
 // v1004 (Piero: "lo de stock debe verse de otra forma… a la derecha del producto, entre producto y área"): el stock en una línea dentro de la fila.
 // v1004/v1005 (Piero: "más claro, no como una pestaña: Lurín, Ica, Trujillo y En camino"): el stock en 4 datos dentro de la fila.
+// v1016 (Piero: "en archivados en responsable coloca nada más quién lo archivó"): quien tenía el pedido archivado; si el pedido no se archivó, nadie.
+function rqArchPor(r){ const nom = String(r.pedArchResp || (/archiv/i.test(r.estadoPedido || '') ? r.responsablePedido : '') || '').trim(); if(!nom) return '';
+  const k = sinAcentos(nom.toUpperCase()), cod = Object.keys(PD_PERSONAS).find(function(c){ const p = sinAcentos(String(PD_PERSONAS[c] || '').toUpperCase()); return p && (p === k || k.indexOf(p) === 0 || p.indexOf(k) === 0 || k.split(' ').slice(0, 2).every(function(w){ return p.indexOf(w) !== -1; })); });
+  return `<span class="rq-archpor" title="Archivó: ${escapeHtml(titleCase(nom))}">${cod ? ncAv(cod) : ''}<small>Archivó · ${escapeHtml(titleCase(nom).split(' ')[0])}</small></span>`; }
 function rqCobMini(r){ const x = rqFifoDe(r) || { lima:0, camQ:0 };   // v1013 (Piero): sin stock en ninguna sede igual salen los 4 en 0
   const s0 = typeof pmStock === 'function' ? pmStock(String(r.idProducto || '').trim()) : null;
   const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const ri = s0 ? resProd(r.idProducto, 'Ica') : 0, rt = s0 ? resProd(r.idProducto, 'Trujillo') : 0;
   const c = function(cls, t, v){ return `<span class="${cls}${v > 0 ? '' : ' cero'}"><small>${t}</small><b>${n(v)}</b></span>`; };
-  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', x.lima)}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('t', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
+  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', rqFifoDe(r) ? x.lima : (s0 ? s0.l : 0))}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('t', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
 function rqCobHtml(r){
   // Stock más visual (11.11.2026, Piero): cuánto falta en grande y una tarjeta por almacén, con lo que hay en Ica y Trujillo.
   const x = rqFifoDe(r); if(!x) return '';
@@ -18388,7 +18392,7 @@ function rqFilaHtml(r, i, conReq){
       <span class="rqx-ar" title="Área de quien pidió">${escapeHtml(appAreaDe(r.responsable) || '—')}</span>
       <span class="rqx-q"><b>${nn(r.cantidad)}</b>${um}</span>
       ${CB ? rqCubCelda(r, ST, CB) : `<span class="rqx-st"><b>${ST[1]}</b>${ST[2] ? `<small>${escapeHtml(ST[2])}</small>` : ''}${pmAlerta(r)}</span>`}
-      <span class="rqx-rp">${k === 'obra' || k === 'arch' ? '' : CB ? rqRespHtml(rqRespDe(r, CB)) : pmResp(r)}</span>
+      <span class="rqx-rp">${k === 'obra' ? (CB ? rqRespHtml([{ c:'KALBUJAR', rol:'alm', ocs:[] }]) : '') : k === 'arch' ? rqArchPor(r) : CB ? rqRespHtml(rqRespDe(r, CB)) : pmResp(r)}</span>
       <span class="rqx-skw">${CB ? '' : parChip}<span class="rqx-sk ${skc}"${parChip || CB ? ' hidden' : ''}${sk ? ` title="${escapeHtml(sk[2])}"` : aCompras ? ` title="${fx.faltaVal > 0 ? `Al validar la reserva faltaron ${nn(fx.faltaVal)} ${um}: pasan a Compras` : `Sin stock libre en Lurín: ${nn(fx.falta)} ${um} pasará a Compras`}"` : cam ? ` title="Sin stock en Lurín; ${nn(fx.camQ)} ${um} llegan con una OC en camino"` : sd ? ` title="Sin stock libre en Lurín; hay ${nn(sd.q)} ${um} en ${sd.s}"` : ''}>${ob ? `${RQ_SVG_OBS}<b>${nn(ob.q)}</b><small>a pedido</small>` : sk ? `<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" fill="currentColor" opacity=".18"/><path d="M3 7.5 12 12l9-4.5M12 12v9M3 7.5v9L12 21l9-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>${sk[0] === 'ok' ? nn(fx.disp) : sk[1]}</b><small>en stock</small>` : aCompras ? `${RQ_SVG_CARRO}<b>${nn(rqAComprar(fx))}</b><small>pasará a Compras</small>` : cam ? `${RQ_SVG_CAMION}<b>${nn(fx.camQ)}</b><small>en camino</small>` : sd ? `<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" fill="currentColor" opacity=".18"/><path d="M3 7.5 12 12l9-4.5M12 12v9M3 7.5v9L12 21l9-4.5v-9L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>${nn(sd.q)}</b><small>en ${sd.s}</small>` : ''}</span>
       <span class="rqx-x">${altIconos(r, fx && fx.falta > 0 && !sd && fx.asig + fx.camQ < fx.falta - 0.001 && !rsvOtraSede(r))}${rsvPendiente(r) ? `<button type="button" class="rqx-rsvb${RSV_SEL.has(r) ? ' on' : ''}" data-rsvfila="1" title="Marcar para reservar" aria-label="Marcar para reservar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>` : ''}<span class="rqx-rsl">${ya > 0 ? `<span class="rqx-rs" title="Reservado en almacén">🔒 ${nn(ya)}</span>` : ''}</span></span></span>
       <svg class="rqx-flecha" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>${obTxt}${parTxt}${rsvSelLinea(r)}
