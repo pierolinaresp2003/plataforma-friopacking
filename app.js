@@ -3194,6 +3194,18 @@ function renderFileList(){
   });
 }
 
+// v1047 (Piero: "al dar clic ahí para subir los datos se empieza a lagear mucho"): los Excel se leen en un hilo aparte (Web Worker), así la
+// pantalla no se congela mientras se abren archivos de varios MB. Si el navegador no puede, se lee como antes.
+function appXlsxLeer(buf, o){
+  if(!appXlsxLeer._w){ try{ const src = "importScripts('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');onmessage=function(ev){var d=ev.data;try{postMessage({id:d.id,wb:XLSX.read(d.buf,d.o)});}catch(e){postMessage({id:d.id,err:String(e&&e.message||e)});}};";
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type:'text/javascript' }))); appXlsxLeer._w = w; appXlsxLeer._p = new Map(); appXlsxLeer._n = 0;
+      w.onmessage = function(ev){ const p = appXlsxLeer._p.get(ev.data.id); if(!p) return; appXlsxLeer._p.delete(ev.data.id); if(ev.data.err) p.no(new Error(ev.data.err)); else p.ok(ev.data.wb); };
+      w.onerror = function(){ appXlsxLeer._p.forEach(function(p){ p.no(new Error('worker')); }); appXlsxLeer._p.clear(); appXlsxLeer._w = 'no'; }; }catch(err){ appXlsxLeer._w = 'no'; } }
+  const aMano = function(){ return appXlsx().then(function(){ return XLSX.read(buf, o); }); };
+  if(appXlsxLeer._w === 'no') return aMano();
+  return new Promise(function(ok, no){ const id = ++appXlsxLeer._n; appXlsxLeer._p.set(id, { ok:ok, no:no }); appXlsxLeer._w.postMessage({ id:id, buf:buf, o:o }); })
+    .catch(function(err){ console.warn('Lectura en segundo plano falló, se lee directo:', err); return aMano(); });
+}
 document.getElementById('fileInput').addEventListener('change', async function(e){
   const files = Array.from(e.target.files || []).slice(0, 10);
   if(!files.length) return;
@@ -3209,7 +3221,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
       const buf = await file.arrayBuffer(); await appXlsx();   // v1041: la librería de Excel ya no se carga al abrir el app
       let wb = null;
       if(/almac[ée]n/i.test(file.name)){ try{ setStatus('Leyendo ' + file.name + ' (Ingresos y Movimientos por partes)...'); wb = await almLeerReporteGrande(buf); }catch(err){ console.error(err); wb = null; } }   // ver almLeerReporteGrande
-      if(!wb) wb = XLSX.read(buf, {type:'array', cellDates:true});
+      if(!wb){ setStatus('Leyendo ' + file.name + '...'); wb = await appXlsxLeer(buf, {type:'array', cellDates:true}); }
       const sig = FILE_SIGNATURES.find(s => s.match(file.name, wb.SheetNames));
       parsed.push({ file, wb, sig });
     }catch(err){
@@ -3223,6 +3235,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
   parsed.sort((a,b) => (PROC_ORDER[a.sig && a.sig.key] ?? 9) - (PROC_ORDER[b.sig && b.sig.key] ?? 9));
   const MAE = [];   // Excel que quedan guardados aparte al subirlos (17.11.2026, Piero: "debes guardar los excel que subo… no borrarlo al actualizar")
   for(const { file, wb, sig } of parsed){
+    await appCeder();   // v1047: entre archivo y archivo la pantalla respira
     if(sig && sig.key === 'maestro'){
       maestroSeen = true;
       const res = processWorkbook(wb, file.name);
@@ -4771,7 +4784,7 @@ async function almLeerReporteGrande(buf){
       resto = resto.slice(fin); }
     return aoa.length ? XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}) : null; };
   const grandes = [nI, nM].filter(Boolean);
-  await appXlsx(); const wb = XLSX.read(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n); })});
+  await appXlsx(); const wb = await appXlsxLeer(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n); })});
   for(const n of grandes){ const sh = await leerHoja(n); if(!sh) return null; wb.Sheets[n] = sh; if(wb.SheetNames.indexOf(n) === -1) wb.SheetNames.push(n); }
   return wb;
 }
