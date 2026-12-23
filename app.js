@@ -13475,18 +13475,30 @@ function rqArchTok(t){ return sinAcentos(String(t || '').toUpperCase()).replace(
 function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' + r.idProducto + '|' + (RQ.filas || []).length, function(){
   const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }, f0 = r.fReq ? +r.fReq : 0, nro = c0(r.codRequerimiento);
   const L = (RQ.filas || []).filter(function(x){ return x !== r && x.idProyecto === r.idProyecto && x.codRequerimiento !== r.codRequerimiento && (x.fReq ? +x.fReq : 0) >= f0 && x.estadoCalc !== 'Archivado'; });
+  // v1032 (Piero: "¿por qué estos derivan a 24036 si no tienen nada ahí? debieron ser 24218"): el calibre (mm²) manda, y un req cuya observación
+  // dice «reemplazo a tripolares» se toma como referencia de los archivados que son tripolares.
+  const calib = function(t){ const u = sinAcentos(String(t || '').toUpperCase()), o = [], re = /(\d+(?:[.,]\d+)?)\s*MM/g; let m; while((m = re.exec(u))) o.push(parseFloat(m[1].replace(',', '.')));
+    return o; };
+  const GEN = /^(CABLE|CABLES|ALIMENTADOR|FUERZA|POLIETILENO|RETICULADO|CONDUCTOR|ENVIO|OBRA|REEMPLAZO|CAMBIO|PROYECTO)$/;
+  const claves = rqArchTok(r.producto).join(' ').split(/[\s/,-]+/).filter(function(w){ return w.length >= 6 && /^[A-Z]+$/.test(w) && !GEN.test(w); });
+  const porObs = function(x){ const o = sinAcentos(String(x.obs || '').toUpperCase()); if(!/REEMPLAZ|CAMBIO|SUSTITU/.test(o)) return false;
+    return claves.some(function(w){ return new RegExp('\\b' + w.slice(0, Math.max(6, w.length - 1))).test(o); }); };
   // v1018: medidas como «3G2.5», «2.5», «90» (sin MM2/AWG) y, entre los parecidos, el que más palabras comparte (color, tipo).
   const nums = function(t){ return (sinAcentos(String(t || '').toUpperCase()).match(/\d+(?:[.,]\d+)?(?:\s*[XG]\s*\d+(?:[.,]\d+)?)*/g) || []).map(function(n){ return n.replace(/\s+/g, '').replace(',', '.').replace(/^0+(?=\d)/, ''); }); };
   const hom = typeof homGrupo === 'function' ? homGrupo(r.idProducto) : [r.idProducto], tA = rqArchTok(r.producto), numA = nums(r.producto);
   const puntaje = function(x){ if(x.idProducto === r.idProducto || hom.indexOf(x.idProducto) !== -1) return 100; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length || tA[0].split('/')[0] !== tB[0].split('/')[0]) return 0;
     const nB = nums(x.producto), nOk = numA.filter(function(w){ return nB.indexOf(w) !== -1; }).length, wOk = tA.filter(function(w){ return tB.indexOf(w) !== -1; }).length;
-    if(numA.length ? nOk < Math.ceil(numA.length * .5) : wOk < Math.ceil(tA.length * .6)) return 0; return nOk * 3 + wOk; };
+    if(numA.length ? nOk < Math.ceil(numA.length * .5) : wOk < Math.ceil(tA.length * .6)) return 0;
+    const gA = calib(r.producto), gB = calib(x.producto); if(gA.length && gB.length && gB.indexOf(Math.max.apply(null, gA)) === -1) return 0;   // v1032: 3X16 ya no «se parece» a 3G1.5
+    return nOk * 3 + wOk; };
   // v1024 (Piero: "salen 2 en req 24107 pero en ese req solo hay un ítem"): cada línea que cita el req reemplaza a UN solo archivado: al más parecido a ella.
   const pts = function(a, b){ const hA = typeof homGrupo === 'function' ? homGrupo(a.idProducto) : [a.idProducto]; if(b.idProducto === a.idProducto || hA.indexOf(b.idProducto) !== -1) return 100;
     const ta = rqArchTok(a.producto), tb = rqArchTok(b.producto); if(!ta.length || !tb.length || ta[0].split('/')[0] !== tb[0].split('/')[0]) return 0;
     const na = nums(a.producto), nb = nums(b.producto); return na.filter(function(w){ return nb.indexOf(w) !== -1; }).length * 3 + ta.filter(function(w){ return tb.indexOf(w) !== -1; }).length; };
   const hermanos = (RQ.filas || []).filter(function(x){ return x.codRequerimiento === r.codRequerimiento && x.estadoCalc === 'Archivado'; });
-  const ref = L.find(function(x){ const o = String(x.obs || ''); if(r.idProducto && o.indexOf(r.idProducto) !== -1) return true;
+  const gR = calib(r.producto), gMax = gR.length ? Math.max.apply(null, gR) : 0;
+  const refObs = L.filter(porObs).sort(function(a, b){ return (calib(b.producto).indexOf(gMax) !== -1) - (calib(a.producto).indexOf(gMax) !== -1) || (a.fReq || 0) - (b.fReq || 0); })[0];
+  const ref = refObs || L.find(function(x){ const o = String(x.obs || ''); if(r.idProducto && o.indexOf(r.idProducto) !== -1) return true;
     if(!(nro && new RegExp('\\b0*' + nro + '\\b').test(o))) return false; if(hermanos.length < 2) return true;
     const sc = hermanos.map(function(h){ return [h, pts(x, h)]; }).sort(function(a, b){ return b[1] - a[1]; });
     return sc[0][1] > 0 && sc[0][0] === r; });
