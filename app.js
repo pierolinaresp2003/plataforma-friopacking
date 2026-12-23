@@ -12964,7 +12964,8 @@ function rqVistaTarjetas(cont, filas){
   const CUBC = { comp:'#c2410c', desp:'#e08a1e', cam:'#2f74d0', rev:'#7c5cd6', ok:'#2e9d55' };
   if(unSoloReq && RQ.cubf && !(RQ.cubf === 'fin' ? listos.length : RQ.cubf === 'arch' ? archivados.length : cubN[RQ.cubf])) RQ.cubf = '';
   // v1026 (Piero: "cuando entro ahí al req no sale directamente lo que debería salir con los filtros"): si no queda nada pendiente, abre solo Finalizados (o Archivados)
-  if(unSoloReq && !ver.length && !RQ.cubf) RQ.cubf = listos.length ? 'fin' : archivados.length ? 'arch' : '';
+  // v1028 (Piero: "la primera pestaña en mostrarse debe ser filtrando por el primer filtro, como Por comprar"): al entrar, el primer filtro que tenga ítems
+  if(unSoloReq && (RQ.cubf == null || (!ver.length && !RQ.cubf))){ const c1 = RQ_CUB.find(function(c){ return cubN[c[0]]; }); RQ.cubf = ver.length && c1 ? c1[0] : listos.length ? 'fin' : archivados.length ? 'arch' : ''; }
   if(unSoloReq){ RQ.verFin = RQ.cubf === 'fin'; RQ.verArch = RQ.cubf === 'arch'; }
   const cubSeg = unSoloReq && (ver.length || listos.length || archivados.length) ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg">${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}${listos.length ? `<button type="button" data-rqcubf="fin" class="${RQ.cubf === 'fin' ? 'on' : ''}" style="--fam:#2e9d55"><i></i>Finalizados <b>${appN(listos.length)}</b></button>` : ''}${archivados.length ? `<button type="button" data-rqcubf="arch" class="${RQ.cubf === 'arch' ? 'on' : ''}" style="--fam:#8a93ab"><i></i>Archivados <b>${appN(archivados.length)}</b></button>` : ''}</div>${RQ_CUB_LEY}</div>` : '';
   const tarjetas = unSoloReq ? ver.map(function(r, i){ return tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
@@ -30075,7 +30076,7 @@ function appInicioGerencia(){
 
 // ---------- Acciones del inicio ----------
 function appAbrirReq(cod, cubf){
-  RQ.cubf = cubf || '';   // v1026: cada req entra sin filtro; al volver, con el que tenía
+  RQ.cubf = cubf || null;   // v1028: null = el primer filtro con ítems · v1026: cada req entra sin filtro; al volver, con el que tenía
   irASeccion('requerimientos');
   document.getElementById('section-requerimientos').classList.add('rq-solo');   // solo ese req., sin buscador ni filtros
   // Se busca solo ese requerimiento: sin filtros que hayan quedado de una consulta anterior.
