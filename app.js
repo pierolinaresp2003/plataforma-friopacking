@@ -25114,7 +25114,8 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
   // Cabecera
   const cab = function(grande){ const h = grande ? 32 : 13; col(NAVY, 'setFillColor'); pdf.rect(0, 0, W, h, 'F');
     ['ok', 'desp', 'cam', 'comp'].forEach(function(k, i){ col(RQR_G[k][1], 'setFillColor'); pdf.rect(W / 4 * i, h, W / 4, 1.2, 'F'); });
-    if(logo){ try{ pdf.addImage(logo, 'PNG', M, grande ? 9.5 : 2.6, grande ? 38 : 24, grande ? 12.2 : 7.7); }catch(err){} }
+    // v1049 (Piero: "arriba no se lee nada"): el logo va sobre una placa blanca
+    if(logo){ try{ const lw = grande ? 38 : 22, lh = grande ? 12.2 : 7, lx = M + 3, ly = grande ? 9.8 : 3; col(BLANCO, 'setFillColor'); pdf.roundedRect(M, ly - (grande ? 3 : 1.6), lw + 6, lh + (grande ? 6 : 3.2), 3, 3, 'F'); pdf.addImage(logo, 'PNG', lx, ly, lw, lh); }catch(err){} }
     if(grande){ fu('bold', 7.5, [140, 226, 210]); pdf.text(opt ? 'RESUMEN POR FAMILIA' : 'RESUMEN DEL REQUERIMIENTO', W - M, 11, { align:'right' }); fu('bold', opt ? 16 : 22, BLANCO); pdf.text(opt ? corta(opt.titulo, 120) : 'Req. ' + nRq, W - M, 21, { align:'right' });
       fu('normal', 8, [190, 206, 240]); pdf.text('Datos al ' + corte, W - M, 26.5, { align:'right' }); }
     else { fu('bold', 9.5, BLANCO); pdf.text(opt ? corta(opt.titulo, 120) : 'Req. ' + nRq + '  ·  resumen', W - M, 8.4, { align:'right' }); }
@@ -25151,14 +25152,17 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
   const cen = (opt ? [true] : []).concat([false, true, true, false]), o0 = opt ? 1 : 0;
   const thead = function(){ col(NAVY, 'setFillColor'); pdf.roundedRect(M, y, CW, 7, 1.8, 1.8, 'F'); fu('bold', 7.5, BLANCO);
     C.forEach(function(c, i){ if(cen[i]) pdf.text(c[0].toUpperCase(), X[i] + c[1] / 2, y + 4.7, { align:'center' }); else pdf.text(c[0].toUpperCase(), X[i] + 2.5, y + 4.7); }); y += 8.5; };
-  const det = function(x){ const o = x.o, r = x.r, s = [];
-    if(x.g === 'comp') s.push(o.k === 'com' ? 'En Compras, sin OC' : 'Pasar a Compras');
-    else if(x.g === 'desp') s.push(nn(o.desp) + ' en almacén');
+  // v1049 (Piero: "no me estás dando el detalle completo: pones que algo salió el 22 y no dices cuánto"): cada detalle con su cantidad y su fecha
+  const det = function(x){ const o = x.o, r = x.r, s = [], u = ' ' + T(String(r.unidad || '').toLowerCase()), q = function(v){ return nn(v) + u; };
+    const sal = +r.cantSalida || 0, fS = r.fSalida ? ' el ' + rqFecha(r.fSalida) : '', guia = r.docSalida ? ' (guía ' + T(r.docSalida) + ')' : '';
+    if(x.g === 'comp') s.push((o.k === 'com' ? 'En Compras, sin OC: ' : 'Pasar a Compras: ') + q(o.comp || Math.max(0, (+r.cantidad || 0) - sal)));
+    else if(x.g === 'desp') s.push(q(o.desp) + ' en almacén para despachar');
     else if(x.g === 'cam'){ const ox = x.ocx, im = ox ? rqrImpDe(ox.oc) : null;
-      s.push(o.aObra ? 'Salió, va a obra' : ox ? 'OC ' + ocC(ox.oc) + (im ? ' · ' + im.corto : (ox.f ? ' · llega ' + rqFecha(ox.f) : '') + (ox.at > 0 ? ' · atrasada' : '')) : 'En camino'); }
-    else if(x.g === 'rev') s.push('Revisar stock');
-    else s.push(r.fSalida ? 'Salió el ' + rqFecha(r.fSalida) : 'Entregado');
-    if(x.g !== 'ok' && !o.aObra && (+r.cantSalida || 0) > 0) s.push('salió ' + nn(r.cantSalida));
+      if(o.aObra) s.push('Salió ' + q(sal) + fS + guia + ', va a obra');
+      else s.push(q(o.cam || Math.max(0, (+r.cantidad || 0) - sal)) + ' en camino' + (ox ? ' con OC ' + ocC(ox.oc) + (ox.prov ? ' (' + T(ox.prov) + ')' : '') + (im ? ': ' + im.largo : (ox.f ? ', pactada ' + rqFecha(ox.f) : '') + (ox.at > 0 ? ', ' + ox.at + ' d.h. de atraso' : '')) : '')); }
+    else if(x.g === 'rev') s.push('Revisar stock: ' + q(o.nd || o.comp || (+r.cantidad || 0)));
+    else s.push(sal > 0 ? 'Salió ' + q(sal) + fS + guia : 'Entregado en obra');
+    if(x.g !== 'ok' && !o.aObra && sal > 0) s.push('ya salió ' + q(sal) + fS);
     return s.join(' · '); };
   // El mismo código del mismo req va en una sola fila (el estado que más falta y sus detalles juntos)
   const U = new Map(); D.L.forEach(function(x){ const k = x.r.codRequerimiento + '|' + x.r.idProducto, d = det(x); let u = U.get(k);
@@ -25166,7 +25170,7 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
     u.sum += +x.r.cantidad || 0; u.tot = Math.max(u.tot, +x.r.cantReqTotal || 0); if(RQR_ORD.indexOf(x.g) < RQR_ORD.indexOf(u.g)) u.g = x.g; if(u.ds.indexOf(d) === -1) u.ds.push(d); });
   const ord = function(a, b){ return RQR_ORD.indexOf(a.g) - RQR_ORD.indexOf(b.g) || a.n - b.n; };
   // v1048 (Piero: "escribe el nombre en pequeño para que pueda leerse completo"): descripción y detalle en letra chica, hasta en 2 renglones
-  const lineas = function(t, w, sz, b){ fu(b ? 'bold' : 'normal', sz, INK); const l = pdf.splitTextToSize(T(t), w); if(l.length <= 2) return l; return [l[0], corta(l.slice(1).join(' '), w)]; };
+  const lineas = function(t, w, sz, b){ fu(b ? 'bold' : 'normal', sz, INK); return pdf.splitTextToSize(T(t), w); };   // v1049: completo, sin «...»
   const fila = function(u, i){ const a = o0, G = RQR_G[u.g] || RQR_G.rev, r = u.r, um = String(r.unidad || '').toLowerCase(), q = u.tot || u.sum;
     const lp = lineas(r.producto, C[a][1] - 4, 6.7, true), ld = lineas(u.ds.join(' · '), C[a + 3][1] - 4, 6.6, false), h = Math.max(7.4, 3.6 + lp.length * 2.7 + 2.4, 2.6 + ld.length * 2.8 + 1.6);
     if(y + h > BOT){ pdf.addPage(); y = cab(false); thead(); }
