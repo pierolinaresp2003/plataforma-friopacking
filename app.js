@@ -16980,7 +16980,7 @@ function appPantallaHtml(p){ return appMemo('html:' + appPantallaEstado(p), APP_
 // pausa), para que el primer toque también sea rápido.
 // Optimización (12.11.2026, Piero: "optimiza todo el app para que sea fluido"): con los datos ya cargados, los cálculos pesados de
 // cada módulo se adelantan en los ratos libres del navegador (de a uno), así la primera vez que se entra a un módulo ya está listo.
-function appPrecalentar(){ const sig = (APP.vista || '') + '|' + (RQ.filas || []).length + '|' + (((typeof GASTO_DATA !== 'undefined' && GASTO_DATA) || {}).rows || []).length + '|' + (((typeof ALMACEN_DATA !== 'undefined' && ALMACEN_DATA) || {}).rows || []).length;
+function appPrecalentar(){ const sig = (APP.vista || '') + '|' + appFirmaDatos() + '|' + (COTD.ok ? COTD.firma : '') + '|' + (RQ.filas || []).length + '|' + (((typeof GASTO_DATA !== 'undefined' && GASTO_DATA) || {}).rows || []).length + '|' + (((typeof ALMACEN_DATA !== 'undefined' && ALMACEN_DATA) || {}).rows || []).length;
   if(appPrecalentar._s === sig) return; appPrecalentar._s = sig;
   const ric = window.requestIdleCallback || function(f){ return setTimeout(function(){ f({ timeRemaining:function(){ return 50; } }); }, 250); }, y = appIndCorte().getUTCFullYear();
   // Solo lo que usa la vista abierta (12.11.2026, Piero: "está muy lenta"): en el celular cada cálculo de más congelaba ~0,5–0,9 s.
@@ -23097,7 +23097,10 @@ async function cotCargar(){ if(COTD.cargando || Date.now() - COTD.t < 180000) re
       cambio = f !== COTD.firma; COTD.firma = f; COTD.sol = sol; COTD.pre = pre; COTD.arc = arc; COTD.ok = true; COTD.idx = null; }
     if(!COTD.od){ try{ COTD.od = await sbMaestroLeer('cot_onedrive'); }catch(e){} }
   }catch(err){} finally{ COTD.t = Date.now(); COTD.cargando = false; }
-  if(cambio && APP.enInicio && ['pendcompras', 'pendiente', 'cotreg'].indexOf(APP.pantalla) !== -1) appRenderInicio(); }
+  if(cambio && APP.enInicio && ['pendcompras', 'pendiente', 'cotreg'].indexOf(APP.pantalla) !== -1) appRenderInicio();
+  // v1057 (Piero: "optimiza el app"; medido: Reportes trababa 1.5 s la 1.ª vez): las cotizaciones llegan después del precálculo, así que el
+  // Resumen de Compras no quedaba listo; ahora, al llegar, se adelanta en un rato libre (y el precálculo se repite si cambian los datos).
+  if(COTD.ok && APP.vista === 'compras') setTimeout(function(){ try{ appPrecalentar(); }catch(err){} }, 900); }
 function cotIdx(){ if(COTD.idx) return COTD.idx; const P = new Map(), C = new Map(), k0 = function(x){ return String(x || '').trim(); };
   const de = function(cod){ let c = C.get(cod); if(!c) C.set(cod, c = { sol:[], pre:[] }); return c; };
   COTD.sol.forEach(function(s){ if(s.estado === 'anulada') return; (s.items || []).forEach(function(it){ const cod = k0(it.cod); if(!cod) return; const c = de(cod); if(c.sol.indexOf(s) === -1) c.sol.push(s);
