@@ -19014,7 +19014,8 @@ function supRegFilas(){ const I = regAgInfo(), yo = polarMiNombre(), esSup = sup
       let resp = inf && inf.resps.size ? [...inf.resps] : appAgRec(a).map(function(p){ return p.nombre; }).filter(Boolean);
       if(!resp.length && a.envio_destinatario) resp = [a.envio_destinatario];
       return { oc:oc, a:a, inf:inf, resp:resp, mio:!!yo && resp.some(function(n){ return polarMismaPersona(n, yo); }) }; })
-    .filter(function(x){ return x.a.factura && x.a.guia && (!esSup || x.mio); })
+    // v1086 (Piero: "las que ya están regularizadas no necesitan firmas"): fuera las que ya ingresaron en Nisira (salvo que se hayan firmado: quedan en Firmadas)
+    .filter(function(x){ return x.a.factura && x.a.guia && (!esSup || x.mio) && (x.a.guia_firma_en || !(x.inf && !x.inf.pend)); })
     .sort(function(x, y){ return String(y.a.guia_subida || y.a.fecha || '').localeCompare(String(x.a.guia_subida || x.a.fecha || '')) || x.oc.localeCompare(y.oc); }); }
 function supRegPuedeFirmar(x){ return supEsSupervisor() ? x.mio : !!(APP.usuario && APP.usuario.admin); }
 function supRegTabla(){ const e = escapeHtml, q = sinAcentos(String(SUPREG.q || '').toLowerCase().trim()), L = supRegFilas();
@@ -19096,7 +19097,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const doc = function(x, tipo, nom){ const su = x.a[tipo + '_subida'] ? new Date(x.a[tipo + '_subida']) : null, suT = su ? `<small class="rag-rec rag-sub" title="Subido (fecha fija)">${copF(su.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))} ${su.toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Lima' })}</small>` : '', p = x.a[tipo], inp = `<input type="file" accept="application/pdf,image/*" data-ragsube="${tipo}" data-ragoc="${e(x.oc)}" hidden>`;
     return p ? `<span class="rag-dc si"><button type="button" data-ragver="${e(p)}" title="Ver ${nom}">${ncSvg('<path d="M5 12l5 5 9-10"/>')}</button><label class="rag-dl" title="Reemplazar ${nom}">${ncSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}${inp}</label><button type="button" class="rag-dl rag-del" data-ragdel="${tipo}" data-ragoc="${e(x.oc)}" title="Eliminar ${nom} (si se subió por error)">${ncSvg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>')}</button></span>${suT}`
       : `<label class="rag-dc no" title="Subir ${nom}">${ncSvg('<path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/>')}<span>Subir</span>${inp}</label>`; };
-  const conf = function(x){ const a = x.a; if(!a.guia_firma_en) return a.guia && a.factura ? '<small class="rag-rec srg-pend" title="El supervisor da la conformidad firmando la guía en su app">Falta la firma del supervisor</small>' : '';   // v1085
+  const conf = function(x){ const a = x.a; if(!a.guia_firma_en) return a.guia && a.factura && x.est !== 'ok' ? '<small class="rag-rec srg-pend" title="El supervisor da la conformidad firmando la guía en su app">Falta la firma del supervisor</small>' : '';   // v1085
     const f = new Date(a.guia_firma_en); return `<small class="rag-rec srg-hecha" title="${escapeHtml('Conformidad firmada en el app por ' + (a.guia_firma_nombre || '') + (a.guia_firma_dni ? ' · DNI ' + a.guia_firma_dni : ''))}">✍ ${escapeHtml(ctbNomCorto(a.guia_firma_nombre || ''))} · ${copF(f.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))}</small>`; };
   const env = function(x){ const a = x.a, tiene = a.envio_costo != null || a.envio_peso != null;
     if(tiene) return `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="${e(a.voucher_nota || 'Leído del voucher · toca para corregir')}"><b>${a.envio_costo != null ? e(a.envio_moneda || 'S/') + ' ' + appN(a.envio_costo, 2) : '—'}</b><small>${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : '—'}${a.envio_bultos ? ' · ' + appN(a.envio_bultos) + ' bulto' + (a.envio_bultos > 1 ? 's' : '') : ''}</small></button>`;
@@ -19120,11 +19121,12 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
       <td>${rec ? '<span class="rag-ag">Recojo en tienda</span>' : lei ? `<span class="rag-ag">${e(a.agencia || '—')}</span>` : gris(e(a.agencia || '—'))}</td>
       <td>${dest}</td>
       ${(function(){ const cz = rec ? { NORTE:'Trujillo', SUR:'Ica', CENTRO:'Lima' }[x.zona] || '' : '', o = a.envio_origen || cz, d = a.envio_destino || cz;   /* v940: recojo → ciudad de la zona */
-        return `<td class="nw c">${o ? e(titleCase(o)) : '—'}</td><td class="nw c rag-des">${d ? e(titleCase(d)) : '—'}</td>`; })()}
+        // v1086 (Piero: "para las regularizaciones también mejora"): Origen y Destino en una sola columna (Lima → Ica)
+        return `<td class="nw c rag-ruta">${o || d ? `${o ? e(titleCase(o)) : '—'}<i>→</i><b>${d ? e(titleCase(d)) : '—'}</b>` : '—'}</td>`; })()}
       <td class="c nw">${x.zona ? `<span class="rag-zt ${x.zona.toLowerCase()}" title="Responsable: ${e(REG_AG_RESP[x.zona] || '—')}">${e(titleCase(x.zona))}</span>` : '—'}</td>
       <td class="nw c">${fEnv}</td><td class="nw c">${a.envio_guia ? `<span class="rag-gt" title="Guía de remisión del transportista">${e(a.envio_guia)}</span>` : '—'}</td>
       <td class="c">${inf && inf.persona ? ncAv(inf.persona) : '—'}</td>
-      <td class="c nw">${a.envio_costo != null ? `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="Toca para corregir"><b>${e(a.envio_moneda || 'S/')} ${appN(a.envio_costo, 2)}</b></button>` : a.voucher ? '<span class="rag-lee" title="Claude lee el voucher y registra los datos del envío">Por leer</span>' : '—'}</td><td class="c nw">${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : '—'}</td>
+      <td class="c nw">${a.envio_costo != null || a.envio_peso != null ? `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="Toca para corregir"><b>${a.envio_costo != null ? e(a.envio_moneda || 'S/') + ' ' + appN(a.envio_costo, 2) : '—'}</b><small>${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : 'sin peso'}${a.envio_bultos ? ' · ' + appN(a.envio_bultos) + ' bulto' + (a.envio_bultos === 1 ? '' : 's') : ''}</small></button>` : a.voucher ? '<span class="rag-lee" title="Claude lee el voucher y registra los datos del envío">Por leer</span>' : '—'}</td>
       
       <td class="c">${rec ? '<span class="rag-sin" title="En recojo de supervisor no hay voucher">—</span>' : doc(x, 'voucher', 'voucher')}</td><td class="c">${doc(x, 'factura', 'factura')}</td><td class="c">${doc(x, 'guia', 'guía firmada')}${conf(x)}</td>
       ${(function(){ const dc = a.factura_subida ? new Date(a.factura_subida) : null,   /* v946 (Piero): la fecha en que se subió la factura */ dLima = function(d){ return d.toLocaleDateString('en-CA', { timeZone:'America/Lima' }); };   /* v944: fecha en que se completaron factura y guía (la pone la base de datos, no se edita) */
@@ -19135,9 +19137,9 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
         else if(x.est === 'listo' && dc){ const n = dd(dc, new Date()); sub = `lleva ${n} d esperando`; }
         const td2 = `<td class="c nw">${x.est === 'ok' ? `<span class="rag-st ok${ivOk ? '' : ' viejo'}" title="${ivOk ? 'Primera vez que el ingreso apareció en el Reporte Maestro' : 'Regularizada antes de medir cuándo aparece el ingreso; fecha de la nota de ingreso de Nisira'}">${fIng ? copF(ivOk ? fIng.toLocaleDateString('en-CA', { timeZone:'America/Lima' }) : fIng) : 'Ingresó'}</span>` : x.est === 'listo' ? '<span class="rag-st li">Dar ingreso</span>' : `<span class="rag-st pe">Faltan ${falta}</span>`}${x.est !== 'ok' ? `<button type="button" class="rag-agq" data-ragagq="${e(x.oc)}" title="Quitar el envío por agencia (si se marcó por error)" aria-label="Quitar el envío por agencia">×</button>` : ''}${sub ? `<small class="rag-rec${/esperando/.test(sub) && dd(dc, new Date()) > 2 ? ' rag-tarde' : ''}">${sub}</small>` : ''}</td>`;
         return td2; })()}</td></tr>`; };
-  const G = [['pend', 'Pendiente documentos', '#d97706'], ['listo', 'Listo para ingreso', '#2563eb'], ['ok', 'Regularizados', '#059669']], nCol = 18;   /* v945: sin columna Responsable */   /* v938: sin Peso ni Costo x kg */   /* v927: sin ítems en Cliente; Origen y Destino en columnas */
+  const G = [['pend', 'Pendiente documentos', '#d97706'], ['listo', 'Listo para ingreso', '#2563eb'], ['ok', 'Regularizados', '#059669']], nCol = 16;   /* v945: sin columna Responsable */   /* v938: sin Peso ni Costo x kg */   /* v927: sin ítems en Cliente; Origen y Destino en columnas */
   const zs = `<select class="rag-zsel" data-regagzsel="1" title="Filtrar por zona"><option value="">Zona</option>${['NORTE', 'CENTRO', 'SUR'].map(function(z){ return `<option value="${z}"${REG_AG.zona === z ? ' selected' : ''}>${titleCase(z)} · ${REG_AG_RESP[z]}</option>`; }).join('')}</select>`;
-  const th = `<thead><tr><th class="c">Tipo</th><th class="c">OC</th><th>Proveedor</th><th>Cliente</th><th>Modalidad</th><th>Recoge</th><th class="c">Origen</th><th class="c">Destino</th><th class="c">${zs}</th><th class="c rag-thf">Fecha<small>(Envío / Recojo)</small></th><th class="c">Guía transportista</th><th class="c">Comprador</th><th class="c">Costo</th><th class="c">Peso</th><th class="c">Voucher</th><th class="c">Factura</th><th class="c">Guía firmada</th><th class="c">Ingreso</th></tr></thead>`;
+  const th = `<thead><tr><th class="c">Tipo</th><th class="c">OC</th><th>Proveedor</th><th>Cliente</th><th>Modalidad</th><th>Recoge</th><th class="c">Ruta</th><th class="c">${zs}</th><th class="c rag-thf">Fecha<small>(Envío / Recojo)</small></th><th class="c">Guía transportista</th><th class="c">Comprador</th><th class="c">Envío</th><th class="c">Voucher</th><th class="c">Factura</th><th class="c">Guía firmada</th><th class="c">Ingreso</th></tr></thead>`;
   // v960 (21.12.2026, Piero: "que se dividan en los que faltan docs, los que están listos para ingreso y en otro lado los regularizados"): un filtro por estado
   const est = REG_AG.est && REG_AG.est !== 'todas' ? REG_AG.est : 'pend', nEst = function(k){ return V.filter(function(x){ return x.est === k; }).length; };
   // v971 (Piero: "eso del filtro hazlo así para los demás, por ejemplo para regularizaciones usa el mismo diseño"): el mismo selector que Cotizaciones.
@@ -23785,18 +23787,21 @@ function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(
   const t1 = function(v, cls){ return `<span class="crt-1${cls ? ' ' + cls : ''}" title="${e(v)}">${e(v)}</span>`; };
   const fila = function(x){ const s = x.s, K = x.est !== 'sin' ? cotCierre(s) : null, A = K && K.F.length ? cotAhorroTxt(K) : null;
     const monto = K && K.F.length ? usd(K.pag) : x.mejor != null ? usd(x.mejor) : '—', aho = A ? String(A[1]).replace(/^Ahorro /, '').replace(/ vs .*| más que .*/, function(m){ return / más que /.test(m) ? ' más caro' : ''; }) : '';
-    return `<tr data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
-      <td class="nw"><b>${e(c(s.cot))}</b><small>${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</small></td>
-      <td>${t1(x.clis.join(', ') || '—')}<small>${e(x.prys.map(c).join(', ') || 'Sin proyecto')}</small></td>
+    // v1086 (Piero: "mira el cuadro de pendientes, es un cuadro bonito; mejora así el cuadro de cotizaciones"): filas como Pendiente (barra de color del
+    // grupo, líneas entre columnas, resaltado al pasar), la COT y las OC como códigos azules, y las respuestas como una pastilla.
+    const rP = x.inv ? Math.min(100, Math.round(x.resp / x.inv * 100)) : 0;
+    return `<tr class="skt-f cr-f" data-clic="1" data-cotreg="${e(s.cot)}" title="Ver la comparativa de ${e(s.cot)}">
+      <td class="nw"><b class="cr-cot">${e(c(s.cot))}</b><small>${s.creado ? e(fmtDate(new Date(s.creado))) : '—'}</small></td>
+      <td>${t1(x.clis.join(', ') || '—', 'cli')}<small class="cr-pry">${e(x.prys.map(c).join(', ') || 'Sin proyecto')}</small></td>
       <td>${t1(x.tipo || 'Productos', 'q')}<small>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</small></td>
-      <td class="c nw"><b>${appN(x.resp)}</b> de ${appN(x.inv)}</td>
-      <td>${x.ocs.length ? t1(x.ocs.map(c).join(', ')) + `<small class="crt-1" title="${e(x.provOc.join(', '))}">${e(x.provOc.join(', ') || '')}</small>` : '—'}</td>
+      <td class="c nw"><span class="cr-rs${x.resp ? ' si' : ''}" title="${appN(x.resp)} de ${appN(x.inv)} proveedores respondieron"><b>${appN(x.resp)}</b> de ${appN(x.inv)}<i><em style="width:${rP}%"></em></i></span></td>
+      <td>${x.ocs.length ? t1(x.ocs.map(c).join(', '), 'oc') + `<small class="crt-1" title="${e(x.provOc.join(', '))}">${e(x.provOc.join(', ') || '')}</small>` : '<span class="cr-sin">Sin OC</span>'}</td>
       <td class="n nw"><b>${monto}</b>${K && K.F.length ? '' : x.mejor != null ? '<small>mejor oferta</small>' : ''}</td>
       <td class="nw">${A ? `<span class="aho ${A[0]}">${e(aho)}</span>` : '—'}</td></tr>`; };
   const th = `<thead><tr><th>COT</th><th>Cliente · PRY</th><th>Qué se cotizó</th><th class="c">Respuestas</th><th>OC · proveedor</th><th class="n">Monto</th><th>Ahorro</th></tr></thead>`;
   const cuerpo = CR_GRUPOS.map(function(g){ const l = L.filter(function(x){ return g0(x) === g[0]; }); if(!l.length) return '';
     return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="7"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} COT</span></div></td></tr>${l.map(fila).join('')}</tbody>`; }).join('');
-  return `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb crt-ctb">${th}${cuerpo}</table></div></div></div>`; }
+  return `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb crt-ctb cr-tb">${th}${cuerpo}</table></div><div class="ctb-pie">${appN(L.length)} cotizacion${L.length === 1 ? '' : 'es'} · toca una fila para ver su comparativa</div></div></div>`; }
 function appCotRegHtml(){ const e = escapeHtml; cotCargar();
   if(!COTD.ok) return '<div class="ini-vacio">Cargando las cotizaciones…</div>';
   const T = cotRegFilas(), n = { '':T.length, sin:T.filter(function(x){ return x.est === 'sin'; }).length, oc:T.filter(function(x){ return x.est !== 'sin'; }).length };
