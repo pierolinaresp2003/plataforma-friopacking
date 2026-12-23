@@ -4785,10 +4785,23 @@ async function almLeerReporteGrande(buf){
       resto.slice(0, fin).replace(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, function(m, inner){ if(inner) fila(inner); return ''; });
       resto = resto.slice(fin); }
     return aoa.length ? XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}) : null; };
+  // v1075b: las hojas chicas (Análisis Inventario, Stock Inicial) también por partes y con los mismos textos ya leídos: antes SheetJS volvía a leer
+  // todo el archivo (36 MB de textos compartidos incluidos) solo para ellas (~6 s). Respeta el número de fila de Excel.
+  const leerHojaToda = async function(nombre){ const r = flujo(hojas[nombre]); if(!r) return null; let resto = ''; const aoa = [];
+    const fila = function(at, xml){ const n = +((at.match(/\br="(\d+)"/) || [])[1] || (aoa.length + 1)) - 1, out = [];
+      xml.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, function(m, a2, inner){ const ref = (a2.match(/\br="([A-Z]+)\d+"/) || [])[1]; if(!ref) return m; const v = valor(a2, inner); if(v != null) out[colN(ref)] = v; return m; });
+      if(out.length){ for(let k = 0; k < out.length; k++) if(out[k] === undefined) out[k] = null; aoa[n] = out; } };
+    for(;;){ const x = await r.read(); if(x.done) break; resto += x.value;
+      let fin = resto.lastIndexOf('</row>'); if(fin === -1) continue; fin += 6;
+      resto.slice(0, fin).replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, function(m, at, inner){ if(inner) fila(at, inner); return ''; });
+      resto = resto.slice(fin); }
+    for(let k = 0; k < aoa.length; k++) if(!aoa[k]) aoa[k] = [];
+    return XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}); };
   const grandes = [nI, nM].filter(Boolean);
   // v1075 (Piero: "va bien lento cuando intento cargar los archivos… los excel no se están cargando"): el Reporte Almacen trae ahora también las hojas
   // "Reporte Maestro" (~136 MB de XML) y "PedSinReq", copias de los otros archivos. Leerlas trababa todo o se quedaba sin memoria; aquí no se usan.
-  await appXlsx(); const wb = await appXlsxLeer(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n) && !/reporte.?maestro|ped(ido)?.?sin.?req/i.test(n); })});
+  await appXlsx(); const wb = { SheetNames:[], Sheets:{} };
+  for(const n of Object.keys(hojas)){ if(grandes.indexOf(n) !== -1 || /^_temp/i.test(n) || /reporte.?maestro|ped(ido)?.?sin.?req/i.test(n)) continue; const sh = await leerHojaToda(n); if(sh){ wb.SheetNames.push(n); wb.Sheets[n] = sh; } }
   for(const n of grandes){ const sh = await leerHoja(n); if(!sh) return null; wb.Sheets[n] = sh; if(wb.SheetNames.indexOf(n) === -1) wb.SheetNames.push(n); }
   return wb;
 }
