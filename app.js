@@ -21995,7 +21995,7 @@ function appOCHtml(d){
   else if(imp.emb && imp.emb.es === 'ARRIBO'){ p = 4; ico = OC2_ICO.ancla; }
   else if(eta && eta < hoy){ p = 4; ico = OC2_ICO.alerta; tono = 'mal'; }
   else { p = 3 + appOcTramo(imp.etd, eta); ico = OC2_ICO.barco; }
-  const nombres = imp ? ['Emitida', 'Aprobada', 'Fábrica', 'Zarpe', 'Lurín'] : ['Emitida', 'Aprobada', 'Entrega', 'Lurín'];
+  const nombres = imp ? ['Emitida', 'Aprobada', 'En fábrica', 'Zarpe', 'Llegada a Lurín'] : ['Emitida', 'Aprobada', 'Entrega pactada', 'Llegada a Lurín'];
   const falta = d.pend && !fin ? (fPact ? busdayCount(hoy, fPact) : eta && eta > hoy ? busdayCount(hoy, eta) : null) : null;
   const big = tono === 'ok' ? ['✓', d.pend ? 'cerrada' : 'completa'] : atraso > 0 ? [atraso, 'd.h. de atraso'] : d.sinAprobar ? ['—', 'sin aprobar']
     : falta != null && falta >= 0 ? [falta, falta === 1 ? 'd.h. falta' : 'd.h. faltan'] : [d.pend, d.pend === 1 ? 'ítem falta' : 'ítems faltan'];
@@ -22020,9 +22020,10 @@ function appOCHtml(d){
   const AVC = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const av = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
   const quien = function(r){ const n = String(r.codRequerimiento ? (r.responsable || r.responsableReq || '') : '').trim(), pry = r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : '';
-    const cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || '');
-    if(!n && !pry && !cli) return '<div class="ocx2-it-r"></div>';
-    return `<div class="ocx2-it-r">${n ? `<span class="ocx2-it-rq" title="Responsable del requerimiento">${av(n)}<b>${e(titleCase(n))}</b></span>` : ''}${pry || cli ? `<small title="${e([pry, cli].filter(Boolean).join(' · '))}">${pry ? `<em>${e(pry)}</em>` : ''}${pry && cli ? ' · ' : ''}${e(polarCorta(cli, 40))}</small>` : ''}</div>`; };
+    const cli = /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? '' : appImpNombre(r.proyecto || ''), pn = pry ? pryNombre(pry) : '';
+    // v1069 (Piero: "separa en la tabla una columna para quién lo pidió y otra para el cliente - proyecto")
+    return `<div class="ocx2-it-r">${n ? `<span class="ocx2-it-rq" title="Responsable del requerimiento">${av(n)}<b>${e(titleCase(n))}</b></span>` : '<small>—</small>'}</div>
+      <div class="ocx2-it-cp">${cli || pry ? `<b title="${e(cli)}">${e(cli || '—')}</b>${pry ? `<small title="${e([pry, pn].filter(Boolean).join(' · '))}"><em>${e(pry)}</em>${pn ? ' · ' + e(titleCase(pn)) : ''}</small>` : ''}` : '<small>Stock / sin proyecto</small>'}</div>`; };
   const it = function(i, ix){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
     const st = !abierta ? ['ok', 'Llegó'] : i.x > 0 ? ['cam', 'En parte'] : atraso > 0 ? ['mal', 'Falta'] : ['neu', 'Falta'];
     return `<div class="ocx2-it st-${st[0]}">
@@ -22040,18 +22041,16 @@ function appOCHtml(d){
       <div class="tx"><b>OC ${e(corto)}</b><span>${e(polarCorta(d.f0.proveedor || 'Sin proveedor', 40))}</span></div></div>
     <div class="oc-cuerpo ocv ocx ocx2 ocx3${polarSinPrecios() ? ' sinp' : ''}">
       <section class="pmx-head rqx-head ocx3-head${pryFondo(d.items.length && d.items.every(function(i){ return i.r.idProyecto === d.items[0].r.idProyecto; }) ? d.items[0].r.idProyecto : '', clis.join(' '))}">
-        <div class="pmx-dona">${pmDona(pctV, 128, 10, 'recibido')}<span class="pmx-dona-n"><b>${appN(rec)}</b> de ${appN(n)} ítems</span></div>
-        <div class="pmx-meta"><div class="pmx-chips"><span class="pmx-chip">OC ${e(corto)}</span><span class="pmx-chip ocx3-t t-${tono}">${e(atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0])}</span><span class="pmx-chip">${esImp ? 'Importación' : 'Nacional'}</span>${ag ? '<span class="pmx-chip">Por agencia</span>' : ''}</div>
+        <div class="pmx-dona">${pmDona(pctV, 128, 10, 'recibido')}<span class="pmx-dona-n"><b>${appN(rec)}</b> de ${appN(n)} ítems</span>${!fin && d.pend ? `<em class="ocx3-pl">${appN(d.pend)} ${d.pend === 1 ? 'ítem por llegar' : 'ítems por llegar'}</em>` : ''}</div>
+        <div class="pmx-meta"><div class="pmx-chips"><span class="pmx-chip">OC ${e(corto)}</span><span class="pmx-chip ocx3-t t-${tono}">${e((atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0]) + (atraso > 0 ? ' · ' + atraso + ' d.h. de atraso' : falta != null && falta >= 0 && !d.sinAprobar ? (falta === 0 ? ' · vence hoy' : ' · faltan ' + falta + ' d.h.') : ''))}</span><span class="pmx-chip">${esImp ? 'Importación' : 'Nacional'}</span>${ag ? `<span class="pmx-chip">${e(appAgTxt(ag, true) || 'Por agencia')}</span>` : ''}</div>
           <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><p>${e(clis.slice(0, 3).join(' · '))}</p>
-          <dl>${dd('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx3-comp')}${polarSinPrecios() ? '' : dd('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase()))}
-            ${pasos.map(function(x){ return x[2] || (!x[3] && x[4]) ? dd(e(x[1]), (x[2] ? rqFecha(x[2]) : '') + (x[4] ? `<small class="ocx3-nt${!x[3] && /vencida|falta|atrasad/i.test(x[4]) ? ' t-' + tono : ''}">${e(x[4])}</small>` : '')) : ''; }).join('')}${dd('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</dl>
-          <div class="rqx-obs ocx3-est ocx3-t t-${tono}"><small>Estado</small>${e(sinEmoji(est[1]))}${ag ? ' · ' + e(appAgTxt(ag, true)) : ''}</div></div>
-        <div class="rqx-der"><div class="rqx-exp ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div>
-          <div class="pmx-ks rqx-k4 ocx3-ks"><div class="pmx-k ocx3-big ocx3-t t-${tono}"><b>${e(String(big[0]))}</b><small>${e(big[1])}</small></div>${/ítem/.test(big[1]) ? '' : `<div class="pmx-k"><b>${appN(fin ? 0 : d.pend)}</b><small>${(fin ? 0 : d.pend) === 1 ? 'ítem por llegar' : 'ítems por llegar'}</small></div>`}
-            ${polarSinPrecios() ? '' : `<div class="pmx-k ocx3-m"><b>${e(d.montos || '—')}</b><small>monto</small></div>` + ocAhoDato(AH)}</div></div>
+          <dl>${dd('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx3-comp')}${polarSinPrecios() ? '' : dd('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase())) + dd('Monto', e(d.montos || '')) + ocAhoDato(AH)}${dd('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</dl></div>
+        <div class="rqx-der"><div class="rqx-exp ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
+        <div class="ocx3-via ocx3-t t-${tono}">${appOcViaje({ n:pasos.map(function(x, i){ const nt = !imp && i === 3 ? (d.fRecep ? (d.pend && !fin ? 'llegó una parte' : 'completa') : '') : x[4] || '';
+          return [nombres[i], x[2] ? rqFecha(x[2]) : '—', nt, /vencida|atrasad|falta aprobar/i.test(nt)]; }), p:p, ico:ico })}</div>
       </section>
       <div class="ocv-grid${lado ? '' : ' solo'}">
-        <div class="ocv-main"><div class="ocx3-cab"><span>Producto · ${appN(n)} ítem${n === 1 ? '' : 's'}</span><span>Pidió · proyecto</span><span>Recibido</span><span>Estado</span>${polarSinPrecios() ? '' : '<span class="r">Precio</span><span class="r">Ahorro</span>'}</div><div class="ocx2-its">${d.items.map(it).join('')}</div></div>
+        <div class="ocv-main"><div class="ocx3-cab"><span>Producto · ${appN(n)} ítem${n === 1 ? '' : 's'}</span><span>Pidió</span><span>Cliente · proyecto</span><span>Recibido</span><span>Estado</span>${polarSinPrecios() ? '' : '<span class="r">Precio</span><span class="r">Ahorro</span>'}</div><div class="ocx2-its">${d.items.map(it).join('')}</div></div>
         ${lado ? `<aside class="ocv-side">${lado}</aside>` : ''}
       </div>
     </div>`;
@@ -26047,7 +26046,7 @@ function appOcCard(t){ const e = escapeHtml, ag = t.agOc ? APP_AG.m[t.agOc] : nu
 // dos puntos cuando va en camino (camión entre Aprobada y Entrega, barco entre Zarpe y Llegada), según los días que ya pasaron.
 function appOcViaje(v){ const N = Math.max(2, v.n.length), st = 100 / N, p = Math.max(0, Math.min(N - 1, +v.p || 0)), at = function(x){ return (st / 2 + st * x).toFixed(2) + '%'; };
   return `<div class="oc2-via"${N !== 4 ? ` style="--pad:${(st / 2).toFixed(2)}%;--nn:${N}"` : ''}><div class="oc2-rail"><i style="width:${(st * p).toFixed(2)}%"></i>${v.n.map(function(n, i){ return `<b class="${i <= p + 0.001 ? 'si' : ''}" style="left:${at(i)}"></b>`; }).join('')}<em style="left:${at(p)}">${v.ico || ''}</em></div>
-    <div class="oc2-nodos">${v.n.map(function(n, i){ return `<span class="${i <= p + 0.001 ? 'si' : ''}"><b>${escapeHtml(n[0])}</b><small>${escapeHtml(n[1] || '')}</small></span>`; }).join('')}</div></div>`; }
+    <div class="oc2-nodos">${v.n.map(function(n, i){ return `<span class="${i <= p + 0.001 ? 'si' : ''}"><b>${escapeHtml(n[0])}</b><small>${escapeHtml(n[1] || '')}</small>${n[2] ? `<i class="${n[3] ? 'al' : ''}">${escapeHtml(n[2])}</i>` : ''}</span>`; }).join('')}</div></div>`; }
 // Íconos del marcador y de la ruta en SVG (17.11.2026, Piero: "está como bugueado el icono"): los emojis en Windows salían chicos y
 // fuera del centro del círculo; estos se dibujan iguales en todos lados y toman el color de la tarjeta.
 const OC2_ICO = (function(){ const s = function(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; };
