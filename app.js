@@ -4786,7 +4786,9 @@ async function almLeerReporteGrande(buf){
       resto = resto.slice(fin); }
     return aoa.length ? XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}) : null; };
   const grandes = [nI, nM].filter(Boolean);
-  await appXlsx(); const wb = await appXlsxLeer(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n); })});
+  // v1075 (Piero: "va bien lento cuando intento cargar los archivos… los excel no se están cargando"): el Reporte Almacen trae ahora también las hojas
+  // "Reporte Maestro" (~136 MB de XML) y "PedSinReq", copias de los otros archivos. Leerlas trababa todo o se quedaba sin memoria; aquí no se usan.
+  await appXlsx(); const wb = await appXlsxLeer(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n) && !/reporte.?maestro|ped(ido)?.?sin.?req/i.test(n); })});
   for(const n of grandes){ const sh = await leerHoja(n); if(!sh) return null; wb.Sheets[n] = sh; if(wb.SheetNames.indexOf(n) === -1) wb.SheetNames.push(n); }
   return wb;
 }
