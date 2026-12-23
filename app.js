@@ -15294,7 +15294,7 @@ function appLanzador(forzar){
     frioteam:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'), operario:sv('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'), logistica:sv('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>') };
   const go = sv('<path d="M6 9l6 6 6-6"/>'), abrir = '<span class="pz-go pz-abrir">Abrir ' + sv('<path d="M5 12h14M13 6l6 6-6 6"/>') + '</span>';   // v1020: "Abrir →" como el Directorio; los grupos con flecha hacia abajo
   const fecha0 = new Date().toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' }), fecha = fecha0.charAt(0).toUpperCase() + fecha0.slice(1);
-  const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = pzResumenYa();
+  const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = null;   // v1080 (Piero: "quita esto"): sin la línea "Hoy hay X OC vencidas…"
   const gdA = function(i, nom, desc, link){ return '<a class="pz-mod pz-gerencial" href="' + (link || GD_LINK) + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico.gerencial || '') + '</span><span class="pz-tx"><b>' + escapeHtml(nom) + '</b><span>' + escapeHtml(desc) + '</span></span>' + abrir + '</a>'; };
   const fila = function(k, i, grupo){ const v = APP_VISTAS[k] || { nombre:'Logística' };
     if(k === 'gerencial' && !grupo) return gdA(i, v.nombre, ext[k] || 'Resumen de todo Logistica');
@@ -15311,7 +15311,7 @@ function appLanzador(forzar){
     ? gerG(0) + `<div class="lz-grupo">${fila('logistica', 1, true)}<div class="lz-subs">${resto.map(function(k, i){ return fila(k, i + 2); }).join('')}</div></div>`
     : vs.map(function(k, i){ return k === 'gerencial' ? gerG(i) : fila(k, i); }).join('');
   const oper = !!APP.usuario && APP.usuario.tipo === 'operario';   // el operario no ve el resumen de Compras/Almacén (25.11.2026, Piero)
-  const hoy = R && R.linea && !oper ? R.linea : (appHayDatos() ? (oper ? '' : 'Elige un módulo para empezar.') : SNAP_ESTADO && SNAP_ESTADO.error
+  const hoy = R && R.linea && !oper ? R.linea : (appHayDatos() ? '' : SNAP_ESTADO && SNAP_ESTADO.error
     ? 'No pude cargar los datos (' + escapeHtml(/failed to fetch|networkerror|load failed/i.test(SNAP_ESTADO.error) ? 'sin conexión con el servidor' : SNAP_ESTADO.error) + '). <button type="button" class="pz-reint" data-lzreint="1">Reintentar</button>' : 'Cargando lo importante de hoy…');
   // Ya abierta (llegaron los datos): solo se cambian los textos, sin volver a armar la pantalla (19.11.2026, Piero: "se actualiza mal,
   // se carga 2 veces"): antes se rehacía todo y la foto de fondo volvía a entrar y "Logística" se cerraba.
@@ -17027,7 +17027,6 @@ function appPrecalentar(){ const sig = (APP.vista || '') + '|' + appFirmaDatos()
   // de Compras en v781 y su cálculo (~1 s en una PC lenta) se seguía adelantando al abrir; ahora se arma solo si alguien la abre.
   if(v === 'compras') T.push(function(){ pdFilas(); }, function(){ appEntregadas(); }, function(){ appInvIndice(); }, function(){ cresCalentar(); }, function(){ if(COTD.ok) appPantallaHtml('cotreg'); });   // v887
   if(v === 'almacen') T.push(function(){ supRsvMapa(); }, function(){ regDatos(); });
-  T.push(function(){ supGrupos(); }, function(){ pzResumenGuardar(); });   // v1074: la línea de la portada, al final y sin apuro
   // Sin estorbar (26.11.2026): si se tocó la pantalla hace menos de 1,2 s, espera; así un cálculo adelantado no traba el toque.
   let i = 0; (function paso(){ ric(function(){ if(appPrecalentar._s !== sig) return; if(Date.now() - APP_TOQUE < 1200) return setTimeout(paso, 700); try{ T[i](); }catch(e){} i++; if(i < T.length) paso(); }, { timeout:4000 }); })(); }
 let APP_TOQUE = 0; ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ window.addEventListener(t, function(){ APP_TOQUE = Date.now(); }, { passive:true, capture:true }); });
