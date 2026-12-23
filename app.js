@@ -25165,15 +25165,19 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
     if(!u){ u = { r:x.r, g:x.g, n:x.n, ds:[], sum:0, tot:0 }; U.set(k, u); }
     u.sum += +x.r.cantidad || 0; u.tot = Math.max(u.tot, +x.r.cantReqTotal || 0); if(RQR_ORD.indexOf(x.g) < RQR_ORD.indexOf(u.g)) u.g = x.g; if(u.ds.indexOf(d) === -1) u.ds.push(d); });
   const ord = function(a, b){ return RQR_ORD.indexOf(a.g) - RQR_ORD.indexOf(b.g) || a.n - b.n; };
-  const fila = function(u, i){ if(y + 7.5 > BOT){ pdf.addPage(); y = cab(false); thead(); }
-    const G = RQR_G[u.g] || RQR_G.rev, r = u.r, um = String(r.unidad || '').toLowerCase(), q = u.tot || u.sum;
-    if(i % 2 === 0){ col(FONDO, 'setFillColor'); pdf.rect(M, y - 1, CW, 7.4, 'F'); }
-    if(opt){ fu('bold', 7.8, NAVY); pdf.text(T(r.codRequerimiento).replace(/^000\d-0*/, ''), X[0] + C[0][1] / 2, y + 2.6, { align:'center' }); fu('normal', 6.2, SOFT); pdf.text(r.fReq ? rqFecha(r.fReq) : '', X[0] + C[0][1] / 2, y + 5.4, { align:'center' }); }
-    const a = o0; fu('bold', 7.8, INK); pdf.text(corta(r.producto, C[a][1] - 4), X[a] + 2.5, y + 2.6); fu('normal', 6.3, SOFT); pdf.text(T(r.idProducto), X[a] + 2.5, y + 5.4);
-    fu('bold', 8, INK); const qt = nn(q) + ' ' + T(um), qw = pdf.getTextWidth(qt); pdf.text(qt, X[a + 1] + C[a + 1][1] / 2 - qw / 2, y + 3.6);
-    col(hex(G[3]), 'setFillColor'); pdf.roundedRect(X[a + 2] + 1.5, y + .3, C[a + 2][1] - 3, 4.8, 2.4, 2.4, 'F'); fu('bold', 7, G[1]); pdf.text(G[0], X[a + 2] + C[a + 2][1] / 2, y + 3.5, { align:'center' });
-    fu('normal', 7.1, INK); pdf.text(corta(u.ds.join(' · '), C[a + 3][1] - 4), X[a + 3] + 2.5, y + 3.6);
-    y += 7.4; };
+  // v1048 (Piero: "escribe el nombre en pequeño para que pueda leerse completo"): descripción y detalle en letra chica, hasta en 2 renglones
+  const lineas = function(t, w, sz, b){ fu(b ? 'bold' : 'normal', sz, INK); const l = pdf.splitTextToSize(T(t), w); if(l.length <= 2) return l; return [l[0], corta(l.slice(1).join(' '), w)]; };
+  const fila = function(u, i){ const a = o0, G = RQR_G[u.g] || RQR_G.rev, r = u.r, um = String(r.unidad || '').toLowerCase(), q = u.tot || u.sum;
+    const lp = lineas(r.producto, C[a][1] - 4, 6.7, true), ld = lineas(u.ds.join(' · '), C[a + 3][1] - 4, 6.6, false), h = Math.max(7.4, 3.6 + lp.length * 2.7 + 2.4, 2.6 + ld.length * 2.8 + 1.6);
+    if(y + h > BOT){ pdf.addPage(); y = cab(false); thead(); }
+    if(i % 2 === 0){ col(FONDO, 'setFillColor'); pdf.rect(M, y - 1, CW, h, 'F'); }
+    const mid = y - 1 + h / 2;
+    if(opt){ fu('bold', 7.8, NAVY); pdf.text(T(r.codRequerimiento).replace(/^000\d-0*/, ''), X[0] + C[0][1] / 2, mid - .5, { align:'center' }); fu('normal', 6.2, SOFT); pdf.text(r.fReq ? rqFecha(r.fReq) : '', X[0] + C[0][1] / 2, mid + 2.3, { align:'center' }); }
+    fu('bold', 6.7, INK); lp.forEach(function(t, k){ pdf.text(t, X[a] + 2.5, y + 2.3 + k * 2.7); }); fu('normal', 6, SOFT); pdf.text(T(r.idProducto), X[a] + 2.5, y + 2.3 + lp.length * 2.7 + .2);
+    fu('bold', 8, INK); const qt = nn(q) + ' ' + T(um), qw = pdf.getTextWidth(qt); pdf.text(qt, X[a + 1] + C[a + 1][1] / 2 - qw / 2, mid + 1);
+    col(hex(G[3]), 'setFillColor'); pdf.roundedRect(X[a + 2] + 1.5, mid - 2.4, C[a + 2][1] - 3, 4.8, 2.4, 2.4, 'F'); fu('bold', 7, G[1]); pdf.text(G[0], X[a + 2] + C[a + 2][1] / 2, mid + .8, { align:'center' });
+    fu('normal', 6.6, INK); ld.forEach(function(t, k){ pdf.text(t, X[a + 3] + 2.5, mid + 1 - (ld.length - 1) * 1.4 + k * 2.8); });
+    y += h; };
   const V = [...U.values()];
   if(!opt){ fu('bold', 10.5, NAVY); pdf.text('Ítems', M, y); fu('normal', 8, SOFT); pdf.text('ordenados por lo que falta', M + 13, y); y += 3.5; thead(); V.sort(ord).forEach(fila); }
   else {
