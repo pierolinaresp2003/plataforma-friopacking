@@ -12951,14 +12951,19 @@ function rqVistaTarjetas(cont, filas){
   const listosVer = listos;
   RQ.tarjetas = ver.concat(listosVer, archivados);
   const tarjeta = function(r, iTarjeta){ return rqFilaHtml(r, iTarjeta, unSoloReq ? 0 : 1); };
-  const tarjetas = unSoloReq ? ver.map(function(r, i){ return (i && ver[i - 1]._cubG === r._cubG ? '' : rqCubGh(r._cubG, cubN[r._cubG], i > 0)) + tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
+  // v1008 (Piero: "que hayan tarjetas arriba para filtrar con el diseño de Pendientes de Compras… que no se dividan en divisiones hacia abajo"):
+  // un filtro de colores (Todos · Por comprar · Para despachar · En camino · En revisión) en vez de los títulos que partían la lista.
+  const CUBC = { comp:'#c2410c', desp:'#e08a1e', cam:'#2f74d0', rev:'#7c5cd6', ok:'#2e9d55' };
+  if(unSoloReq && RQ.cubf && !cubN[RQ.cubf]) RQ.cubf = '';
+  const cubSeg = unSoloReq && ver.length ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg"><button type="button" data-rqcubf="" class="${RQ.cubf ? '' : 'on'}" style="--fam:#0a1e64"><i></i>Todos <b>${appN(ver.length)}</b></button>${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}</div>${RQ_CUB_LEY}</div>` : '';
+  const tarjetas = unSoloReq ? ver.map(function(r, i){ return tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
 
   // Lo que ya se envió: plegado, con la misma tarjeta y los mismos círculos de arriba (29.09.2026, Piero).
   // Las tarjetas se arman recién al abrirlo, para que buscar no se ponga lento.
   const listosHtml = (listos.length ? `<details class="rqm-listos" id="rqListos"${RQ.verFin ? ' open' : ' hidden'}><summary>✅ Ya se envió a obra · ${listos.length} ítem${listos.length === 1 ? '' : 's'}</summary><div></div></details>` : '')
     + (archivados.length ? `<details class="rqm-listos arch" id="rqArch"${RQ.verArch ? ' open' : ' hidden'}><summary>🗄️ Archivados · ${archivados.length} ítem${archivados.length === 1 ? '' : 's'}</summary><div>${archivados.map(function(r, k){ return tarjeta(r, ver.length + listosVer.length + k); }).join('')}</div></details>` : '');
   const nada = soloFalta && !orden.length ? '<div class="rqm-tip">✅ No falta nada: todo lo pedido ya llegó a obra.</div>' : '';
-  cont.innerHTML = `<div class="rqm${unSoloReq ? ' cub' : ''}">${cab}${orden.length ? '' : nada}${tarjetas ? rqCabFilas(unSoloReq) : ''}${tarjetas}${listosHtml}</div>` + rqMasHtml(ver.length, orden.length, soloFalta ? 'ítems por llegar' : 'ítems', 30);
+  cont.innerHTML = `<div class="rqm${unSoloReq ? ' cub' : ''}"${unSoloReq && RQ.cubf ? ` data-cubf="${RQ.cubf}"` : ''}>${cab}${orden.length ? '' : nada}${cubSeg}${tarjetas ? rqCabFilas(unSoloReq) : ''}${tarjetas}${listosHtml}</div>` + rqMasHtml(ver.length, orden.length, soloFalta ? 'ítems por llegar' : 'ítems', 30);
   rqEngancharMas();
   // v1002 (Piero: "al cerrar la vista de abajo deben desaparecer y solo abrirse con el ícono de arriba")
   [['rqListos', 'verFin', '[data-rqfin]'], ['rqArch', 'verArch', '[data-rqarch]']].forEach(function(x){ const d0 = document.getElementById(x[0]); if(d0) d0.addEventListener('toggle', function(){ if(!d0.open){ d0.hidden = true; RQ[x[1]] = false; const bt = document.querySelector(x[2]); if(bt) bt.classList.remove('on'); } }); });
@@ -13582,6 +13587,8 @@ document.addEventListener('click', function(e){
   if(rcp){ const rqm = rcp.closest('.rqm'); if(!rqm) return; const on = rqm.dataset.fil !== 'comp'; if(on) rqm.dataset.fil = 'comp'; else delete rqm.dataset.fil;
     rqm.querySelectorAll('[data-rqpaso]').forEach(function(x){ x.classList.remove('sel'); }); rcp.classList.toggle('sel', on);
     const f = document.getElementById('rqmFiltro'); if(f) f.innerHTML = on ? `Mostrando lo que debe pasar a <b>Compras</b> · ${rqm.querySelectorAll('.rqm-card[data-comp]').length} ítems <button type="button" data-rqcomp="1">✕ Ver todos</button>` : ''; return; }
+  const rcf = e.target.closest && e.target.closest('[data-rqcubf]'); if(rcf){ const rqm = rcf.closest('.rqm'); RQ.cubf = rcf.dataset.rqcubf;   // v1008: filtro de colores del req
+    if(rqm){ if(RQ.cubf) rqm.dataset.cubf = RQ.cubf; else delete rqm.dataset.cubf; rcf.parentNode.querySelectorAll('[data-rqcubf]').forEach(function(x){ x.classList.toggle('on', x === rcf); }); } return; }
   const rfn = e.target.closest && e.target.closest('[data-rqfin]'); if(rfn){ e.preventDefault();   // v1002: finalizados con su ícono, como archivados
     const d = document.getElementById('rqListos');
     if(d){ const ver = d.hidden || !d.open; RQ.verFin = ver; d.hidden = !ver; d.open = ver; rfn.classList.toggle('on', ver); if(ver) setTimeout(function(){ d.scrollIntoView({ block:'start', behavior:'smooth' }); }, 30); } return; }
