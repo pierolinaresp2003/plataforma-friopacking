@@ -13630,7 +13630,8 @@ document.addEventListener('click', function(e){
   if(rcp){ const rqm = rcp.closest('.rqm'); if(!rqm) return; const on = rqm.dataset.fil !== 'comp'; if(on) rqm.dataset.fil = 'comp'; else delete rqm.dataset.fil;
     rqm.querySelectorAll('[data-rqpaso]').forEach(function(x){ x.classList.remove('sel'); }); rcp.classList.toggle('sel', on);
     const f = document.getElementById('rqmFiltro'); if(f) f.innerHTML = on ? `Mostrando lo que debe pasar a <b>Compras</b> · ${rqm.querySelectorAll('.rqm-card[data-comp]').length} ítems <button type="button" data-rqcomp="1">✕ Ver todos</button>` : ''; return; }
-  const rcf = e.target.closest && e.target.closest('[data-rqcubf]'); if(rcf){ const rqm = rcf.closest('.rqm'); RQ.cubf = RQ.cubf === rcf.dataset.rqcubf ? '' : rcf.dataset.rqcubf;   // v1024: sin «Todos», tocar el filtro activo lo quita   // v1008: filtro de colores del req
+  const rcf = e.target.closest && e.target.closest('[data-rqcubf]'); if(rcf){ if(Date.now() - (RQ._cubT || 0) < 450) return; RQ._cubT = Date.now();   // v1030 (Piero: "al darle clic en filtros se da como un doble clic"): un toque = un cambio
+    const rqm = rcf.closest('.rqm'); RQ.cubf = RQ.cubf === rcf.dataset.rqcubf ? '' : rcf.dataset.rqcubf;   // v1024: sin «Todos», tocar el filtro activo lo quita   // v1008: filtro de colores del req
     if(rqm){ if(RQ.cubf) rqm.dataset.cubf = RQ.cubf; else delete rqm.dataset.cubf; rcf.parentNode.querySelectorAll('[data-rqcubf]').forEach(function(x){ x.classList.toggle('on', !!RQ.cubf && x === rcf); });
       // v1011 (Piero: "que también salga un filtro de finalizados y archivados ahí"): abren su bloque y ocultan la lista; los demás filtros los cierran
       [['rqListos', 'fin', 'verFin', '[data-rqfin]'], ['rqArch', 'arch', 'verArch', '[data-rqarch]']].forEach(function(x){ const d = document.getElementById(x[0]); if(!d) return; const ver = RQ.cubf === x[1];
