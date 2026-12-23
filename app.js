@@ -13511,8 +13511,10 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
     return sc[0][1] > 0 && sc[0][0] === r; });
   const sim = L.map(function(x){ return [x, puntaje(x)]; }).filter(function(p){ return p[1] > 0; }).sort(function(a, b){ return b[1] - a[1] || (a[0].fReq || 0) - (b[0].fReq || 0); }).map(function(p){ return p[0]; })[0];
   const lnk = function(x){ return `<button type="button" class="rq-archref" data-ocreq="${e(x.codRequerimiento)}" title="Abrir el req. ${e(c0(x.codRequerimiento))}">req. ${e(c0(x.codRequerimiento))}</button>`; };
-  if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b> · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
-  if(sim) return `<span class="rq-archmot cam">Motivo: <b>cambio</b> · se pidió ${sim.idProducto === r.idProducto ? 'de nuevo el mismo código' : e(polarCorta(sim.producto || '', 48)) + ' (' + e(sim.idProducto) + ')'} en el ${lnk(sim)}${sim.fReq ? ' · ' + rqFecha(sim.fReq) : ''}</span>`;
+  // v1034 (Piero: "que aquí también se muestre rápido y simple el estado de ese otro requerimiento"): chip con cómo va la línea que lo reemplaza
+  const est = function(x){ let g = 'rev'; try{ g = rqCubDe(x).g; }catch(err){} const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[3]; return ` <span class="rq-archest g-${g}" title="Estado de ese ítem en el req. ${e(c0(x.codRequerimiento))}">${c[1]}</span>`; };
+  if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b>${est(ref)} · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
+  if(sim) return `<span class="rq-archmot cam">Motivo: <b>cambio</b> · se pidió ${sim.idProducto === r.idProducto ? 'de nuevo el mismo código' : e(polarCorta(sim.producto || '', 48)) + ' (' + e(sim.idProducto) + ')'} en el ${lnk(sim)}${est(sim)}${sim.fReq ? ' · ' + rqFecha(sim.fReq) : ''}</span>`;
   return '<span class="rq-archmot no">Motivo: <b>ya no se compra</b> · no hay otro req. parecido después en este proyecto</span>'; }); }
 function rqArchPor(r){ const nom = String(r.responsable || '').trim(); if(!nom) return '';   // v1020 (Piero: "yo no archivo requerimientos… pon siempre al supervisor"): archiva el supervisor que hizo el req
   const k = sinAcentos(nom.toUpperCase()), cod = Object.keys(PD_PERSONAS).find(function(c){ const p = sinAcentos(String(PD_PERSONAS[c] || '').toUpperCase()); return p && (p === k || k.indexOf(p) === 0 || p.indexOf(k) === 0 || k.split(' ').slice(0, 2).every(function(w){ return p.indexOf(w) !== -1; })); });
