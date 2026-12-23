@@ -12578,10 +12578,18 @@ function rqPreparar(){
     pa.forEach(function(r, k){ if(vivo || k > 0){ r.estadoCalc = 'Archivado'; r.pedReemp = true; } }); });
   RQ.filas.forEach(function(r){ if(r.pedArch && !r.pedReemp) Object.assign(r, { pedArchCod:r.codPedido, codPedido:'', cantPedido:null, fPedido:null, estadoPedido:'', responsablePedido:'' }); });
   G.forEach(function(L){ L = L.filter(function(r){ return !r.pedArch; }); if(!L.length) return; const r0 = L[0], tot = r0.cantidad; if(!r0.fReq || r0.fReq < PD_PARCIAL_DESDE) return;   // solo requerimientos de 2026
-    if(L.some(function(r){ return r.fSalida || r.fObra || r.estadoCalc === 'Recibido en Obra' || r.estadoCalc === 'Enviado a Obra'; })) return;
+    // v1010 (Piero: "¿y si fuera una alerta real? estás poniendo que se atendieron los 3500 solo porque salieron 1500"): aunque ya haya salido o
+    // llegado a obra, si el pedido fue por menos que el requerimiento y lo movido no lo completa, el resto sale "En revisión". No sale si el resto
+    // viajó en la MISMA guía con un código homologado del mismo proyecto (otro req., como el 23309 que se completó con el 23559).
+    const salio = L.some(function(r){ return r.fSalida || r.fObra || r.estadoCalc === 'Recibido en Obra' || r.estadoCalc === 'Enviado a Obra'; });
+    let movido = 0, conHom = 0;
+    if(salio){ const vs = new Set(), docs = new Set(); L.forEach(function(r){ if(r.docSalida) docs.add(r.docSalida); const k = (r.docSalida || '') + '|' + (r.cantSalida || 0); if(r.cantSalida > 0 && !vs.has(k)){ vs.add(k); movido += r.cantSalida; } });
+      const hom = (typeof homGrupo === 'function' ? homGrupo(r0.idProducto) : [r0.idProducto]).filter(function(c){ return c !== r0.idProducto; }), vh = new Set();
+      if(hom.length && docs.size) RQ.filas.forEach(function(x){ if(x.idProyecto !== r0.idProyecto || hom.indexOf(x.idProducto) === -1 || !docs.has(x.docSalida) || !(x.cantSalida > 0)) return; const k = x.codRequerimiento + '|' + x.idProducto + '|' + x.docSalida + '|' + x.cantSalida; if(!vh.has(k)){ vh.add(k); conHom += x.cantSalida; } });
+      if(movido + conHom >= tot * 0.98) return; }
     if(L.every(function(r){ return r.estadoCalc === 'Archivado'; }) || /archiv/i.test(String(r0.estado || ''))) return;
     const vistos = new Set(); let ped = 0; L.forEach(function(r){ if(!r.codOrden && /archiv|anul/i.test(String(r.estadoPedido || ''))) return; const k = r.codPedido + '|' + r.cantPedido; if(!vistos.has(k)){ vistos.add(k); ped += r.cantPedido; } });
-    if(!ped) return; const q = Math.round((tot - ped) * 1000) / 1000; if(q <= 0.001 || q < tot * 0.02) return;
+    if(!ped) return; const q = Math.round((tot - Math.max(ped, movido + conHom)) * 1000) / 1000; if(q <= 0.001 || q < tot * 0.02) return;
     L.forEach(function(r){ r.cantReqTotal = tot; r.cantidad = r.cantPedido; });
     resto.push(Object.assign({}, r0, VACIO, { cantidad:q, cantReqTotal:tot, estado:'En revisión de Almacén', estadoCalc:'En Revisión', resto:true })); });
   if(resto.length) RQ.filas = RQ.filas.concat(resto);
@@ -12954,8 +12962,8 @@ function rqVistaTarjetas(cont, filas){
   // v1008 (Piero: "que hayan tarjetas arriba para filtrar con el diseño de Pendientes de Compras… que no se dividan en divisiones hacia abajo"):
   // un filtro de colores (Todos · Por comprar · Para despachar · En camino · En revisión) en vez de los títulos que partían la lista.
   const CUBC = { comp:'#c2410c', desp:'#e08a1e', cam:'#2f74d0', rev:'#7c5cd6', ok:'#2e9d55' };
-  if(unSoloReq && RQ.cubf && !cubN[RQ.cubf]) RQ.cubf = '';
-  const cubSeg = unSoloReq && ver.length ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg"><button type="button" data-rqcubf="" class="${RQ.cubf ? '' : 'on'}" style="--fam:#0a1e64"><i></i>Todos <b>${appN(ver.length)}</b></button>${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}</div>${RQ_CUB_LEY}</div>` : '';
+  if(unSoloReq && RQ.cubf && !(RQ.cubf === 'fin' ? listos.length : RQ.cubf === 'arch' ? archivados.length : cubN[RQ.cubf])) RQ.cubf = '';
+  const cubSeg = unSoloReq && ver.length ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg"><button type="button" data-rqcubf="" class="${RQ.cubf ? '' : 'on'}" style="--fam:#0a1e64"><i></i>Todos <b>${appN(ver.length)}</b></button>${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}${listos.length ? `<button type="button" data-rqcubf="fin" class="${RQ.cubf === 'fin' ? 'on' : ''}" style="--fam:#2e9d55"><i></i>Finalizados <b>${appN(listos.length)}</b></button>` : ''}${archivados.length ? `<button type="button" data-rqcubf="arch" class="${RQ.cubf === 'arch' ? 'on' : ''}" style="--fam:#8a93ab"><i></i>Archivados <b>${appN(archivados.length)}</b></button>` : ''}</div>${RQ_CUB_LEY}</div>` : '';
   const tarjetas = unSoloReq ? ver.map(function(r, i){ return tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
 
   // Lo que ya se envió: plegado, con la misma tarjeta y los mismos círculos de arriba (29.09.2026, Piero).
@@ -13588,7 +13596,10 @@ document.addEventListener('click', function(e){
     rqm.querySelectorAll('[data-rqpaso]').forEach(function(x){ x.classList.remove('sel'); }); rcp.classList.toggle('sel', on);
     const f = document.getElementById('rqmFiltro'); if(f) f.innerHTML = on ? `Mostrando lo que debe pasar a <b>Compras</b> · ${rqm.querySelectorAll('.rqm-card[data-comp]').length} ítems <button type="button" data-rqcomp="1">✕ Ver todos</button>` : ''; return; }
   const rcf = e.target.closest && e.target.closest('[data-rqcubf]'); if(rcf){ const rqm = rcf.closest('.rqm'); RQ.cubf = rcf.dataset.rqcubf;   // v1008: filtro de colores del req
-    if(rqm){ if(RQ.cubf) rqm.dataset.cubf = RQ.cubf; else delete rqm.dataset.cubf; rcf.parentNode.querySelectorAll('[data-rqcubf]').forEach(function(x){ x.classList.toggle('on', x === rcf); }); } return; }
+    if(rqm){ if(RQ.cubf) rqm.dataset.cubf = RQ.cubf; else delete rqm.dataset.cubf; rcf.parentNode.querySelectorAll('[data-rqcubf]').forEach(function(x){ x.classList.toggle('on', x === rcf); });
+      // v1011 (Piero: "que también salga un filtro de finalizados y archivados ahí"): abren su bloque y ocultan la lista; los demás filtros los cierran
+      [['rqListos', 'fin', 'verFin', '[data-rqfin]'], ['rqArch', 'arch', 'verArch', '[data-rqarch]']].forEach(function(x){ const d = document.getElementById(x[0]); if(!d) return; const ver = RQ.cubf === x[1];
+        RQ[x[2]] = ver; d.hidden = !ver; if(d.open !== ver){ d.open = ver; d.dispatchEvent(new Event('toggle')); } const bt = rqm.querySelector(x[3]); if(bt) bt.classList.toggle('on', ver); }); } return; }
   const rfn = e.target.closest && e.target.closest('[data-rqfin]'); if(rfn){ e.preventDefault();   // v1002: finalizados con su ícono, como archivados
     const d = document.getElementById('rqListos');
     if(d){ const ver = d.hidden || !d.open; RQ.verFin = ver; d.hidden = !ver; d.open = ver; rfn.classList.toggle('on', ver); if(ver) setTimeout(function(){ d.scrollIntoView({ block:'start', behavior:'smooth' }); }, 30); } return; }
@@ -18374,7 +18385,7 @@ function rqFilaHtml(r, i, conReq){
   const parTxt = '';
   return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${parChip ? (ocP.length ? 'cam' : 'comp') : skc}"${CB ? ` data-cub="${CB.g}"` : ''}${aCompras || (parChip && !ocP.length) ? ' data-comp="1"' : ''}>
     <div class="rqx-fila" data-rqxab="1" role="button" tabindex="0" aria-expanded="false">
-      <span class="rqx-t${rqCobMini(r) ? ' cm' : ''}"><span class="rqx-tn"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span>${rqCobMini(r)}</span>
+      <span class="rqx-t"><span class="rqx-tn"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span></span>${CB ? `<span class="rqx-sc">${rqCobMini(r)}</span>` : ''}
       <span class="rqx-ar" title="Área de quien pidió">${escapeHtml(appAreaDe(r.responsable) || '—')}</span>
       <span class="rqx-q"><b>${nn(r.cantidad)}</b>${um}</span>
       ${CB ? rqCubCelda(r, ST, CB) : `<span class="rqx-st"><b>${ST[1]}</b>${ST[2] ? `<small>${escapeHtml(ST[2])}</small>` : ''}${pmAlerta(r)}</span>`}
@@ -20120,7 +20131,7 @@ document.addEventListener('click', function(ev){ const b = ev.target.closest && 
   rqAtnPoner(rqm, rqm.dataset.skf === b.dataset.rqatn ? '' : b.dataset.rqatn); });
 function rqAtnPoner(rqm, v){ if(!rqm) return; if(v) rqm.dataset.skf = v; else delete rqm.dataset.skf;
   rqm.querySelectorAll('[data-rqatn]').forEach(function(x){ x.classList.toggle('on', x.dataset.rqatn === v); }); const fb = rqm.querySelector('.rqx-skf-b'); if(fb) fb.classList.toggle('on', !!v); }
-function rqCabFilas(cub){ if(cub) return '<div class="rqx-cab"><span>Producto · stock por sede</span><span>Área</span><span>Cant.</span><span>Pendiente</span><span>Responsable</span><span></span><span></span></div>'; return `<div class="rqx-cab"><span>Producto</span><span>Área</span><span class="r">Cant.</span><span>Dónde está</span><span>Responsable</span><span class="rqx-skf-w"><button type="button" class="rqx-skf-b" data-rqskf="1" title="Filtrar por stock">Stock <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span><span></span></div>`; }
+function rqCabFilas(cub){ if(cub) return '<div class="rqx-cab"><span>Producto</span><span>Stock por sede</span><span>Área</span><span>Cant.</span><span>Pendiente</span><span>Responsable</span><span></span><span></span></div>'; return `<div class="rqx-cab"><span>Producto</span><span>Área</span><span class="r">Cant.</span><span>Dónde está</span><span>Responsable</span><span class="rqx-skf-w"><button type="button" class="rqx-skf-b" data-rqskf="1" title="Filtrar por stock">Stock <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span><span></span></div>`; }
 function rqComprasLista(L){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   L = L.slice().sort(function(a, b){ return (a.fReq || 0) - (b.fReq || 0); });
   appListaAbrir('Para pasar a Compras · ' + appN(L.length), 'En revisión y sin stock libre en Lurín · toca un ítem para ver el detalle', `<div class="rqm-xbar"><span><b>${appN(L.length)}</b> ítems · <b>${appN(new Set(L.map(function(r){ return r.codRequerimiento; })).size)}</b> req. · <b>${appN(new Set(L.map(function(r){ return r.idProducto; })).size)}</b> productos distintos</span><button type="button" class="rqm-xbtn" data-compxls="1">${PM_SVG.xls}Descargar Excel</button></div><div class="rqm rqm-lista">${rqCabFilas()}${L.map(function(r, i){ return rqFilaHtml(r, i, 2); }).join('')}</div>`); rqComprasLista._L = L; }

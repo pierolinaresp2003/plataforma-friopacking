@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1009" as="script">
+<link rel="preload" href="app.min.js?v=1011" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -3737,20 +3737,21 @@ html[data-theme="dark"] .rqx-tl .rqx-tp > .rqx-h.clic{background:none !important
 .rqx-tp .rqx-h em{display:block;font-style:normal;font-size:12.5px;color:var(--ink-soft);margin-top:3px;line-height:1.45;white-space:normal;overflow:visible;}
 html[data-theme="dark"] .rqx-dot{background:#123524;} html[data-theme="dark"] .rqx-tp.pend .rqx-dot{background:#3a2a12;}
 /* v1005/v1006: stock por sede, cada sede en su recuadro de color (Piero: "no se diferencian las columnas y es pequeña la sede") */
-.rqx-t.cm{display:grid;grid-template-columns:minmax(200px,1fr) minmax(300px,1fr);align-items:center;gap:18px;} .rqx-t.cm .rqx-tn{min-width:0;}   /* v1007: producto y stock se reparten el ancho; columnas alineadas entre filas */
+.rqx-sc{min-width:0;display:flex;align-items:center;}
 .rq-cm{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:6px;align-items:stretch;width:100%;}
 .rq-cm > span{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;padding:5px 8px;border-radius:10px;border:1px solid transparent;}
-.rqx-t .rq-cm small{font:800 12.5px Inter,sans-serif;letter-spacing:.02em;color:#3b4560;}
-.rqx-t .rq-cm b{display:block;font-size:19px;font-weight:800;line-height:1.15;white-space:nowrap;}
+.rqx-sc .rq-cm small{font:800 12.5px Inter,sans-serif;letter-spacing:.02em;color:#3b4560;}
+.rqx-sc .rq-cm b{display:block;font-size:19px;font-weight:800;line-height:1.15;white-space:nowrap;}
 .rq-cm .l{background:#e6efff;border-color:#c9daff;} .rq-cm .l b{color:#1f4fd1;}
 .rq-cm .o{background:#fff6cc;border-color:#f3e29a;} .rq-cm .o b{color:#a16207;}
 .rq-cm .t{background:#e3f6f3;border-color:#bfe6df;} .rq-cm .t b{color:#0b6e63;}
 .rq-cm .c{background:#fff0e0;border-color:#f6d3ad;} .rq-cm .c b{color:#c26a00;}
 .rq-cm .cero{background:#f4f6f9;border-color:#e6e9ef;} .rq-cm .cero b{color:#a3abbb;font-weight:600;} .rq-cm .cero small{color:#8a93ab;}
 .rq-cm:hover > span{filter:brightness(.97);}
-html[data-theme="dark"] .rq-cm > span{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);} html[data-theme="dark"] .rqx-t .rq-cm small{color:#c9d2e6;}
-@media (max-width:900px){ .rqx-t.cm{grid-template-columns:1fr;gap:6px;} .rq-cm > span{min-width:0;} }
+html[data-theme="dark"] .rq-cm > span{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);} html[data-theme="dark"] .rqx-sc .rq-cm small{color:#c9d2e6;}
+@media (max-width:900px){ .rq-cm > span{min-width:0;} }
 /* v1008: filtro de colores en el req (en vez de títulos por grupo) */
+.rqm[data-cubf="fin"] > .rqx-it,.rqm[data-cubf="arch"] > .rqx-it,.rqm[data-cubf="fin"] > .rqx-cab,.rqm[data-cubf="arch"] > .rqx-cab{display:none;}   /* v1011 */
 /* v1009 (Piero: "el encabezado de la columna junto con la info y bien centrado"): títulos pegados a las filas y centrados sobre su columna */
 .rqm.cub .rqx-cab{margin:6px 0 4px;padding:9px 16px;border-radius:12px;background:#0a1e64;color:#fff;font-size:12px;letter-spacing:.05em;}
 .rqm.cub .rqx-cab > span{text-align:center;} .rqm.cub .rqx-cab > span:first-child{text-align:left;}
@@ -5658,9 +5659,9 @@ html[data-theme="dark"] .ctb td.cz,html[data-theme="dark"] .ctb tr.skt-f:nth-chi
 .rqx-gh.g-rev b{color:#5b3fb0;} .rqx-gh.g-comp b{color:#b42318;} .rqx-gh.g-desp b{color:#9a5b00;} .rqx-gh.g-cam b{color:#1f56b8;} .rqx-gh.g-ok b{color:#1e7a3c;}
 html[data-theme="dark"] .g-rev .rqx-pl, html[data-theme="dark"] .rqx-gh.g-rev b{color:#a596ec;} html[data-theme="dark"] .g-comp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-comp b{color:#f08a82;}
 html[data-theme="dark"] .g-desp .rqx-pl, html[data-theme="dark"] .rqx-gh.g-desp b{color:#e0b25a;} html[data-theme="dark"] .g-cam .rqx-pl, html[data-theme="dark"] .rqx-gh.g-cam b{color:#8aa9ea;} html[data-theme="dark"] .g-ok .rqx-pl, html[data-theme="dark"] .rqx-gh.g-ok b{color:#61cd8c;}
-@media (min-width:901px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 112px 70px 340px 116px 84px 16px !important;} }
-@media (max-width:900px){ .rqm.cub .rqx-pend{grid-column:1 / -1;grid-row:2;} .rqx-gh small{display:none;} }
-@media (min-width:901px) and (max-width:1300px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 64px 300px 104px 64px 16px !important;gap:12px;} .rqm.cub .rqx-ar, .rqm.cub .rqx-cab > span:nth-child(2){display:none;} }
+@media (min-width:901px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 400px 112px 70px 340px 116px 84px 16px !important;} }   /* v1010: Stock por sede es su propia columna */
+@media (max-width:900px){ .rqm.cub .rqx-pend{grid-column:1 / -1;grid-row:2;} .rqm.cub .rqx-sc{grid-column:1 / -1;} .rqm.cub .rqx-cab > span:nth-child(2){display:none;} .rqx-gh small{display:none;} }
+@media (min-width:901px) and (max-width:1300px){ .rqm.cub .rqx-fila, .rqm.cub .rqx-cab{grid-template-columns:minmax(0,1fr) 300px 64px 300px 104px 64px 16px !important;gap:12px;} .rqm.cub .rqx-ar, .rqm.cub .rqx-cab > span:nth-child(3){display:none;} }
 .rqx-head .pmx-ks.rqx-k4{grid-template-columns:repeat(2,minmax(96px,1fr));} .rqx-k4 .pmx-k[data-rqcub=""] b{color:var(--ink);}
 .rqm[data-fil] .rqx-gh, .rqm[data-cub] .rqm-listos{display:none;}
 .rqm[data-cub="rev"] .rqx-it:not([data-cub="rev"]), .rqm[data-cub="rev"] .rqx-gh:not(.g-rev), .rqm[data-cub="comp"] .rqx-it:not([data-cub="comp"]), .rqm[data-cub="comp"] .rqx-gh:not(.g-comp),
@@ -6162,7 +6163,7 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1009" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1011" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
