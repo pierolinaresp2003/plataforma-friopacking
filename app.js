@@ -13472,11 +13472,13 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
   const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }, f0 = r.fReq ? +r.fReq : 0, nro = c0(r.codRequerimiento);
   const L = (RQ.filas || []).filter(function(x){ return x !== r && x.idProyecto === r.idProyecto && x.codRequerimiento !== r.codRequerimiento && (x.fReq ? +x.fReq : 0) >= f0 && x.estadoCalc !== 'Archivado'; });
   const ref = L.find(function(x){ const o = String(x.obs || ''); return (nro && new RegExp('\\b0*' + nro + '\\b').test(o)) || (r.idProducto && o.indexOf(r.idProducto) !== -1); });
-  const hom = typeof homGrupo === 'function' ? homGrupo(r.idProducto) : [r.idProducto], tA = rqArchTok(r.producto), numA = tA.filter(function(w){ return /\d/.test(w); });
-  const pareci = function(x){ if(hom.indexOf(x.idProducto) !== -1) return true; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length || tA[0] !== tB[0]) return false;
-    const nB = tB.filter(function(w){ return /\d/.test(w); }); if(!numA.length) return tA.filter(function(w){ return tB.indexOf(w) !== -1; }).length >= Math.ceil(tA.length * .6);
-    return numA.filter(function(w){ return nB.indexOf(w) !== -1; }).length >= Math.ceil(numA.length * .5); };
-  const sim = L.filter(pareci).sort(function(a, b){ return (a.fReq || 0) - (b.fReq || 0); })[0];
+  // v1018: medidas como «3G2.5», «2.5», «90» (sin MM2/AWG) y, entre los parecidos, el que más palabras comparte (color, tipo).
+  const nums = function(t){ return (sinAcentos(String(t || '').toUpperCase()).match(/\d+(?:[.,]\d+)?(?:\s*[XG]\s*\d+(?:[.,]\d+)?)*/g) || []).map(function(n){ return n.replace(/\s+/g, '').replace(',', '.').replace(/^0+(?=\d)/, ''); }); };
+  const hom = typeof homGrupo === 'function' ? homGrupo(r.idProducto) : [r.idProducto], tA = rqArchTok(r.producto), numA = nums(r.producto);
+  const puntaje = function(x){ if(x.idProducto === r.idProducto || hom.indexOf(x.idProducto) !== -1) return 100; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length || tA[0].split('/')[0] !== tB[0].split('/')[0]) return 0;
+    const nB = nums(x.producto), nOk = numA.filter(function(w){ return nB.indexOf(w) !== -1; }).length, wOk = tA.filter(function(w){ return tB.indexOf(w) !== -1; }).length;
+    if(numA.length ? nOk < Math.ceil(numA.length * .5) : wOk < Math.ceil(tA.length * .6)) return 0; return nOk * 3 + wOk; };
+  const sim = L.map(function(x){ return [x, puntaje(x)]; }).filter(function(p){ return p[1] > 0; }).sort(function(a, b){ return b[1] - a[1] || (a[0].fReq || 0) - (b[0].fReq || 0); }).map(function(p){ return p[0]; })[0];
   const lnk = function(x){ return `<button type="button" class="rq-archref" data-ocreq="${e(x.codRequerimiento)}" title="Abrir el req. ${e(c0(x.codRequerimiento))}">req. ${e(c0(x.codRequerimiento))}</button>`; };
   if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b> · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
   if(sim) return `<span class="rq-archmot cam">Motivo: <b>cambio</b> · se pidió ${sim.idProducto === r.idProducto ? 'de nuevo el mismo código' : e(polarCorta(sim.producto || '', 48)) + ' (' + e(sim.idProducto) + ')'} en el ${lnk(sim)}${sim.fReq ? ' · ' + rqFecha(sim.fReq) : ''}</span>`;
