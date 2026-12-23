@@ -21975,7 +21975,11 @@ function appOCHtml(d){
   const hoy = new Date(), cod = d.cod, corto = cod.replace(/^000\d-0*/, ''), fin = ocFinalizada(cod);
   const n = d.items.length, rec = n - d.pend, pct = n ? Math.round(rec / n * 100) : 0;
   const imp = d.imp;
-  const fPact = imp ? null : d.fComp;   // importación: sin entrega real ni zarpe, la fecha queda por definir
+  // v1071 (Piero: "si edito la fecha para que llegue tal día y solo falta un ítem, ¿esa fecha se guarda solo para ese?"): la fecha corregida en Compras
+  // (fp_oc_meta.fent_manual, una por OC) vale para lo que falta llegar; lo recibido conserva su fecha. Antes esta vista seguía mostrando la de Nisira.
+  const mOC = APP_COP.meta[cod], fMan = !imp && d.pend && !fin && mOC && mOC.fent_manual ? new Date(mOC.fent_manual + 'T12:00:00Z') : null;
+  if(!APP_COP.t && !imp) copCargar(false).then(function(){ const m = APP_COP.meta[cod], el = document.getElementById('appOC'); if(!fMan && m && m.fent_manual && el && el.querySelector('.ocx2-acc[data-oc="' + cod + '"]')){ const d2 = appOCDatos(cod); if(d2) el.innerHTML = appOCHtml(d2); } });
+  const fPact = imp ? null : fMan || d.fComp;   // importación: sin entrega real ni zarpe, la fecha queda por definir
   const atraso = fPact && d.pend && !fin && !(imp && (imp.etd || imp.fReal)) ? busdayCount(fPact, hoy) : 0;
   const est = fin ? ['ok', '✔ Finalizada (OC Finalizadas.xlsx)'] : !d.pend ? ['ok', '✅ Atendida completa'] : d.sinAprobar ? ['espera', '⏳ Sin aprobar']
     : imp ? (imp.etd ? ['camino', '🚢 En tránsito · zarpó el ' + rqFecha(imp.etd)] : imp.fReal ? ['camino', '📦 Lista en fábrica · por zarpar']
@@ -21994,7 +21998,7 @@ function appOCHtml(d){
     : [
       ['🧾', 'Emitida', d.fOrden, !!d.fOrden, ''],
       ['🖋️', 'Aprobada', d.fAprob, !!d.fAprob, d.sinAprobar ? 'falta aprobar' : ''],
-      ['📅', 'Entrega pactada', d.fComp, !!d.fComp && (!d.pend || fin), atraso > 0 ? 'vencida hace ' + atraso + ' d.h.' : (d.fComp && d.pend ? (busdayCount(hoy, d.fComp) > 0 ? 'faltan ' + busdayCount(hoy, d.fComp) + ' d.h.' : 'hoy') : '')],
+      ['📅', 'Entrega pactada', fPact, !!fPact && (!d.pend || fin), (fMan ? 'corregida · ' : '') + (atraso > 0 ? 'vencida hace ' + atraso + ' d.h.' : (fPact && d.pend ? (busdayCount(hoy, fPact) > 0 ? 'faltan ' + busdayCount(hoy, fPact) + ' d.h.' : 'hoy') : ''))],
       ['🏬', d.pend && !fin ? (rec ? 'Recibida en parte' : 'Recepción') : 'Recibida', d.fRecep, !d.pend || fin, d.fRecep ? 'última recepción' : '']];
   // Vista de la OC con el diseño de las tarjetas de Compras (17.11.2026, Piero: "rediseña la pestaña de la OC, quítale lo del presupuesto";
   // minimalista, pocas letras): número grande, proveedor y cliente, cuatro datos, el recorrido con el marcador en su etapa y los ítems.
