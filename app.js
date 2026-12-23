@@ -13463,6 +13463,24 @@ function rqReservasDe(codigo){
 // v1004 (Piero: "lo de stock debe verse de otra forma… a la derecha del producto, entre producto y área"): el stock en una línea dentro de la fila.
 // v1004/v1005 (Piero: "más claro, no como una pestaña: Lurín, Ica, Trujillo y En camino"): el stock en 4 datos dentro de la fila.
 // v1016 (Piero: "en archivados en responsable coloca nada más quién lo archivó"): quien tenía el pedido archivado; si el pedido no se archivó, nadie.
+// v1017 (Piero: "en los archivados coloca el motivo… si luego se hizo un req de producto similar el motivo sería un cambio, o tal vez lo
+// referencian en la observación del nuevo req; si no tiene otro req similar después, ya no se compra… y que lo referencie"):
+// 1) un req posterior del mismo proyecto que en su observación nombra este req o este código → "referido en"; 2) uno posterior con el mismo código,
+// un homologado o una descripción parecida (misma palabra inicial y la mayoría de medidas iguales) → "cambio"; 3) nada → "ya no se compra".
+function rqArchTok(t){ return sinAcentos(String(t || '').toUpperCase()).replace(/[^A-Z0-9.,/X ]+/g, ' ').split(/\s+/).filter(function(w){ return w.length > 1 && !/^(DE|DEL|LA|EL|CON|PARA|Y|EN|POR|C)$/.test(w); }); }
+function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' + r.idProducto + '|' + (RQ.filas || []).length, function(){
+  const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }, f0 = r.fReq ? +r.fReq : 0, nro = c0(r.codRequerimiento);
+  const L = (RQ.filas || []).filter(function(x){ return x !== r && x.idProyecto === r.idProyecto && x.codRequerimiento !== r.codRequerimiento && (x.fReq ? +x.fReq : 0) >= f0 && x.estadoCalc !== 'Archivado'; });
+  const ref = L.find(function(x){ const o = String(x.obs || ''); return (nro && new RegExp('\\b0*' + nro + '\\b').test(o)) || (r.idProducto && o.indexOf(r.idProducto) !== -1); });
+  const hom = typeof homGrupo === 'function' ? homGrupo(r.idProducto) : [r.idProducto], tA = rqArchTok(r.producto), numA = tA.filter(function(w){ return /\d/.test(w); });
+  const pareci = function(x){ if(hom.indexOf(x.idProducto) !== -1) return true; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length || tA[0] !== tB[0]) return false;
+    const nB = tB.filter(function(w){ return /\d/.test(w); }); if(!numA.length) return tA.filter(function(w){ return tB.indexOf(w) !== -1; }).length >= Math.ceil(tA.length * .6);
+    return numA.filter(function(w){ return nB.indexOf(w) !== -1; }).length >= Math.ceil(numA.length * .5); };
+  const sim = L.filter(pareci).sort(function(a, b){ return (a.fReq || 0) - (b.fReq || 0); })[0];
+  const lnk = function(x){ return `<button type="button" class="rq-archref" data-ocreq="${e(x.codRequerimiento)}" title="Abrir el req. ${e(c0(x.codRequerimiento))}">req. ${e(c0(x.codRequerimiento))}</button>`; };
+  if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b> · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
+  if(sim) return `<span class="rq-archmot cam">Motivo: <b>cambio</b> · se pidió ${sim.idProducto === r.idProducto ? 'de nuevo el mismo código' : e(polarCorta(sim.producto || '', 48)) + ' (' + e(sim.idProducto) + ')'} en el ${lnk(sim)}${sim.fReq ? ' · ' + rqFecha(sim.fReq) : ''}</span>`;
+  return '<span class="rq-archmot no">Motivo: <b>ya no se compra</b> · no hay otro req. parecido después en este proyecto</span>'; }); }
 function rqArchPor(r){ const nom = String(r.pedArchResp || (/archiv/i.test(r.estadoPedido || '') ? r.responsablePedido : '') || '').trim(); if(!nom) return '';
   const k = sinAcentos(nom.toUpperCase()), cod = Object.keys(PD_PERSONAS).find(function(c){ const p = sinAcentos(String(PD_PERSONAS[c] || '').toUpperCase()); return p && (p === k || k.indexOf(p) === 0 || p.indexOf(k) === 0 || k.split(' ').slice(0, 2).every(function(w){ return p.indexOf(w) !== -1; })); });
   return `<span class="rq-archpor" title="Archivó: ${escapeHtml(titleCase(nom))}">${cod ? ncAv(cod) : ''}<small>Archivó · ${escapeHtml(titleCase(nom).split(' ')[0])}</small></span>`; }
@@ -18388,7 +18406,7 @@ function rqFilaHtml(r, i, conReq){
   const parTxt = '';
   return `<div class="rqm-card rqx-it st-${k}${fS > 0.001 ? ' rqx-par' : ''}${RSV_SEL.has(r) ? ' rsv-sel' : ''}" data-i="${i}" data-paso="${k}" data-sk="${parChip ? (ocP.length ? 'cam' : 'comp') : skc}"${CB ? ` data-cub="${CB.g}"` : ''}${aCompras || (parChip && !ocP.length) ? ' data-comp="1"' : ''}>
     <div class="rqx-fila" data-rqxab="1" role="button" tabindex="0" aria-expanded="false">
-      <span class="rqx-t"><span class="rqx-tn"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small></span></span>${CB ? `<span class="rqx-sc">${rqCobMini(r)}</span>` : ''}
+      <span class="rqx-t"><span class="rqx-tn"><b>${rqTxt(r.producto)}</b><small>${escapeHtml(r.idProducto)}${conReq ? ' · Req. ' + escapeHtml(String(r.codRequerimiento).replace(/^000\d-0*/, '')) : ''}${conReq === 2 ? ' · ' + escapeHtml(polarCorta(SUP_CLI_UNIR[appImpNombre(r.proyecto || '') || r.proyecto] || appImpNombre(r.proyecto || '') || r.proyecto || '', 40)) : ''}</small>${k === 'arch' ? rqArchMotivo(r) : ''}</span></span>${CB ? `<span class="rqx-sc">${rqCobMini(r)}</span>` : ''}
       <span class="rqx-ar" title="Área de quien pidió">${escapeHtml(appAreaDe(r.responsable) || '—')}</span>
       <span class="rqx-q"><b>${nn(r.cantidad)}</b>${um}</span>
       ${CB ? rqCubCelda(r, ST, CB) : `<span class="rqx-st"><b>${ST[1]}</b>${ST[2] ? `<small>${escapeHtml(ST[2])}</small>` : ''}${pmAlerta(r)}</span>`}
