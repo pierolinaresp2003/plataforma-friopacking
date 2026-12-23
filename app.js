@@ -26427,6 +26427,8 @@ function impLinks(x){ const e = x && x.x && x.x.e; if(!e || (!e.nave && !e.bk)) 
 const IMX_BARCO = '<path d="M12 10.2V14M12 2v3"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.4 20a11.6 11.6 0 0 0 1.6-6l-8.2-3.6a2 2 0 0 0-1.6 0L3 14a11.6 11.6 0 0 0 2.8 7.8"/><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>';   // barco (18.11.2026: más claro)
 // Barco minimalista visto de lado, con la proa a la derecha (18.11.2026, Piero: "como marine traffic, pero en simple barcos minimalistas").
 const IMX_BARCO_MIN = 'M-12.5 1.6H13L9.3 8H-9.8Z M-11.6 -9.6h4.3v10.1h-4.3Z M-6.1 -4.6h4.4v5.1h-4.4Z M-1.1 -4.6h4.4v5.1h-4.4Z M3.9 -4.6h4.4v5.1h-4.4Z';
+// Avión minimalista visto desde arriba, con la nariz a la derecha; gira según su rumbo (v1083, Piero: "dale un mejor formato a lo que es en avión, así como el barco").
+const IMX_AVION_MIN = 'M13 0C12.6 -.9 11.4 -1.4 10 -1.4H3L-4 -11H-6.8L-1.6 -1.4H-8.6L-11.6 -5.6H-13L-11.4 -1.2L-11.8 0L-11.4 1.2L-13 5.6H-11.6L-8.6 1.4H-1.6L-6.8 11H-4L3 1.4H10C11.4 1.4 12.6 .9 13 0Z';
 // Lo ya navegado de una ruta (hasta la fracción f): la estela del barco elegido.
 function impTramo(L, f){ const d = []; let T = 0; for(let i = 1; i < L.length; i++){ const l = Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); d.push(l); T += l; }
   let r = Math.max(0, Math.min(1, f)) * T; const out = [L[0]];
@@ -26440,7 +26442,11 @@ function impRutaLL(ll){ const P = [ll]; if(ll[0] > 10 && ll[1] > -98 && ll[1] < 
 const ZM = {};
 function zmTam(z){ const r = z.svg.getBoundingClientRect(); return [r.width || 1, r.height || 1]; }
 function zmLim(z, v){ const D = zmTam(z), a = D[0] / D[1], L = z.o.lim, w = Math.max(z.o.minW, Math.min(z.o.maxW, v[2])), h = w / a;
-  const cx = Math.max(L[0], Math.min(L[2], v[0] + v[2] / 2)), cy = Math.max(L[1], Math.min(L[3], v[1] + v[3] / 2)); return [cx - w / 2, cy - h / 2, w, h]; }
+  let cx = Math.max(L[0], Math.min(L[2], v[0] + v[2] / 2)), cy = Math.max(L[1], Math.min(L[3], v[1] + v[3] / 2));
+  // v1083 (encierra): la vista no muestra más allá del mapa; si la vista es más grande que el mapa, el mapa queda entero dentro
+  if(z.o.encierra){ const lw = L[2] - L[0], lh = L[3] - L[1], cl = function(c, t, a0, a1){ const lo = t <= a1 - a0 ? a0 + t / 2 : a1 - t / 2, hi = t <= a1 - a0 ? a1 - t / 2 : a0 + t / 2; return Math.max(lo, Math.min(hi, c)); };
+    cx = cl(cx, w, L[0], L[2]); cy = cl(cy, h, L[1], L[3]); void lw; void lh; }
+  return [cx - w / 2, cy - h / 2, w, h]; }
 function zmEn(v, f, fx, fy){ const w = v[2] * f, h = v[3] * f; return [v[0] + (v[2] - w) * fx, v[1] + (v[3] - h) * fy, w, h]; }   // acerca (f < 1) o aleja con un punto fijo
 function zmPintar(id, ya){ const z = ZM[id]; if(!z || !z.svg || !z.svg.isConnected) return; const D = zmTam(z);
   z.svg.setAttribute('viewBox', z.v.map(function(n){ return n.toFixed(3); }).join(' ')); if(z.o.cuadro) z.o.cuadro(z.v, D);
@@ -26491,7 +26497,8 @@ function impEncuadre(pts, ins, mn){ const D = impPx(), W = D[0], H = D[1], movil
   const bw = Math.max(mn || 70, x1 - x0), bh = Math.max(mn ? mn * 0.7 : 50, y1 - y0), aw = Math.max(120, W - ins.L - ins.R), ah = Math.max(120, H - ins.T - ins.B);
   const s = Math.min(aw / bw, ah / bh) * (pts.length > 2 ? 0.9 : 0.8), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   return [cx - (ins.L + aw / 2) / s, cy - (ins.T + ah / 2) / s, W / s, H / s]; }
-function impVistaInicial(){ if(window.innerWidth <= 900) return impEncuadre([impXY([50, -125]), impXY([-40, -35])]);
+function impVistaInicial(){ if(window.innerWidth <= 900) return impEncuadre([impXY([50, -125]), impXY([-40, -35])]); return impVistaMundo(); }
+function impVistaMundo(){
   // El mundo entero a lo ancho, sin los polos (18.11.2026, Piero: "se ve como con mucho zoom").
   const D = impPx(), W = D[0], H = D[1], y0 = impXY([78, 0])[1], y1 = impXY([-56, 0])[1], s = Math.min(W / 1000, (H - 96) / (y1 - y0)), cy = (y0 + y1) / 2 - 4 / s;
   return [500 - W / 2 / s, cy - H / 2 / s, W / s, H / s]; }
@@ -26548,11 +26555,13 @@ function impMarcas(I, v, W){ const e = escapeHtml, s = W / v[2], u = 1 / s, sel 
     const junto = n > 1 && g.l.every(function(z){ return Math.hypot(z.p[0] - b.p[0], z.p[1] - b.p[1]) < 0.6; });
     const tt = n > 1 ? n + ' embarques en camino' + (junto ? ' · toca para ver el detalle' : ' · toca para acercar') : `OC ${b.x.ocs.map(function(c){ return c.replace(/^000\d-0*/, ''); }).join(', ')} · ${b.x.prov || ''}${nave ? ' · ' + nave : ''}${nv.nv ? ' (' + nv.nv + ')' : ''} · ${b.x.eta ? 'llega ' + appDDMM(b.x.eta) : 'ETA por confirmar'}`;
     const izq = Math.cos(b.p[2] || 0) < 0, tarde = g.l.some(function(z){ return z.x.eta && +impLurinFecha(z.x.eta, impTipoLurin(z.x.x && z.x.x.e, z.x.modo)) < Date.now(); });   // pasó su llegada estimada a Lurín
-    const glifo = ic === 'barco' ? `<circle class="hl" r="17"/><circle class="hit" r="15"/><path class="sk" d="${IMX_BARCO_MIN}" transform="scale(${izq ? '-1.15 1.15' : '1.15'})"/>`
-      : `<circle r="11"/><g transform="translate(-7.5 -7.5) scale(.625)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IMX_ICO[ic]}</svg></g>`;
+    // v1083 (Piero: "haz los barcos y aviones algo más pequeños"): barco 1.15 → .9; el avión con su silueta, girado según el rumbo
+    const glifo = ic === 'barco' ? `<circle class="hl" r="13.5"/><circle class="hit" r="13"/><path class="sk" d="${IMX_BARCO_MIN}" transform="scale(${izq ? '-.9 .9' : '.9'})"/>`
+      : ic === 'avion' ? `<circle class="hl" r="13.5"/><circle class="hit" r="13"/><path class="sk av" d="${IMX_AVION_MIN}" transform="rotate(${((b.p[2] || 0) * 180 / Math.PI).toFixed(1)}) scale(.78)"/>`
+      : `<circle r="9.5"/><g transform="translate(-6.5 -6.5) scale(.54)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IMX_ICO[ic]}</svg></g>`;
     const at = n > 1 && !junto ? `data-imzc="${g.p[0].toFixed(2)},${g.p[1].toFixed(2)}"` : `data-impais="${b.a}" data-imfoco="${e(b.x.ocs[0])}"`;
     const dp = g.d || g.p;
-    return `<g class="imx-sh${on ? ' on' : ''}${foco ? ' foco' : ''}${tarde ? ' tarde' : ''}" ${at} data-a="${g.p[0].toFixed(3)},${g.p[1].toFixed(3)}"${g.o ? ` data-o="${g.o[0].toFixed(2)},${g.o[1].toFixed(2)}"` : ''} transform="translate(${dp[0].toFixed(2)} ${dp[1].toFixed(2)}) scale(${u.toFixed(4)})" style="--d:${(i % 5) * 0.4}s"><title>${e(tt)}</title>${glifo}${n > 1 ? `<circle class="n" cx="13" cy="-11" r="7"/><text x="13" y="-8">${n}</text>` : ''}${nave && (s >= 1.4 || on || foco) && (function(){ const w = nave.length * 3.4 + 4, r = [g.q[0] - w, g.q[1] + 12, g.q[0] + w, g.q[1] + 27]; if(!foco && !libre(r)) return false; ocup.push(r); return true; })() ? `<text class="l" y="23">${e(nave)}</text>` : ''}</g>`; });
+    return `<g class="imx-sh${on ? ' on' : ''}${foco ? ' foco' : ''}${tarde ? ' tarde' : ''}" ${at} data-a="${g.p[0].toFixed(3)},${g.p[1].toFixed(3)}"${g.o ? ` data-o="${g.o[0].toFixed(2)},${g.o[1].toFixed(2)}"` : ''} transform="translate(${dp[0].toFixed(2)} ${dp[1].toFixed(2)}) scale(${u.toFixed(4)})" style="--d:${(i % 5) * 0.4}s"><title>${e(tt)}</title>${glifo}${n > 1 ? `<circle class="n" cx="11" cy="-9" r="6.5"/><text x="11" y="-6">${n}</text>` : ''}${nave && (s >= 1.4 || on || foco) && (function(){ const w = nave.length * 3.4 + 4, r = [g.q[0] - w, g.q[1] + 9, g.q[0] + w, g.q[1] + 24]; if(!foco && !libre(r)) return false; ocup.push(r); return true; })() ? `<text class="l" y="20">${e(nave)}</text>` : ''}</g>`; });
   const oce = s < 5 ? [['Océano Pacífico', [-22, -128]], ['Océano Pacífico', [18, 160]], ['Océano Atlántico', [12, -36]]].map(function(o){ const p = impXY(o[1]); return `<text class="imx-oc" data-a="${p[0].toFixed(2)},${p[1].toFixed(2)}" transform="translate(${p[0].toFixed(2)} ${p[1].toFixed(2)}) scale(${u.toFixed(4)})">${o[0]}</text>`; }).join('') : '';
   const lu = impXY(IMX_LURIN), arr = I.filter(impEnPeru).length;
   const cd = `<g class="imx-cd${sel && sel.est === 'ar' ? ' on' : ''}" data-impais="e:ar" data-a="${lu[0].toFixed(3)},${lu[1].toFixed(3)}" transform="translate(${lu[0].toFixed(2)} ${lu[1].toFixed(2)}) scale(${u.toFixed(4)})"><title>Almacén principal · Lurín (Friopacking)${arr ? ' · ' + arr + ' en Perú, falta el ingreso · toca para verlos' : ''}</title><circle class="pu" r="12"/><rect x="-12" y="-12" width="24" height="24" rx="7"/><g transform="translate(-8.5 -8.5) scale(.7)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IMX_ICO.cd}</svg></g><text class="l" x="17" y="5">Lurín</text>${arr ? `<circle class="n" cx="11" cy="-12" r="8"/><text x="11" y="-9">${arr}</text>` : ''}</g>`;
@@ -26585,7 +26594,8 @@ function impFocoPts(I){ const x = I.find(function(y){ return y.ocs[0] === APP_PL
   const o = x.a ? impOrigen(x.a, I.filter(function(y){ return y.a === x.a; })) : null; if(!o) return null; const L = impLinea(o.ll, impTipoRuta(x), x.a, impPuertoPe(x)), p = impSobre(L, impFrac(x));
   return [L[0], [p[0], p[1]], lu]; }
 function impMapaIniciar(){ const svg = document.querySelector('#imxMapa svg'); if(!svg) return; const I = impFiltrados(), sel = APP_PL.pais || '', ins = { L:70, R:540, T:90, B:80 };
-  const z = zmCrear('imx', svg, { lim:[0, 0, 1000, 444], minW:22, maxW:1300, inicio:impVistaInicial, cuadro:function(v, D){ zmEscala(document.getElementById('imxMarcas'), v, D); },
+  // v1083 (Piero: "que no se pueda ir más para atrás… bloquea para alejar ahí no más"): lo más lejos es el mundo entero (la vista inicial) y no se sale del mapa
+  const z = zmCrear('imx', svg, { lim:[0, 0, 1000, 444], minW:22, maxW:impVistaMundo()[2], encierra:true, inicio:impVistaInicial, cuadro:function(v, D){ zmEscala(document.getElementById('imxMarcas'), v, D); },
     fin:function(v, D){ const g = document.getElementById('imxMarcas'); if(g) g.innerHTML = impMarcas(impFiltrados(), v, D[0]); } });
   const clave = sel + '|' + (APP_PL.foco || '');
   if(z.sel !== clave){ const primera = z.sel === undefined; z.sel = clave; const pts = APP_PL.foco ? impFocoPts(I) : sel ? impSelPts(I) : null;   // el barco elegido queda a la vista, a la izquierda del panel (18.11.2026)
@@ -26701,7 +26711,7 @@ function impHistHtml(){ const e = escapeHtml, q = polarNorm(APP_PL.q || ''), H =
 // Mapa a pantalla completa y limpio: buscador y leyenda arriba, zoom a la derecha, estados y países abajo, detalle a la derecha al tocar.
 function impVistaMapa(){ const I = impFiltrados(), e = escapeHtml;
   const ley = `<aside class="pmm-ley"><b>Leyenda</b><ul class="pmm-ley-s"><li><i class="g"></i><span><b>Más embarques</b><small>Color más oscuro</small></span></li><li><i class="imx-lf"></i><span><b>País de origen</b><small>Bandera en la ciudad de origen</small></span></li>
-      <li><i class="imx-ls"><svg viewBox="-14 -12 28 22"><path d="${IMX_BARCO_MIN}"/></svg></i><span><b>En camino</b><small>Según su ETD y ETA; el número junta varios</small></span></li><li><i class="imx-ls tarde"><svg viewBox="-14 -12 28 22"><path d="${IMX_BARCO_MIN}"/></svg></i><span><b>Atrasado</b><small>Ya debió llegar a Lurín (ETA al Callao + 3 días; aéreo + 2; consolidado + 5)</small></span></li><li><i class="imx-lc"></i><span><b>Lurín</b><small>Almacén principal de Friopacking</small></span></li><li><i class="imx-lp"></i><span><b>Chancay y Callao</b><small>Puerto donde llega cada embarque (itinerario de la nave o el Seguimiento)</small></span></li></ul>
+      <li><i class="imx-ls"><svg viewBox="-14 -12 28 22"><path d="${IMX_BARCO_MIN}"/></svg></i><span><b>En camino</b><small>Según su ETD y ETA; el número junta varios</small></span></li><li><i class="imx-ls"><svg viewBox="-14 -12 28 24"><path d="${IMX_AVION_MIN}"/></svg></i><span><b>Aéreo</b><small>Gira según su rumbo</small></span></li><li><i class="imx-ls tarde"><svg viewBox="-14 -12 28 22"><path d="${IMX_BARCO_MIN}"/></svg></i><span><b>Atrasado</b><small>Ya debió llegar a Lurín (ETA al Callao + 3 días; aéreo + 2; consolidado + 5)</small></span></li><li><i class="imx-lc"></i><span><b>Lurín</b><small>Almacén principal de Friopacking</small></span></li><li><i class="imx-lp"></i><span><b>Chancay y Callao</b><small>Puerto donde llega cada embarque (itinerario de la nave o el Seguimiento)</small></span></li></ul>
     <p class="imx-ayuda">Rueda del mouse o pellizco para acercar · arrastra para moverte · doble clic acerca</p></aside>`;
   const Z = function(k, t, p){ return `<button type="button" data-imzoom="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg></button>`; };
   return `<div class="imx${APP_PL.pais && APP_PL.pais !== 'h:lu' ? ' con' : ''}"><div class="imx-mw">
