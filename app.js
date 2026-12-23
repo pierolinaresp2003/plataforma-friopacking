@@ -12683,8 +12683,10 @@ function rqRepartirSalida(rows, yaCopias){
       const fuente = conDato[0];
       let resto = fuente[campo];
       g.forEach(function(r, i){
+        // v1066 (Piero: "si salió 121.8, ¿por qué sale pendiente el 46.05?"): el tope es lo que pidió el ítem; si solo una parte pasó a
+        // pedido (18 de 64.05), lo demás salió de stock en la misma guía y también le toca (antes tomaba solo los 18 y dejaba 46.05 «pendiente»).
         const tope = que === 'Obra' ? r.cantSalida
-                   : (r.cantPedido != null ? r.cantPedido : r.cantidad);
+                   : (r.cantidad != null || r.cantPedido != null ? Math.max(+r.cantidad || 0, +r.cantPedido || 0) : null);
         const parte = (i === g.length - 1 || tope == null) ? resto : Math.min(resto, tope);
         r[campo] = parte > 0 ? red(parte) : null;
         resto = red(resto - (parte > 0 ? parte : 0));
