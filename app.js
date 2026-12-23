@@ -11973,7 +11973,10 @@ function crtMensaje(html){
 }
 
 // ---------------------------------------------------------------- dibujo
-const crtPasaChip = (f) => CRT.filtro === 'todos' || crtEstado(f) === CRT.filtro;
+// v1098 (Piero: "debe salir completos, los que faltan certificado y en el otro los que falta ficha"): cada chip cuenta lo suyo, sin excluirse:
+// Falta certificado = sin certificado · Falta ficha = sin ficha técnica (tenga o no certificado) · Completos = los dos.
+const crtEnChip = (f, k) => k === 'sincert' ? !crtTiene(f, 'cert') : k === 'sinficha' ? !crtTiene(f, 'ficha') : k === 'completos' ? crtTiene(f, 'cert') && crtTiene(f, 'ficha') : true;
+const crtPasaChip = (f) => CRT.filtro === 'todos' || crtEnChip(f, CRT.filtro);
 function crtPasaTexto(f){
   if(!CRT.q) return true;
   return [f.idPry, f.nomPry, f.cli, pryNombre(f.idPry), f.req, f.codigo, f.producto, f.proveedor, f.oc, f.usuario, f.supervisor, f.fecha, rqNomUsr(f.usuario)]
@@ -12070,8 +12073,8 @@ function crtVistaProyectos(cont){
 // ============================================================================
 const CT2 = { tope:40, topeP:60, up:null, estado:'todos' };
 function crtChipsContar(){ const base = CRT.filas.filter(function(f){ return (!CRT.cli || f.cli === CRT.cli) && (!CRT.pry || f.idPry === CRT.pry) && crtPasaTexto(f); });
-  const n = { todos:base.length, sincert:0, sinficha:0, completos:0 }; base.forEach(function(f){ n[crtEstado(f)]++; });
-  const T = { todos:'Todos', sincert:'Falta certificado', sinficha:'Solo falta ficha', completos:'Completos' };
+  const n = { todos:base.length, sincert:0, sinficha:0, completos:0 }; base.forEach(function(f){ ['sincert', 'sinficha', 'completos'].forEach(function(k){ if(crtEnChip(f, k)) n[k]++; }); });
+  const T = { todos:'Todos', sincert:'Falta certificado', sinficha:'Falta ficha', completos:'Completos' };
   document.querySelectorAll('.crt-seg [data-cf]').forEach(function(b){ const k = b.dataset.cf; if(T[k]) b.innerHTML = '<i></i>' + T[k] + ' <b>' + appN(n[k] || 0) + '</b>'; }); }
 const CT2_ICO = { del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>', up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
   ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
