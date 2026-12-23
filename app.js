@@ -3206,7 +3206,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
   const parsed = [];
   for(const file of files){
     try{
-      const buf = await file.arrayBuffer();
+      const buf = await file.arrayBuffer(); await appXlsx();   // v1041: la librería de Excel ya no se carga al abrir el app
       let wb = null;
       if(/almac[ée]n/i.test(file.name)){ try{ setStatus('Leyendo ' + file.name + ' (Ingresos y Movimientos por partes)...'); wb = await almLeerReporteGrande(buf); }catch(err){ console.error(err); wb = null; } }   // ver almLeerReporteGrande
       if(!wb) wb = XLSX.read(buf, {type:'array', cellDates:true});
@@ -4771,7 +4771,7 @@ async function almLeerReporteGrande(buf){
       resto = resto.slice(fin); }
     return aoa.length ? XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}) : null; };
   const grandes = [nI, nM].filter(Boolean);
-  const wb = XLSX.read(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n); })});
+  await appXlsx(); const wb = XLSX.read(buf, {type:'array', cellDates:true, sheets:Object.keys(hojas).filter(function(n){ return grandes.indexOf(n) === -1 && !/^_temp/i.test(n); })});
   for(const n of grandes){ const sh = await leerHoja(n); if(!sh) return null; wb.Sheets[n] = sh; if(wb.SheetNames.indexOf(n) === -1) wb.SheetNames.push(n); }
   return wb;
 }

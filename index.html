@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1040" as="script">
+<link rel="preload" href="app.min.js?v=1042" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -48,7 +48,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sora:wght@600;700;800&family=Exo+2:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>/* v1041 (Piero: "optimiza todo el app, lo más rápido posible"): la librería de Excel (~900 KB) ya no frena el arranque: se pide apenas carga la página y quien la necesita la espera */
+window.appXlsx = function(){ if(window.XLSX) return Promise.resolve(window.XLSX); if(!appXlsx._p) appXlsx._p = new Promise(function(ok, no){ var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.async = true; s.onload = function(){ ok(window.XLSX); }; s.onerror = function(){ appXlsx._p = null; no(new Error('xlsx')); }; document.head.appendChild(s); }); return appXlsx._p; };
+addEventListener('load', function(){ setTimeout(function(){ appXlsx().catch(function(){}); }, 250); });</script>
 <!-- v993: html2canvas y jszip se cargan después de abrir el app (solo se usan al exportar imágenes/PDF/zip) -->
 <script>addEventListener('load', function(){ setTimeout(function(){ ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'].forEach(function(u){ var s = document.createElement('script'); s.src = u; s.async = true; document.head.appendChild(s); }); }, 1500); });</script>
 <script>
@@ -5839,6 +5841,18 @@ html[data-theme="dark"] #appLanz .pz-compras .pz-tx b, html[data-theme="dark"] #
 .sup-fammenu .sfm-f button:hover{filter:brightness(.95);}
 .sup-head .pmx-meta h2.sup-tit{font-size:clamp(26px,2.6vw,34px);}
 html[data-theme="dark"] .sup-fammenu .sfm-t{color:#f4f4f9;} html[data-theme="dark"] .sup-fammenu .sfm-f b{color:#f4f4f9;} html[data-theme="dark"] .sup-fammenu .sfm-f{border-color:#2a2a50;}
+/* v1042 (Piero: "se ve todo muy junto dividido, mejóralo"): más aire entre grupos y el grupo abierto en un panel suave que agrupa sus módulos */
+#appLanz .pz-mods{gap:18px;}
+#appLanz .lz-grupo{border-radius:26px;transition:background-color .45s var(--pz-e),box-shadow .45s var(--pz-e),padding .45s var(--pz-e);}
+#appLanz .lz-grupo.on{padding:8px;background:rgba(255,255,255,.42);box-shadow:0 0 0 1px rgba(255,255,255,.9) inset,0 18px 40px -30px rgba(18,48,74,.45);}
+html[data-theme="dark"] #appLanz .lz-grupo.on{background:rgba(255,255,255,.035);box-shadow:0 0 0 1px rgba(255,255,255,.07) inset;}
+#appLanz .lz-subs, #appLanz .lz-grupo.on > .lz-subs{padding-left:12px;padding-right:12px;margin-left:-8px;margin-right:-8px;gap:12px;}
+#appLanz .lz-grupo.on > .lz-subs{padding-top:12px;padding-bottom:6px;}
+#appLanz .pz-mod{padding:13px 22px 13px 14px !important;}
+html:not([data-theme="dark"]) #appLanz .pz-mod:hover{padding-left:14px !important;}
+#appLanz .lz-subs .pz-mod{box-shadow:0 8px 22px -20px rgba(18,48,74,.5) !important;}
+#appLanz .pz-sub{margin-bottom:30px;}
+#appLanz .pz-main{padding-top:clamp(84px,9vw,112px);}
 </style>
 </head>
 <body>
@@ -6311,7 +6325,7 @@ html[data-theme="dark"] .sup-fammenu .sfm-t{color:#f4f4f9;} html[data-theme="dar
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1040" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1042" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
