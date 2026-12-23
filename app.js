@@ -11797,11 +11797,16 @@ function crtCargar(){
   }
   const vistos = new Set();
   CRT.filas = [];
+  const anioC = appIndCorte().getUTCFullYear();
   for(const r of getProcesoRows()){
     const oc = (r.codOrden||'').trim();
     const req = (r.codRequerimiento||'').trim();
     const cod = (r.idProducto||'').trim();
     if(!req || !cod) continue;
+    // v1084 (Piero: "certificados deben ser solo de los proyectos activos, no los que dicen sin proyecto"): solo PRY con Estado Pendiente en R.PRY
+    // (igual que Proyectos); si el PRY aún no está en R.PRY, entra cuando tiene requerimientos de este año.
+    const idp = String(r.idProyecto || '').trim(); if(!/^PRY/i.test(idp)) continue;
+    const xp = pryInfo(idp); if(xp && xp.e ? !/^pendiente/i.test(xp.e) : !(r.fReq && new Date(+r.fReq).getUTCFullYear() === anioC)) continue;
     // Sin OC = el requerimiento se atendió con stock del almacén (23.09.2026, pedido de Piero: "¿también
     // consideras req que se atendieron del stock que se tenía?"). Se listan igual: ese material también
     // tiene certificado, el de la compra que lo trajo al almacén.
