@@ -13042,7 +13042,7 @@ function rqVistaTarjetas(cont, filas){
   // Las tarjetas se arman recién al abrirlo, para que buscar no se ponga lento.
   const listosHtml = (listos.length ? `<details class="rqm-listos" id="rqListos"${RQ.verFin ? ' open' : ' hidden'}><summary>✅ Ya se envió a obra · ${listos.length} ítem${listos.length === 1 ? '' : 's'}</summary><div></div></details>` : '')
     + (archivados.length ? `<details class="rqm-listos arch" id="rqArch"${RQ.verArch ? ' open' : ' hidden'}><summary>🗄️ Archivados · ${archivados.length} ítem${archivados.length === 1 ? '' : 's'}</summary><div>${archivados.map(function(r, k){ return tarjeta(r, ver.length + listosVer.length + k); }).join('')}</div></details>` : '');
-  const nada = soloFalta && !orden.length ? '<div class="rqm-tip">✅ No falta nada: todo lo pedido ya llegó a obra.</div>' : '';
+  const nada = '';   // v1087: Piero "esto quitalo"
   cont.innerHTML = `<div class="rqm${unSoloReq ? ' cub' : ''}"${unSoloReq && RQ.cubf ? ` data-cubf="${RQ.cubf}"` : ''}>${cab}${orden.length ? '' : nada}${cubSeg}${tarjetas ? rqCabFilas(unSoloReq) : ''}${tarjetas}${listosHtml}</div>` + rqMasHtml(ver.length, orden.length, soloFalta ? 'ítems por llegar' : 'ítems', 30);
   rqEngancharMas();
   // v1002 (Piero: "al cerrar la vista de abajo deben desaparecer y solo abrirse con el ícono de arriba")
