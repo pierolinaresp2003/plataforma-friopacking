@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1095" as="script">
+<link rel="preload" href="app.min.js?v=1096" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6071,6 +6071,25 @@ html[data-theme="dark"] .crt-pick .sup-ac{background:#1d1d21;border-color:#2c3a6
 .ocx3-head.ocx3-color .pmx-meta dl > div{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:7px 14px 8px;}
 .ocx3-head.ocx3-color .pmx-meta dt,.ocx3-head.ocx3-color .pmx-meta dl .ocx2-ahod small{font-size:10.5px !important;font-weight:800;text-transform:uppercase;letter-spacing:.06em;}
 .ocx3-head.ocx3-color .pmx-meta dl .ocx2-ahod{padding:7px 14px 8px;border-radius:12px;background:rgba(94,234,212,.12);border-color:rgba(94,234,212,.25);}
+/* v1096: "Lo que se pidió" dentro del panel de espera, centrado, en tarjetas */
+.cot3-esp{padding:42px 24px 30px;}
+.cot3-esp-i{position:relative;} .cot3-esp-i svg{stroke:#1f4fd1;}
+.cot3-esp-i::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(31,79,209,.25);animation:cot3Pulso 2.4s ease-out infinite;}
+@keyframes cot3Pulso{0%{transform:scale(.9);opacity:.9;}100%{transform:scale(1.35);opacity:0;}}
+@media (prefers-reduced-motion:reduce){ .cot3-esp-i::after{animation:none;} }
+.cot3-esp .cot3-pide{width:100%;max-width:980px;margin:22px auto 0;padding:0;background:none;border:0;border-radius:0;display:block;}
+.cot3-pide h4{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;font:800 12px Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#0a1e64;}
+.cot3-pide h4::before,.cot3-pide h4::after{content:'';flex:0 1 80px;height:1px;background:rgba(10,30,100,.18);}
+.cot3-pide h4 em{font-style:normal;font-weight:800;letter-spacing:0;text-transform:none;color:#1f4fd1;background:#fff;border-radius:999px;padding:2px 9px;}
+.cot3-pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;justify-content:center;}
+.cot3-pc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid rgba(10,30,100,.08);border-radius:14px;padding:12px 14px;box-shadow:0 12px 26px -22px rgba(10,30,100,.55);}
+.cot3-pc > i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#e8eefe;color:#1f4fd1;font:800 12.5px Inter,sans-serif;font-style:normal;}
+.cot3-pc > b{font:700 12.5px/1.35 Inter,sans-serif;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.cot3-pc > span{display:flex;flex-direction:column;align-items:center;min-width:58px;padding:6px 10px;gap:1px;line-height:1.1;border-radius:10px;background:#f1f5fd;font:700 10.5px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);}
+.cot3-pc > span strong{font:800 16px Inter,sans-serif;letter-spacing:0;color:#0a1e64;}
+html[data-theme="dark"] .cot3-pc{background:#1f1f42;border-color:var(--border);} html[data-theme="dark"] .cot3-pc > i{background:rgba(111,148,220,.16);color:#8fb4f5;}
+html[data-theme="dark"] .cot3-pc > span{background:rgba(255,255,255,.06);} html[data-theme="dark"] .cot3-pc > span strong,html[data-theme="dark"] .cot3-pide h4{color:#c9d6ff;}
+html[data-theme="dark"] .cot3-pide h4 em{background:rgba(255,255,255,.08);color:#8fb4f5;} html[data-theme="dark"] .cot3-esp-i svg{stroke:#8fb4f5;}
 </style>
 </head>
 <body>
@@ -6544,7 +6563,7 @@ html[data-theme="dark"] .crt-pick .sup-ac{background:#1d1d21;border-color:#2c3a6
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1095" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1096" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
