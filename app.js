@@ -13462,9 +13462,8 @@ function rqReservasDe(codigo){
 // Bloque visual de cobertura de una línea pendiente: barra Lima / en camino / falta y la OC que llega.
 // v1004 (Piero: "lo de stock debe verse de otra forma… a la derecha del producto, entre producto y área"): el stock en una línea dentro de la fila.
 // v1004/v1005 (Piero: "más claro, no como una pestaña: Lurín, Ica, Trujillo y En camino"): el stock en 4 datos dentro de la fila.
-function rqCobMini(r){ const x = rqFifoDe(r); if(!x) return '';
-  const s0 = typeof pmStock === 'function' ? pmStock(String(r.idProducto || '').trim()) : null, otras = s0 ? s0.i + s0.t : 0;
-  if(!(x.asig > 0 || x.cam.length || x.antes > 0 || otras > 0)) return '';
+function rqCobMini(r){ const x = rqFifoDe(r) || { lima:0, camQ:0 };   // v1013 (Piero): sin stock en ninguna sede igual salen los 4 en 0
+  const s0 = typeof pmStock === 'function' ? pmStock(String(r.idProducto || '').trim()) : null;
   const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const ri = s0 ? resProd(r.idProducto, 'Ica') : 0, rt = s0 ? resProd(r.idProducto, 'Trujillo') : 0;
   const c = function(cls, t, v){ return `<span class="${cls}${v > 0 ? '' : ' cero'}"><small>${t}</small><b>${n(v)}</b></span>`; };
