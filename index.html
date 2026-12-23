@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1019" as="script">
+<link rel="preload" href="app.min.js?v=1020" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -47,7 +47,7 @@
 <title>Lead Time de Compras Nacionales — Grupo Friopacking</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Exo+2:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sora:wght@600;700;800&family=Exo+2:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- v993: html2canvas y jszip se cargan después de abrir el app (solo se usan al exportar imágenes/PDF/zip) -->
 <script>addEventListener('load', function(){ setTimeout(function(){ ['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'].forEach(function(u){ var s = document.createElement('script'); s.src = u; s.async = true; document.head.appendChild(s); }); }, 1500); });</script>
@@ -5700,37 +5700,62 @@ html[data-theme="dark"] .cotc .oc2-pie span.aho{background:rgba(30,138,79,.2);co
 .cot-cmp.cot2-t th.c.gana{background:#1b7f4a;color:#fff;} .cot2-ocb{display:block;margin:3px auto 2px;width:max-content;font:800 10.5px Inter,sans-serif;font-style:normal;color:#1b7f4a;background:#fff;border-radius:999px;padding:2px 8px;} .cot2-cie-t td.up{color:#a85d00;}
 html[data-theme="dark"] .cot2-cie{border-color:#24533b;background:linear-gradient(180deg,#14301f,transparent 70%);} html[data-theme="dark"] .cot2-cie .cot2-k > div{background:var(--surface-2);border-color:#2a2a50;}
 html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data-theme="dark"] .cot2-cie-t td.dn{color:#5fc28f;}
-/* v1019 (Piero: "a la pestaña de inicio dale el formato del inicio de directorio-logistica.vercel.app, con mi distribución y mis opciones") */
-html:not([data-theme="dark"]) #appLanz .pz{background:#f6f7fb;}
-html:not([data-theme="dark"]) #appLanz .pz-fondo{background:radial-gradient(60% 55% at 8% 0%,rgba(111,242,214,.32),transparent 70%),radial-gradient(55% 50% at 100% 12%,rgba(79,127,234,.18),transparent 70%),radial-gradient(60% 60% at 70% 100%,rgba(18,175,207,.16),transparent 70%) !important;}
+/* v1020 (Piero: "está feo… desplegado por defecto está mal… que siga el diseño así centrado, con las opciones arriba a la derecha"): inicio como el Directorio */
 #appLanz .pz-iso{display:none !important;}
-#appLanz .pz-main{max-width:820px;margin-left:auto;margin-right:auto;}
+#appLanz .pz{font-family:'Sora','Inter',system-ui,sans-serif;}
+html:not([data-theme="dark"]) #appLanz .pz{background:#f6f7fb;}
+html:not([data-theme="dark"]) #appLanz .pz-fondo{background:radial-gradient(45% 55% at 0% 0%,rgba(111,242,214,.38),transparent 70%),radial-gradient(40% 45% at 100% 8%,rgba(120,150,235,.18),transparent 70%),radial-gradient(45% 50% at 80% 95%,rgba(18,175,207,.22),transparent 70%) !important;}
+#appLanz .pz-top{position:relative;justify-content:flex-end;min-height:40px;}
+#appLanz .pz-logos{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);gap:clamp(26px,5vw,80px);}
+#appLanz .pz-logo{height:clamp(42px,5.4vw,70px);}
+#appLanz .pz-logo.emp{height:clamp(34px,4.4vw,58px);}
+#appLanz .pz-div{width:2px;height:clamp(44px,6vw,80px);background:#14a88c;opacity:.85;}
 html:not([data-theme="dark"]) #appLanz .pz-logo{filter:none;opacity:1;}
-html:not([data-theme="dark"]) #appLanz .pz-salir{background:rgba(255,255,255,.75);border:0;border-radius:999px;box-shadow:0 0 0 1px rgba(255,255,255,.95) inset,0 6px 14px -10px rgba(10,30,100,.5);color:#0b3a52;font-weight:700;}
-html:not([data-theme="dark"]) #appLanz .pz-salir:hover{background:#fff;}
-html:not([data-theme="dark"]) #appLanz .pz-fecha{color:#14a88c;}
+html:not([data-theme="dark"]) #appLanz .pz-salir{background:rgba(255,255,255,.8);border:0;box-shadow:0 0 0 1px rgba(255,255,255,.95) inset,0 6px 14px -10px rgba(10,30,100,.5);color:#12304a;}
+#appLanz .pz-main{max-width:1220px;margin:0 auto;padding-top:clamp(96px,11vw,130px);text-align:center;}
+#appLanz .pz-fecha{color:#14a88c;letter-spacing:.14em;}
+#appLanz .pz-hola{font-size:clamp(32px,4.2vw,54px);font-weight:800;letter-spacing:-.03em;margin:8px 0 10px;}
 html:not([data-theme="dark"]) #appLanz .pz-hola{color:#12304a;}
-html:not([data-theme="dark"]) #appLanz .pz-hola b{background:linear-gradient(100deg,#12304a,#1f4f8f 55%,#14a88c);-webkit-background-clip:text;background-clip:text;color:transparent;}
-html:not([data-theme="dark"]) #appLanz .pz-sub b{color:#12304a;}
-#appLanz .pz-mods{background:none !important;border:0 !important;box-shadow:none !important;display:flex;flex-direction:column;gap:12px;overflow:visible;}
-#appLanz .lz-grupo{display:flex;flex-direction:column;gap:10px;}
-#appLanz .lz-subs{display:flex;flex-direction:column;gap:10px;padding-left:26px;}
-html:not([data-theme="dark"]) #appLanz .pz-mod{background:rgba(255,255,255,.78) !important;border:1px solid rgba(18,48,74,.1) !important;border-radius:22px !important;box-shadow:0 10px 28px -22px rgba(18,48,74,.55);padding:14px 20px 14px 14px !important;gap:16px;transition:transform .25s,box-shadow .25s;}
-html:not([data-theme="dark"]) #appLanz .pz-mod:hover{background:#fff !important;transform:translateY(-2px);box-shadow:0 16px 32px -22px rgba(18,48,74,.6);padding-left:14px !important;}
-#appLanz .pz-ic{width:56px;height:56px;border-radius:18px;background:linear-gradient(140deg,#12304a,#1f4f8f 60%,#12afcf) !important;color:#fff !important;box-shadow:0 10px 20px -12px #1f4f8f,0 0 0 1px rgba(255,255,255,.35) inset;flex:none;display:grid;place-items:center;}
-#appLanz .pz-ic svg{width:26px;height:26px;color:#fff !important;stroke:#fff;}
-#appLanz .pz-gerencial .pz-ic{background:linear-gradient(140deg,#14a88c,#16b8b0 60%,#6ff2d6) !important;box-shadow:0 10px 20px -12px #14a88c,0 0 0 1px rgba(255,255,255,.35) inset;}
-html:not([data-theme="dark"]) #appLanz .pz-tx b{font-size:20px;font-weight:800;background:linear-gradient(100deg,#12304a,#1f4f8f 60%,#12afcf);-webkit-background-clip:text;background-clip:text;color:transparent;}
-html:not([data-theme="dark"]) #appLanz .pz-gerencial .pz-tx b{background:linear-gradient(100deg,#14a88c,#16b8b0 60%,#2bc9a8);-webkit-background-clip:text;background-clip:text;color:transparent;}
-html:not([data-theme="dark"]) #appLanz .pz-tx span{font-size:14.4px;font-weight:600;color:#2b3d5c;}
-#appLanz .pz-go{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:999px;background:linear-gradient(100deg,#12304a,#1f4f8f 55%,#12afcf);color:#fff !important;box-shadow:0 10px 20px -12px #1f4f8f;flex:none;}
-#appLanz .pz-gerencial .pz-go{background:linear-gradient(100deg,#14a88c,#16b8b0 60%,#6ff2d6);box-shadow:0 10px 20px -12px #14a88c;}
-#appLanz .pz-go svg{width:18px;height:18px;color:#fff;stroke:#fff;}
-#appLanz .pz-mod:hover .pz-go{color:#fff !important;}
-html[data-theme="dark"] #appLanz .pz-mod{background:rgba(255,255,255,.05) !important;border-color:rgba(255,255,255,.1) !important;}
-html[data-theme="dark"] #appLanz .pz-tx span{color:#c9d2e6;} html[data-theme="dark"] #appLanz .pz-hola{color:#f4f4f9;}
-html[data-theme="dark"] #appLanz .pz-salir{background:rgba(255,255,255,.08);color:#f4f4f9;box-shadow:none;}
-html[data-theme="dark"] #appLanz .pz-mod{border-radius:22px !important;padding:14px 20px 14px 14px !important;gap:16px;}
+html:not([data-theme="dark"]) #appLanz .pz-hola b{background:linear-gradient(100deg,#12304a,#1f4f8f 50%,#14a88c);-webkit-background-clip:text;background-clip:text;color:transparent;}
+#appLanz .pz-sub{margin:0 auto 34px;max-width:760px;font-weight:600;}
+html:not([data-theme="dark"]) #appLanz .pz-sub{color:#4a5a78;} html:not([data-theme="dark"]) #appLanz .pz-sub b{color:#12304a;}
+#appLanz .pz-mods{background:none !important;border:0 !important;box-shadow:none !important;display:flex;flex-direction:column;gap:16px;overflow:visible;text-align:left;}
+#appLanz .lz-grupo{display:flex;flex-direction:column;gap:0;}
+#appLanz .lz-subs{display:none;flex-direction:column;gap:14px;margin:14px 0 6px;padding:0 0 0 22px;border:0;}
+#appLanz .lz-grupo.on > .lz-subs{display:flex;}
+#appLanz .pz-mod{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:26px;padding:18px 30px 18px 18px !important;border-radius:24px !important;transition:transform .25s,box-shadow .25s;}
+html:not([data-theme="dark"]) #appLanz .pz-mod{background:rgba(255,255,255,.8) !important;border:1px solid rgba(255,255,255,.95) !important;box-shadow:0 14px 34px -24px rgba(18,48,74,.5);}
+html:not([data-theme="dark"]) #appLanz .pz-mod:hover{background:#fff !important;transform:translateY(-2px);box-shadow:0 20px 38px -24px rgba(18,48,74,.6);padding-left:18px !important;}
+#appLanz .pz-ic{width:84px;height:84px;border-radius:20px;background:linear-gradient(150deg,#12304a,#1f4f8f 60%,#12afcf) !important;color:#fff !important;box-shadow:0 14px 24px -14px #1f4f8f,0 0 0 1px rgba(255,255,255,.35) inset;display:grid;place-items:center;}
+#appLanz .pz-ic svg{width:36px;height:36px;color:#fff !important;stroke:#fff;}
+#appLanz .pz-gerencial .pz-ic{background:linear-gradient(150deg,#0f9f87,#16b8b0 60%,#6ff2d6) !important;box-shadow:0 14px 24px -14px #14a88c,0 0 0 1px rgba(255,255,255,.35) inset;}
+#appLanz .lz-subs .pz-ic{width:68px;height:68px;border-radius:17px;} #appLanz .lz-subs .pz-ic svg{width:30px;height:30px;}
+#appLanz .pz-tx b{font-size:clamp(20px,2.2vw,28px);font-weight:800;letter-spacing:-.02em;}
+#appLanz .lz-subs .pz-tx b{font-size:clamp(18px,1.9vw,24px);}
+html:not([data-theme="dark"]) #appLanz .pz-tx b{color:#12304a;}
+html:not([data-theme="dark"]) #appLanz .pz-gerencial .pz-tx b{color:#0f9f87;}
+#appLanz .pz-tx span{margin-top:5px;font-size:clamp(14px,1.4vw,18px);font-weight:600;}
+html:not([data-theme="dark"]) #appLanz .pz-tx span{color:#2b3d5c;}
+#appLanz .pz-go{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:52px;height:52px;padding:0 16px;border-radius:999px;background:linear-gradient(100deg,#12304a,#1f4f8f 55%,#12afcf);color:#fff !important;font-size:17px;font-weight:800;box-shadow:0 12px 22px -12px #1f4f8f;}
+#appLanz .pz-go.pz-abrir{padding:0 26px 0 28px;}
+#appLanz .pz-gerencial .pz-go{background:linear-gradient(100deg,#0f9f87,#16b8b0 60%,#6ff2d6);box-shadow:0 12px 22px -12px #14a88c;}
+#appLanz .pz-go svg{width:20px;height:20px;color:#fff;stroke:#fff;stroke-width:2.4;transition:transform .25s;}
+#appLanz .pz-mod:hover .pz-go{transform:none;color:#fff !important;}
+#appLanz .pz-mod:hover .pz-abrir svg{transform:translateX(3px);}
+#appLanz .lz-grupo.on > .pz-mod .pz-go{transform:none;} #appLanz .lz-grupo.on > .pz-mod .pz-go svg{transform:rotate(180deg);}
+html[data-theme="dark"] #appLanz .pz-mod{background:rgba(255,255,255,.05) !important;border:1px solid rgba(255,255,255,.1) !important;}
+html[data-theme="dark"] #appLanz .pz-mod:hover{background:rgba(255,255,255,.09) !important;}
+html[data-theme="dark"] #appLanz .pz-tx span{color:#c9d2e6;}
+html[data-theme="dark"] #appLanz .pz-salir{background:rgba(255,255,255,.08);border:0;color:#f4f4f9;}
+@media (max-width:700px){
+  #appLanz .pz-logos{top:calc(64px + env(safe-area-inset-top));gap:20px;}
+  #appLanz .pz-main{padding-top:96px;}
+  #appLanz .pz-mod{grid-template-columns:52px minmax(0,1fr) auto;gap:14px;padding:12px 14px 12px 12px !important;border-radius:20px !important;}
+  #appLanz .pz-mod:hover{padding-left:12px !important;}
+  #appLanz .pz-ic, #appLanz .lz-subs .pz-ic{width:52px;height:52px;border-radius:15px;} #appLanz .pz-ic svg, #appLanz .lz-subs .pz-ic svg{width:24px;height:24px;}
+  #appLanz .pz-go{min-width:40px;height:40px;font-size:14px;} #appLanz .pz-go.pz-abrir{padding:0 14px;}
+  #appLanz .lz-subs{padding-left:12px;}
+}
 </style>
 </head>
 <body>
@@ -6203,7 +6228,7 @@ html[data-theme="dark"] #appLanz .pz-mod{border-radius:22px !important;padding:1
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1019" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1020" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

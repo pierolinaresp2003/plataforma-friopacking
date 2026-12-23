@@ -13483,7 +13483,7 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
   if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b> · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
   if(sim) return `<span class="rq-archmot cam">Motivo: <b>cambio</b> · se pidió ${sim.idProducto === r.idProducto ? 'de nuevo el mismo código' : e(polarCorta(sim.producto || '', 48)) + ' (' + e(sim.idProducto) + ')'} en el ${lnk(sim)}${sim.fReq ? ' · ' + rqFecha(sim.fReq) : ''}</span>`;
   return '<span class="rq-archmot no">Motivo: <b>ya no se compra</b> · no hay otro req. parecido después en este proyecto</span>'; }); }
-function rqArchPor(r){ const nom = String(r.pedArchResp || (/archiv/i.test(r.estadoPedido || '') ? r.responsablePedido : '') || '').trim(); if(!nom) return '';
+function rqArchPor(r){ const nom = String(r.responsable || '').trim(); if(!nom) return '';   // v1020 (Piero: "yo no archivo requerimientos… pon siempre al supervisor"): archiva el supervisor que hizo el req
   const k = sinAcentos(nom.toUpperCase()), cod = Object.keys(PD_PERSONAS).find(function(c){ const p = sinAcentos(String(PD_PERSONAS[c] || '').toUpperCase()); return p && (p === k || k.indexOf(p) === 0 || p.indexOf(k) === 0 || k.split(' ').slice(0, 2).every(function(w){ return p.indexOf(w) !== -1; })); });
   return `<span class="rq-archpor" title="Archivó: ${escapeHtml(titleCase(nom))}">${cod ? ncAv(cod) : ''}<small>Archivó · ${escapeHtml(titleCase(nom).split(' ')[0])}</small></span>`; }
 function rqCobMini(r){ const x = rqFifoDe(r) || { lima:0, camQ:0 };   // v1013 (Piero): sin stock en ninguna sede igual salen los 4 en 0
@@ -15197,14 +15197,14 @@ function appLanzador(forzar){
     almacen:sv('<path d="M3 9.5 12 4l9 5.5V20H3z"/><path d="M7 20v-6h10v6M7 17h10"/>'), comex:sv('<path d="M3 17h18l-2 3H5z"/><path d="M5 17V9h14v8M9 9V5h6v4"/>'),
     super:sv('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 12.5l2.2 2.2 4.8-4.8"/>'),
     frioteam:sv('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'), operario:sv('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'), logistica:sv('<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>') };
-  const go = sv('<path d="M9 5l7 7-7 7"/>');
+  const go = sv('<path d="M6 9l6 6 6-6"/>'), abrir = '<span class="pz-go pz-abrir">Abrir ' + sv('<path d="M5 12h14M13 6l6 6-6 6"/>') + '</span>';   // v1020: "Abrir →" como el Directorio; los grupos con flecha hacia abajo
   const fecha0 = new Date().toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' }), fecha = fecha0.charAt(0).toUpperCase() + fecha0.slice(1);
   const sal = appSaludo().split(', '), correo = APP.usuario && APP.usuario.correo ? APP.usuario.correo : '', R = pzResumenYa();
-  const gdA = function(i, nom, desc, link){ return '<a class="pz-mod pz-gerencial" href="' + (link || GD_LINK) + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico.gerencial || '') + '</span><span class="pz-tx"><b>' + escapeHtml(nom) + '</b><span>' + escapeHtml(desc) + '</span></span><span class="pz-go">' + go + '</span></a>'; };
+  const gdA = function(i, nom, desc, link){ return '<a class="pz-mod pz-gerencial" href="' + (link || GD_LINK) + '" target="_blank" rel="noopener" style="--i:' + i + ';text-decoration:none;color:inherit"><span class="pz-ic">' + (ico.gerencial || '') + '</span><span class="pz-tx"><b>' + escapeHtml(nom) + '</b><span>' + escapeHtml(desc) + '</span></span>' + abrir + '</a>'; };
   const fila = function(k, i, grupo){ const v = APP_VISTAS[k] || { nombre:'Logística' };
     if(k === 'gerencial' && !grupo) return gdA(i, v.nombre, ext[k] || 'Resumen de todo Logistica');
     return `<button type="button" class="pz-mod pz-${k}" ${grupo ? 'data-lzgrupo="1"' : `data-lzv="${k}"`} style="--i:${i}"><span class="pz-ic">${ico[k] || ''}</span><span class="pz-tx"><b>${escapeHtml(v.nombre)}</b><span>${escapeHtml(ext[k] || v.desc || 'Compras, Comex y Almacén')}</span></span>
-      <span class="pz-go">${go}</span></button>`; };
+      ${grupo ? `<span class="pz-go">${go}</span>` : abrir}</button>`; };
   // Gerencia (15.10.2026, Piero): primero Gerencial y abajo "Logística", que abre Compras, Comex y Almacén (18.11.2026).
   // v825 (15.12.2026, Piero: "en gerencial que haya un desglose de 2026 que es lo que ya tenemos de reporte ejecutivo y gerencial y otro de 2027 que aún no
   // incluya nada porque eso lo vamos a crear"): Gerencial se abre como Logística: 2026 lleva al Resumen ejecutivo y Gerencial de hoy; 2027 aún vacío.
