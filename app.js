@@ -13511,14 +13511,24 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
     return sc[0][1] > 0 && sc[0][0] === r; });
   const sim = L.map(function(x){ return [x, puntaje(x)]; }).filter(function(p){ return p[1] > 0; }).sort(function(a, b){ return b[1] - a[1] || (a[0].fReq || 0) - (b[0].fReq || 0); }).map(function(p){ return p[0]; })[0];
   const lnk = function(x){ return `<button type="button" class="rq-archref" data-ocreq="${e(x.codRequerimiento)}" title="Abrir el req. ${e(c0(x.codRequerimiento))}">req. ${e(c0(x.codRequerimiento))}</button>`; };
-  // v1034 (Piero: "que aquí también se muestre rápido y simple el estado de ese otro requerimiento"): chip con cómo va la línea que lo reemplaza
-  const est = function(x){ let g = 'rev'; try{ g = rqCubDe(x).g; }catch(err){} const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[3]; const sib = (RQ.filas || []).filter(function(y){ return y.codRequerimiento === x.codRequerimiento && y.idProducto === x.idProducto && !y.resto; }), vist = new Set();
-    const env = sib.reduce(function(t, y){ const k = (y.docSalida || '') + '|' + (+y.cantSalida || 0); if(!(+y.cantSalida > 0) || vist.has(k)) return t; vist.add(k); return t + (+y.cantSalida); }, 0);
-    const pid = sib.reduce(function(m, y){ return Math.max(m, +y.cantReqTotal || +y.cantidad || 0); }, 0), um = String(x.unidad || '').toLowerCase().replace(/^mts?$/, 'm');
-    const nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
-    return ` <span class="rq-archest g-${g}" title="Estado de ese ítem en el req. ${e(c0(x.codRequerimiento))}">${c[1]}</span><span class="rq-archres"> pidió <b>${nn(pid)} ${e(um)}</b> · enviado <b>${nn(env)} ${e(um)}</b>${pid > 0 ? ' (' + Math.round(Math.min(env, pid) / pid * 100) + '%)' : ''}</span>`; };   // v1035: resumen rápido de lo enviado
-  if(ref) return `<span class="rq-archmot ref">Motivo: <b>referido en el ${lnk(ref)}</b>${est(ref)} · «${e(polarCorta(String(ref.obs || '').trim(), 70))}»</span>`;
-  if(sim) return `<span class="rq-archmot cam">Motivo: <b>cambio</b> · se pidió ${sim.idProducto === r.idProducto ? 'de nuevo el mismo código' : e(polarCorta(sim.producto || '', 48)) + ' (' + e(sim.idProducto) + ')'} en el ${lnk(sim)}${est(sim)}${sim.fReq ? ' · ' + rqFecha(sim.fReq) : ''}</span>`;
+  // v1036 (Piero: "que salga uniforme abajo: primero el req de reemplazo, luego el estado y la cantidad (en camino, en almacén para despachar
+  // o ya despachada) y luego la observación"): tres renglones iguales para «referido» y «cambio».
+  const bloque = function(x, tipo){ const sib = (RQ.filas || []).filter(function(y){ return y.codRequerimiento === x.codRequerimiento && y.idProducto === x.idProducto && !y.resto && y.estadoCalc !== 'Archivado'; });
+    const T = { comp:0, desp:0, cam:0, ok:0, rev:0 }; let g = 'ok', gi = 9;
+    (sib.length ? sib : [x]).forEach(function(y){ let o = null; try{ o = rqCubDe(y); }catch(err){} if(!o) return; T.comp += o.comp || 0; T.desp += o.desp || 0; T.cam += o.cam || 0; T.ok += o.ok || 0; T.rev += o.nd || 0;
+      const k = RQ_CUB_ORD[o.g]; if(k != null && k < gi){ gi = k; g = o.g; } });
+    const c = RQ_CUB[RQ_CUB_ORD[g]] || RQ_CUB[3], um = String(x.unidad || '').toLowerCase().replace(/^mts?$/, 'm');
+    const pid = (sib.length ? sib : [x]).reduce(function(m, y){ return Math.max(m, +y.cantReqTotal || 0); }, 0) || (sib.length ? sib : [x]).reduce(function(t, y){ return t + (+y.cantidad || 0); }, 0);
+    const nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }) + ' ' + e(um); };
+    const det = ['pidió <b>' + nn(pid) + '</b>'].concat(T.comp > 0 ? ['por comprar <b>' + nn(T.comp) + '</b>'] : [], T.rev > 0 ? ['en revisión <b>' + nn(T.rev) + '</b>'] : [],
+      T.cam > 0 ? ['en camino <b>' + nn(T.cam) + '</b>'] : [], T.desp > 0 ? ['en almacén para despachar <b>' + nn(T.desp) + '</b>'] : [], ['despachado <b>' + nn(T.ok) + '</b>']).join(' · ');
+    const prod = x.idProducto === r.idProducto ? 'el mismo código' : e(polarCorta(x.producto || '', 56)) + ' (' + e(x.idProducto) + ')';
+    const obs = String(x.obs || '').trim();
+    return `<span class="rq-archmot ${tipo}"><span class="rq-am">Motivo: <b>${tipo === 'ref' ? 'reemplazado' : 'cambio'}</b> · ${lnk(x)}${x.fReq ? ' · ' + rqFecha(x.fReq) : ''} · ${prod}</span>`
+      + `<span class="rq-am"><span class="rq-archest g-${g}">${c[1]}</span> ${det}</span>`
+      + (obs ? `<span class="rq-am obs">Obs.: «${e(polarCorta(obs, 90))}»</span>` : '') + '</span>'; };
+  if(ref) return bloque(ref, 'ref');
+  if(sim) return bloque(sim, 'cam');
   return '<span class="rq-archmot no">Motivo: <b>ya no se compra</b> · no hay otro req. parecido después en este proyecto</span>'; }); }
 function rqArchPor(r){ const nom = String(r.responsable || '').trim(); if(!nom) return '';   // v1020 (Piero: "yo no archivo requerimientos… pon siempre al supervisor"): archiva el supervisor que hizo el req
   const k = sinAcentos(nom.toUpperCase()), cod = Object.keys(PD_PERSONAS).find(function(c){ const p = sinAcentos(String(PD_PERSONAS[c] || '').toUpperCase()); return p && (p === k || k.indexOf(p) === 0 || p.indexOf(k) === 0 || k.split(' ').slice(0, 2).every(function(w){ return p.indexOf(w) !== -1; })); });
