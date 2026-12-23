@@ -20542,7 +20542,7 @@ function appSupReqHtml(){
   return `<div class="sup">
     <div class="sup-fil">${ac('cli', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>', 'Cliente', APP_SUP.cli)}${ac('pry', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>', 'PRY o proyecto', pryTxt)}</div>
     ${supResumenHtml(l0)}
-    <div class="m-buscar pc-buscar-gen"><input type="search" id="supBusca" placeholder="🔍 N° de req. o producto" value="${e(APP_SUP.q)}">${APP_SUP.cli || APP_SUP.pry ? '<button type="button" class="pc-img-btn sup-famb" data-supfam="1" title="Resumen por familia (PDF o Excel)" aria-label="Resumen por familia"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="#12304a"/><path d="M7.5 16.5v-4M12 16.5V7.5M16.5 16.5v-6.5" stroke="#6ff2d6" stroke-width="2.3" stroke-linecap="round"/></svg></button>' : ''}<span class="sup-xlsw">${APP_SUP.cli || APP_SUP.pry ? '' : INV_XLS_BTN.replace('data-invxls="1"', 'data-supxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el estado de los productos de lo filtrado')}${supPryTl()}</span></div>
+    <div class="m-buscar pc-buscar-gen"><input type="search" id="supBusca" placeholder="🔍 N° de req. o producto" value="${e(APP_SUP.q)}">${1 ? '<button type="button" class="pc-img-btn sup-famb" data-supfam="1" title="Resumen por familia (PDF o Excel)" aria-label="Resumen por familia"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="#12304a"/><path d="M7.5 16.5v-4M12 16.5V7.5M16.5 16.5v-6.5" stroke="#6ff2d6" stroke-width="2.3" stroke-linecap="round"/></svg></button>' : ''}<span class="sup-xlsw">${1 ? '' : INV_XLS_BTN.replace('data-invxls="1"', 'data-supxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el estado de los productos de lo filtrado')}${supPryTl()}</span></div>
     ${appVeAlmRq() ? supSkChips(l) : ''}
     <div id="supLista">${APP_SUP.paso ? (function(){ const L = supSkuItems(l); return `<div class="rqm rqm-lista sup-sku">${rqCabFilas()}${supSkuFilas(L, 0, 40)}</div>${L.length > 40 ? '<div class="sup-mas" id="supMas"></div>' : ''}`; })()
       : (function(){ const lc = supCardsDe(l); return lc.slice(0, n0).map(supCard).join('') + (lc.length > n0 ? '<div class="sup-mas" id="supMas"></div>' : '') + (lc.length ? '' : `<div class="ini-card"><div class="ini-vacio">${supSoloMios() && !G.l.length ? 'No encontré requerimientos a tu nombre.' : APP_SUP.fin ? 'No hay requerimientos ' + SUP_FIN_TXT[APP_SUP.fin] + ' con ese filtro.' : 'No hay requerimientos pendientes con ese filtro.'}</div></div>`); })()}</div></div>`;
@@ -20556,27 +20556,42 @@ const SUP_XLS_EST = { rev:['En revisión', 'FFFDE2E1', 'FFB42318'], com:['En Com
 function supFamDe(r){ const f = fam3De(r.idProducto); return f && f[0] ? String(f[0]) : 'Sin familia'; }
 // v1044 (Piero: "que el desplegable esté mejor hecho… por fuera solo un ícono de resumen… que se pueda elegir la familia y se vea en una sola pantalla"):
 // ventana con las familias en tarjetas (ítems y % en obra), se elige una y abajo se descarga en PDF o Excel.
+// v1050 (Piero: "al entrar a una familia debe salir la opción de cuál ver, o descargar toda la familia"): familia → sus subfamilias
+function supFamSub(r){ const f = fam3De(r.idProducto); return f && f[1] ? String(f[1]) : 'Sin subfamilia'; }
+function supFamGrid(){ const e = escapeHtml, rows = supFamMenu._rows || [], sel = supFamMenu._sel, fam = supFamMenu._fam;
+  const cuenta = function(L, k){ const F = new Map(), t = { n:0, ok:0 }; L.forEach(function(r){ const f = k(r), x = F.get(f) || { n:0, ok:0 }, ok = rqItemListo(r) ? 1 : 0; x.n++; x.ok += ok; t.n++; t.ok += ok; F.set(f, x); }); return [F, t]; };
+  const orden = function(F, sin){ return [...F].sort(function(a, b){ return a[0] === sin ? 1 : b[0] === sin ? -1 : b[1].n - a[1].n; }); };
+  const card = function(attr, nom, x, on, cls, flecha){ const p = x.n ? Math.round(x.ok / x.n * 100) : 0;
+    return `<button type="button" class="sfm-c${on ? ' on' : ''}${cls ? ' ' + cls : ''}" ${attr}><b>${e(nom)}</b><span>${appN(x.n)} ítems · ${p}% en obra${flecha ? ' · ver subfamilias ›' : ''}</span><i style="--p:${p}%"></i></button>`; };
+  if(fam == null){ const c = cuenta(rows, supFamDe);
+    return card('data-sffam=""', 'Todas las familias', c[1], sel.f === '' && sel.s === '', 'todas') + orden(c[0], 'Sin familia').map(function(x){ return card(`data-sffam="${e(x[0])}"`, fam3Tit(x[0]), x[1], sel.f === x[0], '', x[0] !== 'Sin familia'); }).join(''); }
+  const L = rows.filter(function(r){ return supFamDe(r) === fam; }), c = cuenta(L, supFamSub);
+  return card(`data-sfsub="" data-sff="${e(fam)}"`, 'Toda la familia', c[1], sel.f === fam && sel.s === '', 'todas') + orden(c[0], 'Sin subfamilia').map(function(x){ return card(`data-sfsub="${e(x[0])}" data-sff="${e(fam)}"`, fam3Tit(x[0]), x[1], sel.f === fam && sel.s === x[0]); }).join(''); }
+function supFamPinta(v){ const fam = supFamMenu._fam, sel = supFamMenu._sel;
+  v.querySelector('.sfm-g').innerHTML = supFamGrid();
+  v.querySelector('.sfm-nav').innerHTML = fam == null ? '' : `<button type="button" class="sfm-volver" data-sfvolver="1">‹ Familias</button><b>${escapeHtml(fam3Tit(fam))}</b>`;
+  v.querySelector('.sfm-sel').textContent = sel.f === '' ? 'Todas las familias' : fam3Tit(sel.f) + (sel.s ? ' › ' + fam3Tit(sel.s) : ' · toda la familia'); }
 function supFamMenu(){ document.querySelectorAll('.rqr-menu, .sfm-velo').forEach(function(m){ m.remove(); }); const e = escapeHtml;
   const rows = [].concat.apply([], supConPaso(supFiltrados()).map(function(g){ return g.items; })).filter(function(r){ return r.estadoCalc !== 'Archivado'; });
   if(!rows.length) return appToast('No hay ítems con ese filtro.');
-  const F = new Map(), tot = { n:0, ok:0 }; rows.forEach(function(r){ const f = supFamDe(r), x = F.get(f) || { n:0, ok:0 }, ok = rqItemListo(r) ? 1 : 0; x.n++; x.ok += ok; tot.n++; tot.ok += ok; F.set(f, x); });
-  const L = [['', 'Todas las familias', tot]].concat([...F].sort(function(a, b){ return a[0] === 'Sin familia' ? 1 : b[0] === 'Sin familia' ? -1 : b[1].n - a[1].n; }).map(function(x){ return [x[0], x[0], x[1]]; }));
-  supFamMenu._rows = rows; supFamMenu._sel = '';
-  const quien = APP_SUP.pry ? APP_SUP.pry + (pryNombre(APP_SUP.pry) ? ' · ' + pryNombre(APP_SUP.pry) : '') : (APP_SUP.cli || '') + ' · todos sus proyectos';
+  supFamMenu._rows = rows; supFamMenu._sel = { f:'', s:'' }; supFamMenu._fam = null;
+  const quien = APP_SUP.pry ? APP_SUP.pry + (pryNombre(APP_SUP.pry) ? ' · ' + pryNombre(APP_SUP.pry) : '') : APP_SUP.cli ? APP_SUP.cli + ' · todos sus proyectos' : 'Todos los clientes';   // v1051: también sin filtro (reemplaza al Excel)
   const v = document.createElement('div'); v.className = 'sfm-velo';
   v.innerHTML = `<div class="sfm" role="dialog" aria-label="Resumen por familia"><div class="sfm-cab"><div><b>Resumen por familia</b><small>${e(quien)}</small></div><button type="button" class="sfm-x" data-sfcerrar="1" aria-label="Cerrar">×</button></div>
-    <div class="sfm-g">${L.map(function(x, i){ const p = x[2].n ? Math.round(x[2].ok / x[2].n * 100) : 0; return `<button type="button" class="sfm-c${i ? '' : ' on todas'}" data-sffam="${e(x[0])}"><b>${e(fam3Tit(x[1]))}</b><span>${appN(x[2].n)} ítems · ${p}% en obra</span><i style="--p:${p}%"></i></button>`; }).join('')}</div>
-    <div class="sfm-pie"><span class="sfm-sel">Todas las familias</span><button type="button" class="sfm-b pdf" data-sfpdf="1">Descargar PDF</button><button type="button" class="sfm-b xls" data-sfxls="1">Descargar Excel</button></div></div>`;
-  document.body.appendChild(v); requestAnimationFrame(function(){ v.classList.add('ver'); }); }
-function supFamOpt(fam){ const rows = (supFamMenu._rows || []).filter(function(r){ return !fam || supFamDe(r) === fam; });
-  const t = fam ? titleCase(fam) : 'Todas las familias', quien = APP_SUP.pry ? APP_SUP.pry + (pryNombre(APP_SUP.pry) ? ' · ' + pryNombre(APP_SUP.pry) : '') : (APP_SUP.cli || '') + ' · todos sus proyectos';
-  return { lista:rows, titulo:t, sub:APP_SUP.pry ? quien : 'Todos sus proyectos', archivo:('Resumen ' + t + ' - ' + (APP_SUP.pry || APP_SUP.cli || 'Friopacking')).replace(/[^\w .\-áéíóúñÁÉÍÓÚÑ]+/g, ' ').replace(/\s+/g, ' ').trim(), cod:(rows[0] || {}).codRequerimiento || '' }; }
+    <div class="sfm-nav"></div><div class="sfm-g"></div>
+    <div class="sfm-pie"><span class="sfm-sel"></span><button type="button" class="sfm-b pdf" data-sfpdf="1">Descargar PDF</button><button type="button" class="sfm-b xls" data-sfxls="1">Descargar Excel</button></div></div>`;
+  document.body.appendChild(v); supFamPinta(v); requestAnimationFrame(function(){ v.classList.add('ver'); }); }
+function supFamOpt(fam, sub){ const rows = (supFamMenu._rows || []).filter(function(r){ return (!fam || supFamDe(r) === fam) && (!sub || supFamSub(r) === sub); });
+  const t = fam ? fam3Tit(fam) + (sub ? ' › ' + fam3Tit(sub) : '') : 'Todas las familias', quien = APP_SUP.pry ? APP_SUP.pry + (pryNombre(APP_SUP.pry) ? ' · ' + pryNombre(APP_SUP.pry) : '') : (APP_SUP.cli || '') + ' · todos sus proyectos';
+  return { cli:APP_SUP.cli || (APP_SUP.pry && rows[0] ? rqrCliente(rows[0]) : 'Todos los clientes'), lista:rows, titulo:t, sub:APP_SUP.pry ? quien : APP_SUP.cli ? 'Todos sus proyectos' : 'Todos los proyectos', archivo:('Resumen ' + t + ' - ' + (APP_SUP.pry || APP_SUP.cli || 'Friopacking')).replace(/[^\w .\-áéíóúñÁÉÍÓÚÑ]+/g, ' ').replace(/\s+/g, ' ').trim(), cod:(rows[0] || {}).codRequerimiento || '' }; }
 document.addEventListener('click', function(ev){ const t = ev.target; if(!t || !t.closest) return; const v = t.closest('.sfm-velo'); if(!v) return;
   const cerrar = function(){ v.classList.remove('ver'); setTimeout(function(){ v.remove(); }, 200); };
   if(t === v || t.closest('[data-sfcerrar]')) return cerrar();
-  const c = t.closest('[data-sffam]'); if(c){ supFamMenu._sel = c.dataset.sffam; v.querySelectorAll('[data-sffam]').forEach(function(b){ b.classList.toggle('on', b === c); }); v.querySelector('.sfm-sel').textContent = c.querySelector('b').textContent; return; }
+  if(t.closest('[data-sfvolver]')){ supFamMenu._fam = null; return supFamPinta(v); }
+  const c = t.closest('[data-sffam]'); if(c){ const f = c.dataset.sffam; supFamMenu._sel = { f:f, s:'' }; if(f && f !== 'Sin familia') supFamMenu._fam = f; return supFamPinta(v); }
+  const sb = t.closest('[data-sfsub]'); if(sb){ supFamMenu._sel = { f:sb.dataset.sff, s:sb.dataset.sfsub }; return supFamPinta(v); }
   const p = t.closest('[data-sfpdf]'), x = t.closest('[data-sfxls]'); if(!p && !x) return;
-  const o = supFamOpt(supFamMenu._sel); if(!o.lista.length) return appToast('No hay ítems en esa familia.');
+  const o = supFamOpt(supFamMenu._sel.f, supFamMenu._sel.s); if(!o.lista.length) return appToast('No hay ítems en esa familia.');
   cerrar(); if(p) rqResumenPdf(o.cod, o); else rqResumenExcel(o.cod, o); });
 document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape'){ const v = document.querySelector('.sfm-velo'); if(v) v.remove(); } });
 async function supExcel(){
@@ -25122,7 +25137,7 @@ async function rqResumenPdf(cod, opt){   // v1040: opt = { lista, titulo, sub, a
     return h + 8; };
   let y = cab(true);
   // Cliente, proyecto y quién pidió
-  fu('bold', 17, NAVY); pdf.text(corta(rqrCliente(r0), CW), M, y + 2); y += 7.5;
+  fu('bold', 17, NAVY); pdf.text(corta(opt && opt.cli ? opt.cli : rqrCliente(r0), CW), M, y + 2); y += 7.5;
   fu('normal', 9.5, SOFT); pdf.text(corta(opt ? opt.sub : [r0.idProyecto, pryNombre(r0.idProyecto)].filter(Boolean).join('  ·  '), CW), M, y); y += 5.5;
   const nReqs = new Set(D.L.map(function(x){ return x.r.codRequerimiento; })).size;
   fu('normal', 9, INK); pdf.text(T((opt ? nReqs + ' requerimientos' : 'Pidió ' + titleCase(r0.responsable || '-') + '   ·   ' + rqFecha(r0.fReq)) + '   ·   ' + D.L.length + ' ítems' + (D.arch ? ' (+' + D.arch + ' archivados)' : '')), M, y); y += 7;
