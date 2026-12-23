@@ -13486,12 +13486,12 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
 function rqArchPor(r){ const nom = String(r.responsable || '').trim(); if(!nom) return '';   // v1020 (Piero: "yo no archivo requerimientos… pon siempre al supervisor"): archiva el supervisor que hizo el req
   const k = sinAcentos(nom.toUpperCase()), cod = Object.keys(PD_PERSONAS).find(function(c){ const p = sinAcentos(String(PD_PERSONAS[c] || '').toUpperCase()); return p && (p === k || k.indexOf(p) === 0 || p.indexOf(k) === 0 || k.split(' ').slice(0, 2).every(function(w){ return p.indexOf(w) !== -1; })); });
   return `<span class="rq-archpor" title="Archivó: ${escapeHtml(titleCase(nom))}">${cod ? ncAv(cod) : ''}<small>Archivó · ${escapeHtml(titleCase(nom).split(' ')[0])}</small></span>`; }
-function rqCobMini(r){ const x = rqFifoDe(r) || { lima:0, camQ:0 };   // v1013 (Piero): sin stock en ninguna sede igual salen los 4 en 0
+function rqCobMini(r){ const x = rqFifoDe(r) || { lima:0, camQ:0 };   // v1021 (Piero: "¿por qué en Lurín salen justo 1000?"): Lurín es el stock real del almacén, no lo que el FIFO le asignó a este req   // v1013 (Piero): sin stock en ninguna sede igual salen los 4 en 0
   const s0 = typeof pmStock === 'function' ? pmStock(String(r.idProducto || '').trim()) : null;
   const n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const ri = s0 ? resProd(r.idProducto, 'Ica') : 0, rt = s0 ? resProd(r.idProducto, 'Trujillo') : 0;
   const c = function(cls, t, v){ return `<span class="${cls}${v > 0 ? '' : ' cero'}"><small>${t}</small><b>${n(v)}</b></span>`; };
-  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', rqFifoDe(r) ? x.lima : (s0 ? s0.l : 0))}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('t', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
+  return `<button type="button" class="rq-cm" data-rqstock="${escapeHtml(r.idProducto)}" data-rqreq="${escapeHtml(r.codRequerimiento)}" title="Stock disponible · toca para ver el detalle">${c('l', 'Lurín', s0 ? s0.l : x.lima)}${c('o', 'Ica', s0 ? Math.max(0, s0.i - ri) : 0)}${c('t', 'Trujillo', s0 ? Math.max(0, s0.t - rt) : 0)}${c('c', 'En camino', x.camQ)}</button>`; }
 function rqCobHtml(r){
   // Stock más visual (11.11.2026, Piero): cuánto falta en grande y una tarjeta por almacén, con lo que hay en Ica y Trujillo.
   const x = rqFifoDe(r); if(!x) return '';
