@@ -1281,7 +1281,7 @@ function buildSnapshot(){
       // las siga mostrando en el link público sin que cada persona tenga que volver a cargar ese Excel.
       pedidoDirecto: (PEDIDO_SIN_REQ_ROWS||[]).map(r => ({
         pr: r.producto, ip: r.idProducto, fa: r.familia, uc: r.usuarioCompras, rp: r.responsableD1,
-        cp: r.codPedido, co: r.codOrden, ipy: r.idProyecto || undefined,
+        cp: r.codPedido, co: r.codOrden, ipy: r.idProyecto || undefined, ob: r.obs || undefined,
         fp: isoDay(r.fPedido), fo: isoDay(r.fOrden), fb: isoDay(r.fAprob), fc: isoDay(r.fRecep), fx: isoDay(r.fCompromiso),
         d2: r.d2, d3: r.d3, d4: r.d4, d4c: r.d4cumple,
         mn: r.moneda, mo: r.montoNativo==null?null:Math.round(r.montoNativo*100)/100, cd: r.condiciones,
@@ -3008,7 +3008,7 @@ function loadFromSnapshot(snap){
   // CodOrden (no se publica aparte: es una función pura del código, ver origenForDocumento).
   PEDIDO_CREADOR = (snap.proceso && snap.proceso.creadorPedido) || {};
   PEDIDO_SIN_REQ_ROWS = (snap.proceso && snap.proceso.pedidoDirecto) ? snap.proceso.pedidoDirecto.map(r => ({
-    proyecto: "SIN PROYECTO (compra de almacén)", idProyecto: r.ipy || '', producto: r.pr, idProducto: r.ip, familia: r.fa || 'Sin familia',
+    proyecto: "SIN PROYECTO (compra de almacén)", idProyecto: r.ipy || '', producto: r.pr, idProducto: r.ip, familia: r.fa || 'Sin familia', obs: r.ob || '',
     proveedor: r.pv || "", cantidadOrden: (r.qo != null ? r.qo : null), cantRecepcion: (r.qr != null ? r.qr : null), unidad: r.um || "", estadoOrden: r.eo || "",
     origen: origenForDocumento(r.co), responsablePedido: r.rp || "", usuarioCompras: r.uc,
     responsableSalida: "", codRequerimiento: "", codPedido: r.cp, codOrden: r.co, camino: 'compra',
@@ -3790,6 +3790,7 @@ function processPedidoSinReq(wb, filename){
     moneda: findCol(headerRow, ["MONEDA","Moneda"]),
     cantidadOrden: findCol(headerRow, ["Cantidad de orden"]),
     precioUnitario: findCol(headerRow, ["PRECIO UNITARIO SIN IGV"]),
+    obsPedido: findCol(headerRow, ["Observación Pedido","Observacion Pedido"]),   // v1073: se ve en la OC cuando es pedido directo
     // Para el panel de "en tránsito" del Análisis de Inventario (29.09.2026): sin la cantidad recibida
     // una OC ya atendida seguiría figurando en camino, y sin el proveedor/unidad el detalle sale mudo.
     nombreProveedor: findCol(headerRow, ["NombreProveedor"]),
@@ -3857,6 +3858,7 @@ function processPedidoSinReq(wb, filename){
     ordenRows.push({
       proyecto: "SIN PROYECTO (compra de almacén)", idProyecto: idPry,
       producto: col.producto!==-1 ? (r[col.producto]||"").toString() : "(sin descripción)",
+      obs: col.obsPedido!==-1 ? (r[col.obsPedido]||"").toString().trim() : "",
       idProducto: idProductoAt,
       // PedidoSinReq.xlsx no trae Familia — se resuelve por IdProducto contra Reporte Maestro.xlsx (ver
       // FAMILIA_BY_PRODUCTO). Si Reporte Maestro aún no se cargó o el producto no aparece ahí, queda
@@ -22050,7 +22052,8 @@ function appOCHtml(d){
   const it = function(i, ix){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
     const st = !abierta ? ['ok', 'Llegó'] : i.x > 0 ? ['cam', 'En parte'] : atraso > 0 ? ['mal', 'Falta'] : ['neu', 'Falta'];
     return `<div class="ocx2-it st-${st[0]}">
-      <div class="ocx2-it-t"><b>${rqTxt(r.producto || r.idProducto)}</b><span>${r.idProducto ? `<button type="button" class="ocv-it-c" data-sku="${e(r.idProducto)}" title="Ver la ficha del producto">${e(r.idProducto)}</button>` : ''}${r.codRequerimiento ? `<button type="button" class="ocv-req" data-ocreq="${e(r.codRequerimiento)}">Req. ${e(r.codRequerimiento.replace(/^000\d-0*/, ''))}</button>` : '<small>Directo</small>'}${r.obs ? `<small class="ocx2-it-o" title="Observación del req.: ${e(r.obs)}">${e(r.obs)}</small>` : ''}</span></div>
+      <div class="ocx2-it-t"><b>${rqTxt(r.producto || r.idProducto)}</b><span>${r.idProducto ? `<button type="button" class="ocv-it-c" data-sku="${e(r.idProducto)}" title="Ver la ficha del producto">${e(r.idProducto)}</button>` : ''}${r.codRequerimiento ? `<button type="button" class="ocv-req" data-ocreq="${e(r.codRequerimiento)}">Req. ${e(r.codRequerimiento.replace(/^000\d-0*/, ''))}</button>` : '<small>Directo</small>'}</span></div>
+      <div class="ocx2-it-ob">${r.obs ? `${r.codRequerimiento ? '' : '<small>Obs. del pedido</small>'}${e(r.obs)}` : ''}</div>
       ${quien(r)}
       <div class="ocx2-it-q"><span><b>${polarNum(q)}</b><small>/ ${polarNum(i.q)} ${um}</small></span><i><em style="width:${pc}%"></em></i></div>
       ${(function(){ const fi = abierta && fMan ? fItem(r.idProducto) : null;   // v1072: para cuándo se espera lo que falta (fecha corregida)
@@ -22066,15 +22069,15 @@ function appOCHtml(d){
     <div class="oc-cuerpo ocv ocx ocx2 ocx3${polarSinPrecios() ? ' sinp' : ''}">
       <section class="pmx-head rqx-head ocx3-head${pryFondo(d.items.length && d.items.every(function(i){ return i.r.idProyecto === d.items[0].r.idProyecto; }) ? d.items[0].r.idProyecto : '', clis.join(' '))}">
         <div class="pmx-dona">${pmDona(pctV, 128, 10, 'recibido')}<span class="pmx-dona-n"><b>${appN(rec)}</b> de ${appN(n)} ítems</span>${!fin && d.pend ? `<em class="ocx3-pl">${appN(d.pend)} ${d.pend === 1 ? 'ítem por llegar' : 'ítems por llegar'}</em>` : ''}</div>
-        <div class="pmx-meta"><div class="pmx-chips"><span class="pmx-chip">OC ${e(corto)}</span><span class="pmx-chip ocx3-t t-${tono}">${e((atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0]) + (atraso > 0 ? ' · ' + atraso + ' d.h. de atraso' : falta != null && falta >= 0 && !d.sinAprobar ? (falta === 0 ? ' · vence hoy' : ' · faltan ' + falta + ' d.h.') : ''))}</span><span class="pmx-chip">${esImp ? 'Importación' : 'Nacional'}</span>${ag ? `<span class="pmx-chip">${e(appAgTxt(ag, true) || 'Por agencia')}</span>` : ''}</div>
+        <div class="pmx-meta"><div class="pmx-chips"><span class="pmx-chip">OC ${e(corto)}</span><span class="pmx-chip">${esImp ? 'Importación' : 'Nacional'}</span>${ag ? `<span class="pmx-chip">${e(appAgTxt(ag, true) || 'Por agencia')}</span>` : ''}<span class="pmx-chip ocx3-t t-${tono}">${e((atraso > 0 ? 'Vencida' : sinEmoji(est[1]).split(' · ')[0]) + (atraso > 0 ? ' · ' + atraso + ' d.h. de atraso' : falta != null && falta >= 0 && !d.sinAprobar ? (falta === 0 ? ' · vence hoy' : ' · faltan ' + falta + ' d.h.') : ''))}</span></div>
           <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><p>${e(clis.slice(0, 3).join(' · '))}</p>
-          <dl>${dd('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx3-comp')}${polarSinPrecios() ? '' : dd('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase())) + dd('Monto', e(d.montos || '')) + ocAhoDato(AH)}${dd('Req.', d.reqs.length ? appN(d.reqs.length) : 'Directo')}</dl></div>
-        <div class="rqx-der"><div class="rqx-exp ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${polarSinPrecios() || imp || fin || !d.pend ? '' : ico2(`data-ocfent="${e(cod)}"`, 'Cambiar la fecha de entrega de lo que falta llegar', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 14v4M10 16h4"/>')}${ico2(`data-ocleo="${e(cod)}"`, 'Preguntar a Leo', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}${ico2(`data-ocprov="${e(d.f0.proveedor || '')}"`, 'Proveedor y correo', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</div></div>
+          <dl>${dd('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx3-comp')}${polarSinPrecios() ? '' : dd('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase())) + dd('Monto', e(d.montos || '')) + ocAhoDato(AH)}</dl></div>
+        <div class="rqx-der"><div class="rqx-exp ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${polarSinPrecios() || imp || fin || !d.pend ? '' : ico2(`data-ocfent="${e(cod)}"`, 'Cambiar la fecha de entrega de lo que falta llegar', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 14v4M10 16h4"/>')}</div></div>
         <div class="ocx3-via ocx3-t t-${tono}">${appOcViaje({ n:pasos.map(function(x, i){ const nt = !imp && i === 3 ? (d.fRecep ? (d.pend && !fin ? 'llegó una parte' : 'completa') : '') : x[4] || '';
           return [nombres[i], x[2] ? rqFecha(x[2]) : '—', nt, /vencida|atrasad|falta aprobar|reprogramada/i.test(nt), !imp && i === 2 && fHistTit ? 'Cambios de la fecha:\n' + fHistTit : '']; }), p:p, ico:ico })}</div>
       </section>
       <div class="ocv-grid${lado ? '' : ' solo'}">
-        <div class="ocv-main"><div class="ocx3-cab"><span>Producto · ${appN(n)} ítem${n === 1 ? '' : 's'}</span><span>Pidió</span><span>Cliente · proyecto</span><span>Recibido</span><span>Estado</span>${polarSinPrecios() ? '' : '<span class="r">Precio</span><span class="r">Ahorro</span>'}</div><div class="ocx2-its">${d.items.map(it).join('')}</div></div>
+        <div class="ocv-main"><div class="ocx3-cab"><span>Producto · ${appN(n)} ítem${n === 1 ? '' : 's'}</span><span>Observación</span><span>Pidió</span><span>Cliente · proyecto</span><span>Recibido</span><span>Estado</span>${polarSinPrecios() ? '' : '<span class="r">Precio</span><span class="r">Ahorro</span>'}</div><div class="ocx2-its">${d.items.map(it).join('')}</div></div>
         ${lado ? `<aside class="ocv-side">${lado}</aside>` : ''}
       </div>
     </div>`;
