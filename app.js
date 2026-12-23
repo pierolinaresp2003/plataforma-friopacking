@@ -13478,6 +13478,7 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
   // v1032 (Piero: "¿por qué estos derivan a 24036 si no tienen nada ahí? debieron ser 24218"): el calibre (mm²) manda, y un req cuya observación
   // dice «reemplazo a tripolares» se toma como referencia de los archivados que son tripolares.
   const calib = function(t){ const u = sinAcentos(String(t || '').toUpperCase()), o = [], re = /(\d+(?:[.,]\d+)?)\s*MM/g; let m; while((m = re.exec(u))) o.push(parseFloat(m[1].replace(',', '.')));
+    const re2 = /\d+\s*[XG]\s*(\d+(?:[.,]\d+)?)/g; while((m = re2.exec(u))) o.push(parseFloat(m[1].replace(',', '.')));   // v1033: también «3X16», «3G 2.5»
     return o; };
   const GEN = /^(CABLE|CABLES|ALIMENTADOR|FUERZA|POLIETILENO|RETICULADO|CONDUCTOR|ENVIO|OBRA|REEMPLAZO|CAMBIO|PROYECTO)$/;
   const claves = rqArchTok(r.producto).join(' ').split(/[\s/,-]+/).filter(function(w){ return w.length >= 6 && /^[A-Z]+$/.test(w) && !GEN.test(w); });
@@ -13486,10 +13487,16 @@ function rqArchMotivo(r){ return appMemo('archMot:' + r.codRequerimiento + '|' +
   // v1018: medidas como «3G2.5», «2.5», «90» (sin MM2/AWG) y, entre los parecidos, el que más palabras comparte (color, tipo).
   const nums = function(t){ return (sinAcentos(String(t || '').toUpperCase()).match(/\d+(?:[.,]\d+)?(?:\s*[XG]\s*\d+(?:[.,]\d+)?)*/g) || []).map(function(n){ return n.replace(/\s+/g, '').replace(',', '.').replace(/^0+(?=\d)/, ''); }); };
   const hom = typeof homGrupo === 'function' ? homGrupo(r.idProducto) : [r.idProducto], tA = rqArchTok(r.producto), numA = nums(r.producto);
-  const puntaje = function(x){ if(x.idProducto === r.idProducto || hom.indexOf(x.idProducto) !== -1) return 100; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length || tA[0].split('/')[0] !== tB[0].split('/')[0]) return 0;
+  // v1033 (Piero: "esto lo archivaron porque tenía que ser 3x16 + 3G2.5"): aunque el nombre empiece distinto (CABLE… / C/ALIMENTADOR…), es el
+  // mismo tipo si coinciden el calibre principal, una medida compuesta (3X16) y alguna palabra propia (ROZ1-K).
+  const pal = function(t){ return sinAcentos(String(t || '').toUpperCase()).split(/[^A-Z0-9]+/).filter(function(w){ return w.length >= 3 && /[A-Z]/.test(w) && !GEN.test(w) && !/^(MM\d*|AWG|KV|CLASE|PARA|CON)$/.test(w) && !/^\d+(MM\d*)?$/.test(w); }); };
+  const palA = pal(r.producto);
+  const puntaje = function(x){ if(x.idProducto === r.idProducto || hom.indexOf(x.idProducto) !== -1) return 100; const tB = rqArchTok(x.producto); if(!tA.length || !tB.length) return 0;
     const nB = nums(x.producto), nOk = numA.filter(function(w){ return nB.indexOf(w) !== -1; }).length, wOk = tA.filter(function(w){ return tB.indexOf(w) !== -1; }).length;
+    const gA = calib(r.producto), gB = calib(x.producto), gOk = gA.length && gB.length ? gB.indexOf(Math.max.apply(null, gA)) !== -1 : null; if(gOk === false) return 0;   // v1032: 3X16 ya no «se parece» a 3G1.5
+    if(tA[0].split('/')[0] !== tB[0].split('/')[0]){ const palB = pal(x.producto), pOk = palA.filter(function(w){ return palB.indexOf(w) !== -1; }).length;
+      const comp = numA.filter(function(w){ return /[XG]/.test(w) && nB.indexOf(w) !== -1; }).length; return gOk && comp && pOk ? comp * 3 + pOk * 2 + nOk : 0; }
     if(numA.length ? nOk < Math.ceil(numA.length * .5) : wOk < Math.ceil(tA.length * .6)) return 0;
-    const gA = calib(r.producto), gB = calib(x.producto); if(gA.length && gB.length && gB.indexOf(Math.max.apply(null, gA)) === -1) return 0;   // v1032: 3X16 ya no «se parece» a 3G1.5
     return nOk * 3 + wOk; };
   // v1024 (Piero: "salen 2 en req 24107 pero en ese req solo hay un ítem"): cada línea que cita el req reemplaza a UN solo archivado: al más parecido a ella.
   const pts = function(a, b){ const hA = typeof homGrupo === 'function' ? homGrupo(a.idProducto) : [a.idProducto]; if(b.idProducto === a.idProducto || hA.indexOf(b.idProducto) !== -1) return 100;
