@@ -12963,7 +12963,10 @@ function rqVistaTarjetas(cont, filas){
   // un filtro de colores (Todos · Por comprar · Para despachar · En camino · En revisión) en vez de los títulos que partían la lista.
   const CUBC = { comp:'#c2410c', desp:'#e08a1e', cam:'#2f74d0', rev:'#7c5cd6', ok:'#2e9d55' };
   if(unSoloReq && RQ.cubf && !(RQ.cubf === 'fin' ? listos.length : RQ.cubf === 'arch' ? archivados.length : cubN[RQ.cubf])) RQ.cubf = '';
-  const cubSeg = unSoloReq && ver.length ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg">${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}${listos.length ? `<button type="button" data-rqcubf="fin" class="${RQ.cubf === 'fin' ? 'on' : ''}" style="--fam:#2e9d55"><i></i>Finalizados <b>${appN(listos.length)}</b></button>` : ''}${archivados.length ? `<button type="button" data-rqcubf="arch" class="${RQ.cubf === 'arch' ? 'on' : ''}" style="--fam:#8a93ab"><i></i>Archivados <b>${appN(archivados.length)}</b></button>` : ''}</div>${RQ_CUB_LEY}</div>` : '';
+  // v1026 (Piero: "cuando entro ahí al req no sale directamente lo que debería salir con los filtros"): si no queda nada pendiente, abre solo Finalizados (o Archivados)
+  if(unSoloReq && !ver.length && !RQ.cubf) RQ.cubf = listos.length ? 'fin' : archivados.length ? 'arch' : '';
+  if(unSoloReq){ RQ.verFin = RQ.cubf === 'fin'; RQ.verArch = RQ.cubf === 'arch'; }
+  const cubSeg = unSoloReq && (ver.length || listos.length || archivados.length) ? `<div class="rqx-cubbar"><div class="rsvm-seg ncm-mod rag-seg rqx-cubseg">${RQ_CUB.filter(function(c){ return cubN[c[0]]; }).map(function(c){ return `<button type="button" data-rqcubf="${c[0]}" class="${RQ.cubf === c[0] ? 'on' : ''}" style="--fam:${CUBC[c[0]]}" title="${escapeHtml(c[3] || '')}"><i></i>${c[1]} <b>${appN(cubN[c[0]])}</b></button>`; }).join('')}${listos.length ? `<button type="button" data-rqcubf="fin" class="${RQ.cubf === 'fin' ? 'on' : ''}" style="--fam:#2e9d55"><i></i>Finalizados <b>${appN(listos.length)}</b></button>` : ''}${archivados.length ? `<button type="button" data-rqcubf="arch" class="${RQ.cubf === 'arch' ? 'on' : ''}" style="--fam:#8a93ab"><i></i>Archivados <b>${appN(archivados.length)}</b></button>` : ''}</div>${RQ_CUB_LEY}</div>` : '';
   const tarjetas = unSoloReq ? ver.map(function(r, i){ return tarjeta(r, i); }).join('') : ver.map(tarjeta).join('');
 
   // Lo que ya se envió: plegado, con la misma tarjeta y los mismos círculos de arriba (29.09.2026, Piero).
@@ -13613,7 +13616,7 @@ document.addEventListener('click', function(e){
   if(e.target.closest && e.target.closest('[data-rqvolver]')){ if(!appNavVolver()) appInicio(APP.vista === 'super' ? 'supreq' : undefined); return; }
   const rpd = e.target.closest && e.target.closest('[data-rqped]'); if(rpd){ rqPedAbrir(rpd.dataset.rqped); return; }
   const roc = e.target.closest && e.target.closest('[data-rqoc]'); if(roc){ const el = document.getElementById('appOC'); if(el && el.contains(roc)){ (el._pila = el._pila || []).push(el.innerHTML); appOCAbrir(roc.dataset.rqoc, true); } else appOCAbrir(roc.dataset.rqoc); return; }
-  const rrq = e.target.closest && e.target.closest('[data-ocreq]'); if(rrq && !rrq.closest('#appOC')){ appAbrirReq(rrq.dataset.ocreq); return; }
+  const rrq = e.target.closest && e.target.closest('[data-ocreq]'); if(rrq && !rrq.closest('#appOC')){ appNavPush(); appAbrirReq(rrq.dataset.ocreq); return; }
   const fxb = e.target.closest && e.target.closest('[data-rqxab]'); if(fxb && !e.target.closest('[data-altip]')){ if(e.isTrusted && Date.now() - (fxb._t || 0) < 450) return; if(e.isTrusted) fxb._t = Date.now();   // v1005 (Piero: "a veces se buguea, como doble click")
     const d = fxb.nextElementSibling, ab = d.hidden; if(ab && !d.dataset.ok){ const q = RQ_FILA_REG[+d.dataset.ri]; if(q){ d.innerHTML = rqFilaDet(q[0], q[1]); d.dataset.ok = '1'; } } d.hidden = !ab; fxb.setAttribute('aria-expanded', ab); fxb.parentNode.classList.toggle('ab', ab); return; }
   const skb = e.target.closest && e.target.closest('[data-rqskf],[data-rqskv]');
@@ -14934,12 +14937,12 @@ let appAtrasListo = false, appAtrasUltimo = 0;
 // aplicación"): cada cambio de pantalla o sección guarda dónde se estaba y "atrás" vuelve ahí.
 const APP_NAV = []; let appNavAtras = false, appNavYa = false;
 function appNavAqui(){ const s = document.querySelector('.section.active');
-  return { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, s:!APP.enInicio && s ? s.id.replace(/^section-/, '') : null, rq:!APP.enInicio && s && s.classList.contains('rq-solo') ? document.getElementById('rqBuscar').value : '' }; }
+  return { v:APP.vista, p:APP.enInicio ? APP.pantalla : null, s:!APP.enInicio && s ? s.id.replace(/^section-/, '') : null, rq:!APP.enInicio && s && s.classList.contains('rq-solo') ? document.getElementById('rqBuscar').value : '', c:RQ.cubf || '' }; }
 function appNavPush(){
   if(appNavAtras || !APP.vista || !RQ_MOVIL.matches) return;
   const a = appNavAqui(), t = APP_NAV[APP_NAV.length - 1];
   if(!a.p && !a.s) return;
-  if(t && t.v === a.v && t.p === a.p && t.s === a.s) return;
+  if(t && t.v === a.v && t.p === a.p && t.s === a.s && (t.rq || '') === (a.rq || '')) return;   // v1026: de un req a otro también se puede volver
   APP_NAV.push(a); if(APP_NAV.length > 40) APP_NAV.shift();
 }
 function appNavVolver(){
@@ -14947,7 +14950,7 @@ function appNavVolver(){
   if(a.lz){ appLanzador(true); const l = document.getElementById('appLanz'); if(l) l._desdeLogo = false; return true; }
   appNavAtras = true;
   try{ if(a.v !== APP.vista){ APP.vista = a.v; try{ localStorage.setItem('fp-vista', a.v); }catch(err){} }
-    if(a.rq) appAbrirReq(a.rq); else if(a.s) irASeccion(a.s); else appInicio(a.p); }
+    if(a.rq) appAbrirReq(a.rq, a.c); else if(a.s) irASeccion(a.s); else appInicio(a.p); }
   finally{ appNavAtras = false; }
   return true;
 }
@@ -30071,7 +30074,8 @@ function appInicioGerencia(){
 }
 
 // ---------- Acciones del inicio ----------
-function appAbrirReq(cod){
+function appAbrirReq(cod, cubf){
+  RQ.cubf = cubf || '';   // v1026: cada req entra sin filtro; al volver, con el que tenía
   irASeccion('requerimientos');
   document.getElementById('section-requerimientos').classList.add('rq-solo');   // solo ese req., sin buscador ni filtros
   // Se busca solo ese requerimiento: sin filtros que hayan quedado de una consulta anterior.
