@@ -18888,7 +18888,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const V = L.filter(function(x){ if(REG_AG.zona && x.zona !== REG_AG.zona) return false; if(!q) return true; const inf = x.inf || {};
     return sinAcentos([x.oc, inf.prov, x.a.agencia, appAgRecTxt(x.a, true), [...(inf.clis || [])].join(' '), [...(inf.items ? inf.items.values() : [])].map(function(it){ return it.cod + ' ' + it.prod; }).join(' ')].join(' ').toLowerCase()).indexOf(q) !== -1; });
   const doc = function(x, tipo, nom){ const su = x.a[tipo + '_subida'] ? new Date(x.a[tipo + '_subida']) : null, suT = su ? `<small class="rag-rec rag-sub" title="Subido (fecha fija)">${copF(su.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))} ${su.toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Lima' })}</small>` : '', p = x.a[tipo], inp = `<input type="file" accept="application/pdf,image/*" data-ragsube="${tipo}" data-ragoc="${e(x.oc)}" hidden>`;
-    return p ? `<span class="rag-dc si"><button type="button" data-ragver="${e(p)}" title="Ver ${nom}">${ncSvg('<path d="M5 12l5 5 9-10"/>')}</button><label class="rag-dl" title="Reemplazar ${nom}">${ncSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}${inp}</label></span>${suT}`
+    return p ? `<span class="rag-dc si"><button type="button" data-ragver="${e(p)}" title="Ver ${nom}">${ncSvg('<path d="M5 12l5 5 9-10"/>')}</button><label class="rag-dl" title="Reemplazar ${nom}">${ncSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}${inp}</label><button type="button" class="rag-dl rag-del" data-ragdel="${tipo}" data-ragoc="${e(x.oc)}" title="Eliminar ${nom} (si se subió por error)">${ncSvg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>')}</button></span>${suT}`
       : `<label class="rag-dc no" title="Subir ${nom}">${ncSvg('<path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/>')}<span>Subir</span>${inp}</label>`; };
   const env = function(x){ const a = x.a, tiene = a.envio_costo != null || a.envio_peso != null;
     if(tiene) return `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="${e(a.voucher_nota || 'Leído del voucher · toca para corregir')}"><b>${a.envio_costo != null ? e(a.envio_moneda || 'S/') + ' ' + appN(a.envio_costo, 2) : '—'}</b><small>${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : '—'}${a.envio_bultos ? ' · ' + appN(a.envio_bultos) + ' bulto' + (a.envio_bultos > 1 ? 's' : '') : ''}</small></button>`;
@@ -19199,7 +19199,16 @@ document.addEventListener('change', async function(ev){ const i = ev.target; if(
     if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
     const ch = {}; ch[tipo] = ruta; ch[tipo + '_onedrive'] = null; if(tipo === 'voucher'){ ch.voucher_leido = null; }   /* v922: la tarea lo copia a OneDrive y lo lee */ await regAgPatch(oc, ch); appToast('Documento guardado ✔'); appRenderInicio(); if(tipo === 'voucher') appToast('Voucher guardado ✔ · Claude lo lee y registra el costo y el peso del envío.'); }
   catch(err){ appToast('No se pudo subir: ' + ((err && err.message) || err)); } });
-document.addEventListener('click', async function(ev){ const b = ev.target.closest && ev.target.closest('[data-regvista],[data-regagest],[data-regagzona],[data-ragver],[data-ragbaja]'); if(!b) return;
+document.addEventListener('click', async function(ev){ const b = ev.target.closest && ev.target.closest('[data-regvista],[data-regagest],[data-regagzona],[data-ragver],[data-ragbaja],[data-ragdel]'); if(!b) return;
+  if(b.dataset.ragdel){   // v1015 (Piero: "añade una opción para eliminar facturas o guías por si se equivoca al subir")
+    const tipo = b.dataset.ragdel === 'guia' ? 'guia' : b.dataset.ragdel === 'voucher' ? 'voucher' : 'factura', oc = b.dataset.ragoc, nom = tipo === 'guia' ? 'la guía firmada' : tipo === 'voucher' ? 'el voucher' : 'la factura';
+    if(!sbSesion()) return appToast('Entra con tu usuario para eliminar documentos.');
+    if(!window.confirm('¿Eliminar ' + nom + ' de la OC ' + String(oc).replace(/^000\d-0*/, '') + '? Luego puedes subir el correcto.')) return;
+    const a0 = (APP_AG.m && APP_AG.m[oc]) || {}, ruta = a0[tipo];
+    try{ const ch = {}; ch[tipo] = null; ch[tipo + '_onedrive'] = null; if(tipo === 'voucher') ch.voucher_leido = null; await regAgPatch(oc, ch);
+      if(ruta) sbFetch('/storage/v1/object/regularizaciones/' + ruta, { method:'DELETE' }).catch(function(){});
+      appToast('Se eliminó ' + nom + ' ✔'); appRenderInicio(); }
+    catch(err){ appToast('No se pudo eliminar: ' + ((err && err.message) || err)); } return; }
   if(b.dataset.regvista){ REG_UI.vista = b.dataset.regvista; if(REG_UI.vista === 'ag') appAgCargar(true); return appRenderInicio(); }
   if(b.dataset.regagest !== undefined){ REG_AG.est = b.dataset.regagest; return appRenderInicio(); }
   if(b.dataset.regagzona !== undefined){ REG_AG.zona = b.dataset.regagzona; return appRenderInicio(); }
