@@ -25130,7 +25130,9 @@ function rqrCampos(x){ const o = x.o, r = x.r, q = +r.cantidad || 0, sal = +r.ca
       if(im){ c.fT = im.st === 'ar' ? 'En Perú' : 'Lurín aprox.'; c.fD = im.lur || null; c.f2 = im.st === 'ar' ? 'falta ingreso a Lurín' : im.eta ? 'ETA ' + (im.pto || '') + ' ' + rqFecha(im.eta) : IMX_EST[im.st][0]; }
       else if(ox && ox.f){ c.fT = 'Pactada'; c.fD = ox.f; } c.atr = ox ? ox.at || 0 : 0; } }
   else if(x.g === 'rev'){ c.falta = o.nd || q; c.ref = 'Sin dato de stock'; c.acc = 'Revisar stock'; }
-  else { c.falta = 0; c.ref = c.guia ? 'Guía ' + c.guia : 'En obra'; c.fT = sal > 0 ? 'Salió' : ''; c.fD = sal > 0 ? c.fSal : null; c.acc = '—'; }
+  else { c.falta = 0; c.ref = c.guia ? 'Guía ' + c.guia : 'En obra'; c.fT = sal > 0 ? 'Salió' : ''; c.fD = sal > 0 ? c.fSal : null; c.acc = '—';
+    // v1058 (Piero: "si ya está en obra, ¿no debería tener la guía de recepción en alguna columna?"): la recepción en obra con su guía y su fecha
+    if(r.docObra || r.fObra){ c.ref2 = 'Recepción en obra' + (r.docObra ? ': ' + r.docObra : ''); if(r.fObra){ c.fT = 'Llegó a obra'; c.fD = r.fObra; c.f2 = c.fSal ? 'salió ' + rqFecha(c.fSal) : ''; } } }
   if(x.g !== 'ok' && !o.aObra && sal > 0) c.ref2 = (c.ref2 ? c.ref2 + ' · ' : '') + 'ya salió ' + Number(sal).toLocaleString('es-PE', { maximumFractionDigits:2 }) + (c.fSal ? ' (' + rqFecha(c.fSal) + ')' : '');
   return c; }
 // v1049 (Piero: "no me estás dando el detalle completo: pones que algo salió el 22 y no dices cuánto"): cada detalle con su cantidad y su fecha
@@ -25374,7 +25376,7 @@ async function rqResumenExcel(cod, opt){   // v1040: opt igual que en el PDF
   // --- Ítems: uno por fila, con su estado, qué hacer, el reparto de la cantidad y su responsable ---
   const CI = [[opt ? 'Req.' : 'N°', opt ? 9 : 5], ['Código', 15], ['Producto', 46, 'w'], ['UM', 7], ['Pidió', 9, 'n'], ['Estado', 15], ['Qué hacer', 20, 'w'], ['Detalle', 40, 'w'], ['Ya salió', 9, 'n'], ['Para despachar', 10, 'n'], ['En camino', 10, 'n'], ['Por comprar', 10, 'n'],
     ['% atendido', 13, 'p'], ['Responsable', 26, 'w'], ['Comprador (OC)', 22, 'w'], ['Pedido', 13], ['OC', 14, 'w'], ['Proveedor', 28, 'w'], ['Llega', 12, 'f'], ['Días de atraso', 10, 'n'],
-    ['Falta', 10, 'n'], ['Fecha clave', 12], ['Fecha', 12, 'f'], ['Importación', 15], ['Vía', 11], ['Nave', 18, 'w'], ['ETA Perú', 12, 'f'], ['Llega a Lurín (aprox.)', 13, 'f'], ['Fecha de salida', 12, 'f'], ['Guía de salida', 16]].concat(opt ? [['Subfamilia', 24, 'w'], ['Fecha del req.', 12, 'f']] : []);
+    ['Falta', 10, 'n'], ['Fecha clave', 12], ['Fecha', 12, 'f'], ['Importación', 15], ['Vía', 11], ['Nave', 18, 'w'], ['ETA Perú', 12, 'f'], ['Llega a Lurín (aprox.)', 13, 'f'], ['Fecha de salida', 12, 'f'], ['Guía de salida', 16], ['Recibido en obra', 10, 'n'], ['Fecha en obra', 12, 'f'], ['Guía de recepción (obra)', 18]].concat(opt ? [['Subfamilia', 24, 'w'], ['Fecha del req.', 12, 'f']] : []);   // v1058
   titulo(wsI, CI.length, (opt ? 'Ítems · ' + opt.titulo : 'Ítems del requerimiento ' + cod)); cabeza(wsI, 3, CI);
   // v1054: una fila por código del req (las partes sumadas), «Qué hacer» y «Dónde está» cortos, y al final la fecha clave y la importación
   const UE = rqrUnir(D).sort(function(a, b){ return RQR_VER.indexOf(a.g) - RQR_VER.indexOf(b.g) || (+a.r.fReq || 0) - (+b.r.fReq || 0) || a.n - b.n; }), NE = {}; RQR_ORD.forEach(function(k){ NE[k] = UE.filter(function(u){ return u.g === k; }).length; });
@@ -25385,7 +25387,7 @@ async function rqResumenExcel(cod, opt){   // v1040: opt igual que en el PDF
       return [opt ? String(r.codRequerimiento || '').replace(/^000\d-0*/, '') : i + 1, r.idProducto || '', r.producto || '', r.unidad || '', q, RQR_G[u.g][0], c.acc, c.ref + (c.ref2 ? ' · ' + c.ref2 : ''), o.ok, o.desp, o.cam, o.comp,
         { formula:'IF(E' + f + '>0,I' + f + '/E' + f + ',0)', result:q > 0 ? o.ok / q : 0 }, x.resp || '', x.comp || '', String(r.codPedido || '').replace(/^000\d-0*/, ''), x.oq.length ? x.oq.map(function(o){ return D.ocC(o.oc) + (o.sr ? ' (sin req.)' : ''); }).join(', ') : String(r.codOrden || '').replace(/^000\d-0*/, ''),
         ox ? ox.prov : (r.proveedor ? appImpNombre(r.proveedor) || r.proveedor : ''), ox ? fecha(ox.f) : fecha(r.fCompromiso), at || 0,
-        u.falta, c.fT || '', fecha(c.fD), im ? IMX_EST[im.st][0] : '', im ? im.via : '', im ? im.nave : '', im && im.eta ? fecha(im.eta) : null, im && im.lur ? fecha(im.lur) : null, fecha(c.fSal), c.guia || ''].concat(opt ? [(fam3De(r.idProducto) || [])[1] || 'Sin subfamilia', fecha(r.fReq)] : []); }),
+        u.falta, c.fT || '', fecha(c.fD), im ? IMX_EST[im.st][0] : '', im ? im.via : '', im ? im.nave : '', im && im.eta ? fecha(im.eta) : null, im && im.lur ? fecha(im.lur) : null, fecha(c.fSal), c.guia || '', +r.cantObra || 0, fecha(r.fObra), r.docObra || ''].concat(opt ? [(fam3De(r.idProducto) || [])[1] || 'Sin subfamilia', fecha(r.fReq)] : []); }),
     function(rw, i){ const x = UE[i], G = RQR_G[x.g], e = rw.getCell(6); e.fill = fill(A(G[3])); e.font = { bold:true, color:{ argb:A(G[2]) } };
       rw.getCell(7).font = { bold:true, color:{ argb:A(G[2]) } }; rw.getCell(3).font = { bold:true }; if(+rw.getCell(21).value > 0) rw.getCell(21).font = { bold:true, color:{ argb:A(G[2]) } };
       [[9, 'ok'], [10, 'desp'], [11, 'cam'], [12, 'comp']].forEach(function(p){ if(+rw.getCell(p[0]).value > 0) rw.getCell(p[0]).font = { bold:true, color:{ argb:A(RQR_G[p[1]][2]) } }; });
