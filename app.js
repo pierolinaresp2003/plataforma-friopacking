@@ -14416,8 +14416,8 @@ function crtCerrarMenus(){
 document.addEventListener('click', crtCerrarMenus);
 document.querySelectorAll('.crt-seg [data-cf]').forEach(b=>{
   b.addEventListener('click', ()=>{
-    CRT.filtro = b.dataset.cf;
-    document.querySelectorAll('.crt-seg [data-cf]').forEach(o=>{ o.setAttribute('aria-pressed', String(o===b)); o.classList.toggle('on', o===b); });
+    CRT.filtro = CRT.filtro === b.dataset.cf ? 'todos' : b.dataset.cf;   // v1082 (Piero: "quita este de Todos"): sin chip Todos; tocar el activo lo quita
+    document.querySelectorAll('.crt-seg [data-cf]').forEach(o=>{ const on = o.dataset.cf === CRT.filtro; o.setAttribute('aria-pressed', String(on)); o.classList.toggle('on', on); });
     crtDibujar();
   });
 });
