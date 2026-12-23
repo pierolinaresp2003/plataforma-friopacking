@@ -19025,13 +19025,17 @@ function regAgCard(x, i){ const e = escapeHtml, a = x.a, inf = x.inf, fa = a.fec
 // El supervisor ve solo las suyas; los demás usuarios ven todas (sin poder firmar por otro). La firma (PNG) va al bucket regularizaciones y en
 // fp_oc_agencia quedan nombre, DNI, correo y fecha y hora.
 const SUPREG = { q:'', ver:'por' };
+// v1090 (23.12.2026, Piero: "las que tienen de ahora en adelante factura y guía subidas, porque ahora no tendrán la firma puesta ahí"):
+// solo piden firma en el app las guías subidas desde hoy 18:00; las de antes ya vienen firmadas en papel.
+const SUPREG_DESDE = Date.parse('2026-12-23T23:00:00Z');
+function supRegPideFirma(a){ return !!(a && a.guia && a.factura && !a.guia_firma_en && a.guia_subida && Date.parse(a.guia_subida) >= SUPREG_DESDE); }
 function supRegFilas(){ const I = regAgInfo(), yo = polarMiNombre(), esSup = supEsSupervisor();
   return Object.keys(APP_AG.m).map(function(oc){ const a = APP_AG.m[oc], inf = I.get(oc) || null;
       let resp = inf && inf.resps.size ? [...inf.resps] : appAgRec(a).map(function(p){ return p.nombre; }).filter(Boolean);
       if(!resp.length && a.envio_destinatario) resp = [a.envio_destinatario];
       return { oc:oc, a:a, inf:inf, resp:resp, mio:!!yo && resp.some(function(n){ return polarMismaPersona(n, yo); }) }; })
     // v1086 (Piero: "las que ya están regularizadas no necesitan firmas"): fuera las que ya ingresaron en Nisira (salvo que se hayan firmado: quedan en Firmadas)
-    .filter(function(x){ return x.a.factura && x.a.guia && (!esSup || x.mio) && (x.a.guia_firma_en || !(x.inf && !x.inf.pend)); })
+    .filter(function(x){ return x.a.factura && x.a.guia && (!esSup || x.mio) && (x.a.guia_firma_en || (supRegPideFirma(x.a) && !(x.inf && !x.inf.pend))); })
     .sort(function(x, y){ return String(y.a.guia_subida || y.a.fecha || '').localeCompare(String(x.a.guia_subida || x.a.fecha || '')) || x.oc.localeCompare(y.oc); }); }
 function supRegPuedeFirmar(x){ return supEsSupervisor() ? x.mio : !!(APP.usuario && APP.usuario.admin); }
 function supRegTabla(){ const e = escapeHtml, q = sinAcentos(String(SUPREG.q || '').toLowerCase().trim()), L = supRegFilas();
@@ -19054,7 +19058,7 @@ function supRegTabla(){ const e = escapeHtml, q = sinAcentos(String(SUPREG.q || 
   const ver = SUPREG.ver === 'ya' ? ya : por;
   return `<div class="skt cot ctb-w srg"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr><th>OC</th><th>Proveedor</th><th>Cliente · proyecto</th><th>Qué llegó</th><th>Debe firmar</th><th>Factura</th><th>Guía</th><th>Conformidad</th></tr></thead>
     ${SUPREG.ver === 'ya' ? grupo('Firmadas', '#1e8a4f', ya, 'Todavía no hay guías firmadas.') : grupo('Por firmar', '#c2410c', por, q ? 'Nada coincide con la búsqueda.' : 'No tienes guías por firmar. 🎉')}</table></div>
-    <div class="ctb-pie">${appN(ver.length)} OC · solo las que tienen factura y guía subidas</div></div></div>`; }
+    <div class="ctb-pie">${appN(ver.length)} OC · solo las guías subidas desde el 23/12 con su factura; las anteriores ya vienen firmadas</div></div></div>`; }
 function appSupRegHtml(){ appAgCargar(false); const e = escapeHtml, L = supRegFilas(), nP = L.filter(function(x){ return !x.a.guia_firma_en; }).length, nY = L.length - nP;
   const ch = function(k, t, n, color){ return `<button type="button" data-srgver="${k}" class="${SUPREG.ver === k ? 'on' : ''}" aria-pressed="${SUPREG.ver === k}" style="--fam:${color}"><i></i>${t} <b>${appN(n)}</b></button>`; };
   return `<div class="cmp-top ncm-bar srg-bar"><div class="ncm-izq"><div class="rsvm-seg ncm-mod rag-seg">${ch('por', 'Por firmar', nP, '#c2410c')}${ch('ya', 'Firmadas', nY, '#1e8a4f')}</div>
@@ -19113,7 +19117,7 @@ function regAgTabla(){ const e = escapeHtml, q = sinAcentos(String(REG_AG.q || '
   const doc = function(x, tipo, nom){ const su = x.a[tipo + '_subida'] ? new Date(x.a[tipo + '_subida']) : null, suT = su ? `<small class="rag-rec rag-sub" title="Subido (fecha fija)">${copF(su.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))} ${su.toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Lima' })}</small>` : '', p = x.a[tipo], inp = `<input type="file" accept="application/pdf,image/*" data-ragsube="${tipo}" data-ragoc="${e(x.oc)}" hidden>`;
     return p ? `<span class="rag-dc si"><button type="button" data-ragver="${e(p)}" title="Ver ${nom}">${ncSvg('<path d="M5 12l5 5 9-10"/>')}</button><label class="rag-dl" title="Reemplazar ${nom}">${ncSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>')}${inp}</label><button type="button" class="rag-dl rag-del" data-ragdel="${tipo}" data-ragoc="${e(x.oc)}" title="Eliminar ${nom} (si se subió por error)">${ncSvg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>')}</button></span>${suT}`
       : `<label class="rag-dc no" title="Subir ${nom}">${ncSvg('<path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/>')}<span>Subir</span>${inp}</label>`; };
-  const conf = function(x){ const a = x.a; if(!a.guia_firma_en) return a.guia && a.factura && x.est !== 'ok' ? '<small class="rag-rec srg-pend" title="El supervisor da la conformidad firmando la guía en su app">Falta la firma del supervisor</small>' : '';   // v1085
+  const conf = function(x){ const a = x.a; if(!a.guia_firma_en) return supRegPideFirma(a) && x.est !== 'ok' ? '<small class="rag-rec srg-pend" title="El supervisor da la conformidad firmando la guía en su app">Falta la firma del supervisor</small>' : '';   // v1085
     const f = new Date(a.guia_firma_en); return `<small class="rag-rec srg-hecha" title="${escapeHtml('Conformidad firmada en el app por ' + (a.guia_firma_nombre || '') + (a.guia_firma_dni ? ' · DNI ' + a.guia_firma_dni : ''))}">✍ ${escapeHtml(ctbNomCorto(a.guia_firma_nombre || ''))} · ${copF(f.toLocaleDateString('en-CA', { timeZone:'America/Lima' }))}</small>`; };
   const env = function(x){ const a = x.a, tiene = a.envio_costo != null || a.envio_peso != null;
     if(tiene) return `<button type="button" class="rag-env" data-ragenv="${e(x.oc)}" title="${e(a.voucher_nota || 'Leído del voucher · toca para corregir')}"><b>${a.envio_costo != null ? e(a.envio_moneda || 'S/') + ' ' + appN(a.envio_costo, 2) : '—'}</b><small>${a.envio_peso != null ? appN(a.envio_peso, 2) + ' kg' : '—'}${a.envio_bultos ? ' · ' + appN(a.envio_bultos) + ' bulto' + (a.envio_bultos > 1 ? 's' : '') : ''}</small></button>`;
