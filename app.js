@@ -18387,7 +18387,12 @@ function rqFilaDet(r, conReq){ const um = escapeHtml(r.unidad || ''), nn = funct
       const cH = hS.length || hC.length ? (hS.length ? (hC.length ? '' : ' a-s') : ' a-c') : ' a-h';
       // v995 (Piero: "que salga como una línea de tiempo con el detalle… más claro y llamativo"): los pasos en orden, unidos por una línea; lo que falta va punteado en naranja.
       const icDe = function(x){ return x.indexOf('<small>Req.') !== -1 || x.indexOf('<small>Requerimiento') !== -1 ? '📝' : x.indexOf('<small>Pedido') !== -1 ? '🛒' : x.indexOf('<small>OC ') !== -1 ? '🧾' : x.indexOf('Llegó al almacén') !== -1 ? '🏬' : x.indexOf('Salió a obra') !== -1 ? '🚚' : x.indexOf('Recibido en obra') !== -1 ? '🏗️' : x.indexOf('en camino') !== -1 ? '🚛' : '🛒'; };
-      void cH; return `<div class="rqx-tl">${h.concat(hS).map(function(x){ return st(icDe(x), x, false); }).join('')}${hC.map(function(x){ return st(icDe(x), x, true); }).join('')}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
+      // v996 (Piero: "sin esos cuadrados… centrado"): pasos hechos en verde, lo que falta en naranja y lo que viene en gris.
+      const ETP = [['📝', 'Requerimiento'], ['🛒', 'Pedido'], ['🧾', 'Orden de compra'], ['🏬', 'Almacén'], ['🚚', 'Salida a obra'], ['🏗️', 'Recibido en obra']];
+      const hechos = h.concat(hS), idx = function(x){ const ic = icDe(x); return ['📝', '🛒', '🧾', '🏬', '🚚', '🏗️'].indexOf(ic); };
+      let ult = -1; hechos.forEach(function(x){ ult = Math.max(ult, idx(x)); });
+      const fut = ETP.slice(ult + 1 + (hC.length ? 1 : 0)).map(function(t){ return `<div class="rqx-st fut"><span class="rqx-dot">${t[0]}</span><div class="rqx-h"><span><small>${t[1]}</small><b>Pendiente</b></span></div></div>`; });
+      void cH; return `<div class="rqx-tl">${hechos.map(function(x){ return st(icDe(x), x, false); }).join('')}${hC.map(function(x){ return st(icDe(x), x, true); }).join('')}${fut.join('')}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
 // Detalle del pedido al tocar su ficha (13.11.2026, Piero): quién lo generó, cuándo (con hora), comprador, estado y sus ítems con su OC
 function rqPedAbrir(cp){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, c = function(v){ return e(String(v || '').replace(/^000\d-0*/, '')); };
   const L = (RQ.filas || []).filter(function(r){ return r.codPedido === cp; }); if(!L.length) return appToast('No encontré el pedido.');
