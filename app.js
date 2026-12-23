@@ -22106,21 +22106,9 @@ function appOCHtml(d){
       </div>
     </div>`;
 }
-// Foto de la OC según lo que vende el proveedor (v1079, Piero: "¿no se puede tener las fotos en base a las familias de proveedores, a lo que vende cada uno?"):
-// la familia del maestro (fam3De) con más líneas de OC de ese proveedor en todo el histórico; si no hay maestro, la familia de Nisira. Fotos en fotos/oc
-// (Wikimedia Commons, licencias libres; ver fotos/CREDITOS.md).
-const OC_FOTOS = [['frio', /EQUIPOS? DE FRIO|COMPRESOR|CONDENSA|EVAPORA|REFRIGERACION/], ['valvulas', /VALVULA/], ['tuberias', /TUBERIA|TUBO|ACCESORIOS? (DE )?(COBRE|PVC|INOX)/],
-  ['electrico', /ELECTRIC|AUTOMATIZ|CABLE/], ['instrumentacion', /INSTRUMENT|CONTROL DE FRIO|MANOMETRO|SENSOR/], ['ventilacion', /VENTILA|BOMBEO|BOMBA/], ['cerramientos', /CERRAMIENTO|CAMARA|PANEL|PUERTA/],
-  ['estructuras', /ESTRUCTURA|OBRA CIVIL|ACERO|VIGA/], ['ferreteria', /FERRETER|CONSUMIBLE|PERNO|TORNILL/], ['seguridad', /SEGURIDAD|PERSONAL|EPP/], ['insumos', /INSUMO|GAS|REFRIGERANTE|SOLDADURA/], ['oficina', /OFICINA|TECNOLOG|UTILES/]];
-function ocProvFam(prov){ const M = appMemo('ocProvFam', function(){ const m = new Map();
-    getReqRows().concat(typeof PEDIDO_SIN_REQ_ROWS !== 'undefined' ? PEDIDO_SIN_REQ_ROWS || [] : []).forEach(function(r){ if(!r.codOrden || !r.proveedor) return; let f = '';
-      try{ const t = fam3De(r.idProducto); f = t && t[0] ? t[0] : ''; }catch(err){} if(!f) f = r.familia || ''; if(!f || /^sin familia|^otros$/i.test(f)) return;
-      const o = m.get(r.proveedor) || m.set(r.proveedor, {}).get(r.proveedor); o[f] = (o[f] || 0) + 1; }); return m; });
-  const o = M.get(prov); if(!o) return ''; return Object.keys(o).sort(function(a, b){ return o[b] - o[a]; })[0] || ''; }
-function ocFondo(d){ let f = ocProvFam(d.f0.proveedor || '');
-  if(!f){ const c = {}; d.items.forEach(function(i){ let x = ''; try{ const t = fam3De(i.r.idProducto); x = t && t[0] ? t[0] : ''; }catch(err){} x = x || i.r.familia || ''; if(x) c[x] = (c[x] || 0) + 1; }); f = Object.keys(c).sort(function(a, b){ return c[b] - c[a]; })[0] || ''; }
-  const t = sinAcentos(String(f)).toUpperCase(), k = (OC_FOTOS.find(function(x){ return x[1].test(t); }) || [])[0];
-  return ` con-fondo" style="--fondo:url('${k ? 'fotos/oc/' + k : 'fotos/pry/frio'}.jpg')`; }
+// Fondo de la cabecera de la OC (v1081, Piero: "mejor quita las imágenes, ponle otro fondo de color que quede bien"): manchas suaves de los colores
+// de la marca (menta, celeste, lila), como el fondo del app; sin fotos.
+function ocFondo(){ return ' ocx3-color'; }
 const OC3_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
 // v1076: fecha de llegada de UN producto de la OC (fent_items); queda en el historial con la fecha que tenía antes
 function ocFitEditar(b, el){ const cod = b.dataset.ocfit, p = b.dataset.ocfitp, me = APP_COP.meta[cod] || {}, fi = me.fent_items || {}; if(b.previousElementSibling && b.previousElementSibling.matches('input.ocx3-fe')) return;
