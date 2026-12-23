@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1002" as="script">
+<link rel="preload" href="app.min.js?v=1003" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -3710,31 +3710,32 @@ html[data-theme="dark"] .con-fondo::before{opacity:.85;filter:saturate(1.1) brig
 .ocx-lst .ocx-tarde .rqx-st b{color:#b42318 !important;} .ocx-pu{font-size:12px;color:var(--ink-soft);} .ocx-pu b{color:var(--ink);}
 .ocx-obs{margin:0 16px 12px;background:var(--surface-2);border-radius:10px;padding:7px 11px;font-size:12.5px;color:var(--ink);} .ocx-obs small{display:block;font-size:10.5px;font-weight:700;color:var(--ink-soft);}
 .rqx-hs{display:flex;flex-wrap:wrap;gap:8px;}
-/* v996: línea de tiempo del ítem, centrada y sin cuadros */
+/* v996: línea de tiempo del ítem, centrada y sin cuadros · v1003: clase rqx-tp (rqx-st ya existía y la desordenaba) */
+.rqx-det > .rqx-tl{grid-column:1 / -1;}
 .rqx-tl{display:flex;align-items:flex-start;overflow-x:auto;padding:14px 4px 6px;margin-top:6px;}
-.rqx-st{position:relative;flex:1 1 0;min-width:150px;padding-top:50px;text-align:center;}
-.rqx-st::after{content:'';position:absolute;top:19px;left:calc(50% + 24px);right:calc(-50% + 24px);height:3px;border-radius:3px;background:#2e9d55;}
-.rqx-st:last-child::after{display:none;}
-.rqx-st.pend::after,.rqx-st.fut::after,.rqx-st:has(+ .rqx-st.pend)::after{background:repeating-linear-gradient(90deg,#c9d2de 0 7px,transparent 7px 12px);}
-.rqx-st:has(+ .rqx-st.pend)::after{background:repeating-linear-gradient(90deg,#e08a1e 0 7px,transparent 7px 12px);}
+.rqx-tp{position:relative;flex:1 1 0;min-width:150px;padding-top:50px;text-align:center;}
+.rqx-tp::after{content:'';position:absolute;top:19px;left:calc(50% + 24px);right:calc(-50% + 24px);height:3px;border-radius:3px;background:#2e9d55;}
+.rqx-tp:last-child::after{display:none;}
+.rqx-tp.pend::after,.rqx-tp.fut::after,.rqx-tp:has(+ .rqx-tp.pend)::after{background:repeating-linear-gradient(90deg,#c9d2de 0 7px,transparent 7px 12px);}
+.rqx-tp:has(+ .rqx-tp.pend)::after{background:repeating-linear-gradient(90deg,#e08a1e 0 7px,transparent 7px 12px);}
 .rqx-dot{position:absolute;top:0;left:50%;transform:translateX(-50%);width:40px;height:40px;border-radius:50%;background:#e8f6ee;border:3px solid #2e9d55;display:grid;place-items:center;font-size:18px;z-index:1;}
-.rqx-st:not(.pend):not(.fut):has(+ .rqx-st.pend) .rqx-dot,.rqx-st:not(.pend):not(.fut):has(+ .rqx-st.fut) .rqx-dot,.rqx-st:not(.pend):not(.fut):last-child .rqx-dot{box-shadow:0 0 0 6px rgba(46,157,85,.16);}
-.rqx-st.pend .rqx-dot{background:#fff4e5;border:3px dashed #e08a1e;}
-.rqx-st.fut .rqx-dot{background:var(--surface-2);border:3px solid #d5dce6;filter:grayscale(1);opacity:.7;}
-.rqx-st > .rqx-h{all:unset;box-sizing:border-box;display:block;width:100%;padding:0 8px;cursor:default;text-align:center;}
-.rqx-st .rqx-h em b{display:inline;font-size:12.5px;font-weight:800;margin:0;color:var(--ink);}   /* v998: guía en la misma línea, todo centrado bajo su círculo */
-.rqx-tl .rqx-st > .rqx-h,.rqx-tl .rqx-st > .rqx-h.clic,.rqx-tl .rqx-st > .rqx-h:hover,.rqx-tl .rqx-st > .rqx-h:focus{background:none !important;box-shadow:none !important;transform:none !important;border:0 !important;text-align:center !important;outline:none;}   /* v999: sin el fondo celeste de las fichas */
-html[data-theme="dark"] .rqx-tl .rqx-st > .rqx-h.clic{background:none !important;}
-.rqx-st > .rqx-h.clic{cursor:pointer;} .rqx-st > .rqx-h.clic:hover b{text-decoration:underline;}
-.rqx-st > .rqx-h > svg{display:none;}
-.rqx-st .rqx-h span{display:block;}
-.rqx-st .rqx-h small{display:block;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#2e9d55;}
-.rqx-st.pend .rqx-h small{color:#c2410c;} .rqx-st.fut .rqx-h small{color:var(--muted);}
-.rqx-st .rqx-h b{display:block;font-size:15px;font-weight:800;color:var(--ink);margin-top:3px;white-space:normal;}
-.rqx-st .rqx-h.clic b{color:#1f4fd1;}
-.rqx-st.fut .rqx-h b{color:var(--muted);font-weight:600;font-size:13px;}
-.rqx-st .rqx-h em{display:block;font-style:normal;font-size:12.5px;color:var(--ink-soft);margin-top:3px;line-height:1.45;white-space:normal;overflow:visible;}
-html[data-theme="dark"] .rqx-dot{background:#123524;} html[data-theme="dark"] .rqx-st.pend .rqx-dot{background:#3a2a12;}
+.rqx-tp:not(.pend):not(.fut):has(+ .rqx-tp.pend) .rqx-dot,.rqx-tp:not(.pend):not(.fut):has(+ .rqx-tp.fut) .rqx-dot,.rqx-tp:not(.pend):not(.fut):last-child .rqx-dot{box-shadow:0 0 0 6px rgba(46,157,85,.16);}
+.rqx-tp.pend .rqx-dot{background:#fff4e5;border:3px dashed #e08a1e;}
+.rqx-tp.fut .rqx-dot{background:var(--surface-2);border:3px solid #d5dce6;filter:grayscale(1);opacity:.7;}
+.rqx-tp > .rqx-h{all:unset;box-sizing:border-box;display:block;width:100%;padding:0 8px;cursor:default;text-align:center;}
+.rqx-tp .rqx-h em b{display:inline;font-size:12.5px;font-weight:800;margin:0;color:var(--ink);}   /* v998: guía en la misma línea, todo centrado bajo su círculo */
+.rqx-tl .rqx-tp > .rqx-h,.rqx-tl .rqx-tp > .rqx-h.clic,.rqx-tl .rqx-tp > .rqx-h:hover,.rqx-tl .rqx-tp > .rqx-h:focus{background:none !important;box-shadow:none !important;transform:none !important;border:0 !important;text-align:center !important;outline:none;}   /* v999: sin el fondo celeste de las fichas */
+html[data-theme="dark"] .rqx-tl .rqx-tp > .rqx-h.clic{background:none !important;}
+.rqx-tp > .rqx-h.clic{cursor:pointer;} .rqx-tp > .rqx-h.clic:hover b{text-decoration:underline;}
+.rqx-tp > .rqx-h > svg{display:none;}
+.rqx-tp .rqx-h span{display:block;}
+.rqx-tp .rqx-h small{display:block;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#2e9d55;}
+.rqx-tp.pend .rqx-h small{color:#c2410c;} .rqx-tp.fut .rqx-h small{color:var(--muted);}
+.rqx-tp .rqx-h b{display:block;font-size:15px;font-weight:800;color:var(--ink);margin-top:3px;white-space:normal;}
+.rqx-tp .rqx-h.clic b{color:#1f4fd1;}
+.rqx-tp.fut .rqx-h b{color:var(--muted);font-weight:600;font-size:13px;}
+.rqx-tp .rqx-h em{display:block;font-style:normal;font-size:12.5px;color:var(--ink-soft);margin-top:3px;line-height:1.45;white-space:normal;overflow:visible;}
+html[data-theme="dark"] .rqx-dot{background:#123524;} html[data-theme="dark"] .rqx-tp.pend .rqx-dot{background:#3a2a12;}
 /* v995: encabezado del req más grande */
 .rqx-head .pmx-chip,.rqx-head .pm-rf{font-size:14px !important;padding:5px 12px !important;}
 .rqx-head .pmx-meta dl dt{font-size:13px !important;} .rqx-head .pmx-meta dl dd{font-size:17px !important;}
@@ -6139,7 +6140,7 @@ html[data-theme="dark"] .cot-cmp.cot2-t th.c.gana{background:#1b6b42;} html[data
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1002" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1003" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

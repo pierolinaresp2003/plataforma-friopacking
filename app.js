@@ -18377,7 +18377,7 @@ function rqNomUsr(c){ c = String(c || '').trim(); if(!c || c.charAt(0) === '#') 
 function rqFilaDet(r, conReq){ const um = escapeHtml(r.unidad || ''), nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   return (function(){   // Solo lo que ya pasó, en fichas cortas; la OC abre su detalle (12.11.2026, Piero: "sin los textos de fondo azul")
       const c = function(v){ return escapeHtml(String(v || '').replace(/^000\d-0*/, '')); }, f = function(ic, t, v, sub, attr){ return `<${attr ? 'button type="button" ' + attr : 'div'} class="rqx-h${attr ? ' clic' : ''}"><span><small>${t}</small><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</span>${attr ? '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' : '</div>'}`; },
-        st = function(ic, html, pend){ return `<div class="rqx-st${pend ? ' pend' : ''}"><span class="rqx-dot">${ic}</span>${html}</div>`; };   // v995: un paso de la línea de tiempo
+        st = function(ic, html, pend){ return `<div class="rqx-tp${pend ? ' pend' : ''}"><span class="rqx-dot">${ic}</span>${html}</div>`; };   // v995: un paso de la línea de tiempo
       const hR = rqHora(r.fReq, r.hReq), hP = rqHora(r.fPedido, r.hPedido), hO = rqHora(r.fOrden, r.hOrden), gen = r.codPedido ? rqNomUsr(responsableD1For(r.codPedido)) : '', comp = rqNomUsr(r.usuarioCompras);
       const h = [f('📝', conReq ? 'Req. ' + c(r.codRequerimiento) : 'Requerimiento', rqFecha(r.fReq) + (hR ? ' · ' + hR : ''), escapeHtml(titleCase(polarCorta(r.responsable || '', 26))), conReq ? `data-ocreq="${escapeHtml(r.codRequerimiento)}" title="Abrir el requerimiento"` : '')];
       if(r.codPedido) h.push(f('🛒', 'Pedido', c(r.codPedido), [r.fPedido ? rqFecha(r.fPedido) + (hP ? ' · ' + hP : '') : '', gen ? 'Generó ' + escapeHtml(gen) : ''].filter(Boolean).join('<br>'), `data-rqped="${escapeHtml(r.codPedido)}" title="Ver el pedido"`));
@@ -18399,7 +18399,7 @@ function rqFilaDet(r, conReq){ const um = escapeHtml(r.unidad || ''), nn = funct
       const ETP = [['📝', 'Requerimiento'], ['🛒', 'Pedido'], ['🧾', 'Orden de compra'], ['🏬', 'Almacén'], ['🚚', 'Salida a obra'], ['🏗️', 'Recibido en obra']];
       const hechos = h.concat(hS), idx = function(x){ const ic = icDe(x); return ['📝', '🛒', '🧾', '🏬', '🚚', '🏗️'].indexOf(ic); };
       let ult = -1; hechos.forEach(function(x){ ult = Math.max(ult, idx(x)); });
-      const fut = ETP.slice(ult + 1 + (hC.length ? 1 : 0)).map(function(t){ return `<div class="rqx-st fut"><span class="rqx-dot">${t[0]}</span><div class="rqx-h"><span><small>${t[1]}</small><b>Pendiente</b></span></div></div>`; });
+      const fut = ETP.slice(ult + 1 + (hC.length ? 1 : 0)).map(function(t){ return `<div class="rqx-tp fut"><span class="rqx-dot">${t[0]}</span><div class="rqx-h"><span><small>${t[1]}</small><b>Pendiente</b></span></div></div>`; });
       void cH; return `<div class="rqx-tl">${hechos.map(function(x){ return st(icDe(x), x, false); }).join('')}${hC.map(function(x){ return st(icDe(x), x, true); }).join('')}${fut.join('')}</div>`; })() + rqCobHtml(r) + rqPartesHtml(r) + rsvHtml(r); }
 // Detalle del pedido al tocar su ficha (13.11.2026, Piero): quién lo generó, cuándo (con hora), comprador, estado y sus ítems con su OC
 function rqPedAbrir(cp){ const e = escapeHtml, nn = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); }, c = function(v){ return e(String(v || '').replace(/^000\d-0*/, '')); };
