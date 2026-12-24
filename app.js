@@ -11736,13 +11736,35 @@ function crtCorreoRico(g){
   // v1119 (Piero: "en lugar de Ctrl+C y Ctrl+V, ¿no se puede que descargue, doble clic y que se abra?"): en la PC se baja un borrador .eml (copEmlBajar,
   // el mismo de los correos de OC: Outlook clásico lo abre listo para enviar, con Para, CC, asunto, la tabla con formato y la firma). En el celular, como antes.
   if(!(window.matchMedia && matchMedia('(pointer: coarse)').matches)){
-    Promise.all([reg, copFirma().catch(function(){ return null; })]).then(function(r){ const cer = r[0], fi = r[1]; if(conPry && !cer) appToast('No se pudo registrar la solicitud: el correo sale sin código CER.');
-      copEmlBajar(d.sin ? '' : d.to, cc.join(', '), (cer ? cer + ' · ' : '') + asunto, htmlEml, [], fi, ((cer ? cer + ' ' : '') + 'Certificados ' + g.nombre).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.eml');
-      appToast((d.sin ? 'Este proveedor no tiene correo en DB Proveedores: pon el destinatario. ' : '') + '📨 Se bajó el correo: ábrelo con doble clic y envíalo.' + (fi ? '' : ' (Sin firma: súbela en «Enviar correo» de una OC y va sola.)')); });
+    Promise.all([reg, copFirma().catch(function(){ return null; })]).then(async function(r){ const cer = r[0], fi = r[1]; if(conPry && !cer) appToast('No se pudo registrar la solicitud: el correo sale sin código CER.');
+      // v1121 (Piero: "que también se les adjunte un Excel con el cuadro, para que les sea más fácil verlo")
+      const xl = await crtCerExcel(en, g, lineas, pryTxt, cer).catch(function(){ return null; });
+      const adj = xl ? [{ n:(cer ? cer + ' ' : '') + (en ? 'Quality certificates' : 'Certificados de calidad') + '.xlsx', b:xl, t:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }] : [];
+      copEmlBajar(d.sin ? '' : d.to, cc.join(', '), (cer ? cer + ' · ' : '') + asunto, htmlEml, adj, fi, ((cer ? cer + ' ' : '') + 'Certificados ' + g.nombre).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.eml');
+      appToast((d.sin ? 'Este proveedor no tiene correo en DB Proveedores: pon el destinatario. ' : '') + '📨 Se bajó el correo' + (xl ? ' (con el Excel del cuadro)' : '') + ': ábrelo con doble clic y envíalo.' + (fi ? '' : ' (Sin firma: súbela en «Enviar correo» de una OC y va sola.)')); });
     return; }
   const copia = crtCopiarHtml(html, L.join('\r\n')).then(function(){ return true; }, function(){ return false; });
   Promise.all([copia, reg]).then(function(r){ if(conPry && !r[1]) appToast('No se pudo registrar la solicitud: el correo sale sin código CER.'); abrir(r[0], r[1]); });
 }
+/** v1121: el cuadro del correo como Excel (ExcelJS, con colores) para adjuntarlo. En inglés para los proveedores internacionales. */
+async function crtCerExcel(en, g, lineas, pryTxt, cer){ const X = await appCargarExcelJs(), wb = new X.Workbook(), NAVY = 'FF0A1E64';
+  const fill = function(c){ return { type:'pattern', pattern:'solid', fgColor:{ argb:c } }; }, bd = { style:'thin', color:{ argb:'FFC5CAE0' } }, caja = { top:bd, left:bd, bottom:bd, right:bd };
+  const ws = wb.addWorksheet(en ? 'Materials' : 'Materiales', { views:[{ showGridLines:false, state:'frozen', ySplit:5 }] });
+  const cols = en ? [['No.', 6], ['PO No.', 15], ['Req.', 15], ['Description', 58], ['Quantity', 11], ['UoM', 8], ['Certificate', 13], ['Datasheet', 13]]
+    : [['N°', 6], ['N° OC', 15], ['Req.', 15], ['Descripción', 58], ['Cantidad', 11], ['U.M', 8], ['Certificado', 13], ['Ficha técnica', 13]];
+  ws.columns = cols.map(function(c){ return { width:c[1] }; });
+  const t = ws.addRow([(cer ? cer + ' · ' : '') + (en ? 'Quality certificates and technical datasheets' : 'Certificados de calidad y fichas técnicas')]); t.font = { bold:true, size:14, color:{ argb:NAVY } };
+  ws.addRow([(en ? 'Project: ' : 'Proyecto: ') + pryTxt + '   ·   ' + (en ? 'Supplier: ' : 'Proveedor: ') + g.nombre]).font = { size:10, color:{ argb:'FF5A6878' } };
+  ws.addRow([en ? 'Please send the documents marked "Missing" by replying to the email (keep the subject).' : 'Por favor envíe los documentos marcados como "Falta" respondiendo al correo (mantenga el asunto).']).font = { size:10, italic:true, color:{ argb:'FF5A6878' } };
+  ws.addRow([]);
+  const h = ws.addRow(cols.map(function(c){ return c[0]; })); h.height = 22;
+  h.eachCell(function(c){ c.font = { bold:true, color:{ argb:'FFFFFFFF' }, size:10 }; c.fill = fill(NAVY); c.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; c.border = caja; });
+  lineas.forEach(function(y, n){ const fc = !crtTiene(y.x, 'cert'), ff = !crtTiene(y.x, 'ficha'), F = en ? 'Missing' : 'Falta';
+    const r = ws.addRow([n + 1, y.oc, y.x.req || '—', y.x.producto, y.x.cant == null ? '' : +y.x.cant, y.x.um || '', fc ? F : '✔', ff ? F : '✔']);
+    r.eachCell({ includeEmpty:true }, function(c, i){ c.border = caja; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:i === 4 ? 'left' : i === 5 ? 'right' : 'center', wrapText:i === 4 }; });
+    [[7, fc], [8, ff]].forEach(function(z){ const c = r.getCell(z[0]); c.font = { bold:true, size:10, color:{ argb:z[1] ? 'FFB3261E' : 'FF2E7D32' } }; if(z[1]) c.fill = fill('FFFDE7E7'); }); });
+  ws.autoFilter = { from:{ row:5, column:1 }, to:{ row:5, column:cols.length } };
+  return await wb.xlsx.writeBuffer(); }
 /** v1117: registra la solicitud y devuelve su código CER (el mismo si ya existía para ese proyecto y proveedor). */
 function crtCerCrear(id, f0, lineas, g, asunto){
   if(!sbSesion()) return Promise.resolve('');
@@ -12394,25 +12416,32 @@ function ct2PedGrupos(pend){ const R = { env:[], ree:[], sin:[], resp:[], fal:[]
     const x = { g:g, ce:ce, dias:ce && ce.enviado ? Math.max(0, Math.floor((Date.now() - Date.parse(ce.enviado)) / 864e5)) : null };
     if(resp) R.resp.push(x); else if(!ok) R.sin.push(x); else if(env) R.ree.push(x); else R.env.push(x); });
   R.ree.sort(function(a, b){ return (b.dias || 0) - (a.dias || 0); }); R.fal = R.env.concat(R.ree); return R; }
+// v1121 (Piero: "ahí arriba que haya filtros para saber qué se está viendo, no que estén hacia abajo"): pestañas arriba (Por enviar · Sin respuesta ·
+// Sin correo · Ya respondieron) con su número; se ve una a la vez. Si la que estás viendo se vacía, pasa sola a la siguiente con algo.
 function ct2PedModal(){ const e = escapeHtml; let m = document.getElementById('ct2PedM');
-  if(!m){ m = document.createElement('div'); m.id = 'ct2PedM'; m.className = 'ct2-mod'; document.body.appendChild(m);
+  if(!m){ m = document.createElement('div'); m.id = 'ct2PedM'; m.className = 'ct2-mod'; document.body.appendChild(m); ct2PedModal._k = '';
     const cerrar = function(){ m.remove(); document.removeEventListener('keydown', esc); }, esc = function(ev){ if(ev.key === 'Escape') cerrar(); };
     document.addEventListener('keydown', esc);
-    m.addEventListener('click', function(ev){ const b = ev.target.closest('[data-ct2msig],[data-ct2mx]'); if(ev.target === m || (b && b.dataset.ct2mx)){ cerrar(); return; } if(!b) return;
+    m.addEventListener('click', function(ev){ const b = ev.target.closest('[data-ct2msig],[data-ct2mx],[data-ct2mtab]'); if(ev.target === m || (b && b.dataset.ct2mx)){ cerrar(); return; } if(!b) return;
+      if(b.dataset.ct2mtab){ ct2PedModal._k = b.dataset.ct2mtab; ct2PedModal(); m.querySelector('.ct2-mod-l').scrollTop = 0; return; }
       const g = crtPendientesPorProveedor().find(function(x){ return x.clave === b.dataset.ct2msig; }); if(!g) return;
       g.filas.forEach(function(x){ crtPedidoMarcar(crtMailClaveEnv(crtClave(x)), true); }); crtMailSync(); crtCorreoRico(g); crtDibujar(); ct2PedModal(); }); }
-  crtCerCargar(); const R = ct2PedGrupos(crtPendientesPorProveedor()), sig = R.fal[0], f0 = CRT.filas.find(function(f){ return f.idPry === CRT.pry; }) || {};
+  crtCerCargar(); const R = ct2PedGrupos(crtPendientesPorProveedor()), f0 = CRT.filas.find(function(f){ return f.idPry === CRT.pry; }) || {};
+  const T = [['env', 'Por enviar', R.env, 'Aún no se les pidió nada.'], ['ree', 'Sin respuesta', R.ree, 'Ya se les envió y no respondieron: reenvíales el correo.'],
+    ['sin', 'Sin correo', R.sin, 'No tienen correo en DB Proveedores: agrégalo allí para poder pedirles.'], ['resp', 'Ya respondieron', R.resp, 'Respondieron al correo (lo lee Claude cada día hábil a las 7:36 a. m.).']];
+  let k = ct2PedModal._k; const tab = T.find(function(t){ return t[0] === k; });
+  if(!tab || !tab[2].length){ const t1 = T.find(function(t){ return t[2].length; }); k = ct2PedModal._k = t1 ? t1[0] : 'env'; }
+  const cur = T.find(function(t){ return t[0] === k; }), L = cur[2], sig = (k === 'env' || k === 'ree') ? L[0] : null;
   const sub = function(g){ return `${g.filas.length} producto${g.filas.length === 1 ? '' : 's'} · ${g.ocs.size} OC${g.correo && g.correo.to ? ' · ' + e(g.correo.to) : ''}`; };
   const fila = function(x, btn, nota){ return `<div class="ct2-mr"><span class="t"><b title="${e(x.g.nombre)}">${e(x.g.nombre)}</b><small>${sub(x.g)}</small></span><span class="n">${nota}</span>${btn ? `<button type="button" class="ct2-btn sec" data-ct2msig="${e(x.g.clave)}">${btn}</button>` : '<span></span>'}</div>`; };
-  const sec = function(t, cls, l, html){ return l.length ? `<section class="ct2-ms ${cls}"><h5><i></i>${t}<em>${appN(l.length)}</em></h5>${html}</section>` : ''; };
-  const cuerpo = sec('Por enviar', 'env', R.env, R.env.map(function(x){ return fila(x, 'Enviar', '<span class="cer-st">Sin enviar</span>'); }).join(''))
-    + sec('Enviados sin respuesta · reenviar', 'ree', R.ree, R.ree.map(function(x){ return fila(x, 'Reenviar', `<span class="cer-st par">${x.dias == null ? 'Enviado' : x.dias === 0 ? 'Enviado hoy' : 'Enviado hace ' + appN(x.dias) + ' día' + (x.dias === 1 ? '' : 's')} · sin respuesta</span>${x.ce ? `<small class="cer-cod">${e(x.ce.cer)}</small>` : ''}`); }).join(''))
-    + sec('Sin correo en DB Proveedores', 'sin', R.sin, R.sin.map(function(x){ return fila(x, '', '<span class="cer-st no">Falta el correo</span>'); }).join(''))
-    + (R.resp.length ? `<details class="ct2-ms resp"><summary><i></i>Ya respondieron<em>${appN(R.resp.length)}</em></summary>${R.resp.map(function(x){ return fila(x, '', `<span class="cer-st ${x.ce.est[1]}" title="${e(x.ce.nota || '')}">${x.ce.est[0]}${x.ce.docs ? ' · ' + appN(x.ce.docs) + ' doc' + (x.ce.docs === 1 ? '' : 's') : ''}</span>${x.ce.nota ? `<small>${e(x.ce.nota)}</small>` : ''}`); }).join('')}</details>` : '');
-  const abierto = m.querySelector('details.resp[open]') ? ' open' : '';
+  const nota = function(x){ if(k === 'env') return '<span class="cer-st">Sin enviar</span>'; if(k === 'sin') return '<span class="cer-st no">Falta el correo</span>';
+    if(k === 'ree') return `<span class="cer-st par">${x.dias == null ? 'Enviado' : x.dias === 0 ? 'Enviado hoy' : 'Enviado hace ' + appN(x.dias) + ' día' + (x.dias === 1 ? '' : 's')} · sin respuesta</span>${x.ce ? `<small class="cer-cod">${e(x.ce.cer)}</small>` : ''}`;
+    return `<span class="cer-st ${x.ce.est[1]}" title="${e(x.ce.nota || '')}">${x.ce.est[0]}${x.ce.docs ? ' · ' + appN(x.ce.docs) + ' doc' + (x.ce.docs === 1 ? '' : 's') : ''}</span>${x.ce.nota ? `<small>${e(x.ce.nota)}</small>` : ''}`; };
+  const lista = L.map(function(x){ return fila(x, k === 'env' ? 'Enviar' : k === 'ree' ? 'Reenviar' : '', nota(x)); }).join('');
   m.innerHTML = `<div class="ct2-mod-c" role="dialog" aria-label="Pedir certificados y fichas"><div class="ct2-mod-h"><div><b>Pedir certificados y fichas</b><small>${e(CRT.pry)}${f0.cli && f0.cli !== '—' ? ' · ' + e(f0.cli) : ''} · un correo por proveedor, con lo que le falta</small></div>
-      ${sig ? `<button type="button" class="ct2-sig" data-ct2msig="${e(sig.g.clave)}">${CT2_ICO.mail}${R.env.indexOf(sig) !== -1 ? 'Enviar' : 'Reenviar'} siguiente: ${e(sig.g.nombre)}</button>` : ''}<button type="button" class="ct2-x" data-ct2mx="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
-    <div class="ct2-mod-l">${R.fal.length || R.sin.length ? '' : '<div class="ct2-mvac">✓ No hay a quién enviar ni reenviar: los demás ya respondieron.</div>'}${cuerpo.replace('<details class="ct2-ms resp">', '<details class="ct2-ms resp"' + abierto + '>')}</div></div>`; }
+      ${sig ? `<button type="button" class="ct2-sig" data-ct2msig="${e(sig.g.clave)}">${CT2_ICO.mail}${k === 'env' ? 'Enviar' : 'Reenviar'} siguiente: ${e(sig.g.nombre)}</button>` : ''}<button type="button" class="ct2-x" data-ct2mx="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
+    <div class="ct2-mtabs">${T.map(function(t){ return `<button type="button" class="${t[0]}${t[0] === k ? ' on' : ''}" data-ct2mtab="${t[0]}"${t[2].length ? '' : ' disabled'}><i></i>${t[1]}<em>${appN(t[2].length)}</em></button>`; }).join('')}</div>
+    <div class="ct2-mod-l"><p class="ct2-mtip">${cur[3]}</p>${lista || '<div class="ct2-mvac">✓ No hay a quién enviar ni reenviar: los demás ya respondieron.</div>'}</div></div>`; }
 function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), O = (CT2._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });
   w.insertAdjacentHTML('beforeend', `<div class="rqx-skf-pop ct2-thp">${O.length > 8 ? '<input type="search" class="ct2-thq" placeholder="Buscar…" autocomplete="off">' : ''}<button type="button" class="${CT2[k] ? '' : 'sel'}" data-ct2fv="" data-k="${k}"><i></i>Todos<b>${appN(O.reduce(function(a, x){ return a + x[1]; }, 0))}</b></button>
     <div class="ct2-thl">${O.map(function(x){ return `<button type="button" class="${CT2[k] === x[0] ? 'sel' : ''}" data-ct2fv="${e(x[0])}" data-k="${k}" title="${e(x[0])}"><i class="ok"></i><span>${e(x[0])}</span><b>${appN(x[1])}</b></button>`; }).join('')}</div></div>`);
@@ -24297,7 +24326,7 @@ function copEmlBajar(to, cc, asunto, html, adj, firma, nombre){ const bm = '----
     + '--' + br + '\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + copB64L(copB64(u8(cuerpo)));
   if(firma) s += '--' + br + '\r\nContent-Type: ' + firma.t + '; name="firma"\r\nContent-ID: <firma@friopacking>\r\nContent-Disposition: inline; filename="firma.' + (/jpe?g/.test(firma.t) ? 'jpg' : /gif/.test(firma.t) ? 'gif' : 'png') + '"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + copB64L(copB64(firma.b));
   s += '--' + br + '--\r\n';
-  adj.forEach(function(a){ s += '--' + bm + '\r\nContent-Type: application/pdf; name="' + a.n + '"\r\nContent-Disposition: attachment; filename="' + a.n + '"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + copB64L(copB64(a.b)); });
+  adj.forEach(function(a){ s += '--' + bm + '\r\nContent-Type: ' + (a.t || 'application/pdf') + '; name="' + a.n + '"\r\nContent-Disposition: attachment; filename="' + a.n + '"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + copB64L(copB64(a.b)); });
   s += '--' + bm + '--\r\n';
   const url = URL.createObjectURL(new Blob([s], { type:'message/rfc822' })), a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); }
 // PDF de la OC (v610, 30.11.2026, Piero: "guardar las OC en PDF en una carpeta compartida y que se adjunte en automático en el .eml"): se guardan en
