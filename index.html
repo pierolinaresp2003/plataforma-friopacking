@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1111" as="script">
+<link rel="preload" href="app.min.js?v=1112" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6116,8 +6116,8 @@ html[data-theme="dark"] .osa-x .osa-mas{background:rgba(111,148,220,.16);color:#
 .cot3-pt td i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#e8eefe;color:#1f4fd1;font:800 11.5px Inter,sans-serif;font-style:normal;}
 html[data-theme="dark"] .cot3-pt{background:#1f1f42;border-color:var(--border);} html[data-theme="dark"] .cot3-pt th{background:#13204a;} html[data-theme="dark"] .cot3-pt tbody tr:nth-child(even) td{background:rgba(255,255,255,.03);} html[data-theme="dark"] .cot3-pt td b{color:#c9d6ff;}
 /* v1103: Ahorro por producto · las 3 primeras columnas con otro fondo; el proveedor abre su cotización */
-.cot2-cie-t tbody td:nth-child(-n+3){background:#eef3ff;} .cot2-cie-t thead th:nth-child(-n+3){background:#1f3f9e;}
-html[data-theme="dark"] .cot2-cie-t tbody td:nth-child(-n+3){background:rgba(111,148,220,.10);}
+.cot2-cie-t tbody td:nth-child(2),.cot2-cie-t tbody td:nth-child(3){background:#eef3ff;} .cot2-cie-t thead th:nth-child(2),.cot2-cie-t thead th:nth-child(3){background:#1f3f9e;}   /* v1112: sin color en Ahorro por producto */
+html[data-theme="dark"] .cot2-cie-t tbody td:nth-child(2),html[data-theme="dark"] .cot2-cie-t tbody td:nth-child(3){background:rgba(111,148,220,.10);}
 a.cot2-quien{text-decoration:none;cursor:pointer;} a.cot2-quien:hover{background:#cdebd9;text-decoration:underline;text-underline-offset:3px;} a.cot2-quien svg{width:13px;height:13px;margin-left:2px;}
 /* v1104: botón Correo completo en la cabecera del proveedor, del tamaño correcto */
 .ct2-pt .ctb-ghd .ct2-gmail{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;margin-left:auto;padding:6px 13px;border:0;border-radius:999px;background:#0a1e64;color:#fff;font:800 11.5px Inter,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap;}
@@ -6141,7 +6141,7 @@ html[data-theme="dark"] .ct2-ib2{color:#c9d6ff;}
 /* v1107 (Piero: "se laguea todo en Certificados y al entrar a Cotizaciones"): el fondo con íconos girando obligaba a recomponer toda la pantalla
    en cada cuadro detrás de tablas de miles de filas. Ahora gira solo en el Inicio; en los módulos queda quieto y sin capas extra. */
 .fp-fondo .pz-iso{animation-play-state:paused !important;will-change:auto !important;}
-html:has(#section-inicio.active):not(:has(.app-oc.abierto)) .fp-fondo .pz-iso{animation-play-state:running !important;}
+body.app-home:not(:has(.app-oc.abierto)) .fp-fondo .pz-iso{animation-play-state:running !important;}
 @media (prefers-reduced-motion:reduce){ .fp-fondo .pz-iso{animation:none !important;} }
 /* v1108: el fondo fijo en su propia capa (el scroll no lo vuelve a pintar) */
 .fp-fondo{will-change:transform;transform:translateZ(0);contain:strict;}
@@ -6152,6 +6152,10 @@ html[data-theme="dark"] body::before{content:'';position:fixed;inset:0;z-index:-
   background:radial-gradient(1100px 620px at 92% -8%, rgba(45,212,191,.09), transparent 62%),radial-gradient(900px 640px at -6% 108%, rgba(99,102,241,.16), transparent 62%),linear-gradient(180deg,#14142e 0%,#121229 100%);}
 html:not([data-theme="dark"]) body::before{will-change:transform;}
 .ct2-pt td.ct2-pv2{max-width:220px;} .ct2-pt td.ct2-pv2 b{display:block;font:800 11.5px/1.3 Inter,sans-serif;color:var(--ink);white-space:normal;}
+/* v1112 (Piero: "cuando bajo o navego en certificados se laguea todo… otras partes también"): las capas decorativas fijas de pantalla completa
+   (íconos con máscara y degradés) se mezclan en cada cuadro del scroll; en equipos sin aceleración gráfica eso traba. Solo quedan en la portada. */
+body:not(.app-home) .fp-fondo{display:none !important;}
+body:not(.app-home)::before{display:none !important;}
 </style>
 </head>
 <body>
@@ -6625,7 +6629,7 @@ html:not([data-theme="dark"]) body::before{will-change:transform;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1111" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1112" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

@@ -15659,7 +15659,7 @@ function appPintarBarra(activa){
 // Llamada desde irASeccion: mantiene el encabezado y la barra de abajo al día con la navegación normal.
 function appSync(seccion, bloqueado){
   APP.enInicio = false; APP.pantalla = 'inicio';
-  document.body.classList.remove('app-inicio');
+  document.body.classList.remove('app-inicio'); document.body.classList.remove('app-home');
   if(!document.getElementById('appTit')) return;
   document.getElementById('appTit').textContent = bloqueado ? 'Acceso restringido' : (APP_SEC[seccion] || '');
   document.getElementById('appSubTit').textContent = APP_VISTAS[APP.vista] ? 'Vista ' + APP_VISTAS[APP.vista].nombre : '';
@@ -15707,7 +15707,7 @@ function appInicio(pantalla){
   document.getElementById('section-inicio').classList.add('active');
   APP.enInicio = true;
   APP.pantalla = APP_PANTALLAS[pantalla] ? pantalla : 'inicio';
-  document.body.classList.add('app-inicio');
+  document.body.classList.add('app-inicio'); document.body.classList.toggle('app-home', APP.pantalla === 'inicio');   // v1112: el fondo decorativo solo en la portada
   document.getElementById('appTit').textContent = (APP.pantalla === 'indicadores' && APP.vista === 'almacen') ? 'Indicadores de Almacén' : (APP.pantalla === 'indicadores' && (APP.vista === 'compras' || APP.vista === 'gerencial')) ? 'Reportes' : (APP.pantalla === 'pendcompras' && APP.vista === 'compras') ? 'Seguimiento' : (APP_PANTALLAS[APP.pantalla] || 'Inicio');
   document.getElementById('appSubTit').textContent = 'Vista ' + (APP_VISTAS[APP.vista] || APP_VISTAS.supervisor).nombre;
   appPintarBarra(APP.pantalla === 'almval' && APP.vista !== 'operario' ? 'almrsv' : APP.pantalla);   // Validación vive dentro de Reservas (17.11.2026)
@@ -23611,7 +23611,7 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
     // v642: el ahorro de cada producto contra su referencia (mediana de la COT; con una sola oferta, mercado, compra anterior o su oferta)
     const fil = K.F.map(function(x){ const a = (x.ref - x.pu) * (x.q || 0);
       return `<tr><td><b>${e(polarCorta(x.it.desc, 48))}</b><small>${appN(x.q, 2)} ${e(String(x.it.um || '').toLowerCase())}</small></td><td class="c cot2-qn">${(function(){ const u = x.gan ? cotPdfUrl(x.gan.p.archivo) : '', t = `${x.gan ? '<i>✓</i>' : ''}${e(gk(x.prov) || '—')}`;   // v1103: tocar el proveedor abre su cotización
-          return u ? `<a class="cot2-quien" href="${e(u)}" target="_blank" rel="noopener" title="Ver la cotización de ${e(gk(x.prov))}">${t}${COT_PDF_ICO}</a>` : `<span class="cot2-quien${x.gan ? '' : ' fuera'}">${t}</span>`; })()}<small>OC ${e(String(x.oc || '').replace(/^000\d-0*/, ''))}${x.gan ? '' : ' · no cotizó en esta solicitud'}</small></td><td class="c">${mx(x.pu, x)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && !cabAltClave(x.it.desc) && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
+          return u ? `<a class="cot2-quien" href="${e(u)}" target="_blank" rel="noopener" title="Ver la cotización de ${e(gk(x.prov))}">${t}${COT_PDF_ICO}</a>` : `<span class="cot2-quien${x.gan ? '' : ' fuera'}">${t}</span>`; })()}<small>OC ${e(String(x.oc || '').replace(/^000\d-0*/, ''))}${x.gan ? '' : ' · no cotizó este producto'}</small></td><td class="c">${mx(x.pu, x)}<small>${x.enOc ? 'en la OC' : 'de la oferta'}${x.gan && x.gan.p.marca ? ' · ' + e(String(x.gan.p.marca).trim()) : ''}</small>${x.gan && !cabAltClave(x.it.desc) && cotOtraMarca(cotMarcaPedida(x.it.desc), x.gan.p.marca) ? `<small class="cot2-mw">⚠ pediste ${e(cotMarcaPedida(x.it.desc))}</small>` : ''}</td>
         <td class="c">${mx(x.ref, x)}<small>${cotRefEtq(x)}</small></td><td class="c">${x.ant ? antH(x.ant) + `<small>${e(gk(x.ant.prov))} · ${e(fmtDate(new Date(x.ant.f)))}</small>` + (x.ant.fob != null ? `<small>importada: FOB ${usd(x.ant.fob)} × 1.2</small>` : x.ant.nac != null ? `<small>nacional: ${usd(x.ant.nac)} ÷ 1.2 (a FOB)</small>` : '') + (x.ant.tasa && Math.abs(x.ant.esp - x.ant.pu) > 0.005 ? `<small>esperado a la fecha: ${ma(x.ant.esp, x)}</small>` : '') : '—'}</td>
         <td class="c ${a > 0.005 ? 'dn' : a < -0.005 ? 'up' : ''}">${a > 0.005 ? ma(a, x) : a < -0.005 ? '−' + ma(-a, x) + '<small>pagado sobre la referencia</small>' : '—'}</td></tr>`; }).join('');
     return `<div class="cot2-cie">   ${''/* v1103 (Piero: "esto de arriba no es necesario"): sin la cabecera de OC/proveedores */}
