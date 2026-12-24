@@ -11896,7 +11896,8 @@ function crtCargar(){
     // consideras req que se atendieron del stock que se tenía?"). Se listan igual: ese material también
     // tiene certificado, el de la compra que lo trajo al almacén.
     // v1109 (24.12.2026, Piero: "en certificados siempre salen los que tienen OC, las compras; por eso se tiene un responsable"): solo lo comprado con OC.
-    if(!oc) continue;
+    // v1125 (Piero: "también se deben considerar los que se despacharon del stock y calcular como hacías antes, de qué OC salió"): vuelve lo de stock,
+    // pero solo si se sabe de qué OC salió (trazabilidad de lotes): esa OC da el proveedor y el responsable. Ver "if(!oc && !lotes)" abajo.
     if(!oc && conOc.has(req + '|' + cod)) continue;
     // …pero solo si de verdad salió del almacén. Una línea sin OC y sin fecha de salida es un
     // requerimiento archivado o todavía en revisión: no se entregó nada, así que no hay documento que
@@ -11911,6 +11912,7 @@ function crtCargar(){
     // explica por qué (ver crtMotivoLote).
     const lotes = (t && t[0] && t[0][0]) ? t : null;
     const motivo = (t && t[0] && !t[0][0]) ? t[0][1] : null;
+    if(!oc && !lotes) continue;   // v1125: de stock sin OC de origen → no hay a quién pedirle el certificado
     CRT.filas.push({
       req: req,
       idPry: r.idProyecto || 'SIN PROYECTO',
@@ -12407,7 +12409,7 @@ function crtSubirManual(fs){ const e = escapeHtml, pry = CRT.pry; if(!pry) retur
     try{ const sub = await (await dir.getDirectoryHandle('_entrada')).getDirectoryHandle(pry + ' ~ MANUAL', { create:true }), t = new Date().toISOString(), sello = t.slice(0, 10).replace(/-/g, '') + '-' + t.slice(11, 16).replace(':', '');
       for(const a of L){ const nom = sello + ' manual ' + (String(a.name || 'documento.pdf').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'documento.pdf');
         const w = await (await sub.getFileHandle(nom, { create:true })).createWritable(); await w.write(a); await w.close(); }
-      const P = delPry.map(function(x){ return { codigo:x.codigo, req:x.req, oc:x.oc, producto:x.producto, proveedor:x.proveedor, ruc:x.ruc || '', cert:crtTiene(x, 'cert'), ficha:crtTiene(x, 'ficha') }; });
+      const P = delPry.map(function(x){ return { codigo:x.codigo, req:x.req, oc:x.oc || (x.lotes && x.lotes[0] && x.lotes[0][0]) || '', producto:x.producto, proveedor:x.proveedor, ruc:x.ruc || '', cert:crtTiene(x, 'cert'), ficha:crtTiene(x, 'ficha') }; });
       const wj = await (await sub.getFileHandle('_productos.json', { create:true })).createWritable(); await wj.write(JSON.stringify({ pry:pry, cliente:cli, actualizado:t, productos:P }, null, 1)); await wj.close();
       rsvCerrar(); appToast('✅ ' + (L.length === 1 ? 'Guardado' : L.length + ' archivos guardados') + '. Claude los lee en su próxima revisión y los asigna a sus productos.');
     }catch(err){ ok.disabled = false; ok.textContent = 'Guardar'; appToast('No se pudo guardar: ' + (err.message || err)); } }); }
