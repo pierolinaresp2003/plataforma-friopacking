@@ -12248,8 +12248,11 @@ function ct2VistaProyecto(cont){
   const mostrar = CT2.estado === 'todos' ? secciones.filter(function(s){ return s.fs.length; }) : secciones.filter(function(s){ return s.id === CT2.estado; });
   const thP = `<thead><tr><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th>Pidió</th><th class="c">Certificado</th><th class="c">Ficha técnica</th>${crtSoloVer() ? '' : '<th class="c">Pedir</th>'}</tr></thead>`;
   const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor · v1087: en la tabla de Pendiente
-      return `<section class="ct2-sec ${s.cls}">${CT2.estado === 'todos' ? `<h3 class="ct2-sec-h"><span class="ct2-sec-p"></span>${s.t}<em>${appN(s.fs.length)}</em></h3>` : ''}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${Gs.map(grupoT).join('')}</table></div></div></div></section>`; };
-  const lista = vis.length ? (tabs + (mostrar.length ? mostrar.map(pinta).join('') : '<div class="pmf-vacio">Nada en este estado.</div>'))
+      return `<section class="ct2-sec">${''/* v1104: sin título de estado */}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${Gs.map(grupoT).join('')}</table></div></div></div></section>`; };
+  // v1104 (Piero: "abajo redunda el filtro… mejora todo esto"): sin las pestañas Falta enviar correo / Enviado / Finalizados (ya filtran los chips de arriba):
+  // una sola tabla agrupada por proveedor; si ya se pidió por correo, lo dice el sobre ✓ de cada fila.
+  void tabs; void mostrar;
+  const lista = vis.length ? pinta({ fs:vis })
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
   cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${lista}</div>`;
   ct2Enlazar(cont, delPry);
