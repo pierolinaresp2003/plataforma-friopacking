@@ -3197,10 +3197,16 @@ function renderFileList(){
 
 // v1047 (Piero: "al dar clic ahí para subir los datos se empieza a lagear mucho"): los Excel se leen en un hilo aparte (Web Worker), así la
 // pantalla no se congela mientras se abren archivos de varios MB. Si el navegador no puede, se lee como antes.
+// v1101 (24.12.2026, Piero: "al cargar los datos se laguea mucho"): el hilo aparte ya devuelve cada hoja como filas (lo mismo que sheet_to_json con
+// header:1, raw:true, defval:null, que es como el app lee TODAS las hojas). Antes devolvía el libro entero con cada celda como objeto: pasarlo al hilo
+// principal congelaba la pantalla 4-5 s por archivo y luego se volvía a convertir a filas. Las hojas quedan como { __aoa } y sheet_to_json las devuelve tal cual.
+function appWbAoa(names, aoa){ appXlsxParche(); const wb = { SheetNames:names || [], Sheets:{} }; wb.SheetNames.forEach(function(n){ wb.Sheets[n] = { __aoa:(aoa && aoa[n]) || [] }; }); return wb; }
+function appXlsxParche(){ if(!window.XLSX || !XLSX.utils || XLSX.utils.__aoa) return; const o = XLSX.utils.sheet_to_json;
+  XLSX.utils.sheet_to_json = function(sh, op){ return sh && sh.__aoa ? sh.__aoa : o.apply(this, arguments); }; XLSX.utils.__aoa = 1; }
 function appXlsxLeer(buf, o){
-  if(!appXlsxLeer._w){ try{ const src = "importScripts('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');onmessage=function(ev){var d=ev.data;try{postMessage({id:d.id,wb:XLSX.read(d.buf,d.o)});}catch(e){postMessage({id:d.id,err:String(e&&e.message||e)});}};";
+  if(!appXlsxLeer._w){ try{ const src = "importScripts('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');onmessage=function(ev){var d=ev.data;try{var wb=XLSX.read(d.buf,d.o),A={},N=wb.SheetNames.slice();N.forEach(function(n){A[n]=wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}):[];});wb=null;postMessage({id:d.id,names:N,aoa:A});}catch(e){postMessage({id:d.id,err:String(e&&e.message||e)});}};";
       const w = new Worker(URL.createObjectURL(new Blob([src], { type:'text/javascript' }))); appXlsxLeer._w = w; appXlsxLeer._p = new Map(); appXlsxLeer._n = 0;
-      w.onmessage = function(ev){ const p = appXlsxLeer._p.get(ev.data.id); if(!p) return; appXlsxLeer._p.delete(ev.data.id); if(ev.data.err) p.no(new Error(ev.data.err)); else p.ok(ev.data.wb); };
+      w.onmessage = function(ev){ const p = appXlsxLeer._p.get(ev.data.id); if(!p) return; appXlsxLeer._p.delete(ev.data.id); if(ev.data.err) p.no(new Error(ev.data.err)); else p.ok(appWbAoa(ev.data.names, ev.data.aoa)); };
       w.onerror = function(){ appXlsxLeer._p.forEach(function(p){ p.no(new Error('worker')); }); appXlsxLeer._p.clear(); appXlsxLeer._w = 'no'; }; }catch(err){ appXlsxLeer._w = 'no'; } }
   const aMano = function(){ return appXlsx().then(function(){ return XLSX.read(buf, o); }); };
   if(appXlsxLeer._w === 'no') return aMano();
@@ -3219,7 +3225,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
   const parsed = [];
   for(const file of files){
     try{
-      const buf = await file.arrayBuffer(); await appXlsx();   // v1041: la librería de Excel ya no se carga al abrir el app
+      const buf = await file.arrayBuffer(); await appXlsx(); appXlsxParche();   // v1041: la librería de Excel ya no se carga al abrir el app
       let wb = null;
       if(/almac[ée]n/i.test(file.name)){ try{ setStatus('Leyendo ' + file.name + ' (Ingresos y Movimientos por partes)...'); wb = await almLeerReporteGrande(buf); }catch(err){ console.error(err); wb = null; } }   // ver almLeerReporteGrande
       if(!wb){ setStatus('Leyendo ' + file.name + '...'); wb = await appXlsxLeer(buf, {type:'array', cellDates:true}); }
@@ -4670,7 +4676,7 @@ function almFiltrarSedesMotivos(wb){
     if(!ALM_MOVK || !ALM_MOVK[/ingres/i.test(n) ? 'ing' : 'sal']){ const H2 = rows[h].map(function(x){ return sinAcentos(String(x == null ? '' : x).trim().toUpperCase()); }); rows.slice(h + 1).forEach(function(r){ if(r) try{ almMovKCaptura(/ingres/i.test(n), function(k){ const i = H2.indexOf(k); return i === -1 ? null : r[i]; }); }catch(e){} }); }   // v949
     const ok = rows.slice(h + 1).filter(function(r){ return r && sedeInternaKardex(r[iS]) && mot.has(String(r[iM] == null ? '' : r[iM]).replace(/\s+/g, '').toUpperCase()); });
     if(ok.length === rows.length - h - 1) return;
-    wb.Sheets[n] = XLSX.utils.aoa_to_sheet(rows.slice(0, h + 1).concat(ok), {cellDates:true});
+    wb.Sheets[n] = { __aoa:rows.slice(0, h + 1).concat(ok) };   // v1101
   });
 }
 // Lector liviano de Reporte Almacen.xlsx (22.10.2026, Piero: "necesito que el app lea este excel"). Con
@@ -4745,8 +4751,12 @@ async function almLeerReporteGrande(buf){
   const nI = Object.keys(hojas).find(function(n){ return /ingres/i.test(n); }), nM = Object.keys(hojas).find(function(n){ return /movimient/i.test(n); });
   if(!nI && !nM) return null;
   // Textos compartidos y formatos de fecha
-  const ss = []; (await texto('xl/sharedStrings.xml')).replace(/<si>([\s\S]*?)<\/si>/g, function(m, si){
-    let t = ''; si.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, function(m2, x){ t += x; return m2; }); ss.push(ent2(t)); return m; });
+  // v1101: los textos compartidos (~36 MB) se leen por partes y cediendo la pantalla; antes se armaban de un golpe y congelaban ~4 s
+  let tC = performance.now(); const ceder = async function(){ if(performance.now() - tC > 80){ await appCeder(); tC = performance.now(); } };
+  const ss = [], siF = function(m, si){ let t = ''; si.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, function(m2, x){ t += x; return m2; }); ss.push(ent2(t)); return ''; };
+  { const r = flujo('xl/sharedStrings.xml'); if(r){ let resto = ''; for(;;){ const x = await r.read(); if(x.done) break; resto += x.value;
+    let fin = resto.lastIndexOf('</si>'); if(fin === -1) continue; fin += 5; resto.slice(0, fin).replace(/<si>([\s\S]*?)<\/si>/g, siF); resto = resto.slice(fin); await ceder(); }
+    resto.replace(/<si>([\s\S]*?)<\/si>/g, siF); } }
   const st = await texto('xl/styles.xml'), fmts = {}, esFecha = [];
   st.replace(/<numFmt\b[^>]*>/g, function(t){ const id = (t.match(/numFmtId="(\d+)"/) || [])[1], f = (t.match(/formatCode="([^"]*)"/) || [])[1]; if(id) fmts[id] = ent2(f || ''); return t; });
   const tabla = XLSX.SSF.get_table(), xfs = (st.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/) || [])[1] || '';
@@ -4784,8 +4794,8 @@ async function almLeerReporteGrande(buf){
     for(;;){ const x = await r.read(); if(x.done) break; resto += x.value;
       let fin = resto.lastIndexOf('</row>'); if(fin === -1) continue; fin += 6;
       resto.slice(0, fin).replace(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, function(m, inner){ if(inner) fila(inner); return ''; });
-      resto = resto.slice(fin); }
-    return aoa.length ? XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}) : null; };
+      resto = resto.slice(fin); await ceder(); }
+    return aoa.length ? { __aoa:aoa } : null; };   // v1101
   // v1075b: las hojas chicas (Análisis Inventario, Stock Inicial) también por partes y con los mismos textos ya leídos: antes SheetJS volvía a leer
   // todo el archivo (36 MB de textos compartidos incluidos) solo para ellas (~6 s). Respeta el número de fila de Excel.
   const leerHojaToda = async function(nombre){ const r = flujo(hojas[nombre]); if(!r) return null; let resto = ''; const aoa = [];
@@ -4795,9 +4805,9 @@ async function almLeerReporteGrande(buf){
     for(;;){ const x = await r.read(); if(x.done) break; resto += x.value;
       let fin = resto.lastIndexOf('</row>'); if(fin === -1) continue; fin += 6;
       resto.slice(0, fin).replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, function(m, at, inner){ if(inner) fila(at, inner); return ''; });
-      resto = resto.slice(fin); }
+      resto = resto.slice(fin); await ceder(); }
     for(let k = 0; k < aoa.length; k++) if(!aoa[k]) aoa[k] = [];
-    return XLSX.utils.aoa_to_sheet(aoa, {cellDates:true}); };
+    return { __aoa:aoa }; };   // v1101
   const grandes = [nI, nM].filter(Boolean);
   // v1075 (Piero: "va bien lento cuando intento cargar los archivos… los excel no se están cargando"): el Reporte Almacen trae ahora también las hojas
   // "Reporte Maestro" (~136 MB de XML) y "PedSinReq", copias de los otros archivos. Leerlas trababa todo o se quedaba sin memoria; aquí no se usan.
