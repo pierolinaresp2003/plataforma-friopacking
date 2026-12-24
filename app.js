@@ -11821,6 +11821,8 @@ function crtCargar(){
     // Sin OC = el requerimiento se atendió con stock del almacén (23.09.2026, pedido de Piero: "¿también
     // consideras req que se atendieron del stock que se tenía?"). Se listan igual: ese material también
     // tiene certificado, el de la compra que lo trajo al almacén.
+    // v1109 (24.12.2026, Piero: "en certificados siempre salen los que tienen OC, las compras; por eso se tiene un responsable"): solo lo comprado con OC.
+    if(!oc) continue;
     if(!oc && conOc.has(req + '|' + cod)) continue;
     // …pero solo si de verdad salió del almacén. Una línea sin OC y sin fecha de salida es un
     // requerimiento archivado o todavía en revisión: no se entregó nada, así que no hay documento que
