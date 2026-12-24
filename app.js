@@ -22688,11 +22688,35 @@ function appPendComprasHtml(soloLista, sinCaras){
     const sel = function(rs){ return rs.length && rs.every(function(r){ return APP_PC.cot.indexOf(cotKey(r)) !== -1; }); };
     const M = new Map(); l.forEach(function(r){ if(!M.has(r.codOrden)) M.set(r.codOrden, []); M.get(r.codOrden).push(r); });
     const G = [...M.entries()].map(function(x){ return { oc:x[0], l:x[1], dh:Math.max.apply(null, x[1].map(dhDe)) }; }).sort(function(a, b){ return b.dh - a.dh || String(a.oc).localeCompare(String(b.oc)); });
-    return `<div class="skt cot ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
+    // v1100 (24.12.2026, Piero: "¿aquí puedes colocarlo por OC? no por ítem"): una fila por OC. Lo que cambia entre sus ítems (proyecto, cliente,
+    // responsable, pedido, req.) va como "primero +N" con todo en el título; los productos igual; el monto es el total de la OC y, debajo, cuánto
+    // más o menos que la última compra de esos mismos productos. La casilla elige todos sus ítems para cotizar; la OC se abre tocando su número.
+    const lst = function(a, f){ const u = [...new Set(a.filter(Boolean))]; return u.length ? `<span title="${e(u.map(f || String).join('\n'))}">${e((f || String)(u[0]))}${u.length > 1 ? ` <small class="osa-mas">+${u.length - 1}</small>` : ''}</span>` : '—'; };
+    const filaOC = function(g){ const L = g.l, r0 = L[0], ks = L.map(cotKey), on = sel(L), dh = g.dh, nom = r0.persona ? String(PD_PERSONAS[r0.persona] || r0.persona) : 'Sin asignar';
+      const pry = L.map(function(r){ return r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto) ? r.idProyecto : ''; });
+      const cli = L.map(function(r){ return /^pedido directo|^sin proyecto/i.test(r.proyecto || '') ? 'Stock' : appImpNombre(r.proyecto || '') || 'Stock'; });
+      let tot = 0, mon = '', sPu = 0, sUc = 0, nUc = 0, nPu = 0; L.forEach(function(r){ const pu = osaPrecio(r), q = +(r.cantOrden != null ? r.cantOrden : r.cantPedido) || 0; if(!pu) return; nPu++; mon = mon || pu.mon; if(pu.mon !== mon) return; tot += pu.pu * q;
+        const uc0 = skuUltCompra(r.idProducto), uc = uc0 && uc0.oc !== r.codOrden && uc0.pu != null && uc0.mon === pu.mon ? uc0 : null; if(uc){ nUc++; sPu += pu.pu * q; sUc += uc.pu * q; } });
+      const dif = nUc && sUc > 0 ? (sPu - sUc) / sUc * 100 : null;
+      const prods = L.map(function(r){ const q = r.cantOrden != null ? r.cantOrden : r.cantPedido; return (r.producto || r.idProducto || '—') + (q != null ? ' · ' + appN(q, 2) + ' ' + (r.unidad || '') : ''); });
+      const rc = L.find(function(r){ return cotDePedido(r).length; }) || r0, cots = [...new Set([].concat.apply([], L.map(cotDePedido)))];
+      return `<tr class="skt-f${on ? ' sel' : ''}"><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ks.join('§'))}" role="checkbox" aria-checked="${on}" title="Elegir los ${L.length} ítems de esta OC para cotizar"></span></td>
+        <td class="c"><span class="skt-d ${dh >= 5 ? 'rojo' : dh >= 3 ? 'ambar' : 'verde'}" title="OC emitida hace ${dh} días hábiles, sin aprobar">${dh}<small>d.h.</small></span></td>
+        <td class="c" title="${e(nom)}">${ncAv(r0.persona || '')}</td>
+        <td class="nw c"><span class="osa-oc ctb-cod" data-clic="1" data-oc="${e(g.oc)}" title="Ver la OC">${e(c(g.oc))}</span></td><td class="nw c">${fch(r0.fOrden)}</td>
+        <td class="pyn"><span title="${e(appImpNombre(r0.proveedor || '') || '')}">${e(appImpNombre(r0.proveedor || '') || '—')}</span></td>
+        <td class="pry">${lst(pry)}</td><td class="pyn">${lst(cli)}</td>
+        <td>${lst(L.map(function(r){ return r.solicitante || ''; }), ctbNomCorto)}</td>
+        <td class="desc"><span class="osa-prod" data-clic="1" data-oc="${e(g.oc)}" title="${e(prods.join('\n'))}"><b>${e(r0.producto || r0.idProducto || '—')}</b>${L.length > 1 ? `<small class="osa-mas">+${L.length - 1} más</small>` : ''}</span></td>
+        <td class="c"><b>${appN(L.length)}</b></td>
+        <td class="n nw" title="${nPu ? 'Total de la OC' + (nPu < L.length ? ' (' + nPu + ' de ' + L.length + ' ítems con precio)' : '') : 'La OC no trae precio'}"><b>${nPu ? e(appSkuPrecio(tot, mon)) : '—'}</b>${dif != null && Math.abs(dif) >= 0.05 ? `<small class="osa-dif ${dif > 0 ? 'up' : 'dn'}" title="Frente a la última compra de ${nUc} de ${L.length} productos">${dif > 0 ? '+' : '−'}${Math.abs(dif).toFixed(1)} % vs últ. compra</small>` : ''}</td>
+        <td class="nw c">${lst(L.map(function(r){ return r.codPedido ? c(r.codPedido) : ''; }))}</td><td class="nw c">${lst(L.map(function(r){ return r.req ? c(r.req) : 'Directo'; }))}</td>
+        <td class="cz">${cotIcono(rc)}${cots.length ? `<small>${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</td></tr>`; };
+    return `<div class="skt cot ctb-w osa-x"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb"><thead><tr>
       <th class="ck"><span class="skt-x${sel(l) ? ' on' : ''}" data-clic="1" data-skuselg="1" role="checkbox" aria-checked="${sel(l)}" title="Elegir todo para cotizar"></span></th>
-      <th class="c">Espera</th><th class="c">Comprador</th><th class="c">OC</th><th class="c">Emitida</th><th>Proveedor</th><th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th>Código</th><th class="desc">Descripción</th><th class="n">Cantidad</th><th>Unidad</th>
-      <th class="n">Precio OC</th><th class="n">Última compra</th><th class="c">Pedido</th><th class="c">Requerimiento</th><th class="cz">Cotiz.</th></tr></thead>
-      <tbody>${G.map(function(g){ return g.l.map(fila).join(''); }).join('')}</tbody></table></div><div class="ctb-pie">${appN(G.length)} OC · ${appN(l.length)} ítems</div></div></div>`; };
+      <th class="c">Espera</th><th class="c">Comprador</th><th class="c">OC</th><th class="c">Emitida</th><th>Proveedor</th><th>ID proyecto</th><th>Cliente</th><th>Responsable</th><th class="desc">Productos</th><th class="c">Ítems</th>
+      <th class="n">Monto OC</th><th class="c">Pedido</th><th class="c">Requerimiento</th><th class="cz">Cotiz.</th></tr></thead>
+      <tbody>${G.map(filaOC).join('')}</tbody></table></div><div class="ctb-pie">${appN(G.length)} OC · ${appN(l.length)} ítems</div></div></div>`; };
   // Buscador general (05.10.2026, Piero): OC, pedido, req., código, producto, proveedor o proyecto, en
   // todos los estados a la vez. Una OC sale completa si cualquiera de sus ítems coincide.
   const q = polarNorm(APP_PC.q || ''), tope = Infinity;   // todo a la vista (05.10.2026)
