@@ -12248,7 +12248,7 @@ function ct2Pill(f, tipo){ const e = escapeHtml, clave = crtClave(f), et = tipo 
 // ✓ ver · ✎ subir/cambiar · 🗑 eliminar; sin archivo, "Subir". Con varios archivos, ✓ y 🗑 abren la lista para elegir.
 function ct2Ico(f, tipo){ const e = escapeHtml, clave = crtClave(f), et = tipo === 'cert' ? 'certificado' : 'ficha técnica', lista = crtDocs(f, tipo), ver = crtSoloVer();
   const I = { ok:'<path d="M5 12l5 5 9-10"/>', ed:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', del:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', up:'<path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/>' };
-  const sube = ver ? '' : `<button type="button" class="rag-dl" data-crtsube="${e(clave)}" data-tipo="${tipo}" title="Subir o cambiar el ${et}">${ncSvg(I.ed)}</button>`;
+  const sube = '';   // v1122 (Piero: "borra eso del lápiz"): sin ✎; para cambiarlo, se elimina y se vuelve a subir
   const borra = function(url, nom){ return ver ? '' : `<button type="button" class="rag-dl rag-del" data-crtborrar="${e(url)}" data-nom="${e(nom)}" data-tipo="${tipo}" title="Eliminar el ${et}">${ncSvg(I.del)}</button>`; };
   if(lista.length){ const uno = lista.length === 1, nom = function(d, i){ return d.nombre || (tipo === 'cert' ? 'Certificado' : 'Ficha técnica') + ' ' + (i + 1); };
     if(uno) return `<span class="rag-dc si ct2-ic"><button type="button" data-crtprev="${e(lista[0].url)}" data-nom="${e(nom(lista[0], 0))}" title="Ver ${e(nom(lista[0], 0))}">${ncSvg(I.ok)}</button>${sube}${borra(lista[0].url, nom(lista[0], 0))}</span>`;
