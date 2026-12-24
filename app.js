@@ -1375,8 +1375,8 @@ function buildSnapshot(){
       kardexPeriods: ALMACEN_DATA.kardexPeriods || null,
       // Trazabilidad de lotes ya resuelta (ver parseTrazaLotes): se publica el resultado, no las 43 mil
       // transacciones que hicieron falta para calcularlo.
-      tz: ALMACEN_DATA.trazaLotes || null,
-      ocs: ALMACEN_DATA.ocSede || null,   // v742: sucursal de ingreso por OC y código
+      tz: ALMACEN_DATA.trazaLotes || ALMACEN_DATA.tz || null,   // v1129: si se publica desde un snapshot, conservar la trazabilidad que ya traía
+      ocs: ALMACEN_DATA.ocSede || ALMACEN_DATA.ocs || null,   // v742: sucursal de ingreso por OC y código
       // Redondeo a 2 decimales: son cantidades de almacén, no hace falta más, y recorta el JSON.
       rows: ALMACEN_DATA.rows.map(r => {
         const n = v => (v==null ? null : Math.round(v*100)/100);
@@ -11870,10 +11870,13 @@ function crtUsuarioOc(oc){
   return m.get(String(oc || '').trim()) || '';
 }
 /** Una fila por (requerimiento, producto, OC) a partir del Reporte Maestro. */
+/** v1129: la trazabilidad de lotes llegó después de armar Certificados (lo de stock sale de ella desde v1125): hay que volver a armarlo. */
+function crtTzNueva(){ return !CRT.conTz && !!(ALMACEN_DATA && (ALMACEN_DATA.trazaLotes || ALMACEN_DATA.tz)); }
 function crtCargar(){
   // Trazabilidad de lotes (23.09.2026, ver parseTrazaLotes): de qué compra salió lo que se atendió con
   // stock del almacén.
   const traza = (ALMACEN_DATA && (ALMACEN_DATA.trazaLotes || ALMACEN_DATA.tz)) || null;
+  CRT.conTz = !!traza;   // v1129: si se armó antes de que llegara el Reporte Almacén, se vuelve a armar cuando llegue (crtTzNueva)
   // Qué requerimiento+producto sí llegó a tener orden de compra: si la tiene, la línea sin OC del mismo
   // producto es la parte ya cubierta por esa orden y se omite para no duplicar el producto en la lista.
   const conOc = new Set();
@@ -14628,7 +14631,7 @@ function drawCertificados(){
   // el módulo se armaba con el snapshot publicado, luego subía los 4 Excel y Certificados seguía mostrando
   // lo viejo — un solo proyecto "SIN PROYECTO" — porque el latch `listo` ya estaba en true).
   const firma = [DATA.fromSnapshot ? 's' : 'x', DATA.filename || '', DATA.corte ? +DATA.corte : 0, getProcesoRows().length].join('|');
-  if(!CRT.listo || !CRT.filas.length || CRT.firma !== firma){
+  if(!CRT.listo || !CRT.filas.length || CRT.firma !== firma || crtTzNueva()){
     crtCargar(); CRT.listo = true; CRT.firma = firma; crtRefrescarPry();
     // Lo que Drive contestó la última vez, ya pintado; y de fondo se pide lo de ahora.
     const previo = crtCacheLeer();
@@ -29308,7 +29311,7 @@ const GD_ETA_TOL = 7;   // días calendario después de la ETA para la aduana y 
 // Certificados: se arman con los datos de Compras y lo que contestó Drive (la última respuesta guardada y, de fondo, la de ahora).
 function gdCrtListo(){
   if(!getProcesoRows().length) return false;
-  if(!CRT.listo || !CRT.filas.length){ crtCargar(); CRT.listo = true; const c = crtCacheLeer(); if(c) crtAplicarDocs(c.docs); }
+  if(!CRT.listo || !CRT.filas.length || crtTzNueva()){ crtCargar(); CRT.listo = true; const c = crtCacheLeer(); if(c) crtAplicarDocs(c.docs); }
   if(!gdCrtListo.pedido && CRT_DRIVE.url){ gdCrtListo.pedido = true;
     Promise.resolve(crtLeerDeDrive()).then(function(){ for(const k of [...APP_MEMO.m.keys()]) if(k.indexOf('gdvcrt') === 0) APP_MEMO.m.delete(k);
       if(APP.enInicio && /^gd/.test(APP.pantalla || '')) appRenderInicio(); }).catch(function(){}); }
