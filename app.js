@@ -12261,6 +12261,9 @@ function ct2VistaProyecto(cont){
   const vis = vis0.filter(function(f){ return (!CT2.fPid || pidDe(f) === CT2.fPid) && (!CT2.fProv || provDe(f) === CT2.fProv); });
   const opc = function(l, de, sel, todos){ const M = new Map(); l.forEach(function(f){ const k = de(f); if(k) M.set(k, (M.get(k) || 0) + 1); });
     if(sel && !M.has(sel)) M.set(sel, 0); return `<option value="">${todos}</option>` + [...M.entries()].sort(function(a, b){ return a[0].localeCompare(b[0]); }).map(function(x){ return `<option value="${e(x[0])}"${x[0] === sel ? ' selected' : ''}>${e(x[0])} (${appN(x[1])})</option>`; }).join(''); };
+  // v1118 (Piero: "el filtro tiene que ir en la columna, que funcione igual que otros filtros del app con ese ícono"): embudo en la cabecera de Proveedor y Pidió
+  const cnt = function(l, de){ const M = new Map(); l.forEach(function(f){ const k = de(f); if(k) M.set(k, (M.get(k) || 0) + 1); }); return [...M.entries()].sort(function(a, b){ return a[0].localeCompare(b[0]); }); };
+  CT2._opc = { fProv:cnt(vis0.filter(function(f){ return !CT2.fPid || pidDe(f) === CT2.fPid; }), provDe), fPid:cnt(vis0.filter(function(f){ return !CT2.fProv || provDe(f) === CT2.fProv; }), pidDe) };
   const fbar = `<div class="ct2-fbar"><label class="ct2-fsel${CT2.fProv ? ' on' : ''}"><span>Proveedor</span><select data-ct2f="fProv">${opc(vis0.filter(function(f){ return !CT2.fPid || pidDe(f) === CT2.fPid; }), provDe, CT2.fProv, 'Todos los proveedores')}</select></label>
     <label class="ct2-fsel${CT2.fPid ? ' on' : ''}"><span>Pidió</span><select data-ct2f="fPid">${opc(vis0.filter(function(f){ return !CT2.fProv || provDe(f) === CT2.fProv; }), pidDe, CT2.fPid, 'Todas las personas')}</select></label>
     ${CT2.fPid || CT2.fProv ? `<button type="button" class="ini-link" data-ct2fx="1">× Quitar filtros</button>` : ''}<small>${appN(vis.length)} de ${appN(vis0.length)} productos</small></div>`;
@@ -12306,7 +12309,9 @@ function ct2VistaProyecto(cont){
   const tabs = `<div class="rsvm-seg ncm-mod rag-seg ct2-seg" style="margin:6px 0 10px">${secciones.map(function(s){ return { id:s.id, t:s.t, n:s.fs.length }; }).map(function(x){
       return `<button type="button" class="${CT2.estado === x.id ? 'on' : ''}" data-ct2est="${x.id}" style="--fam:${CE[x.id]}"${x.n || x.id === 'todos' ? '' : ' disabled'}><i></i>${x.t} <b>${appN(x.n)}</b></button>`; }).join('')}</div>`;
   const mostrar = CT2.estado === 'todos' ? secciones.filter(function(s){ return s.fs.length; }) : secciones.filter(function(s){ return s.id === CT2.estado; });
-  const thP = `<thead><tr><th>Proveedor</th><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th>Pidió</th><th class="c">Certificado</th><th class="c">Ficha técnica</th></tr></thead>`;
+  const embu = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg>';
+  const thf = function(k, t){ return `<span class="rqx-skf-w ct2-thf"><button type="button" class="rqx-skf-b${CT2[k] ? ' on' : ''}" data-ct2thf="${k}" title="${CT2[k] ? e(CT2[k]) + ' · toca para cambiar' : 'Filtrar por ' + t.toLowerCase()}">${t}${CT2[k] ? ' · 1' : ''} ${embu}</button></span>`; };
+  const thP = `<thead><tr><th>${thf('fProv', 'Proveedor')}</th><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th class="c">${thf('fPid', 'Pidió')}</th><th class="c">Certificado</th><th class="c">Ficha técnica</th></tr></thead>`;
   const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor · v1087: en la tabla de Pendiente
       return `<section class="ct2-sec">${''/* v1104: sin título de estado */}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${(function(){   // v1108 (Piero: "al scrollear se laguea todo"): se dibujan por tandas (150 productos y "Ver más"), no los 900+ de golpe
         // v1111 (Piero: "ordénalo por proveedor pero no agrupado; que vaya en una columna"): una sola lista, el proveedor como primera columna, en orden de proveedor
@@ -12318,13 +12323,23 @@ function ct2VistaProyecto(cont){
   void tabs; void mostrar;
   const lista = vis.length ? pinta({ fs:vis })
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
-  cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${fbar}${lista}</div>`;
+  void fbar; cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${lista}</div>`;
   ct2Enlazar(cont, delPry);
   cont.querySelectorAll('[data-ct2sig]').forEach(function(b){ b.addEventListener('click', function(){ const g = crtPendientesPorProveedor().find(function(x){ return x.clave === b.dataset.ct2sig; }); if(!g) return;
     g.filas.forEach(function(x){ crtPedidoMarcar(crtMailClaveEnv(crtClave(x)), true); }); crtMailSync(); crtCorreoRico(g); crtDibujar(); }); });
   cont.querySelectorAll('[data-ct2f]').forEach(function(sl){ sl.addEventListener('change', function(){ CT2[sl.dataset.ct2f] = sl.value; CT2.tope = 0; crtDibujar(); }); });
   const fx = cont.querySelector('[data-ct2fx]'); if(fx) fx.addEventListener('click', function(){ CT2.fPid = ''; CT2.fProv = ''; crtDibujar(); });
 }
+function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), O = (CT2._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });
+  w.insertAdjacentHTML('beforeend', `<div class="rqx-skf-pop ct2-thp">${O.length > 8 ? '<input type="search" class="ct2-thq" placeholder="Buscar…" autocomplete="off">' : ''}<button type="button" class="${CT2[k] ? '' : 'sel'}" data-ct2fv="" data-k="${k}"><i></i>Todos<b>${appN(O.reduce(function(a, x){ return a + x[1]; }, 0))}</b></button>
+    <div class="ct2-thl">${O.map(function(x){ return `<button type="button" class="${CT2[k] === x[0] ? 'sel' : ''}" data-ct2fv="${e(x[0])}" data-k="${k}" title="${e(x[0])}"><i class="ok"></i><span>${e(x[0])}</span><b>${appN(x[1])}</b></button>`; }).join('')}</div></div>`);
+  const r = b.getBoundingClientRect(), p = w.querySelector('.rqx-skf-pop'); p.style.position = 'fixed'; p.style.top = (r.bottom + 6) + 'px'; p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 340)) + 'px'; p.style.right = 'auto'; p.style.animation = 'none';
+  const q = p.querySelector('.ct2-thq'); if(q){ q.focus(); q.addEventListener('input', function(){ const t = polarNorm(q.value); p.querySelectorAll('.ct2-thl [data-ct2fv]').forEach(function(x){ x.hidden = !!t && polarNorm(x.dataset.ct2fv).indexOf(t) === -1; }); }); } }
+document.addEventListener('click', function(ev){ const t = ev.target.closest && ev.target.closest('[data-ct2thf],[data-ct2fv]');
+  if(!t){ if(!(ev.target.closest && ev.target.closest('.ct2-thf'))) document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); }); return; }
+  ev.preventDefault(); ev.stopPropagation();
+  if(t.dataset.ct2thf){ const pp = t.closest('.rqx-skf-w').querySelector('.rqx-skf-pop'); if(pp){ pp.remove(); return; } ct2ThfAbrir(t); return; }
+  CT2[t.dataset.k] = t.dataset.ct2fv; CT2.tope = 0; crtDibujar(); });
 function ct2Enlazar(cont, delPry){
   const vol = document.getElementById('crtVolver'); if(vol) vol.addEventListener('click', function(){ CRT.pry = ''; CRT.abiertos.clear(); CT2.up = null; crtRefrescarPry(); crtDibujar(); });
   const rec = document.getElementById('crtRecargar'); if(rec) rec.addEventListener('click', function(){ crtLeerProyecto(CRT.pry, true); });
