@@ -11638,16 +11638,25 @@ function crtCorreoRico(g){
   // (N° · N° OC · Descripción · Cantidad · U.M) y cierre.
   const pryCorto = (f0.idPry && f0.idPry !== 'SIN PROYECTO') ? f0.idPry.replace(/-0+(?=\d)/, '-') : '';
   const pryTxt = f0.nomPry + (pryCorto ? ' (' + pryCorto + ')' : '');
+  // v1119 (Piero: "para los proveedores internacionales que el mensaje sea en inglés"): internacional = RUC "EX…" u OC 0002 (la regla de origenFor).
+  // El asunto conserva "Certificados de calidad" (lo filtra Power Automate) y el [ref …].
+  const en = /^EX/i.test(String(g.ruc || '').trim()) || [...porOc.keys()].some(function(o){ return /^0002-/.test(o); });
   const pideCert = g.filas.some(x => !crtTiene(x,'cert')), pideFicha = g.filas.some(x => !crtTiene(x,'ficha'));
   const docs = [];
-  if(pideCert || !pideFicha) docs.push(['Certificado de calidad', ' del lote despachado en la Orden de Compra indicada.']);
-  if(pideFicha || !pideCert) docs.push(['Ficha técnica', ' del producto.']);
+  if(pideCert || !pideFicha) docs.push(en ? ['Quality certificate', ' of the batch shipped under the indicated Purchase Order.'] : ['Certificado de calidad', ' del lote despachado en la Orden de Compra indicada.']);
+  if(pideFicha || !pideCert) docs.push(en ? ['Technical datasheet', ' of the product.'] : ['Ficha técnica', ' del producto.']);
   const lineas = [];
   porOc.forEach(function(l, oc){ l.forEach(function(x){ lineas.push({ oc:oc, x:x }); }); });
   const cant = (x) => x.cant == null ? '' : String(x.cant);
   // Qué le falta a cada producto, para no pedir lo que ya tiene (20.11.2026, Piero: "si ya tiene certificado y falta ficha, eso sí especificarlo").
   const faltaTxt = (x) => { const c = !crtTiene(x, 'cert'), fi = !crtTiene(x, 'ficha'); return c && fi ? 'certificado de calidad y ficha técnica' : c ? 'certificado de calidad' : 'ficha técnica'; };
   const L = [];
+  if(en){ L.push('Dear ' + g.nombre + ',', '', 'Greetings. As part of the certification process for our project ' + pryTxt + ', we kindly request the following documents for the materials you supplied:', '', '1. Requested documents');
+    docs.forEach(t => L.push('   - ' + t[0] + t[1]));
+    L.push('', '2. Materials');
+    lineas.forEach((y, n) => L.push('   ' + (n + 1) + '. PO ' + y.oc + (y.x.req ? ' — Req. ' + y.x.req : '') + ' — ' + y.x.producto + ' — ' + cant(y.x) + ' ' + (y.x.um || '') + '  → Missing: ' + ((!crtTiene(y.x, 'cert') && !crtTiene(y.x, 'ficha')) ? 'quality certificate and technical datasheet' : !crtTiene(y.x, 'cert') ? 'quality certificate' : 'technical datasheet')));
+    L.push('', 'We would appreciate receiving them as soon as possible by replying to this email. If any document is not available, please let us know so we can coordinate.', '', 'Thank you very much.', '', 'Best regards,'); }
+  else {
   L.push('Estimados, ' + g.nombre + ':');
   L.push('');
   L.push('Reciban un cordial saludo. Por el proceso de certificación de nuestro proyecto ' + pryTxt + ', solicitamos su apoyo con el envío de los siguientes documentos de los materiales que nos suministraron:');
@@ -11663,9 +11672,11 @@ function crtCorreoRico(g){
   L.push('Quedamos atentos. Muchas gracias.');
   L.push('');
   L.push('Saludos cordiales,');
+  }
   const q = [], cc = crtCopias(g.filas, d.to, d.cc);
   if(cc.length) q.push('cc=' + encodeURIComponent(cc.join(',')));
-  let asunto = 'Certificados de calidad — ' + (porOc.size === 1 ? 'OC ' + [...porOc.keys()][0] : porOc.size + ' órdenes de compra') + ' — ' + pry;
+  let asunto = en ? 'Quality certificates / Certificados de calidad — ' + (porOc.size === 1 ? 'PO ' + [...porOc.keys()][0] : porOc.size + ' purchase orders') + ' — ' + pry
+    : 'Certificados de calidad — ' + (porOc.size === 1 ? 'OC ' + [...porOc.keys()][0] : porOc.size + ' órdenes de compra') + ' — ' + pry;
   // Referencia para el archivado automático (20.11.2026): solo en el correo de UN producto. El proveedor la
   // conserva al responder, y Power Automate + Apps Script la usan para dejar el PDF en su carpeta exacta (PRY/Req/Código).
   const conPry = f0.idPry && f0.idPry !== 'SIN PROYECTO';
@@ -11687,27 +11698,33 @@ function crtCorreoRico(g){
   // Cabecera blanca y centrada: el color va en la celda y en un span (lo que Outlook conserva al pegar), sin <font>.
   // Outlook borra el color de letra al pegar con Ctrl+V (09.11.2026): el título de cada columna va como imagen
   // (letra blanca sobre azul) para que quede igual sí o sí. Si el navegador no puede dibujarla, queda el texto.
-  const th = (t) => { const im = crtImgTexto(t, AZ);
+  const th = (t, txt) => { const im = txt ? null : crtImgTexto(t, AZ);
     return '<td align="center" bgcolor="' + AZ + '" style="' + bo + 'background:' + AZ + ';color:#ffffff;padding:6px 9px;text-align:center;font-weight:bold;">' +
       (im ? '<img src="' + im.src + '" width="' + im.w + '" height="' + im.h + '" alt="' + t + '" style="display:inline-block;border:0;vertical-align:middle;">' : '<span style="color:#ffffff;"><b>' + t + '</b></span>') + '</td>'; };
   const td = (t, al) => '<td align="' + (al || 'left') + '" style="' + bo + 'padding:6px 9px;vertical-align:top;text-align:' + (al || 'left') + ';">' + t + '</td>';
   // Columnas "Certificado" y "Ficha técnica": marcan por producto qué falta ("Falta" con fondo rojo) o qué ya tenemos ("✔").
-  const tdFalta = (f) => '<td align="center" ' + (f ? 'bgcolor="#fde7e7" ' : '') + 'style="' + bo + 'padding:6px 9px;text-align:center;font-weight:bold;' + (f ? 'background:#fde7e7;color:#b3261e;' : 'color:#2e7d32;') + '">' + (f ? 'Falta' : '✔') + '</td>';
+  const tdFalta = (f) => '<td align="center" ' + (f ? 'bgcolor="#fde7e7" ' : '') + 'style="' + bo + 'padding:6px 9px;text-align:center;font-weight:bold;' + (f ? 'background:#fde7e7;color:#b3261e;' : 'color:#2e7d32;') + '">' + (f ? (en ? 'Missing' : 'Falta') : '✔') + '</td>';
   const H = [];
-  H.push(p('Estimados, <b>' + e(g.nombre) + '</b>:'));
-  H.push(p('Reciban un cordial saludo. Por el proceso de certificación de nuestro proyecto <b>' + e(pryTxt) + '</b>, solicitamos su apoyo con el envío de los siguientes documentos de los materiales que nos suministraron:'));
-  H.push(tit('1. Documentos solicitados'));
+  H.push(p(en ? 'Dear <b>' + e(g.nombre) + '</b>,' : 'Estimados, <b>' + e(g.nombre) + '</b>:'));
+  H.push(p(en ? 'Greetings. As part of the certification process for our project <b>' + e(pryTxt) + '</b>, we kindly request the following documents for the materials you supplied:'
+    : 'Reciban un cordial saludo. Por el proceso de certificación de nuestro proyecto <b>' + e(pryTxt) + '</b>, solicitamos su apoyo con el envío de los siguientes documentos de los materiales que nos suministraron:'));
+  H.push(tit(en ? '1. Requested documents' : '1. Documentos solicitados'));
   docs.forEach(t => H.push('<table style="border-collapse:collapse;margin:0 0 6pt;"><tr><td style="border-left:4px solid ' + VE + ';padding:3px 0 3px 10px;font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt;"><b>' + t[0] + '</b>' + t[1] + '</td></tr></table>'));
   H.push('<p style="margin:0;font-size:5pt;">&nbsp;</p>');
-  H.push(tit('2. Materiales'));
-  H.push('<table style="border-collapse:collapse;font-family:Aptos,Calibri,Arial,sans-serif;font-size:10pt;margin:0 0 12pt;"><tr>' + th('N°') + th('N° OC') + th('Req.') + th('Descripción') + th('Cantidad') + th('U.M') + th('Certificado') + th('Ficha técnica') + '</tr>');
+  H.push(tit(en ? '2. Materials' : '2. Materiales'));
+  H.push('<table style="border-collapse:collapse;font-family:Aptos,Calibri,Arial,sans-serif;font-size:10pt;margin:0 0 12pt;">\u0001CAB\u0001');
   lineas.forEach((y, n) => H.push('<tr>' + td(n + 1, 'center') + td(e(y.oc)) + td(e(y.x.req || '—'), 'center') + td(e(y.x.producto)) + td(e(cant(y.x)), 'right') + td(e(y.x.um || ''), 'center') + tdFalta(!crtTiene(y.x, 'cert')) + tdFalta(!crtTiene(y.x, 'ficha')) + '</tr>'));
   H.push('</table>');
-  H.push(p('Agradeceremos nos los remitan a la brevedad posible, respondiendo a este correo. Si algún documento no estuviera disponible, por favor indíquenoslo para coordinar.'));
-  H.push(p('Al responder, por favor mantenga el asunto de este correo (lleva el código <b>CER</b>) y adjunte los documentos en PDF.'));
-  H.push(p('Quedamos atentos. Muchas gracias.'));
-  H.push('<p style="margin:0;">Saludos cordiales,</p>');
-  const html = '<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt;">' + H.join('') + '</div>';
+  H.push(p(en ? 'We would appreciate receiving them as soon as possible by replying to this email. If any document is not available, please let us know so we can coordinate.'
+    : 'Agradeceremos nos los remitan a la brevedad posible, respondiendo a este correo. Si algún documento no estuviera disponible, por favor indíquenoslo para coordinar.'));
+  H.push(p(en ? 'When replying, please keep the subject of this email (it contains the <b>CER</b> code) and attach the documents in PDF.'
+    : 'Al responder, por favor mantenga el asunto de este correo (lleva el código <b>CER</b>) y adjunte los documentos en PDF.'));
+  H.push(p(en ? 'Thank you very much.' : 'Quedamos atentos. Muchas gracias.'));
+  H.push('<p style="margin:0;">' + (en ? 'Best regards,' : 'Saludos cordiales,') + '</p>');
+  const CAB = en ? ['No.', 'PO No.', 'Req.', 'Description', 'Quantity', 'UoM', 'Certificate', 'Datasheet'] : ['N°', 'N° OC', 'Req.', 'Descripción', 'Cantidad', 'U.M', 'Certificado', 'Ficha técnica'];
+  const cuerpo = '<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt;">' + H.join('') + '</div>';
+  // En el .eml los colores se conservan: la cabecera va como texto (la imagen solo hacía falta al pegar con Ctrl+V).
+  const html = cuerpo.replace('\u0001CAB\u0001', '<tr>' + CAB.map(function(t){ return th(t); }).join('') + '</tr>'), htmlEml = cuerpo.replace('\u0001CAB\u0001', '<tr>' + CAB.map(function(t){ return th(t, true); }).join('') + '</tr>');
   const abrir = function(copiado, cer){
     q.push('subject=' + encodeURIComponent((cer ? cer + ' · ' : '') + asunto));
     q.push('body=' + encodeURIComponent(copiado ? '' : L.join('\r\n')));
@@ -11715,8 +11732,15 @@ function crtCorreoRico(g){
     else if(copiado) appToast('📋 Mensaje copiado: en el correo pega con Ctrl+V');
     window.location.href = 'mailto:' + d.to + '?' + q.join('&');
   };
-  const copia = crtCopiarHtml(html, L.join('\r\n')).then(function(){ return true; }, function(){ return false; });   // en el clic, antes de esperar a Supabase
   const reg = conPry ? crtCerCrear(solId, f0, lineas, g, asunto) : Promise.resolve('');
+  // v1119 (Piero: "en lugar de Ctrl+C y Ctrl+V, ¿no se puede que descargue, doble clic y que se abra?"): en la PC se baja un borrador .eml (copEmlBajar,
+  // el mismo de los correos de OC: Outlook clásico lo abre listo para enviar, con Para, CC, asunto, la tabla con formato y la firma). En el celular, como antes.
+  if(!(window.matchMedia && matchMedia('(pointer: coarse)').matches)){
+    Promise.all([reg, copFirma().catch(function(){ return null; })]).then(function(r){ const cer = r[0], fi = r[1]; if(conPry && !cer) appToast('No se pudo registrar la solicitud: el correo sale sin código CER.');
+      copEmlBajar(d.sin ? '' : d.to, cc.join(', '), (cer ? cer + ' · ' : '') + asunto, htmlEml, [], fi, ((cer ? cer + ' ' : '') + 'Certificados ' + g.nombre).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.eml');
+      appToast((d.sin ? 'Este proveedor no tiene correo en DB Proveedores: pon el destinatario. ' : '') + '📨 Se bajó el correo: ábrelo con doble clic y envíalo.' + (fi ? '' : ' (Sin firma: súbela en «Enviar correo» de una OC y va sola.)')); });
+    return; }
+  const copia = crtCopiarHtml(html, L.join('\r\n')).then(function(){ return true; }, function(){ return false; });
   Promise.all([copia, reg]).then(function(r){ if(conPry && !r[1]) appToast('No se pudo registrar la solicitud: el correo sale sin código CER.'); abrir(r[0], r[1]); });
 }
 /** v1117: registra la solicitud y devuelve su código CER (el mismo si ya existía para ese proyecto y proveedor). */
@@ -12382,7 +12406,7 @@ function ct2PedModal(){ const e = escapeHtml; let m = document.getElementById('c
   const fila = function(x, btn, nota){ return `<div class="ct2-mr"><span class="t"><b title="${e(x.g.nombre)}">${e(x.g.nombre)}</b><small>${sub(x.g)}</small></span><span class="n">${nota}</span>${btn ? `<button type="button" class="ct2-btn sec" data-ct2msig="${e(x.g.clave)}">${btn}</button>` : '<span></span>'}</div>`; };
   const sec = function(t, cls, l, html){ return l.length ? `<section class="ct2-ms ${cls}"><h5><i></i>${t}<em>${appN(l.length)}</em></h5>${html}</section>` : ''; };
   const cuerpo = sec('Por enviar', 'env', R.env, R.env.map(function(x){ return fila(x, 'Enviar', '<span class="cer-st">Sin enviar</span>'); }).join(''))
-    + sec('Enviados sin respuesta · reenviar', 'ree', R.ree, R.ree.map(function(x){ return fila(x, 'Reenviar', `<span class="cer-st par">${x.dias != null ? 'Enviado hace ' + appN(x.dias) + ' día' + (x.dias === 1 ? '' : 's') : 'Enviado'} · sin respuesta</span>${x.ce ? `<small class="cer-cod">${e(x.ce.cer)}</small>` : ''}`); }).join(''))
+    + sec('Enviados sin respuesta · reenviar', 'ree', R.ree, R.ree.map(function(x){ return fila(x, 'Reenviar', `<span class="cer-st par">${x.dias == null ? 'Enviado' : x.dias === 0 ? 'Enviado hoy' : 'Enviado hace ' + appN(x.dias) + ' día' + (x.dias === 1 ? '' : 's')} · sin respuesta</span>${x.ce ? `<small class="cer-cod">${e(x.ce.cer)}</small>` : ''}`); }).join(''))
     + sec('Sin correo en DB Proveedores', 'sin', R.sin, R.sin.map(function(x){ return fila(x, '', '<span class="cer-st no">Falta el correo</span>'); }).join(''))
     + (R.resp.length ? `<details class="ct2-ms resp"><summary><i></i>Ya respondieron<em>${appN(R.resp.length)}</em></summary>${R.resp.map(function(x){ return fila(x, '', `<span class="cer-st ${x.ce.est[1]}" title="${e(x.ce.nota || '')}">${x.ce.est[0]}${x.ce.docs ? ' · ' + appN(x.ce.docs) + ' doc' + (x.ce.docs === 1 ? '' : 's') : ''}</span>${x.ce.nota ? `<small>${e(x.ce.nota)}</small>` : ''}`); }).join('')}</details>` : '');
   const abierto = m.querySelector('details.resp[open]') ? ' open' : '';
