@@ -11736,12 +11736,12 @@ function crtCerCargar(){
   Promise.all([sbFetch('/rest/v1/fp_cert_solicitudes?select=id,cer,pry,proveedor,ruc,creado,actualizado&cer=not.is.null').then(function(r){ return r.ok ? r.json() : []; }),
     sbFetch('/rest/v1/fp_cert_archivos?select=archivo,cer,proveedor,recibido,docs,estado,nota&order=recibido.asc').then(function(r){ return r.ok ? r.json() : []; })])
     .then(function(x){ CRT_CER.sol = new Map((x[0] || []).map(function(s){ return [s.id, s]; })); const R = new Map(); (x[1] || []).forEach(function(a){ if(!R.has(a.cer)) R.set(a.cer, []); R.get(a.cer).push(a); });
-      CRT_CER.resp = R; CRT_CER.t = Date.now(); CRT_CER.cargando = false; if(typeof crtDibujar === 'function') crtDibujar(); })
+      CRT_CER.resp = R; CRT_CER.t = Date.now(); CRT_CER.cargando = false; if(typeof crtDibujar === 'function') crtDibujar(); if(document.getElementById('ct2PedM')) ct2PedModal(); })
     .catch(function(){ CRT_CER.cargando = false; CRT_CER.t = Date.now(); });
 }
 /** Estado de la solicitud CER de ese proveedor en el proyecto: código, última respuesta y documentos recibidos. */
 function crtCerEstado(pry, clave){ const s = CRT_CER.sol.get(crtSolId(pry, clave)); if(!s) return null; const L = CRT_CER.resp.get(s.cer) || [], u = L[L.length - 1];
-  return { cer:s.cer, enviado:s.actualizado || s.creado, n:L.length, docs:L.reduce(function(a, x){ return a + (+x.docs || 0); }, 0), est:u ? (CER_EST[u.estado] || CER_EST.otro) : null, nota:u ? u.nota : '' }; }
+  return { cer:s.cer, enviado:s.actualizado || s.creado, n:L.length, docs:L.reduce(function(a, x){ return a + (+x.docs || 0); }, 0), est:u ? (CER_EST[u.estado] || CER_EST.otro) : null, k:u ? u.estado : '', nota:u ? u.nota : '' }; }
 
 // Copia HTML con formato al portapapeles (con texto plano de respaldo). Si el navegador no deja, cae al método antiguo.
 /** Texto blanco en negrita sobre el color dado, como imagen PNG (data URI) nítida en pantallas 2x. */
@@ -12191,7 +12191,7 @@ function ct2Pill(f, tipo){ const e = escapeHtml, clave = crtClave(f), et = tipo 
     const dl = uno ? `<a class="ct2-pdl" href="${e(crtDescargaUrl(lista[0].url))}" target="_blank" rel="noopener" title="Descargar ${e(nom(lista[0], 0))}" aria-label="Descargar">${CT2_ICO.dl}</a>`
       : `<button type="button" class="ct2-pdl" data-crtdlm="1" title="Descargar (${lista.length} archivos)" aria-label="Descargar">${CT2_ICO.dl}</button>`;
     return `<span class="crt-grupo ct2-gr"><span class="ct2-p si ct2-pd">${dl}<button type="button" class="ct2-pv" ${uno ? `data-crtprev="${e(lista[0].url)}" data-nom="${e(nom(lista[0], 0))}"` : `data-crtver="${e(clave)}" data-tipo="${tipo}"`} title="${uno ? 'Ver ' + e(nom(lista[0], 0)) : 'Ver los ' + lista.length + ' archivos'}">${et}${uno ? '' : ` <em>${lista.length}</em>`}</button></span>
-    ${uno ? '' : `<div class="crt-menu ct2-menu" hidden>${lista.map(function(d, i){ return `<div class="ct2-mf"><a class="ct2-ib" href="${e(crtDescargaUrl(d.url))}" target="_blank" rel="noopener" title="Descargar" aria-label="Descargar">${CT2_ICO.dl}</a><button type="button" data-crtprev="${e(d.url)}" data-nom="${e(nom(d, i))}" title="Ver aquí">${CT2_ICO.doc}<span>${e(nom(d, i))}</span></button>${ver ? '' : `<button type="button" class="ct2-ib del" data-crtborrar="${e(d.url)}" data-nom="${e(nom(d, i))}" data-tipo="${tipo}" title="Eliminar este archivo" aria-label="Eliminar">${CT2_ICO.del}</button>`}</div>`; }).join('')}</div>`}
+    ${uno ? '' : `<div class="crt-menu ct2-menu" hidden>${lista.map(function(d, i){ return `<div class="ct2-mf"><button type="button" data-crtprev="${e(d.url)}" data-nom="${e(nom(d, i))}" title="Ver aquí">${CT2_ICO.doc}<span>${e(nom(d, i))}</span></button>${ver ? '' : `<button type="button" class="ct2-ib del" data-crtborrar="${e(d.url)}" data-nom="${e(nom(d, i))}" data-tipo="${tipo}" title="Eliminar este archivo" aria-label="Eliminar">${CT2_ICO.del}</button>`}</div>`; }).join('')}</div>`}
     ${ver ? '' : `<button type="button" class="ct2-ib mas" data-crtsube="${e(clave)}" data-tipo="${tipo}" title="Subir más archivos de ${et.toLowerCase()}" aria-label="Subir más">${CT2_ICO.mas}</button>`}${ver || !uno ? '' : `<button type="button" class="ct2-ib del" data-crtborrar="${e(lista[0].url)}" data-nom="${e(nom(lista[0], 0))}" data-tipo="${tipo}" title="Eliminar ${et.toLowerCase()}" aria-label="Eliminar">${CT2_ICO.del}</button>`}</span>`; }
   const sub = f[crtCampo(tipo)]; if(sub) return `<span class="ct2-p si" title="${e(sub.nombre)}">${CT2_ICO.ok}${et}</span>`;
   const her = crtHeredado(f, tipo);
@@ -12206,7 +12206,7 @@ function ct2Ico(f, tipo){ const e = escapeHtml, clave = crtClave(f), et = tipo =
   const borra = function(url, nom){ return ver ? '' : `<button type="button" class="rag-dl rag-del" data-crtborrar="${e(url)}" data-nom="${e(nom)}" data-tipo="${tipo}" title="Eliminar el ${et}">${ncSvg(I.del)}</button>`; };
   if(lista.length){ const uno = lista.length === 1, nom = function(d, i){ return d.nombre || (tipo === 'cert' ? 'Certificado' : 'Ficha técnica') + ' ' + (i + 1); };
     if(uno) return `<span class="rag-dc si ct2-ic"><button type="button" data-crtprev="${e(lista[0].url)}" data-nom="${e(nom(lista[0], 0))}" title="Ver ${e(nom(lista[0], 0))}">${ncSvg(I.ok)}</button>${sube}${borra(lista[0].url, nom(lista[0], 0))}</span>`;
-    const menu = `<div class="crt-menu ct2-menu" hidden>${lista.map(function(d, i){ return `<div class="ct2-mf"><a class="ct2-ib" href="${e(crtDescargaUrl(d.url))}" target="_blank" rel="noopener" title="Descargar" aria-label="Descargar">${CT2_ICO.dl}</a><button type="button" data-crtprev="${e(d.url)}" data-nom="${e(nom(d, i))}" title="Ver aquí">${CT2_ICO.doc}<span>${e(nom(d, i))}</span></button>${ver ? '' : `<button type="button" class="ct2-ib del" data-crtborrar="${e(d.url)}" data-nom="${e(nom(d, i))}" data-tipo="${tipo}" title="Eliminar este archivo" aria-label="Eliminar">${CT2_ICO.del}</button>`}</div>`; }).join('')}</div>`;
+    const menu = `<div class="crt-menu ct2-menu" hidden>${lista.map(function(d, i){ return `<div class="ct2-mf"><button type="button" data-crtprev="${e(d.url)}" data-nom="${e(nom(d, i))}" title="Ver aquí">${CT2_ICO.doc}<span>${e(nom(d, i))}</span></button>${ver ? '' : `<button type="button" class="ct2-ib del" data-crtborrar="${e(d.url)}" data-nom="${e(nom(d, i))}" data-tipo="${tipo}" title="Eliminar este archivo" aria-label="Eliminar">${CT2_ICO.del}</button>`}</div>`; }).join('')}</div>`;
     return `<span class="crt-grupo rag-dc si ct2-ic"><button type="button" data-crtver="${e(clave)}" data-tipo="${tipo}" title="Ver los ${lista.length} archivos">${ncSvg(I.ok)}<em class="ct2-icn">${lista.length}</em></button>${sube}${ver ? '' : `<button type="button" class="rag-dl rag-del" data-crtver="${e(clave)}" data-tipo="${tipo}" title="Eliminar: elige cuál de los ${lista.length} archivos">${ncSvg(I.del)}</button>`}${menu}</span>`; }
   const sub = f[crtCampo(tipo)]; if(sub) return `<span class="rag-dc si ct2-ic" title="${e(sub.nombre)}"><button type="button" disabled>${ncSvg(I.ok)}</button>${sube}</span>`;
   const her = crtHeredado(f, tipo);
@@ -12274,8 +12274,8 @@ function ct2VistaProyecto(cont){
   const hero = `<button type="button" class="ct2-volver" id="crtVolver">‹ Proyectos</button>
     <section class="ct2-hero${pryFondo(CRT.pry, cli)}"><div class="ct2-dona">${pmDona(ct2Pct(nC, delPry.length), 112, 10, 'certificado')}</div>
       <div class="ct2-t"><small>${crtMarca(CRT.pry)}</small><h2>${e(cli && cli !== '—' ? cli : crtNombrePry(CRT.pry))}</h2><p>${e(pryNombre(CRT.pry) || crtNombrePry(CRT.pry))}</p></div>
-      <div class="ct2-acc ct2-acc2">${ley ? '<span class="ct2-lee">⟳</span>' : `<button type="button" class="ct2-ib2" id="crtRecargar" title="Actualizar: volver a leer lo que ya está subido" aria-label="Actualizar">${CT2_ICO.drive}</button>`}
-        ${conCorreo.length ? `<button type="button" class="ct2-ib2" data-ct2ped="1" title="Pedir a proveedores (${appN(conCorreo.length)})" aria-label="Pedir a proveedores">${CT2_ICO.mail}<em>${appN(conCorreo.length)}</em></button>` : ''}</div></section>`;   // v1106 (Piero): foto del proyecto de fondo como en Requerimientos, sin tarjetas, acciones como íconos a la derecha
+      <div class="ct2-acc ct2-acc2">${crtSoloVer() ? '' : `<button type="button" class="ct2-ib2" data-ct2man="1" title="Subir certificados o fichas: Claude los lee y los asigna a sus productos" aria-label="Subir certificados o fichas">${CT2_ICO.up}</button>`}${ley ? '<span class="ct2-lee">⟳</span>' : `<button type="button" class="ct2-ib2" id="crtRecargar" title="Actualizar: volver a leer lo que ya está subido" aria-label="Actualizar">${CT2_ICO.drive}</button>`}
+        ${pend.length ? (function(){ const n = ct2PedGrupos(pend).fal.length; return `<button type="button" class="ct2-ib2" data-ct2ped="1" title="${n ? 'Pedir a proveedores: ' + n + ' por enviar o reenviar' : 'Pedir a proveedores'}" aria-label="Pedir a proveedores">${CT2_ICO.mail}${n ? `<em>${appN(n)}</em>` : ''}</button>`; })() : ''}</div></section>`;   // v1106 (Piero): foto del proyecto de fondo como en Requerimientos, sin tarjetas, acciones como íconos a la derecha
   // v1116 (Piero: "arriba con el ícono de correo se envía un masivo a todos los proveedores con el detalle de lo que deben entregar, por proveedor para que no
   // se cruce la info"): el navegador solo deja abrir un correo por clic, así que el masivo va en cola: cada clic abre el correo del SIGUIENTE proveedor
   // (con su tabla ya copiada, Ctrl+V) y lo marca como enviado. Sin columna "Pedir" en la tabla.
@@ -12323,13 +12323,72 @@ function ct2VistaProyecto(cont){
   void tabs; void mostrar;
   const lista = vis.length ? pinta({ fs:vis })
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
-  void fbar; cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${lista}</div>`;
+  void fbar; void panelPed; cont.innerHTML = `<div class="ct2">${hero}${lista}</div>`;   // v1119: el pedido por correo va en una ventana (ct2PedModal); la subida, en el ícono de arriba (crtSubirManual)   // v1119: el pedido por correo va en una ventana (ct2PedModal)
   ct2Enlazar(cont, delPry);
   cont.querySelectorAll('[data-ct2sig]').forEach(function(b){ b.addEventListener('click', function(){ const g = crtPendientesPorProveedor().find(function(x){ return x.clave === b.dataset.ct2sig; }); if(!g) return;
     g.filas.forEach(function(x){ crtPedidoMarcar(crtMailClaveEnv(crtClave(x)), true); }); crtMailSync(); crtCorreoRico(g); crtDibujar(); }); });
   cont.querySelectorAll('[data-ct2f]').forEach(function(sl){ sl.addEventListener('change', function(){ CT2[sl.dataset.ct2f] = sl.value; CT2.tope = 0; crtDibujar(); }); });
   const fx = cont.querySelector('[data-ct2fx]'); if(fx) fx.addEventListener('click', function(){ CT2.fPid = ''; CT2.fProv = ''; crtDibujar(); });
 }
+// v1119 (Piero: "al darle clic al correo no se debe desplegar así la lista, sino otra pestaña como pop up; que tenga a quiénes faltaría enviar o reenviar porque
+// aún no responden; los que ya tengan todo ok no salen"): ventana aparte. Solo proveedores a los que aún les falta algo (crtPendientesPorProveedor):
+// por enviar · enviados sin respuesta (reenviar, con los días) · sin correo · y, plegados, los que ya respondieron (lo lee la tarea de Claude).
+// v1119 (Piero: "quita esto (el recuadro de subida), ponlo como un ícono simple arriba para subirlo manualmente y que luego lo lea Claude"): como la
+// cotización manual. Los archivos van tal cual a Certificados/_entrada/<PRY> ~ MANUAL/ ("AAAAMMDD-HHmm manual <archivo>", hora UTC) junto con
+// _productos.json (los productos con OC de ese PRY); la tarea diaria de Claude los lee, ve a qué productos corresponden y los archiva en su carpeta.
+async function crtCarpetaCert(){ let h = null; try{ h = await sbCache('crtDir'); }catch(err){}
+  if(h && h.queryPermission){ try{ let p = await h.queryPermission({ mode:'readwrite' }); if(p !== 'granted') p = await h.requestPermission({ mode:'readwrite' }); if(p === 'granted') return h; }catch(err){} }
+  h = await window.showDirectoryPicker({ id:'fpCertificados', mode:'readwrite' });
+  try{ await h.getDirectoryHandle('_entrada'); }catch(err){ appToast('Elige la carpeta «Certificados» del OneDrive (la que tiene _entrada).'); return null; }
+  try{ await sbCache('crtDir', h); }catch(err){} return h; }
+function crtSubirManual(fs){ const e = escapeHtml, pry = CRT.pry; if(!pry) return; const pc = typeof window.showDirectoryPicker === 'function';
+  const delPry = CRT.filas.filter(function(x){ return x.idPry === pry; }), cli = (delPry[0] && delPry[0].cli) || '';
+  const f = rsvModal(`<header><div><small>${e(pry)}${cli && cli !== '—' ? ' · ' + e(polarCorta(cli, 40)) : ''}</small><h3>Subir certificados o fichas</h3><p>Súbelos tal cual (del correo, WhatsApp o la web). Claude los lee en su revisión diaria (lun–vie, 7:36 a. m.), ve a qué productos corresponden y los archiva en su carpeta.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    ${pc ? `<label class="cotsub-f"><input type="file" id="crtManF" accept="application/pdf,image/*" multiple hidden><b>📎 Elegir archivos</b><small id="crtManN">PDF o fotos · también puedes soltarlos aquí</small></label>
+      <p class="cotsub-p">Se guardan en <b>Certificados › _entrada › ${e(pry)} ~ MANUAL</b>. La primera vez eliges la carpeta <b>Certificados</b> del OneDrive.</p>`
+      : '<p class="cotsub-p">Desde el celular no se puede guardar en la carpeta del OneDrive: súbelo desde la PC (Chrome o Edge).</p>'}
+    <footer><button type="button" class="rsv-b" data-rsvx="1">${pc ? 'Cancelar' : 'Cerrar'}</button>${pc ? '<button type="button" class="rsv-b ok" id="crtManOk">Guardar</button>' : ''}</footer>`);
+  if(!pc) return; const ok = f.querySelector('#crtManOk'), inp = f.querySelector('#crtManF'), zona = f.querySelector('.cotsub-f');
+  const nombres = function(){ const l = [...(inp.files || [])]; f.querySelector('#crtManN').textContent = l.length ? l.map(function(a){ return a.name; }).join(' · ') : 'PDF o fotos · también puedes soltarlos aquí'; zona.classList.toggle('on', l.length > 0); };
+  const poner = function(l){ try{ const dt = new DataTransfer(); [...l].forEach(function(a){ dt.items.add(a); }); inp.files = dt.files; }catch(err){} nombres(); };
+  if(fs && fs.length) poner(fs);
+  inp.addEventListener('change', nombres);
+  zona.addEventListener('dragover', function(ev){ ev.preventDefault(); zona.classList.add('arr'); }); zona.addEventListener('dragleave', function(){ zona.classList.remove('arr'); });
+  zona.addEventListener('drop', function(ev){ ev.preventDefault(); zona.classList.remove('arr'); if(ev.dataTransfer && ev.dataTransfer.files.length) poner(ev.dataTransfer.files); });
+  ok.addEventListener('click', async function(){ const L = [...(inp.files || [])]; if(!L.length) return appToast('Elige los archivos.');
+    let dir = null; try{ dir = await crtCarpetaCert(); }catch(err){ if(err && err.name === 'AbortError') return; return appToast('No se pudo abrir la carpeta: ' + (err.message || err)); } if(!dir) return;
+    ok.disabled = true; ok.textContent = 'Guardando…';
+    try{ const sub = await (await dir.getDirectoryHandle('_entrada')).getDirectoryHandle(pry + ' ~ MANUAL', { create:true }), t = new Date().toISOString(), sello = t.slice(0, 10).replace(/-/g, '') + '-' + t.slice(11, 16).replace(':', '');
+      for(const a of L){ const nom = sello + ' manual ' + (String(a.name || 'documento.pdf').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'documento.pdf');
+        const w = await (await sub.getFileHandle(nom, { create:true })).createWritable(); await w.write(a); await w.close(); }
+      const P = delPry.map(function(x){ return { codigo:x.codigo, req:x.req, oc:x.oc, producto:x.producto, proveedor:x.proveedor, ruc:x.ruc || '', cert:crtTiene(x, 'cert'), ficha:crtTiene(x, 'ficha') }; });
+      const wj = await (await sub.getFileHandle('_productos.json', { create:true })).createWritable(); await wj.write(JSON.stringify({ pry:pry, cliente:cli, actualizado:t, productos:P }, null, 1)); await wj.close();
+      rsvCerrar(); appToast('✅ ' + (L.length === 1 ? 'Guardado' : L.length + ' archivos guardados') + '. Claude los lee en su próxima revisión y los asigna a sus productos.');
+    }catch(err){ ok.disabled = false; ok.textContent = 'Guardar'; appToast('No se pudo guardar: ' + (err.message || err)); } }); }
+function ct2PedGrupos(pend){ const R = { env:[], ree:[], sin:[], resp:[], fal:[] };
+  pend.forEach(function(g){ const ok = g.correo && g.correo.to, ce = crtCerEstado(CRT.pry, g.clave), env = g.filas.every(crtMailEnviado), resp = !!(ce && ce.k);
+    const x = { g:g, ce:ce, dias:ce && ce.enviado ? Math.max(0, Math.floor((Date.now() - Date.parse(ce.enviado)) / 864e5)) : null };
+    if(resp) R.resp.push(x); else if(!ok) R.sin.push(x); else if(env) R.ree.push(x); else R.env.push(x); });
+  R.ree.sort(function(a, b){ return (b.dias || 0) - (a.dias || 0); }); R.fal = R.env.concat(R.ree); return R; }
+function ct2PedModal(){ const e = escapeHtml; let m = document.getElementById('ct2PedM');
+  if(!m){ m = document.createElement('div'); m.id = 'ct2PedM'; m.className = 'ct2-mod'; document.body.appendChild(m);
+    const cerrar = function(){ m.remove(); document.removeEventListener('keydown', esc); }, esc = function(ev){ if(ev.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', esc);
+    m.addEventListener('click', function(ev){ const b = ev.target.closest('[data-ct2msig],[data-ct2mx]'); if(ev.target === m || (b && b.dataset.ct2mx)){ cerrar(); return; } if(!b) return;
+      const g = crtPendientesPorProveedor().find(function(x){ return x.clave === b.dataset.ct2msig; }); if(!g) return;
+      g.filas.forEach(function(x){ crtPedidoMarcar(crtMailClaveEnv(crtClave(x)), true); }); crtMailSync(); crtCorreoRico(g); crtDibujar(); ct2PedModal(); }); }
+  crtCerCargar(); const R = ct2PedGrupos(crtPendientesPorProveedor()), sig = R.fal[0], f0 = CRT.filas.find(function(f){ return f.idPry === CRT.pry; }) || {};
+  const sub = function(g){ return `${g.filas.length} producto${g.filas.length === 1 ? '' : 's'} · ${g.ocs.size} OC${g.correo && g.correo.to ? ' · ' + e(g.correo.to) : ''}`; };
+  const fila = function(x, btn, nota){ return `<div class="ct2-mr"><span class="t"><b title="${e(x.g.nombre)}">${e(x.g.nombre)}</b><small>${sub(x.g)}</small></span><span class="n">${nota}</span>${btn ? `<button type="button" class="ct2-btn sec" data-ct2msig="${e(x.g.clave)}">${btn}</button>` : '<span></span>'}</div>`; };
+  const sec = function(t, cls, l, html){ return l.length ? `<section class="ct2-ms ${cls}"><h5><i></i>${t}<em>${appN(l.length)}</em></h5>${html}</section>` : ''; };
+  const cuerpo = sec('Por enviar', 'env', R.env, R.env.map(function(x){ return fila(x, 'Enviar', '<span class="cer-st">Sin enviar</span>'); }).join(''))
+    + sec('Enviados sin respuesta · reenviar', 'ree', R.ree, R.ree.map(function(x){ return fila(x, 'Reenviar', `<span class="cer-st par">${x.dias != null ? 'Enviado hace ' + appN(x.dias) + ' día' + (x.dias === 1 ? '' : 's') : 'Enviado'} · sin respuesta</span>${x.ce ? `<small class="cer-cod">${e(x.ce.cer)}</small>` : ''}`); }).join(''))
+    + sec('Sin correo en DB Proveedores', 'sin', R.sin, R.sin.map(function(x){ return fila(x, '', '<span class="cer-st no">Falta el correo</span>'); }).join(''))
+    + (R.resp.length ? `<details class="ct2-ms resp"><summary><i></i>Ya respondieron<em>${appN(R.resp.length)}</em></summary>${R.resp.map(function(x){ return fila(x, '', `<span class="cer-st ${x.ce.est[1]}" title="${e(x.ce.nota || '')}">${x.ce.est[0]}${x.ce.docs ? ' · ' + appN(x.ce.docs) + ' doc' + (x.ce.docs === 1 ? '' : 's') : ''}</span>${x.ce.nota ? `<small>${e(x.ce.nota)}</small>` : ''}`); }).join('')}</details>` : '');
+  const abierto = m.querySelector('details.resp[open]') ? ' open' : '';
+  m.innerHTML = `<div class="ct2-mod-c" role="dialog" aria-label="Pedir certificados y fichas"><div class="ct2-mod-h"><div><b>Pedir certificados y fichas</b><small>${e(CRT.pry)}${f0.cli && f0.cli !== '—' ? ' · ' + e(f0.cli) : ''} · un correo por proveedor, con lo que le falta</small></div>
+      ${sig ? `<button type="button" class="ct2-sig" data-ct2msig="${e(sig.g.clave)}">${CT2_ICO.mail}${R.env.indexOf(sig) !== -1 ? 'Enviar' : 'Reenviar'} siguiente: ${e(sig.g.nombre)}</button>` : ''}<button type="button" class="ct2-x" data-ct2mx="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
+    <div class="ct2-mod-l">${R.fal.length || R.sin.length ? '' : '<div class="ct2-mvac">✓ No hay a quién enviar ni reenviar: los demás ya respondieron.</div>'}${cuerpo.replace('<details class="ct2-ms resp">', '<details class="ct2-ms resp"' + abierto + '>')}</div></div>`; }
 function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), O = (CT2._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });
   w.insertAdjacentHTML('beforeend', `<div class="rqx-skf-pop ct2-thp">${O.length > 8 ? '<input type="search" class="ct2-thq" placeholder="Buscar…" autocomplete="off">' : ''}<button type="button" class="${CT2[k] ? '' : 'sel'}" data-ct2fv="" data-k="${k}"><i></i>Todos<b>${appN(O.reduce(function(a, x){ return a + x[1]; }, 0))}</b></button>
     <div class="ct2-thl">${O.map(function(x){ return `<button type="button" class="${CT2[k] === x[0] ? 'sel' : ''}" data-ct2fv="${e(x[0])}" data-k="${k}" title="${e(x[0])}"><i class="ok"></i><span>${e(x[0])}</span><b>${appN(x[1])}</b></button>`; }).join('')}</div></div>`);
@@ -12350,7 +12409,8 @@ function ct2Enlazar(cont, delPry){
   cont.querySelectorAll('[data-crtmailprov]').forEach(function(b){ b.addEventListener('click', function(){ crtCorreoProducto(b.dataset.crtmailprov, false); }); });
   cont.querySelectorAll('[data-crtmailm]').forEach(function(b){ b.addEventListener('click', function(){ crtCorreoYExcel(b.dataset.crtmailm); }); });
   cont.querySelectorAll('[data-crtpedido]').forEach(function(c){ c.addEventListener('change', function(){ crtPedidoMarcar(c.dataset.crtpedido, c.checked); const h = c.closest('.crt-hecho'); if(h) h.classList.toggle('si', c.checked); }); });
-  cont.querySelectorAll('[data-ct2ped]').forEach(function(b){ b.addEventListener('click', function(){ CRT.pedAbierto = !CRT.pedAbierto; crtDibujar(); }); });
+  cont.querySelectorAll('[data-ct2ped]').forEach(function(b){ b.addEventListener('click', function(){ ct2PedModal(); }); });
+  cont.querySelectorAll('[data-ct2man]').forEach(function(b){ b.addEventListener('click', function(){ crtSubirManual(); }); });
   const mas = cont.querySelector('[data-ct2mas]'); if(mas) mas.addEventListener('click', function(){ CT2.tope = Math.max(150, CT2.tope || 0) + 300; crtDibujar(); });
   cont.querySelectorAll('[data-ct2est]').forEach(function(b){ b.addEventListener('click', function(){ CT2.estado = CT2.estado === b.dataset.ct2est ? 'todos' : b.dataset.ct2est; crtDibujar(); }); });
   // Panel de subida
@@ -12394,11 +12454,7 @@ function ct2Enlazar(cont, delPry){
     if(!fs.length){ appToast('Solo se suben PDF o imágenes.'); return; }
     if(fs.length < todos.length) appToast('Se dejaron fuera ' + (todos.length - fs.length) + ' archivo(s) que no son PDF ni imagen.');
     if(d.dataset && d.dataset.crtsube){ crtRecibirVarios(fs, { claves:[d.dataset.crtsube], tipo:d.dataset.tipo || 'cert' }); return; }
-    const ks = d.dataset && d.dataset.crtk ? [d.dataset.crtk] : d.classList.contains('ct2-g') ? [...d.querySelectorAll('.ct2-it[data-crtk]')].map(function(x){ return x.dataset.crtk; }) : [];
-    const U = CT2.up || (CT2.up = { files:[], tipo:'cert', sel:new Set(), q:'', todos:false });
-    fs.forEach(function(f){ if(!U.files.some(function(x){ return x.name === f.name && x.size === f.size; })) U.files.push(f); });
-    ks.forEach(function(k){ U.sel.add(k); }); if(ks.length) U.todos = true;
-    crtDibujar(); const up = document.querySelector('#crtVista .ct2-up'); if(up) up.scrollIntoView({ block:'start', behavior:'smooth' }); });
+    crtSubirManual(fs); });   // v1119: en cualquier otra parte del proyecto, a la carpeta de entrada para que Claude lo asigne
 })();
 function crtVistaProyecto(cont){
   crtLeerProyecto(CRT.pry);
@@ -23888,7 +23944,7 @@ function cotSubirAbrir(cod){ const d = appOCDatos(cod); if(!d) return appToast('
   const cot0 = function(){ if(!COTD.ok) return ''; const l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))];
     return l.find(function(c){ const s = COTD.sol.find(function(x){ return x.cot === c; }), cs = new Set(((s && s.items) || []).map(function(it){ return String(it.cod || '').trim(); })); return its.every(function(it){ return cs.has(it.cod); }); }) || ''; };
   const pc = typeof window.showDirectoryPicker === 'function', c0 = cot0(); let nuevo = '';
-  const f = rsvModal(`<header><div><small>OC ${e(corto)} · ${e(polarCorta(d.f0.proveedor || '', 40))}</small><h3>Subir cotización</h3><p>Para lo cotizado por WhatsApp, teléfono o la web. Claude lee el archivo en su próxima revisión (lun–vie, cada 2 h) y arma la comparativa y el ahorro de la OC.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+  const f = rsvModal(`<header><div><small>OC ${e(corto)} · ${e(polarCorta(d.f0.proveedor || '', 40))}</small><h3>Subir cotización</h3><p>Para lo cotizado por WhatsApp, teléfono o la web. Claude lee el archivo en su próxima revisión (lun–vie, 7:36 a. m.) y arma la comparativa y el ahorro de la OC.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
     ${pc ? `<label class="cotsub-f"><input type="file" id="cotSubF" accept=".pdf,.xlsx,.xls,application/pdf" multiple hidden><b>📎 Elegir archivos</b><small id="cotSubN">PDF o Excel, uno por proveedor · también puedes soltarlos aquí</small></label>
       <p class="cotsub-p">${c0 ? 'Se guarda en <b>' + e(c0) + '</b>, la cotización de esta OC.' : 'Se registra una cotización nueva con ' + (its.length === 1 ? 'el ítem' : 'los ' + its.length + ' ítems') + ' de esta OC.'} La primera vez eliges la carpeta <b>Cotizaciones</b> del OneDrive.</p>`
       : '<p class="cotsub-p">Desde el celular no se puede guardar en la carpeta del OneDrive: súbelo desde la PC (Chrome o Edge).</p>'}
@@ -24005,7 +24061,7 @@ function cotAnalisisAbrir(cod, tab){ const e = escapeHtml, c0 = function(x){ ret
   appListaAbrir('Cotizaciones · ' + e(polarCorta(desc, 60)), e(cod) + ' · precios de las respuestas de los proveedores', `<div class="cot-an">${kpis}
     ${solR.length ? `<div class="cot-sec">Solicitudes con respuesta</div><div class="cot-sols">${sols}</div>` : ''}
     <div class="cot-sec">Precios recibidos</div>${filas ? `<div class="pm-dw"><table class="pm-dt cot-t"><thead><tr><th>Fecha</th><th>Proveedor</th><th>COT</th><th class="n">Precio</th><th class="n">US$</th><th>Plazo</th><th>Entrega</th><th>Pago</th><th>Validez</th><th>Qué ofrece</th><th>Archivo</th></tr></thead><tbody>${filas}</tbody></table></div>`
-      : `<div class="cot-vacio">${solR.length ? 'Aún no llega ningún precio: arriba ves qué respondió cada proveedor. Cuando manden su cotización, Claude la lee y los precios aparecen aquí.' : ci.sol.length ? 'La cotización ya se envió. Cuando los proveedores respondan, sus PDF se guardan en OneDrive → Cotizaciones → ' + e(ci.sol[0].cot) + ' y Claude los lee cada 2 horas: los precios aparecen aquí.' : 'Este código aún no se cotizó. Márcalo en SKU sin OC y usa "Cotizar".'}</div>`}</div>`);
+      : `<div class="cot-vacio">${solR.length ? 'Aún no llega ningún precio: arriba ves qué respondió cada proveedor. Cuando manden su cotización, Claude la lee y los precios aparecen aquí.' : ci.sol.length ? 'La cotización ya se envió. Cuando los proveedores respondan, sus PDF se guardan en OneDrive → Cotizaciones → ' + e(ci.sol[0].cot) + ' y Claude los lee cada día hábil a las 7:36 a. m.: los precios aparecen aquí.' : 'Este código aún no se cotizó. Márcalo en SKU sin OC y usa "Cotizar".'}</div>`}</div>`);
   const oc = document.getElementById('appOC'); if(oc) oc.classList.add('ancho'); }
 async function appCotExcel(L){ let EJ; try{ EJ = await appCargarExcelJs(); }catch(err){ appToast('No se pudo preparar el Excel: revisa tu conexión.'); return; }
   const wb = new EJ.Workbook(), ws = wb.addWorksheet('Cotización', { views:[{ state:'frozen', ySplit:4, showGridLines:false }] }), hoy = new Date();

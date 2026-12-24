@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1118" as="script">
+<link rel="preload" href="app.min.js?v=1119" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6209,6 +6209,24 @@ html[data-theme="dark"] .ct2-fsel.on{background:rgba(111,148,220,.14);} html[dat
 .ct2-thp button span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;}
 .ct2-thp button[hidden]{display:none;}
 .ct2-thq{margin:2px 2px 6px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font:600 12.5px Inter,sans-serif;background:var(--surface-2);color:var(--ink);outline:none;}
+/* v1119: menú de varios archivos sin "Descargar" (abrir basta) */
+.ct2-pt .ct2-ic .ct2-mf{grid-template-columns:minmax(0,1fr) auto;}
+.ct2-pt .ct2-ic .ct2-mf > button:not(.ct2-ib){width:auto;}
+/* v1119: ventana para pedir certificados (enviar / reenviar) */
+.ct2-mod{position:fixed;inset:0;z-index:300;background:rgba(10,20,50,.45);display:grid;place-items:center;padding:24px;}
+.ct2-mod-c{width:min(900px,100%);max-height:calc(100vh / var(--zm, 1) - 60px);display:flex;flex-direction:column;background:var(--card);border-radius:20px;box-shadow:0 30px 80px -30px rgba(10,20,50,.6);overflow:hidden;}
+.ct2-mod-h{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border);} .ct2-mod-h > div{flex:1;min-width:0;}
+.ct2-mod-h b{font:800 16px Inter,sans-serif;color:var(--ink);} .ct2-mod-h small{display:block;font-size:12px;color:var(--ink-soft);margin-top:2px;}
+.ct2-mod-l{overflow:auto;padding:12px 18px 18px;display:flex;flex-direction:column;gap:10px;}
+.ct2-ms h5,.ct2-ms summary{display:flex;align-items:center;gap:8px;margin:4px 0 8px;font:800 11.5px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);}
+.ct2-ms summary{cursor:pointer;list-style:none;} .ct2-ms summary::-webkit-details-marker{display:none;} .ct2-ms summary::after{content:'›';font-size:15px;transition:transform .15s;} .ct2-ms[open] summary::after{transform:rotate(90deg);}
+.ct2-ms h5 i,.ct2-ms summary i{width:9px;height:9px;border-radius:50%;background:#64748b;flex:none;} .ct2-ms.env i{background:#1f4fd1;} .ct2-ms.ree i{background:#e08a1e;} .ct2-ms.sin i{background:#c2410c;} .ct2-ms.resp i{background:#2e9d55;}
+.ct2-ms em{font-style:normal;background:var(--surface-2);border-radius:999px;padding:1px 8px;color:var(--ink);letter-spacing:0;}
+.ct2-mr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 110px;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:6px;}
+.ct2-mr .t b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .ct2-mr .t small{display:block;font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ct2-mr .n{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;} .ct2-mr .n small{font-size:10.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.ct2-mr .n .cer-cod{color:#1f4fd1;font-weight:800;} .ct2-mr .ct2-btn{justify-content:center;padding:8px 12px;font-size:12.5px;}
+.ct2-mvac{padding:22px;text-align:center;font:700 13.5px Inter,sans-serif;color:#1b7f4a;background:#e9f7ef;border-radius:14px;}
 </style>
 </head>
 <body>
@@ -6682,7 +6700,7 @@ html[data-theme="dark"] .ct2-fsel.on{background:rgba(111,148,220,.14);} html[dat
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1118" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1119" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
