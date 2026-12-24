@@ -12203,8 +12203,8 @@ function ct2Item(f){ const e = escapeHtml, falta = !crtTiene(f, 'cert') || !crtT
 function ct2Fila(f){ const e = escapeHtml, c0 = function(x){ return String(x || '').replace(/^000\d-0*/, ''); }, falta = !crtTiene(f, 'cert') || !crtTiene(f, 'ficha'), c = !crtSoloVer() && falta ? crtCorreoDe(f) : null, env = c && crtMailEnviado(f);
   const oc = f.oc || (f.lotes && f.lotes[0] && f.lotes[0][0]) || '', r = rqNomUsr(f.usuario);
   return `<tr class="skt-f ct2-it ${crtEstado(f)}" data-crtk="${e(crtClave(f))}"><td class="nw ct2-cod">${crtMarca(f.codigo)}</td><td class="ct2-pr"><b>${crtMarca(f.producto)}</b>${''/* v1113 (Piero: "no pongas que están vencidas") */}${f.nota ? `<div class="crt-nota">${f.nota.html}</div>` : ''}</td>
-    <td class="c nw">${oc ? `<b class="ct2-ocb">${crtMarca(c0(oc))}</b>` : '—'}${f.oc ? '' : '<br><small class="ct2-stk">de stock</small>'}</td><td class="c nw">${crtMarca(c0(f.req))}</td><td class="c nw">${e(f.fecha || '—')}</td><td>${r ? e(r) : '—'}</td>
-    <td class="c">${ct2Ico(f, 'cert')}</td><td class="c">${ct2Ico(f, 'ficha')}</td>${crtSoloVer() ? '' : `<td class="c">${c ? `<button type="button" class="ct2-mail${c.sin ? ' sin' : ''}${env ? ' enviado' : ''}" data-crtmail="${e(crtClave(f))}" title="${c.sin ? 'El proveedor no tiene correo en DB Proveedores' : (env ? 'Ya se generó la solicitud al proveedor · clic para volver a generar' : 'Pedir solo este producto al proveedor')}">${CT2_ICO.mail}${env ? '<i class="ct2-mail-ok" aria-label="ya solicitado">✓</i>' : ''}</button>` : '—'}</td>`}</tr>`; }
+    <td class="c nw">${oc ? `<b class="ct2-ocb">${crtMarca(c0(oc))}</b>` : '—'}${f.oc ? '' : '<br><small class="ct2-stk">de stock</small>'}</td><td class="c nw">${crtMarca(c0(f.req))}</td><td class="c nw">${e(f.fecha || '—')}</td><td class="c ct2-pid">${r ? e(r) : '—'}</td>
+    <td class="c">${ct2Ico(f, 'cert')}</td><td class="c">${ct2Ico(f, 'ficha')}</td>${''/* v1116: sin columna Pedir */}</tr>`; }
 // Panel para subir: archivo → tipo → productos → Guardar
 function ct2UpHtml(delPry){ const e = escapeHtml, U = CT2.up;
   if(!U) return `<div class="ct2-up" id="ct2Drop"><span class="ct2-up-i">${CT2_ICO.up}</span><div><b>Sube certificados o fichas técnicas</b><small>Arrastra aquí uno o más PDF o imágenes (también desde el correo). Luego eliges a qué productos corresponden y se guardan solos en Drive. O suéltalos directo en Certificado o Ficha técnica de un producto.</small></div>
@@ -12245,9 +12245,15 @@ function ct2VistaProyecto(cont){
       <div class="ct2-t"><small>${crtMarca(CRT.pry)}</small><h2>${e(cli && cli !== '—' ? cli : crtNombrePry(CRT.pry))}</h2><p>${e(pryNombre(CRT.pry) || crtNombrePry(CRT.pry))}</p></div>
       <div class="ct2-acc ct2-acc2">${ley ? '<span class="ct2-lee">⟳</span>' : `<button type="button" class="ct2-ib2" id="crtRecargar" title="Actualizar: volver a leer lo que ya está subido" aria-label="Actualizar">${CT2_ICO.drive}</button>`}
         ${conCorreo.length ? `<button type="button" class="ct2-ib2" data-ct2ped="1" title="Pedir a proveedores (${appN(conCorreo.length)})" aria-label="Pedir a proveedores">${CT2_ICO.mail}<em>${appN(conCorreo.length)}</em></button>` : ''}</div></section>`;   // v1106 (Piero): foto del proyecto de fondo como en Requerimientos, sin tarjetas, acciones como íconos a la derecha
-  const panelPed = pend.length && CRT.pedAbierto ? `<div class="ct2-ped"><div class="ct2-ped-h"><b>Un correo por proveedor con todo lo que falta</b><button type="button" class="ct2-x" data-ct2ped="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
-      ${pend.map(function(g){ return `<div class="ct2-pf${g.correo && g.correo.to ? '' : ' sin'}"><span><b>${e(g.nombre)}</b><small>${g.filas.length} producto${g.filas.length === 1 ? '' : 's'} · ${g.ocs.size} OC${g.correo && g.correo.to ? ' · ' + e(g.correo.to) : ' · sin correo en DB Proveedores'}</small></span>
-        ${g.correo && g.correo.to ? `<span class="ct2-pf-a"><button type="button" class="ct2-btn sec" data-crtmailm="${e(g.clave)}">${CT2_ICO.mail}Generar correo</button>${crtCheckPedido('g|' + CRT.pry + '|' + g.clave, 'Pedido')}</span>` : ''}</div>`; }).join('')}</div>` : '';
+  // v1116 (Piero: "arriba con el ícono de correo se envía un masivo a todos los proveedores con el detalle de lo que deben entregar, por proveedor para que no
+  // se cruce la info"): el navegador solo deja abrir un correo por clic, así que el masivo va en cola: cada clic abre el correo del SIGUIENTE proveedor
+  // (con su tabla ya copiada, Ctrl+V) y lo marca como enviado. Sin columna "Pedir" en la tabla.
+  const enviadoG = function(g){ return g.filas.every(crtMailEnviado); }, conMail = pend.filter(function(g){ return g.correo && g.correo.to; }), sig = conMail.find(function(g){ return !enviadoG(g); });
+  const nEnv = conMail.filter(enviadoG).length;
+  const panelPed = pend.length && CRT.pedAbierto ? `<div class="ct2-ped ct2-ped2"><div class="ct2-ped-h"><div><b>Pedir certificados y fichas · un correo por proveedor</b><small>${appN(nEnv)} de ${appN(conMail.length)} enviados${pend.length > conMail.length ? ' · ' + appN(pend.length - conMail.length) + ' sin correo en DB Proveedores' : ''}</small></div>
+      ${sig ? `<button type="button" class="ct2-sig" data-ct2sig="${e(sig.clave)}">${CT2_ICO.mail}Abrir correo ${appN(nEnv + 1)} de ${appN(conMail.length)}: ${e(sig.nombre)}</button>` : conMail.length ? '<span class="ct2-ok">✓ Todos enviados</span>' : ''}<button type="button" class="ct2-x" data-ct2ped="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
+      <div class="ct2-pl">${pend.map(function(g){ const ok = g.correo && g.correo.to, env = ok && enviadoG(g);
+        return `<div class="ct2-pf2${ok ? '' : ' sin'}${env ? ' env' : ''}"><i>${env ? '✓' : ok ? '' : '!'}</i><span><b>${e(g.nombre)}</b><small>${g.filas.length} producto${g.filas.length === 1 ? '' : 's'} · ${g.ocs.size} OC · ${ok ? e(g.correo.to) : 'sin correo en DB Proveedores'}</small></span>${ok ? `<button type="button" class="ct2-btn sec" data-ct2sig="${e(g.clave)}">${env ? 'Volver a abrir' : 'Abrir correo'}</button>` : ''}</div>`; }).join('')}</div></div>` : '';
   // Tres grupos por estado (20.11.2026, Piero): falta enviar correo · enviado por correo · finalizados.
   // Finalizado = tiene certificado Y ficha. Enviado = ya se generó la solicitud (compartido vía maestro). Si no, falta enviar.
   const ct2Fin = function(f){ return crtTiene(f, 'cert') && crtTiene(f, 'ficha'); };
@@ -12271,7 +12277,7 @@ function ct2VistaProyecto(cont){
   const tabs = `<div class="rsvm-seg ncm-mod rag-seg ct2-seg" style="margin:6px 0 10px">${secciones.map(function(s){ return { id:s.id, t:s.t, n:s.fs.length }; }).map(function(x){
       return `<button type="button" class="${CT2.estado === x.id ? 'on' : ''}" data-ct2est="${x.id}" style="--fam:${CE[x.id]}"${x.n || x.id === 'todos' ? '' : ' disabled'}><i></i>${x.t} <b>${appN(x.n)}</b></button>`; }).join('')}</div>`;
   const mostrar = CT2.estado === 'todos' ? secciones.filter(function(s){ return s.fs.length; }) : secciones.filter(function(s){ return s.id === CT2.estado; });
-  const thP = `<thead><tr><th>Proveedor</th><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th>Pidió</th><th class="c">Certificado</th><th class="c">Ficha técnica</th>${crtSoloVer() ? '' : '<th class="c">Pedir</th>'}</tr></thead>`;
+  const thP = `<thead><tr><th>Proveedor</th><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th>Pidió</th><th class="c">Certificado</th><th class="c">Ficha técnica</th></tr></thead>`;
   const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor · v1087: en la tabla de Pendiente
       return `<section class="ct2-sec">${''/* v1104: sin título de estado */}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${(function(){   // v1108 (Piero: "al scrollear se laguea todo"): se dibujan por tandas (150 productos y "Ver más"), no los 900+ de golpe
         // v1111 (Piero: "ordénalo por proveedor pero no agrupado; que vaya en una columna"): una sola lista, el proveedor como primera columna, en orden de proveedor
@@ -12285,6 +12291,8 @@ function ct2VistaProyecto(cont){
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
   cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${fbar}${lista}</div>`;
   ct2Enlazar(cont, delPry);
+  cont.querySelectorAll('[data-ct2sig]').forEach(function(b){ b.addEventListener('click', function(){ const g = crtPendientesPorProveedor().find(function(x){ return x.clave === b.dataset.ct2sig; }); if(!g) return;
+    g.filas.forEach(function(x){ crtPedidoMarcar(crtMailClaveEnv(crtClave(x)), true); }); crtMailSync(); crtCorreoRico(g); crtDibujar(); }); });
   cont.querySelectorAll('[data-ct2f]').forEach(function(sl){ sl.addEventListener('change', function(){ CT2[sl.dataset.ct2f] = sl.value; CT2.tope = 0; crtDibujar(); }); });
   const fx = cont.querySelector('[data-ct2fx]'); if(fx) fx.addEventListener('click', function(){ CT2.fPid = ''; CT2.fProv = ''; crtDibujar(); });
 }
@@ -23908,7 +23916,7 @@ function appCotRegLista(){ const e = escapeHtml, c = function(x){ return String(
       <td>${t1(x.clis.join(', ') || '—', 'cli')}<small class="cr-pry">${e(x.prys.map(c).join(', ') || 'Sin proyecto')}</small></td>
       <td>${t1(x.tipo || 'Productos', 'q')}<small>${appN(x.its.length)} producto${x.its.length === 1 ? '' : 's'}</small></td>
       <td class="c nw"><span class="cr-rs${x.resp ? ' si' : ''}" title="${appN(x.resp)} de ${appN(x.inv)} proveedores respondieron"><b>${appN(x.resp)}</b> de ${appN(x.inv)}<i><em style="width:${rP}%"></em></i></span></td>
-      <td>${x.ocs.length ? t1(x.ocs.map(c).join(', '), 'oc') + `<small class="crt-1" title="${e(x.provOc.join(', '))}">${e(x.provOc.join(', ') || '')}</small>` : '<span class="cr-sin">Sin OC</span>'}</td>
+      <td>${x.ocs.length ? `<span class="crt-1 oc">${x.ocs.map(function(o){ return `<span class="ctb-cod cr-ocl" data-clic="1" data-oc="${e(o)}" title="Ver la OC ${e(c(o))}">${e(c(o))}</span>`; }).join(', ')}</span>` + `<small class="crt-1" title="${e(x.provOc.join(', '))}">${e(x.provOc.join(', ') || '')}</small>` : '<span class="cr-sin">Sin OC</span>'}</td>
       <td class="n nw"><b>${monto}</b>${K && K.F.length ? '' : x.mejor != null ? '<small>mejor oferta</small>' : ''}</td>
       <td class="nw">${A ? `<span class="aho ${A[0]}">${e(aho)}</span>` : '—'}</td></tr>`; };
   const th = `<thead><tr><th>COT</th><th>Cliente · PRY</th><th>Qué se cotizó</th><th class="c">Respuestas</th><th>OC · proveedor</th><th class="n">Monto</th><th>Ahorro</th></tr></thead>`;

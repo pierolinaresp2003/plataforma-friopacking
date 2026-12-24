@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1115" as="script">
+<link rel="preload" href="app.min.js?v=1116" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6176,6 +6176,28 @@ body:not(.app-home)::before{display:none !important;}
 .ct2-fsel.on{border-color:#1f4fd1;background:#eef3ff;} .ct2-fsel.on select{color:#0a1e64;}
 .ct2-fbar small{margin-left:auto;font-size:12px;color:var(--ink-soft);}
 html[data-theme="dark"] .ct2-fsel.on{background:rgba(111,148,220,.14);} html[data-theme="dark"] .ct2-fsel.on select{color:#c9d6ff;}
+/* v1116: Certificados — columnas ajustadas, Pidió centrado, lista de archivos legible, envío masivo en cola */
+.ct2-pt td.ct2-pid{text-align:center;font-size:11.5px;white-space:normal;max-width:140px;}
+.ct2-pt td.c:nth-child(n+4){white-space:nowrap;}
+.ct2-pt th:nth-last-child(-n+2),.ct2-pt td:nth-last-child(-n+2){width:1%;padding-left:10px;padding-right:10px;}
+.ct2-pt .ct2-ic .crt-menu{min-width:320px;max-width:420px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:6px;box-shadow:0 20px 40px -18px rgba(10,30,100,.45);display:flex;flex-direction:column;gap:4px;}
+.ct2-pt .ct2-ic .crt-menu[hidden]{display:none;}
+.ct2-pt .ct2-ic .ct2-mf{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;gap:6px;}
+.ct2-pt .ct2-ic .ct2-mf > button:not(.ct2-ib){display:flex;align-items:center;gap:8px;min-width:0;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);font:700 11.5px Inter,sans-serif;color:var(--ink);cursor:pointer;text-align:left;}
+.ct2-pt .ct2-ic .ct2-mf > button:not(.ct2-ib) svg{width:14px;height:14px;flex:none;}
+.ct2-pt .ct2-ic .ct2-mf > button:not(.ct2-ib) span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ct2-pt .ct2-ic .ct2-mf .ct2-ib{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;}
+.ct2-pt .ct2-ic .ct2-mf .ct2-ib svg{width:15px;height:15px;}
+.ct2-ped2{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px 16px;margin-top:14px;box-shadow:0 16px 34px -28px rgba(10,30,100,.6);}
+.ct2-ped2 .ct2-ped-h{display:flex;align-items:center;gap:12px;margin-bottom:10px;} .ct2-ped2 .ct2-ped-h > div{flex:1;min-width:0;} .ct2-ped2 .ct2-ped-h small{display:block;font-size:12px;color:var(--ink-soft);margin-top:2px;}
+.ct2-sig{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;background:#0a1e64;color:#fff;font:800 12.5px Inter,sans-serif;padding:10px 16px;cursor:pointer;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .ct2-sig:hover{background:#1f4fd1;} .ct2-sig svg{width:16px;height:16px;flex:none;}
+.ct2-ok{font:800 12.5px Inter,sans-serif;color:#1b7f4a;}
+.ct2-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:8px;max-height:340px;overflow:auto;}
+.ct2-pf2{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:8px 10px;}
+.ct2-pf2 > i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);font:800 11px Inter,sans-serif;font-style:normal;}
+.ct2-pf2.env > i{background:#1b7f4a;border-color:#1b7f4a;color:#fff;} .ct2-pf2.sin > i{background:#fff4e5;border-color:#f0b46a;color:#9a4a07;}
+.ct2-pf2 b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .ct2-pf2 small{display:block;font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cr-ocl{cursor:pointer;} .cr-ocl:hover{text-decoration:underline;text-underline-offset:3px;}
 </style>
 </head>
 <body>
@@ -6649,7 +6671,7 @@ html[data-theme="dark"] .ct2-fsel.on{background:rgba(111,148,220,.14);} html[dat
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1115" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1116" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
