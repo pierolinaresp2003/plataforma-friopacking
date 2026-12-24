@@ -11677,8 +11677,9 @@ function crtCorreoRico(g){
     // deja cada PDF de la respuesta en PRY / Req. / Producto, igual que lo que se sube desde la app.
     asunto += ' [ref ' + f0.idPry + '|SOL ' + crtSolId(f0.idPry, g.clave || g.nombre) + ']';
   }
-  if(conPry) crtRegistrarSolicitud(crtSolId(f0.idPry, g.clave || g.nombre), f0, lineas);
-  q.push('subject=' + encodeURIComponent(asunto));
+  // v1117 (Piero: "que funcione igual que cotizaciones"): cada solicitud lleva su código CER-AAAA-NNNNNN en el asunto (como el COT). Power Automate guarda
+  // las respuestas con "CER-" en OneDrive/Certificados/CER-…/ y la tarea de Claude las lee, sube cada documento a su producto y deja el estado del proveedor.
+  const solId = crtSolId(f0.idPry, g.clave || g.nombre);
   const e = escapeHtml, AZ = '#0a1e64', VE = '#2bbf9f', bo = 'border:1px solid #c5cae0;';
   const p = (t) => '<p style="margin:0 0 12pt;">' + t + '</p>';
   // Títulos en una celda: al pegar, Outlook quita el color del texto suelto pero respeta el de las celdas.
@@ -11703,17 +11704,44 @@ function crtCorreoRico(g){
   lineas.forEach((y, n) => H.push('<tr>' + td(n + 1, 'center') + td(e(y.oc)) + td(e(y.x.req || '—'), 'center') + td(e(y.x.producto)) + td(e(cant(y.x)), 'right') + td(e(y.x.um || ''), 'center') + tdFalta(!crtTiene(y.x, 'cert')) + tdFalta(!crtTiene(y.x, 'ficha')) + '</tr>'));
   H.push('</table>');
   H.push(p('Agradeceremos nos los remitan a la brevedad posible, respondiendo a este correo. Si algún documento no estuviera disponible, por favor indíquenoslo para coordinar.'));
+  H.push(p('Al responder, por favor mantenga el asunto de este correo (lleva el código <b>CER</b>) y adjunte los documentos en PDF.'));
   H.push(p('Quedamos atentos. Muchas gracias.'));
   H.push('<p style="margin:0;">Saludos cordiales,</p>');
   const html = '<div style="font-family:Aptos,Calibri,Arial,sans-serif;font-size:11pt;">' + H.join('') + '</div>';
-  const abrir = function(copiado){
+  const abrir = function(copiado, cer){
+    q.push('subject=' + encodeURIComponent((cer ? cer + ' · ' : '') + asunto));
     q.push('body=' + encodeURIComponent(copiado ? '' : L.join('\r\n')));
     if(d.sin) appToast('Este proveedor no tiene correo en DB Proveedores: el correo sale sin destinatario.');
     else if(copiado) appToast('📋 Mensaje copiado: en el correo pega con Ctrl+V');
     window.location.href = 'mailto:' + d.to + '?' + q.join('&');
   };
-  crtCopiarHtml(html, L.join('\r\n')).then(abrir, function(){ abrir(false); });
+  const copia = crtCopiarHtml(html, L.join('\r\n')).then(function(){ return true; }, function(){ return false; });   // en el clic, antes de esperar a Supabase
+  const reg = conPry ? crtCerCrear(solId, f0, lineas, g, asunto) : Promise.resolve('');
+  Promise.all([copia, reg]).then(function(r){ if(conPry && !r[1]) appToast('No se pudo registrar la solicitud: el correo sale sin código CER.'); abrir(r[0], r[1]); });
 }
+/** v1117: registra la solicitud y devuelve su código CER (el mismo si ya existía para ese proyecto y proveedor). */
+function crtCerCrear(id, f0, lineas, g, asunto){
+  if(!sbSesion()) return Promise.resolve('');
+  const items = lineas.map(function(y, i){ return { n:i + 1, oc:y.oc === 'sin OC' ? '' : String(y.oc || ''), req:y.x.req || '', codigo:y.x.codigo || '', producto:String(y.x.producto || '').slice(0, 120),
+    cant:y.x.cant == null ? null : y.x.cant, um:y.x.um || '', falta_cert:!crtTiene(y.x, 'cert'), falta_ficha:!crtTiene(y.x, 'ficha') }; });
+  return sbFetch('/rest/v1/rpc/fp_cer_crear', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ p:{ id:id, pry:f0.idPry, nom_pry:f0.nomPry || '', items:items, por:crtCorreoYo(),
+    proveedor:g.nombre || '', ruc:g.ruc || '', para:(g.correo && g.correo.to) || '', asunto:asunto } }) })
+    .then(function(r){ return r.ok ? r.json() : ''; }).then(function(c){ CRT_CER.t = 0; return String(c || ''); }).catch(function(){ return ''; });
+}
+// v1117: solicitudes CER y lo que respondió cada proveedor (fp_cert_archivos, lo llena la tarea de Claude), para el panel de correos.
+const CRT_CER = { t:0, sol:new Map(), resp:new Map(), cargando:false };
+const CER_EST = { envio:['Envió documentos', 'ok'], parcial:['Envió una parte', 'par'], no_tiene:['No tiene', 'no'], en_proceso:['En proceso', 'proc'], otro:['Respondió', 'proc'] };
+function crtCerCargar(){
+  if(CRT_CER.cargando || Date.now() - CRT_CER.t < 120000 || !sbSesion()) return; CRT_CER.cargando = true;
+  Promise.all([sbFetch('/rest/v1/fp_cert_solicitudes?select=id,cer,pry,proveedor,ruc,creado,actualizado&cer=not.is.null').then(function(r){ return r.ok ? r.json() : []; }),
+    sbFetch('/rest/v1/fp_cert_archivos?select=archivo,cer,proveedor,recibido,docs,estado,nota&order=recibido.asc').then(function(r){ return r.ok ? r.json() : []; })])
+    .then(function(x){ CRT_CER.sol = new Map((x[0] || []).map(function(s){ return [s.id, s]; })); const R = new Map(); (x[1] || []).forEach(function(a){ if(!R.has(a.cer)) R.set(a.cer, []); R.get(a.cer).push(a); });
+      CRT_CER.resp = R; CRT_CER.t = Date.now(); CRT_CER.cargando = false; if(typeof crtDibujar === 'function') crtDibujar(); })
+    .catch(function(){ CRT_CER.cargando = false; CRT_CER.t = Date.now(); });
+}
+/** Estado de la solicitud CER de ese proveedor en el proyecto: código, última respuesta y documentos recibidos. */
+function crtCerEstado(pry, clave){ const s = CRT_CER.sol.get(crtSolId(pry, clave)); if(!s) return null; const L = CRT_CER.resp.get(s.cer) || [], u = L[L.length - 1];
+  return { cer:s.cer, enviado:s.actualizado || s.creado, n:L.length, docs:L.reduce(function(a, x){ return a + (+x.docs || 0); }, 0), est:u ? (CER_EST[u.estado] || CER_EST.otro) : null, nota:u ? u.nota : '' }; }
 
 // Copia HTML con formato al portapapeles (con texto plano de respaldo). Si el navegador no deja, cae al método antiguo.
 /** Texto blanco en negrita sobre el color dado, como imagen PNG (data URI) nítida en pantallas 2x. */
@@ -12238,7 +12266,7 @@ function ct2VistaProyecto(cont){
     ${CT2.fPid || CT2.fProv ? `<button type="button" class="ini-link" data-ct2fx="1">× Quitar filtros</button>` : ''}<small>${appN(vis.length)} de ${appN(vis0.length)} productos</small></div>`;
   document.getElementById('crtConteo').textContent = appN(vis.length) + ' de ' + appN(delPry.length) + ' productos';
   const nC = delPry.filter(function(f){ return crtTiene(f, 'cert'); }).length, nF = delPry.filter(function(f){ return crtTiene(f, 'ficha'); }).length, ley = CRT.leyendo || CRT.leyendoPry;
-  const pend = crtSoloVer() ? [] : crtPendientesPorProveedor(), conCorreo = pend.filter(function(g){ return g.correo && g.correo.to; });
+  const pend = crtSoloVer() ? [] : crtPendientesPorProveedor(), conCorreo = pend.filter(function(g){ return g.correo && g.correo.to; }); crtCerCargar();
   const cli = (delPry[0] && delPry[0].cli) || '';
   const hero = `<button type="button" class="ct2-volver" id="crtVolver">‹ Proyectos</button>
     <section class="ct2-hero${pryFondo(CRT.pry, cli)}"><div class="ct2-dona">${pmDona(ct2Pct(nC, delPry.length), 112, 10, 'certificado')}</div>
@@ -12253,7 +12281,8 @@ function ct2VistaProyecto(cont){
   const panelPed = pend.length && CRT.pedAbierto ? `<div class="ct2-ped ct2-ped2"><div class="ct2-ped-h"><div><b>Pedir certificados y fichas · un correo por proveedor</b><small>${appN(nEnv)} de ${appN(conMail.length)} enviados${pend.length > conMail.length ? ' · ' + appN(pend.length - conMail.length) + ' sin correo en DB Proveedores' : ''}</small></div>
       ${sig ? `<button type="button" class="ct2-sig" data-ct2sig="${e(sig.clave)}">${CT2_ICO.mail}Abrir correo ${appN(nEnv + 1)} de ${appN(conMail.length)}: ${e(sig.nombre)}</button>` : conMail.length ? '<span class="ct2-ok">✓ Todos enviados</span>' : ''}<button type="button" class="ct2-x" data-ct2ped="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
       <div class="ct2-pl">${pend.map(function(g){ const ok = g.correo && g.correo.to, env = ok && enviadoG(g);
-        return `<div class="ct2-pf2${ok ? '' : ' sin'}${env ? ' env' : ''}"><i>${env ? '✓' : ok ? '' : '!'}</i><span><b>${e(g.nombre)}</b><small>${g.filas.length} producto${g.filas.length === 1 ? '' : 's'} · ${g.ocs.size} OC · ${ok ? e(g.correo.to) : 'sin correo en DB Proveedores'}</small></span>${ok ? `<button type="button" class="ct2-btn sec" data-ct2sig="${e(g.clave)}">${env ? 'Volver a abrir' : 'Abrir correo'}</button>` : ''}</div>`; }).join('')}</div></div>` : '';
+        const ce = crtCerEstado(CRT.pry, g.clave);
+        return `<div class="ct2-pf2${ok ? '' : ' sin'}${env ? ' env' : ''}"><i>${env ? '✓' : ok ? '' : '!'}</i><span><b>${e(g.nombre)}</b><small>${g.filas.length} producto${g.filas.length === 1 ? '' : 's'} · ${g.ocs.size} OC · ${ok ? e(g.correo.to) : 'sin correo en DB Proveedores'}</small>${ce ? `<small class="ct2-cer"><em>${e(ce.cer)}</em>${ce.est ? `<span class="cer-st ${ce.est[1]}" title="${e(ce.nota || '')}">${ce.est[0]}${ce.docs ? ' · ' + appN(ce.docs) + ' doc' + (ce.docs === 1 ? '' : 's') : ''}</span>` : '<span class="cer-st esp">Sin respuesta</span>'}</small>` : ''}</span>${ok ? `<button type="button" class="ct2-btn sec" data-ct2sig="${e(g.clave)}">${env ? 'Volver a abrir' : 'Abrir correo'}</button>` : ''}</div>`; }).join('')}</div></div>` : '';
   // Tres grupos por estado (20.11.2026, Piero): falta enviar correo · enviado por correo · finalizados.
   // Finalizado = tiene certificado Y ficha. Enviado = ya se generó la solicitud (compartido vía maestro). Si no, falta enviar.
   const ct2Fin = function(f){ return crtTiene(f, 'cert') && crtTiene(f, 'ficha'); };
