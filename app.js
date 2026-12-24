@@ -12151,7 +12151,7 @@ function ct2VistaProyectos(cont){
     ${GR.map(function(g){ const l = vis.filter(function(x){ return grDe(x[1]) === g[0]; }); if(!l.length) return '';
       return `<tbody class="skt-blk ctb-g" style="--fam:${g[2]}"><tr class="ctb-gh"><td colspan="9"><div class="ctb-ghd"><i></i><b>${g[1]}</b><span>${appN(l.length)} proyecto${l.length === 1 ? '' : 's'}</span></div></td></tr>${l.map(filaP).join('')}</tbody>`; }).join('')}</table></div>
     <div class="ctb-pie">${appN(prys.size)} proyectos activos · ${appN(tot)} productos · ${ct2Pct(nC, tot)}% con certificado${L.length > CT2.topeP ? ` · <button type="button" class="ini-link" data-ct2masp="1">Ver más proyectos (${appN(L.length - CT2.topeP)}) ›</button>` : ''}</div></div></div>`;
-  cont.querySelectorAll('[data-crtpry]').forEach(function(b){ b.addEventListener('click', function(){ CRT.pry = b.dataset.crtpry; CRT.abiertos.clear(); CT2.tope = 40; CT2.up = null; crtRefrescarPry(); crtDibujar(); window.scrollTo(0, 0); }); });
+  cont.querySelectorAll('[data-crtpry]').forEach(function(b){ b.addEventListener('click', function(){ CRT.pry = b.dataset.crtpry; CRT.abiertos.clear(); CT2.fPid = ''; CT2.fProv = ''; CT2.tope = 40; CT2.up = null; crtRefrescarPry(); crtDibujar(); window.scrollTo(0, 0); }); });
   const mp = cont.querySelector('[data-ct2masp]'); if(mp) mp.addEventListener('click', function(){ CT2.topeP += 60; crtDibujar(); });
 }
 // Grupo de la lista: la OC (o el req. si salió de stock)
@@ -12227,7 +12227,15 @@ function ct2UpHtml(delPry){ const e = escapeHtml, U = CT2.up;
 function ct2VistaProyecto(cont){
   crtLeerProyecto(CRT.pry);
   crtMailCargar();   // trae de Supabase el estado "enviado" compartido (una sola vez por sesión)
-  const e = escapeHtml, delPry = CRT.filas.filter(function(f){ return f.idPry === CRT.pry; }), vis = delPry.filter(crtPasaChip).filter(crtPasaTexto);
+  const e = escapeHtml, delPry = CRT.filas.filter(function(f){ return f.idPry === CRT.pry; }), vis0 = delPry.filter(crtPasaChip).filter(crtPasaTexto);
+  // v1115 (Piero: "permite filtrar por persona que pidió y por proveedor"): dos listas arriba de la tabla; cada una cuenta con lo que deja la otra
+  const pidDe = function(f){ return rqNomUsr(f.usuario) || ''; }, provDe = function(f){ return ct2ProvNom(f) || 'Sin proveedor'; };
+  const vis = vis0.filter(function(f){ return (!CT2.fPid || pidDe(f) === CT2.fPid) && (!CT2.fProv || provDe(f) === CT2.fProv); });
+  const opc = function(l, de, sel, todos){ const M = new Map(); l.forEach(function(f){ const k = de(f); if(k) M.set(k, (M.get(k) || 0) + 1); });
+    if(sel && !M.has(sel)) M.set(sel, 0); return `<option value="">${todos}</option>` + [...M.entries()].sort(function(a, b){ return a[0].localeCompare(b[0]); }).map(function(x){ return `<option value="${e(x[0])}"${x[0] === sel ? ' selected' : ''}>${e(x[0])} (${appN(x[1])})</option>`; }).join(''); };
+  const fbar = `<div class="ct2-fbar"><label class="ct2-fsel${CT2.fProv ? ' on' : ''}"><span>Proveedor</span><select data-ct2f="fProv">${opc(vis0.filter(function(f){ return !CT2.fPid || pidDe(f) === CT2.fPid; }), provDe, CT2.fProv, 'Todos los proveedores')}</select></label>
+    <label class="ct2-fsel${CT2.fPid ? ' on' : ''}"><span>Pidió</span><select data-ct2f="fPid">${opc(vis0.filter(function(f){ return !CT2.fProv || provDe(f) === CT2.fProv; }), pidDe, CT2.fPid, 'Todas las personas')}</select></label>
+    ${CT2.fPid || CT2.fProv ? `<button type="button" class="ini-link" data-ct2fx="1">× Quitar filtros</button>` : ''}<small>${appN(vis.length)} de ${appN(vis0.length)} productos</small></div>`;
   document.getElementById('crtConteo').textContent = appN(vis.length) + ' de ' + appN(delPry.length) + ' productos';
   const nC = delPry.filter(function(f){ return crtTiene(f, 'cert'); }).length, nF = delPry.filter(function(f){ return crtTiene(f, 'ficha'); }).length, ley = CRT.leyendo || CRT.leyendoPry;
   const pend = crtSoloVer() ? [] : crtPendientesPorProveedor(), conCorreo = pend.filter(function(g){ return g.correo && g.correo.to; });
@@ -12275,8 +12283,10 @@ function ct2VistaProyecto(cont){
   void tabs; void mostrar;
   const lista = vis.length ? pinta({ fs:vis })
     : '<div class="pmf-vacio">Nada con este filtro.</div>';
-  cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${lista}</div>`;
+  cont.innerHTML = `<div class="ct2">${hero}${crtSoloVer() ? '' : ct2UpHtml(delPry)}${panelPed}${fbar}${lista}</div>`;
   ct2Enlazar(cont, delPry);
+  cont.querySelectorAll('[data-ct2f]').forEach(function(sl){ sl.addEventListener('change', function(){ CT2[sl.dataset.ct2f] = sl.value; CT2.tope = 0; crtDibujar(); }); });
+  const fx = cont.querySelector('[data-ct2fx]'); if(fx) fx.addEventListener('click', function(){ CT2.fPid = ''; CT2.fProv = ''; crtDibujar(); });
 }
 function ct2Enlazar(cont, delPry){
   const vol = document.getElementById('crtVolver'); if(vol) vol.addEventListener('click', function(){ CRT.pry = ''; CRT.abiertos.clear(); CT2.up = null; crtRefrescarPry(); crtDibujar(); });
