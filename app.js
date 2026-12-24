@@ -62,15 +62,20 @@ function feriadosDias(){
 function addBusinessDays(start, n){
   if(!(start instanceof Date) || isNaN(start) || n==null) return null;
   // Mismo fix de zona horaria que busdayCount — ver comentario ahí arriba.
-  let d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
-  let added = 0;
-  while(added < n){
-    d.setUTCDate(d.getUTCDate()+1);
-    const dow = d.getUTCDay();
-    if(dow !== 0 && dow !== 6 && !FERIADOS.has(dkey(d))) added++;
-  }
-  return d;
+  const d0 = Math.round(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()) / 864e5);
+  if(!(n > 0)) return new Date(d0 * 864e5);
+  // v1130 (Piero: "se laguea al cargar los Excel"): antes se avanzaba día por día (~1.2 s al cargar). Ahora: el primer día hábil en que
+  // ya se cuentan n días hábiles después de start, por búsqueda binaria con el mismo conteo de busdayCount. Mismo resultado.
+  let lo = d0 + 1, hi = d0 + Math.ceil(n / 5) * 7 + 7;
+  while(bdCuenta(d0 + 1, hi + 1) < n) hi += 14;
+  while(lo < hi){ const m = (lo + hi) >> 1; if(bdCuenta(d0 + 1, m + 1) >= n) hi = m; else lo = m + 1; }
+  return new Date(lo * 864e5);
 }
+/** Días hábiles (lun–vie, sin feriados) entre los días d0 (incluido) y d1 (excluido), contados en días desde 1970 (UTC). */
+function bdCuenta(d0, d1){ const n = d1 - d0; if(n <= 0) return 0; let c = Math.floor(n / 7) * 5;
+  for(let k = d0 + Math.floor(n / 7) * 7; k < d1; k++){ const dow = ((k + 4) % 7 + 7) % 7; if(dow !== 0 && dow !== 6) c++; }
+  const F = feriadosDias(); let lo = 0, hi = F.length; while(lo < hi){ const m = (lo + hi) >> 1; if(F[m] < d0) lo = m + 1; else hi = m; }
+  for(let i = lo; i < F.length && F[i] < d1; i++) c--; return c; }
 
 // Indicador 4 (Lead Time del Proveedor): la meta no es una meta fija, es "que se cumpla el plazo que
 // se pactó en la OC". Ese plazo se mide en días hábiles entre FechaOrden y ParaFechaOrden (tolerancia4),
@@ -3299,7 +3304,7 @@ document.getElementById('fileInput').addEventListener('change', async function(e
     } else if(sig && sig.key === 'almacen'){
       // 08.09.2026: antes se reconocía el archivo pero no se procesaba ("queda en memoria... no tiene
       // indicador armado") — ahora alimenta Alertas de Reposición (ver processAlmacen).
-      const res = processAlmacen(wb, file.name);
+      const res = await processAlmacen(wb, file.name);   // v1130: async (cede la pantalla entre sus pasos pesados)
       setFileState('almacen', res.ok ? '✅' : '❌', res.message, res.ok ? 'ok' : 'err');
     }
   }
@@ -4752,7 +4757,8 @@ async function almLeerReporteGrande(buf){
   if(!nI && !nM) return null;
   // Textos compartidos y formatos de fecha
   // v1101: los textos compartidos (~36 MB) se leen por partes y cediendo la pantalla; antes se armaban de un golpe y congelaban ~4 s
-  let tC = performance.now(); const ceder = async function(){ if(performance.now() - tC > 80){ await appCeder(); tC = performance.now(); } };
+  // v1130: cede cada ~16 ms (antes 80): mientras se lee el Reporte Almacén se puede navegar sin tirones
+  let tC = performance.now(); const ceder = async function(){ if(performance.now() - tC > 16){ await appCeder(); tC = performance.now(); } };
   const ss = [], siF = function(m, si){ let t = ''; si.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, function(m2, x){ t += x; return m2; }); ss.push(ent2(t)); return ''; };
   { const r = flujo('xl/sharedStrings.xml'); if(r){ let resto = ''; for(;;){ const x = await r.read(); if(x.done) break; resto += x.value;
     let fin = resto.lastIndexOf('</si>'); if(fin === -1) continue; fin += 5; resto.slice(0, fin).replace(/<si>([\s\S]*?)<\/si>/g, siF); resto = resto.slice(fin); await ceder(); }
@@ -4816,7 +4822,7 @@ async function almLeerReporteGrande(buf){
   for(const n of grandes){ const sh = await leerHoja(n); if(!sh) return null; wb.Sheets[n] = sh; if(wb.SheetNames.indexOf(n) === -1) wb.SheetNames.push(n); }
   return wb;
 }
-function processAlmacen(wb, filename){
+async function processAlmacen(wb, filename){
   almFiltrarSedesMotivos(wb);
   let sheetName = wb.SheetNames.find(n => /an[áa]lisis.*inventario/i.test(n.trim()));
   if(!sheetName) sheetName = wb.SheetNames.find(n => /inventario|stock/i.test(n.trim()));
@@ -5019,9 +5025,10 @@ function processAlmacen(wb, filename){
   // "el kardex que se muestre es por sucursal... debes permitirme filtrar el gráfico por esas 3
   // sucursales") para poder desglosar Ingresos/Movimientos por Ica/Lima San Pedro/Trujillo, no solo el total.
   const trasK = { dest:new Set(), org:new Set(), dnf:new Set(), esSalida:true };
+  await appCeder();   // v1130 (Piero: "se laguea al cargar los Excel"): entre los pasos pesados se cede la pantalla para poder navegar
   const kardexMov = parseTransaccionesSemanal(wb, wb.SheetNames.find(n=>/movimient/i.test(n)),
     ['producto','cantidad','fecha salida'], ["Producto"], ["Cantidad"], ["Fecha Salida","Fecha de Salida"], ["Sucursal"], trasK);
-  trasK.esSalida = false;
+  trasK.esSalida = false; await appCeder();
   const kardexIng = parseTransaccionesSemanal(wb, wb.SheetNames.find(n=>/ingres/i.test(n)),
     ['codigo','cantidad','fecha'], ["Código","Codigo"], ["Cantidad"], ["Fecha"], ["Sucursal"], trasK);
   let kardexPeriods = null;
@@ -5080,7 +5087,7 @@ function processAlmacen(wb, filename){
 
   // De qué compra salió lo que se entregó desde almacén (ver parseTrazaLotes). Alimenta el módulo de
   // Certificados: los requerimientos sin OC propia igual tienen certificado, el de esa compra.
-  const trazaLotes = parseTrazaLotes(wb);
+  await appCeder(); const trazaLotes = parseTrazaLotes(wb); await appCeder();
   // v742 (10.12.2026, Piero: "¿cómo que sin ingreso en el kardex?"): sucursal en la que ingresó cada OC y código (hoja Ingresos), de TODOS los
   // códigos (kardexMovs solo llega a los productos con fila en Análisis Inventario). "OC|código" → l / i / t. Desde el 1 de enero del año anterior.
   const ocSede = {}; try{ const f0 = (new Date().getUTCFullYear() - 1) + '-01-01', A = {};
@@ -11398,7 +11405,7 @@ function crtProvDe(f){
     const src = CRT.porOc ? CRT.porOc.get(l[0] + '|' + f.codigo) : null;
     if(src && src.ruc) return { ruc:src.ruc, oc:l[0], nombre:src.proveedor, probable:!!l[3] };
   }
-  return { ruc:'', oc:f.lotes[0][0], nombre:f.lotes[0][1], probable:!!f.lotes[0][3] };
+  return { ruc:f.ruc || '', oc:f.lotes[0][0], nombre:f.lotes[0][1], probable:!!f.lotes[0][3] };   // v1130: RUC de la OC de origen (crtCargar)
 }
 /**
  * Datos de correo del proveedor de esta línea. Nunca devuelve null: si el proveedor no está en
@@ -11880,8 +11887,12 @@ function crtCargar(){
   // Qué requerimiento+producto sí llegó a tener orden de compra: si la tiene, la línea sin OC del mismo
   // producto es la parte ya cubierta por esa orden y se omite para no duplicar el producto en la lista.
   const conOc = new Set();
+  // v1130 (Piero: "¿por qué sale sin correo si ahí tiene correo?"): lo de stock no traía el RUC de su OC de origen y quedaba como otro proveedor
+  // "sin correo". RUC por OC (y, si no, por nombre del proveedor) para que se junte con las demás compras de ese proveedor.
+  const rucOc = new Map(), rucNom = new Map(), nomK = function(t){ return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
   for(const r of getProcesoRows()){
     if((r.codOrden||'').trim()) conOc.add((r.codRequerimiento||'').trim() + '|' + (r.idProducto||'').trim());
+    const ru = (r.rucProveedor||'').trim(); if(ru && (r.codOrden||'').trim()){ rucOc.set(r.codOrden.trim(), ru); if(r.proveedor) rucNom.set(nomK(r.proveedor), ru); }
   }
   const vistos = new Set();
   CRT.filas = [];
@@ -11935,7 +11946,7 @@ function crtCargar(){
       // Cantidad y U.M. para el correo al proveedor (09.11.2026): la de la OC; si salió de stock, la del lote despachado.
       cant: oc ? r.cantidadOrden : ((lotes && lotes[0][2]) || r.cantidadPedido || r.cantidadReq || null),
       um: (r.unidad || '').trim(),
-      ruc: (r.rucProveedor||'').trim(),
+      ruc: oc ? (r.rucProveedor||'').trim() : (rucOc.get(lotes[0][0]) || rucNom.get(nomK(lotes[0][1])) || ''),
       proveedor: oc ? (r.proveedor||'').trim() : (lotes ? lotes[0][1] : ''),
       cert: null, ficha: null,
     });
