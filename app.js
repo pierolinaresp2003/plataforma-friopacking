@@ -12247,7 +12247,9 @@ function ct2VistaProyecto(cont){
   const mostrar = CT2.estado === 'todos' ? secciones.filter(function(s){ return s.fs.length; }) : secciones.filter(function(s){ return s.id === CT2.estado; });
   const thP = `<thead><tr><th>Código</th><th>Producto</th><th class="c">OC</th><th class="c">Req.</th><th class="c">Fecha</th><th>Pidió</th><th class="c">Certificado</th><th class="c">Ficha técnica</th>${crtSoloVer() ? '' : '<th class="c">Pedir</th>'}</tr></thead>`;
   const pinta = function(s){ const Gs = ct2GruposProv(s.fs).sort(ct2Orden);   // v990 (Piero: "déjalo como antes"): vuelve la lista por proveedor · v1087: en la tabla de Pendiente
-      return `<section class="ct2-sec">${''/* v1104: sin título de estado */}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${Gs.map(grupoT).join('')}</table></div></div></div></section>`; };
+      return `<section class="ct2-sec">${''/* v1104: sin título de estado */}<div class="skt ctb-w ct2-pw"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ct2-pt">${thP}${(function(){   // v1108 (Piero: "al scrollear se laguea todo"): se dibujan por tandas (150 productos y "Ver más"), no los 900+ de golpe
+        let quedan = Math.max(150, CT2.tope || 0); return Gs.map(function(g){ if(quedan <= 0) return ''; const g2 = g.filas.length > quedan ? Object.assign({}, g, { filas:g.filas.slice(0, quedan) }) : g; quedan -= g2.filas.length; return grupoT(g2); }).join(''); })()}</table></div>
+        ${s.fs.length > Math.max(150, CT2.tope || 0) ? `<div class="ctb-pie">Mostrando ${appN(Math.max(150, CT2.tope || 0))} de ${appN(s.fs.length)} productos · <button type="button" class="ini-link" data-ct2mas="1">Ver ${appN(Math.min(300, s.fs.length - Math.max(150, CT2.tope || 0)))} más ›</button></div>` : ''}</div></div></section>`; };
   // v1104 (Piero: "abajo redunda el filtro… mejora todo esto"): sin las pestañas Falta enviar correo / Enviado / Finalizados (ya filtran los chips de arriba):
   // una sola tabla agrupada por proveedor; si ya se pidió por correo, lo dice el sobre ✓ de cada fila.
   void tabs; void mostrar;
@@ -12267,7 +12269,7 @@ function ct2Enlazar(cont, delPry){
   cont.querySelectorAll('[data-crtmailm]').forEach(function(b){ b.addEventListener('click', function(){ crtCorreoYExcel(b.dataset.crtmailm); }); });
   cont.querySelectorAll('[data-crtpedido]').forEach(function(c){ c.addEventListener('change', function(){ crtPedidoMarcar(c.dataset.crtpedido, c.checked); const h = c.closest('.crt-hecho'); if(h) h.classList.toggle('si', c.checked); }); });
   cont.querySelectorAll('[data-ct2ped]').forEach(function(b){ b.addEventListener('click', function(){ CRT.pedAbierto = !CRT.pedAbierto; crtDibujar(); }); });
-  const mas = cont.querySelector('[data-ct2mas]'); if(mas) mas.addEventListener('click', function(){ CT2.tope += 40; crtDibujar(); });
+  const mas = cont.querySelector('[data-ct2mas]'); if(mas) mas.addEventListener('click', function(){ CT2.tope = Math.max(150, CT2.tope || 0) + 300; crtDibujar(); });
   cont.querySelectorAll('[data-ct2est]').forEach(function(b){ b.addEventListener('click', function(){ CT2.estado = CT2.estado === b.dataset.ct2est ? 'todos' : b.dataset.ct2est; crtDibujar(); }); });
   // Panel de subida
   const drop = document.getElementById('ct2Drop'), inp = document.getElementById('ct2Arch');
