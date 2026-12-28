@@ -15193,7 +15193,7 @@ function appConstruir(){
     if(id === 'invBusca' || id === 'plBusca' || id === 'pcBusca'){
       clearTimeout(appBuscaEspera);
       appBuscaEspera = setTimeout(function(){
-        if(id === 'invBusca'){ APP_INV.q = v; APP_INV.tope = 30; APP_INV.sel = ''; const l = document.getElementById('invLista'); if(l) l.innerHTML = appInvLista();
+        if(id === 'invBusca'){ APP_INV.q = v; APP_INV.tope = 30; APP_INV.sel = ''; APP_INVB.qf = ''; const l = document.getElementById('invLista'); if(l) l.innerHTML = appInvLista();
           document.querySelectorAll('[data-invf]').forEach(function(x){ x.classList.toggle('on', !v && x.dataset.invf === APP_INV.f); }); }
         else if(id === 'pcBusca'){ APP_PC.q = v; APP_PC.cli = ''; APP_PC.tope = 20; if(v){ APP_NC.est = ''; APP_PC.fam = ''; } const l = document.getElementById('pcLista');
           if(document.getElementById('ncmMapa')) ncRefrescar(); else if(document.getElementById('copTabla')) copRefrescar(); else if(l) l.innerHTML = appPendComprasHtml(true);   // en el mapa, las marcas y el panel siguen a la búsqueda
@@ -16922,10 +16922,40 @@ function appInvFamilias(){
     ${SUP ? `<div class="iv-head"><div class="iv-tot"><small>Almacén Lurín y sedes · lo que tenemos</small><b>${appN(n('con'))}</b><span>códigos con stock en ${appN(fams.length)} familias</span></div>
       <div class="iv-ks"><div class="iv-k"><b>${appN(n('cL'))}</b><small>con stock en Lurín</small></div><div class="iv-k"><b>${appN(n('cI'))}</b><small>con stock en Ica</small></div><div class="iv-k"><b>${appN(n('cT'))}</b><small>con stock en Trujillo</small></div></div></div>` : `<div class="iv-head"><div class="iv-tot"><small>Almacén Lurín y sedes · valor del stock</small><b>${cqM(tot)}</b><span>Lurín: <b>${cqM(lima)}</b> · ${appN(n('con'))} códigos con stock</span></div>
       <div class="iv-ks"><div class="iv-k"><b>${appN(fams.length)}</b><small>familias</small></div><div class="iv-k rep"><b>${appN(n('rep'))}</b><small>códigos por reponer</small></div><div class="iv-k mov"><b>${appN(n('sinmov'))}</b><small>sin movimiento (6 meses)</small></div></div></div>`}
-    <div class="iv-cuerpo">${invMapaHtml(R)}
-      <div class="iv-lista"><div class="iv-lt">${Z ? `<span class="pmf-fil pend">${e(Z.t)} <b>${appN(ver.length)}</b><button type="button" data-invz="${Z.k}" aria-label="Quitar filtro">×</button></span>` : `<b>Familias</b><small>Toca una zona del plano para ver qué se guarda ahí</small>`}</div>
-        <div class="iv-fs">${ver.map(tarjeta).join('') || '<div class="pmf-vacio">Esta zona no tiene familias asignadas.</div>'}</div></div></div></div>` + (setTimeout(iv3Montar, 0), '');
+    ${(void tarjeta, void ver, void lima, invParetoFamHtml(fams))}</div>`;   // v1131: Pareto por familia en lugar del plano 3D y las tarjetas
 }
+// v1131 (Piero: "en lugar de que sea así en 3D, mejor haz un Pareto por familia y que se pueda ver de cada uno"): barras de mayor a menor valor del
+// stock (en la vista Supervisor, códigos con stock), la línea del % acumulado y la del 80 %; debajo, cada familia con sus números. Tocar una barra o
+// una fila abre la familia (su Pareto por producto y todos sus códigos, como antes).
+function invParetoFamHtml(fams){ const e = escapeHtml, SUP = invSup(), nom = function(f){ const t = String(f).toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const L = fams.filter(function(m){ return invMet(m) > 0; }), Z0 = fams.filter(function(m){ return !(invMet(m) > 0); }), tot = L.reduce(function(a, m){ return a + invMet(m); }, 0);
+  if(!L.length) return '<div class="ivp"><div class="pmf-vacio">Sin stock para armar el Pareto.</div></div>';
+  let ac = 0; const P = L.map(function(m){ const v = invMet(m), a0 = ac / tot; ac += v; return { m:m, v:v, pct:v / tot, acum:ac / tot, cls:a0 < 0.8 ? 'A' : a0 < 0.95 ? 'B' : 'C' }; });
+  const A = P.filter(function(x){ return x.cls === 'A'; }), pA = A.length ? A[A.length - 1].acum : 0, pc = function(v){ return (v * 100).toLocaleString('es-PE', { maximumFractionDigits:1 }) + ' %'; };
+  const W = 1000, H = 360, pl = 78, pr = 48, pt = 18, pb = 118, bw = (W - pl - pr) / P.length, mx = P[0].v, base = H - pb;
+  const yv = function(v){ return pt + (base - pt) * (1 - v / mx); }, yp = function(p){ return pt + (base - pt) * (1 - p); }, cx = function(i){ return pl + i * bw + bw / 2; };
+  const corto = function(t){ return t.length > 20 ? t.slice(0, 19).trim() + '…' : t; };   // nombres en diagonal: con 30+ familias no entran derechos
+  const valT = function(v){ return SUP ? appN(v) : cqM(v); };
+  const svg = `<svg class="ivp-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pareto por familia"><line class="eje" x1="${pl}" x2="${W - pr}" y1="${base}" y2="${base}"/>`
+    + [0.5, 0.8, 1].map(function(p){ return `<text x="${W - pr + 6}" y="${(yp(p) + 4).toFixed(1)}">${p * 100} %</text>`; }).join('')
+    + [0.25, 0.5, 0.75, 1].map(function(f){ const y = yv(mx * f).toFixed(1); return `<line class="gr" x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}"/><text x="${pl - 8}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${e(valT(mx * f))}</text>`; }).join('')
+    + `<line class="l80" x1="${pl}" x2="${W - pr}" y1="${yp(0.8).toFixed(1)}" y2="${yp(0.8).toFixed(1)}"/><text x="${pl - 8}" y="${base}" text-anchor="end">0</text>`
+    + P.map(function(x, i){ const c = cx(i), y = yv(x.v);
+      return `<g class="ivp-b b${x.cls}" data-clic="1" data-invfam="${e(x.m.f)}" tabindex="0"><title>${e(nom(x.m.f))} · ${e(valT(x.v))} · ${pc(x.pct)} del total · acumulado ${pc(x.acum)}</title>`
+        + `<rect class="hit" x="${(pl + i * bw).toFixed(1)}" y="${pt}" width="${bw.toFixed(1)}" height="${H - pt}" rx="6"/><rect class="bar" x="${(c - bw * 0.36).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${Math.max(1, base - y).toFixed(1)}" rx="${Math.min(5, bw * 0.2).toFixed(1)}"/>`
+        + `<text class="lb" transform="translate(${c.toFixed(1)} ${base + 12}) rotate(-40)" text-anchor="end">${e(corto(nom(x.m.f)))}</text></g>`; }).join('')
+    + `<polyline class="acum" points="${P.map(function(x, i){ return cx(i).toFixed(1) + ',' + yp(x.acum).toFixed(1); }).join(' ')}"/>`
+    + P.map(function(x, i){ return `<circle class="acd" cx="${cx(i).toFixed(1)}" cy="${yp(x.acum).toFixed(1)}" r="${P.length > 20 ? 2.6 : 3.6}"/>`; }).join('') + `</svg>`;
+  const fila = function(x, i){ const m = x.m, z = invZonaDe(m.f);
+    return `<button type="button" class="ivp-r c${x.cls}" data-invfam="${e(m.f)}"><span class="n">${i + 1}</span><span class="f">${iconForFamilia(sinAcentos(m.f))} <b>${e(nom(m.f))}</b>${z ? `<small>${e(z.t)}</small>` : ''}</span>
+      <span class="v"><b>${x.v ? e(valT(x.v)) : '—'}</b><i><em style="width:${(x.v / mx * 100).toFixed(1)}%"></em></i></span><span class="p">${x.v ? pc(x.pct) : '—'}</span>
+      <span class="a">${x.v ? `<b>${pc(x.acum)}</b>` : ''}${x.cls ? ` <span class="par-cls ${x.cls}">${x.cls}</span>` : ''}</span>
+      ${SUP ? `<span class="c">${appN(m.cL)} · ${appN(m.cI)} · ${appN(m.cT)}</span><span class="r"></span>` : `<span class="c">${appN(m.con)}</span><span class="r">${m.rep ? `<em class="iv-f-r">${appN(m.rep)}</em>` : '—'}</span>`}<span class="ir">›</span></button>`; };
+  let filas = ''; P.forEach(function(x, i){ filas += fila(x, i); if(x.cls === 'A' && (!P[i + 1] || P[i + 1].cls !== 'A')) filas += `<div class="ivp-80">↑ ${appN(i + 1)} familia${i ? 's' : ''} = ${pc(pA)} del ${SUP ? 'total de códigos con stock' : 'valor del stock'} (clase A)</div>`; });
+  Z0.forEach(function(m, k){ filas += fila({ m:m, v:0, pct:0, acum:0, cls:'' }, P.length + k); });
+  return `<div class="ivp"><div class="ivp-t"><b>Pareto por familia</b><small>${appN(A.length)} de ${appN(P.length)} familias concentran el ${pc(pA)} del ${SUP ? 'stock (códigos con stock en las 3 sedes)' : 'valor del stock (' + e(cqM(tot)) + ')'} · toca una barra o una fila para ver la familia</small></div>
+    ${svg}<div class="ivp-ley"><span><i class="A"></i>Clase A: hasta el 80 %</span><span><i class="B"></i>Clase B: hasta el 95 %</span><span><i class="C"></i>Clase C: el resto</span><span><i class="ac"></i>% acumulado</span><span><i class="l8"></i>80 %</span></div>
+    <div class="ivp-l"><div class="ivp-h"><span>#</span><span>Familia</span><span>${SUP ? 'Códigos con stock' : 'Valor del stock'}</span><span>% del total</span><span>% acumulado</span><span>${SUP ? 'Lurín · Ica · Trujillo' : 'Códigos con stock'}</span><span>${SUP ? '' : 'Por reponer'}</span><span></span></div>${filas}</div></div>`; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-invz]'); if(!b) return; APP_INVZ.z = APP_INVZ.z === b.dataset.invz ? '' : b.dataset.invz; appRenderInicio(); });
 document.addEventListener('pointermove', function(ev){ const t = document.getElementById('ivTip'); if(!t) return; if(ev.target.closest && ev.target.closest('.iv3d')) return; const g = ev.target.closest && ev.target.closest('.iv-mapa [data-tip]');
   if(!g){ t.hidden = true; return; } const v = g.dataset.tip.split('|'), r = t.parentNode.getBoundingClientRect(); t.innerHTML = `<b>${v[0]}</b><span>${v[1]}</span>`; t.hidden = false;
@@ -22014,8 +22044,10 @@ function appInvFiltrada(){
   if(q){
     const ex = idx.filter(function(x){ return polarNorm(x.r.codigo || '') === q; }); if(ex.length) return ex;   // v657: un código exacto, solo ese código
     const pal = q.split(' ').filter(Boolean);
+    // v1131: primero lo que empieza con lo buscado, luego la frase completa y lo que tiene stock o viene en camino; después, consumo y stock
+    const pts = function(x){ const d = polarNorm(x.r.descripcion || ''); return (d.indexOf(pal[0]) === 0 ? 4 : 0) + (pal.length > 1 && d.indexOf(q) !== -1 ? 2 : 0) + (x.tot > 0 ? 2 : 0) + (x.camino ? 1 : 0); };
     l = idx.filter(function(x){ const d = polarNorm(x.r.codigo + ' ' + (x.r.descripcion || '')); return pal.every(function(w){ return polarContiene(d, w); }); })
-      .sort(function(a,b){ return b.cons - a.cons || b.tot - a.tot; });
+      .sort(function(a,b){ return pts(b) - pts(a) || b.cons - a.cons || b.tot - a.tot; });
   } else {
     const orden = { sin:0, reponer:1, ok:2, sinmov:3, sinrop:4, nada:5 };
     l = idx.filter(function(x){ return x.famU === APP_INV.fam && (x.e !== 'nada' || invFamTodos(APP_INV.fam)); })
@@ -22070,10 +22102,31 @@ function appInvLista(){
   const l = appInvFiltrada();
   if(invSup() && l.length) return invSupLista(l, APP_INV.q ? '' : `<button type="button" class="m-volver" data-invfam="">‹ Todas las familias</button>`);
   if(!l.length) return `<div class="ini-vacio">${APP_INV.q ? 'Ningún producto con "' + escapeHtml(APP_INV.q) + '".' : 'Nada en este grupo. ✅'}</div>`;
+  if(APP_INV.q) return appInvBusHtml(l);   // v1131
   setTimeout(appInvCompletar, 0);
   return (APP_INV.q ? '' : `<button type="button" class="m-volver" data-invfam="">‹ Todas las familias</button><div class="m-fam-tit">${iconForFamilia(sinAcentos(APP_INV.fam))} ${escapeHtml(APP_INV.fam)} <small>${appN(l.length)} productos</small></div>`)
     + l.slice(0, APP_INV_PRIMEROS).map(appInvTarjeta).join('') + (l.length > APP_INV_PRIMEROS ? '<div id="invResto"></div>' : '');
 }
+// v1131 (Piero: "que al buscar salga de forma más intuitiva, ahora salen muchos códigos y no se entiende bien"): una tabla agrupada por familia con el
+// disponible de cada sede en columnas; sin los códigos que no tienen stock, uso ni compra en camino (se pueden mostrar) y chips por familia para afinar.
+const APP_INVB = { qf:'', todo:false };
+function appInvBusHtml(l){ const e = escapeHtml, nom = function(f){ const t = String(f).toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const nNada = l.filter(function(x){ return x.e === 'nada' && !x.camino; }).length, base = APP_INVB.todo ? l : l.filter(function(x){ return x.e !== 'nada' || x.camino; });
+  const C = new Map(); base.forEach(function(x){ C.set(x.famU, (C.get(x.famU) || 0) + 1); });
+  const qf = C.has(APP_INVB.qf) ? APP_INVB.qf : '', V = qf ? base.filter(function(x){ return x.famU === qf; }) : base;
+  const G = new Map(); V.forEach(function(x){ if(!G.has(x.famU)) G.set(x.famU, []); G.get(x.famU).push(x); });
+  const orden = function(M){ return [...M.keys()].sort(function(a, b){ const na = M.get(a), nb = M.get(b); return (nb.length || nb) - (na.length || na) || String(a).localeCompare(b, 'es'); }); };
+  const tope = 300; let n = 0;
+  const fila = function(x){ const r = x.r, est = APP_INV_EST[x.e] || ['gris', ''], nc = (r.codigos || []).length;
+    const celda = function(d){ return `<td class="c ivb-n${d.libre > 0 ? ' si' : ''}"${d.q > 0 ? ` title="${appN(d.q, 2)} reservado en la app"` : ''}>${d.libre > 0 ? appN(d.libre, 2) : '—'}</td>`; };
+    return `<tr class="skt-f ivb-f" data-clic="1" data-invbus="${e(r.codigo)}"><td class="ivb-p"><b>${e(r.descripcion || r.codigo)}</b><small><span class="mono">${e(r.codigo)}</span>${nc > 1 ? ' · ' + nc + ' códigos homologados' : ''}</small></td>
+      <td class="c">${est[1] ? `<span class="m-badge ${est[0]}">${est[1]}</span>` : ''}</td>${invDispSedes(r).map(celda).join('')}<td class="c ivb-n${+r.transito > 0 ? ' cam' : ''}">${+r.transito > 0 ? appN(r.transito, 2) : '—'}</td><td class="c">${e(r.unidad || '')}</td><td class="c ivb-ir">›</td></tr>`; };
+  const cuerpo = orden(G).map(function(f){ const L = G.get(f); if(n >= tope) return '';
+    return `<tr class="ivb-g"><td colspan="8">${iconForFamilia(sinAcentos(f))} <b>${e(nom(f))}</b><small>${appN(L.length)}</small></td></tr>` + L.map(function(x){ return n++ < tope ? fila(x) : ''; }).join(''); }).join('');
+  const chips = C.size > 1 ? `<div class="ivb-chips"><button type="button" data-invbf="" class="${qf ? '' : 'on'}">Todas <b>${appN(base.length)}</b></button>${orden(C).map(function(f){ return `<button type="button" data-invbf="${e(f)}" class="${qf === f ? 'on' : ''}">${iconForFamilia(sinAcentos(f))} ${e(nom(f))} <b>${appN(C.get(f))}</b></button>`; }).join('')}</div>` : '';
+  return `<div class="ivb-res"><span><b>${appN(V.length)}</b> producto${V.length === 1 ? '' : 's'} con «${e(APP_INV.q)}» · disponible = stock menos lo reservado en la app</span>${nNada ? `<button type="button" class="ivb-todo" data-invbtodo="1">${APP_INVB.todo ? 'Ocultar' : 'Ver también'} ${appN(nNada)} sin stock ni uso</button>` : ''}</div>${chips}
+    ${V.length ? `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivb-t"><thead><tr><th>Producto</th><th class="c">Estado</th><th class="c">Lurín</th><th class="c">Trujillo</th><th class="c">Ica</th><th class="c">En camino</th><th class="c">U.M</th><th></th></tr></thead><tbody>${cuerpo}</tbody></table></div></div></div>`
+      : '<div class="ini-vacio">Solo hay códigos sin stock ni uso: toca «Ver también» para verlos.</div>'}${V.length > tope ? `<div class="td-res">Se muestran ${tope} de ${appN(V.length)}: escribe más para afinar o elige una familia.</div>` : ''}`; }
 function appInvCompletar(){
   const el = document.getElementById('invResto');
   if(!el || el.dataset.lleno) return;
@@ -30879,6 +30932,7 @@ function appClickInicio(e){
     const f = c && document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return; }
   // Abrir o cerrar un producto repinta solo esa tarjeta: la lista completa son miles.
   if(b.dataset.invbus){ const q = APP_INV.q; appAbrirInv(b.dataset.invbus); APP_INV.desdeQ = q; return window.scrollTo(0, 0); }
+  if(b.dataset.invbf !== undefined || b.dataset.invbtodo){ if(b.dataset.invbtodo) APP_INVB.todo = !APP_INVB.todo; else APP_INVB.qf = b.dataset.invbf; const il = document.getElementById('invLista'); if(il) il.innerHTML = appInvLista(); return; }   // v1131
   if(b.dataset.invsel){ const antes = APP_INV.sel; APP_INV.sel = antes === b.dataset.invsel ? '' : b.dataset.invsel;
     const idx = appInvIndice().items, pinta = function(cod){ if(!cod) return; const x = idx.find(function(y){ return y.r.codigo === cod; });
       const bt = document.querySelector('#invLista [data-invsel="' + CSS.escape(cod) + '"]'), card = bt && bt.closest('.m-prod'); if(x && card) card.outerHTML = appInvTarjeta(x); };
