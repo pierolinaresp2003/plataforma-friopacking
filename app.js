@@ -7770,6 +7770,7 @@ function invSubfamDe(fam, r){ const f3 = fam3De(r && (r.codigo || r.idProducto))
     for(let j = 0; j < S.length; j++) if(S[j][1].test(d)) return L[i][0] + ' › ' + S[j][0]; return L[i][0]; }
   return 'Otros'; }
 let invParetoSub = { fam:'', sub:'' };   // subfamilia elegida dentro de una familia ('' = todas)
+const INV_SUBF = { s:'', _opc:{}, map:{} };   // v1135: embudo de subfamilia en la familia (app)
 // Danfoss también por la descripción (27.10.2026, Piero: "revisa cada código existente, si es Danfoss debe estar en DANFOSS"): muchos se
 // compran a distribuidores (Refrigeración Nacional, Coinrefri…) y no dicen "Danfoss". Se reconocen por el código de parte Danfoss
 // (148B5220, 032F1225, 084B8528 —empiezan en 0 o 1—; 020-1012, 060-1265; antiguos 2416+154) o por modelos que solo hace Danfoss (MTZ/Maneurop, Optyma HGZ/HJZ/HGM, SVA, ICF,
@@ -8046,7 +8047,14 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   // familia con subgrupos abre primero sus tarjetas (por grupo, como las familias); al tocar una se ve su Pareto. "Ver todos" = la familia entera.
   let subBar = ''; if(INV_SUBFAM[g.label]){
     const keyOf = new Map(), cnt = new Map(); g.rows.forEach(function(r){ const k = invSubfamDe(g.label, r); keyOf.set(r, k); cnt.set(k, (cnt.get(k) || 0) + 1); });
-    const sub = invParetoSub.fam === g.label ? invParetoSub.sub : '';
+    let sub = invParetoSub.fam === g.label ? invParetoSub.sub : '';
+    // v1135 (Piero: "al dar clic me lleva a esa pestaña anterior que ya no es útil; compáctala para que no haya tantos clics"): en la app la familia
+    // abre directo con TODOS sus productos (Pareto y lista) y la subfamilia se elige con el embudo del título, sin tarjetas intermedias.
+    if(app){ if(!sub) sub = '*'; else if(sub.indexOf('G:') === 0) sub = 'T:' + sub.slice(2); else if(sub !== '*' && sub.indexOf('T:') !== 0 && !cnt.has(sub)) sub = '*';
+      const gr = new Map(); cnt.forEach(function(c, k){ const g0 = k.split(' › ')[0]; gr.set(g0, (gr.get(g0) || 0) + c); });
+      const O = [], M = {}; [...gr.keys()].sort(function(a, b){ return a.localeCompare(b, 'es', { numeric:true }); }).forEach(function(g0){ O.push([g0, gr.get(g0)]); M[g0] = 'T:' + g0;
+        [...cnt.keys()].filter(function(k){ return k.split(' › ')[0] === g0 && k !== g0; }).sort(function(a, b){ return a.localeCompare(b, 'es', { numeric:true }); }).forEach(function(k){ O.push([k, cnt.get(k)]); M[k] = k; }); });
+      INV_SUBF._opc = { s:O }; INV_SUBF.map = M; INV_SUBF.s = sub === '*' ? '' : sub.indexOf('T:') === 0 ? sub.slice(2) : sub; }
     const esT = sub.indexOf('T:') === 0;
     if(!sub || sub.indexOf('G:') === 0 || (sub !== '*' && !esT && !cnt.has(sub))) return invSubgruposHtml(g, keyOf, cnt, app, sub && sub.indexOf('G:') === 0 ? sub : '');
     if(esT) g = Object.assign({}, g, { rows:g.rows.filter(function(r){ return keyOf.get(r).split(' › ')[0] === sub.slice(2); }), subLbl:sub.slice(2) });
@@ -8082,7 +8090,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
-    <div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${g.subLbl ? ' · ' + e(g.subLbl) : ''} <small>${n(P.l.length, 0)} productos · ${n(P.totC, 0)} unid. salieron de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]} · ${n(A.length, 0)} son clase A (80 % del consumo) · ${usd(P.tot)} comprados${P.l.some(function(x){ return x.alerta; }) ? ` · <b class="par-al">⚠ ${n(P.l.filter(function(x){ return x.alerta; }).length, 0)} bajo el punto de reorden</b>` : ''}</small></h3>${app ? INV_XLS_BTN : ''}
+    <div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${app && INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')} <small>${n(P.l.length, 0)} productos · ${n(P.totC, 0)} unid. salieron de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]} · ${n(A.length, 0)} son clase A (80 % del consumo) · ${usd(P.tot)} comprados${P.l.some(function(x){ return x.alerta; }) ? ` · <b class="par-al">⚠ ${n(P.l.filter(function(x){ return x.alerta; }).length, 0)} bajo el punto de reorden</b>` : ''}</small></h3>${app ? INV_XLS_BTN : ''}
 </div>
     ${subBar}${svg}
     <div class="ks-bar" style="margin-top:8px;">${app ? '' : `<span class="lbl">Ver</span>${chip('A', 'Clase A', A.length)}${chip('pedir', 'Por pedir', pedir)}${chip('todos', 'Todos', P.l.length)}`}
@@ -12458,7 +12466,7 @@ function ct2PedModal(){ const e = escapeHtml; let m = document.getElementById('c
       ${sig ? `<button type="button" class="ct2-sig" data-ct2msig="${e(sig.g.clave)}">${CT2_ICO.mail}${k === 'env' ? 'Enviar' : 'Reenviar'} siguiente: ${e(sig.g.nombre)}</button>` : ''}<button type="button" class="ct2-x" data-ct2mx="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
     <div class="ct2-mtabs">${T.map(function(t){ return `<button type="button" class="${t[0]}${t[0] === k ? ' on' : ''}" data-ct2mtab="${t[0]}"${t[2].length ? '' : ' disabled'}><i></i>${t[1]}<em>${appN(t[2].length)}</em></button>`; }).join('')}</div>
     <div class="ct2-mod-l"><p class="ct2-mtip">${cur[3]}</p>${lista || '<div class="ct2-mvac">✓ No hay a quién enviar ni reenviar: los demás ya respondieron.</div>'}</div></div>`; }
-function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), S = b.dataset.thfs === 'inv' ? APP_INVB : CT2, th = b.dataset.thfs ? ` data-thfs="${b.dataset.thfs}"` : '', O = (S._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });   // v1132: también Inventario
+function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), S = b.dataset.thfs === 'inv' ? APP_INVB : b.dataset.thfs === 'invsub' ? INV_SUBF : CT2, th = b.dataset.thfs ? ` data-thfs="${b.dataset.thfs}"` : '', O = (S._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });   // v1132: también Inventario
   w.insertAdjacentHTML('beforeend', `<div class="rqx-skf-pop ct2-thp">${O.length > 8 ? '<input type="search" class="ct2-thq" placeholder="Buscar…" autocomplete="off">' : ''}<button type="button" class="${S[k] ? '' : 'sel'}" data-ct2fv="" data-k="${k}"${th}><i></i>Todos<b>${appN(O.reduce(function(a, x){ return a + x[1]; }, 0))}</b></button>
     <div class="ct2-thl">${O.map(function(x){ return `<button type="button" class="${S[k] === x[0] ? 'sel' : ''}" data-ct2fv="${e(x[0])}" data-k="${k}"${th} title="${e(x[0])}"><i class="ok"></i><span>${e(x[0])}</span><b>${appN(x[1])}</b></button>`; }).join('')}</div></div>`);
   const r = b.getBoundingClientRect(), p = w.querySelector('.rqx-skf-pop'); p.style.position = 'fixed'; p.style.top = (r.bottom + 6) + 'px'; p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 340)) + 'px'; p.style.right = 'auto'; p.style.animation = 'none';
@@ -12468,6 +12476,7 @@ document.addEventListener('click', function(ev){ const t = ev.target.closest && 
   ev.preventDefault(); ev.stopPropagation();
   if(t.dataset.ct2thf){ const pp = t.closest('.rqx-skf-w').querySelector('.rqx-skf-pop'); if(pp){ pp.remove(); return; } ct2ThfAbrir(t); return; }
   if(t.dataset.thfs === 'inv'){ APP_INVB[t.dataset.k] = t.dataset.ct2fv; const il = document.getElementById('invLista'); if(il) il.innerHTML = appInvLista(); return; }   // v1132
+  if(t.dataset.thfs === 'invsub'){ invParetoSub = { fam:APP_INV.fam, sub:t.dataset.ct2fv ? (INV_SUBF.map[t.dataset.ct2fv] || '*') : '*' }; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); }); appRenderInicio(); return; }   // v1135
   CT2[t.dataset.k] = t.dataset.ct2fv; CT2.tope = 0; crtDibujar(); });
 function ct2Enlazar(cont, delPry){
   const vol = document.getElementById('crtVolver'); if(vol) vol.addEventListener('click', function(){ CRT.pry = ''; CRT.abiertos.clear(); CT2.up = null; crtRefrescarPry(); crtDibujar(); });
@@ -15302,7 +15311,7 @@ function appAtrasInv(){
   if(APP_INV.kdx && APP_INV.desdeQ){ APP_INV.q = APP_INV.desdeQ; APP_INV.desdeQ = ''; APP_INV.kdx = ''; APP_INV.fam = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }   // vuelve a la búsqueda
   if(APP_INV.kdx){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
     const f = document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return true; }
-  if(APP_INV.fam && INV_SUBFAM[APP_INV.fam] && invParetoSub.fam === APP_INV.fam && invParetoSub.sub){ invParetoSub = { fam:APP_INV.fam, sub:invSubPadre(invParetoSub.sub) || '' }; appRenderInicio(); window.scrollTo(0, 0); return true; }   // del Pareto del subgrupo vuelve a las tarjetas
+  if(APP_INV.fam && INV_SUBFAM[APP_INV.fam] && invParetoSub.fam === APP_INV.fam && invParetoSub.sub && invParetoSub.sub !== '*'){ invParetoSub = { fam:APP_INV.fam, sub:'' }; appRenderInicio(); window.scrollTo(0, 0); return true; }   // v1135: de una subfamilia vuelve a toda la familia (sin tarjetas)
   if(APP_INV.fam){ APP_INV.fam = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }
   return false;
 }
