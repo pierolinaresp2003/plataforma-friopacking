@@ -12458,15 +12458,16 @@ function ct2PedModal(){ const e = escapeHtml; let m = document.getElementById('c
       ${sig ? `<button type="button" class="ct2-sig" data-ct2msig="${e(sig.g.clave)}">${CT2_ICO.mail}${k === 'env' ? 'Enviar' : 'Reenviar'} siguiente: ${e(sig.g.nombre)}</button>` : ''}<button type="button" class="ct2-x" data-ct2mx="1" aria-label="Cerrar">${CT2_ICO.x}</button></div>
     <div class="ct2-mtabs">${T.map(function(t){ return `<button type="button" class="${t[0]}${t[0] === k ? ' on' : ''}" data-ct2mtab="${t[0]}"${t[2].length ? '' : ' disabled'}><i></i>${t[1]}<em>${appN(t[2].length)}</em></button>`; }).join('')}</div>
     <div class="ct2-mod-l"><p class="ct2-mtip">${cur[3]}</p>${lista || '<div class="ct2-mvac">✓ No hay a quién enviar ni reenviar: los demás ya respondieron.</div>'}</div></div>`; }
-function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), O = (CT2._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });
-  w.insertAdjacentHTML('beforeend', `<div class="rqx-skf-pop ct2-thp">${O.length > 8 ? '<input type="search" class="ct2-thq" placeholder="Buscar…" autocomplete="off">' : ''}<button type="button" class="${CT2[k] ? '' : 'sel'}" data-ct2fv="" data-k="${k}"><i></i>Todos<b>${appN(O.reduce(function(a, x){ return a + x[1]; }, 0))}</b></button>
-    <div class="ct2-thl">${O.map(function(x){ return `<button type="button" class="${CT2[k] === x[0] ? 'sel' : ''}" data-ct2fv="${e(x[0])}" data-k="${k}" title="${e(x[0])}"><i class="ok"></i><span>${e(x[0])}</span><b>${appN(x[1])}</b></button>`; }).join('')}</div></div>`);
+function ct2ThfAbrir(b){ const k = b.dataset.ct2thf, w = b.closest('.rqx-skf-w'), S = b.dataset.thfs === 'inv' ? APP_INVB : CT2, th = b.dataset.thfs ? ` data-thfs="${b.dataset.thfs}"` : '', O = (S._opc || {})[k] || [], e = escapeHtml; document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); });   // v1132: también Inventario
+  w.insertAdjacentHTML('beforeend', `<div class="rqx-skf-pop ct2-thp">${O.length > 8 ? '<input type="search" class="ct2-thq" placeholder="Buscar…" autocomplete="off">' : ''}<button type="button" class="${S[k] ? '' : 'sel'}" data-ct2fv="" data-k="${k}"${th}><i></i>Todos<b>${appN(O.reduce(function(a, x){ return a + x[1]; }, 0))}</b></button>
+    <div class="ct2-thl">${O.map(function(x){ return `<button type="button" class="${S[k] === x[0] ? 'sel' : ''}" data-ct2fv="${e(x[0])}" data-k="${k}"${th} title="${e(x[0])}"><i class="ok"></i><span>${e(x[0])}</span><b>${appN(x[1])}</b></button>`; }).join('')}</div></div>`);
   const r = b.getBoundingClientRect(), p = w.querySelector('.rqx-skf-pop'); p.style.position = 'fixed'; p.style.top = (r.bottom + 6) + 'px'; p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 340)) + 'px'; p.style.right = 'auto'; p.style.animation = 'none';
   const q = p.querySelector('.ct2-thq'); if(q){ q.focus(); q.addEventListener('input', function(){ const t = polarNorm(q.value); p.querySelectorAll('.ct2-thl [data-ct2fv]').forEach(function(x){ x.hidden = !!t && polarNorm(x.dataset.ct2fv).indexOf(t) === -1; }); }); } }
 document.addEventListener('click', function(ev){ const t = ev.target.closest && ev.target.closest('[data-ct2thf],[data-ct2fv]');
   if(!t){ if(!(ev.target.closest && ev.target.closest('.ct2-thf'))) document.querySelectorAll('.ct2-thf .rqx-skf-pop').forEach(function(x){ x.remove(); }); return; }
   ev.preventDefault(); ev.stopPropagation();
   if(t.dataset.ct2thf){ const pp = t.closest('.rqx-skf-w').querySelector('.rqx-skf-pop'); if(pp){ pp.remove(); return; } ct2ThfAbrir(t); return; }
+  if(t.dataset.thfs === 'inv'){ APP_INVB[t.dataset.k] = t.dataset.ct2fv; const il = document.getElementById('invLista'); if(il) il.innerHTML = appInvLista(); return; }   // v1132
   CT2[t.dataset.k] = t.dataset.ct2fv; CT2.tope = 0; crtDibujar(); });
 function ct2Enlazar(cont, delPry){
   const vol = document.getElementById('crtVolver'); if(vol) vol.addEventListener('click', function(){ CRT.pry = ''; CRT.abiertos.clear(); CT2.up = null; crtRefrescarPry(); crtDibujar(); });
@@ -15193,7 +15194,7 @@ function appConstruir(){
     if(id === 'invBusca' || id === 'plBusca' || id === 'pcBusca'){
       clearTimeout(appBuscaEspera);
       appBuscaEspera = setTimeout(function(){
-        if(id === 'invBusca'){ APP_INV.q = v; APP_INV.tope = 30; APP_INV.sel = ''; APP_INVB.qf = ''; const l = document.getElementById('invLista'); if(l) l.innerHTML = appInvLista();
+        if(id === 'invBusca'){ APP_INV.q = v; APP_INV.tope = 30; APP_INV.sel = ''; APP_INVB.qf = ''; APP_INVB.qe = ''; const l = document.getElementById('invLista'); if(l) l.innerHTML = appInvLista();
           document.querySelectorAll('[data-invf]').forEach(function(x){ x.classList.toggle('on', !v && x.dataset.invf === APP_INV.f); }); }
         else if(id === 'pcBusca'){ APP_PC.q = v; APP_PC.cli = ''; APP_PC.tope = 20; if(v){ APP_NC.est = ''; APP_PC.fam = ''; } const l = document.getElementById('pcLista');
           if(document.getElementById('ncmMapa')) ncRefrescar(); else if(document.getElementById('copTabla')) copRefrescar(); else if(l) l.innerHTML = appPendComprasHtml(true);   // en el mapa, las marcas y el panel siguen a la búsqueda
@@ -22109,11 +22110,19 @@ function appInvLista(){
 }
 // v1131 (Piero: "que al buscar salga de forma más intuitiva, ahora salen muchos códigos y no se entiende bien"): una tabla agrupada por familia con el
 // disponible de cada sede en columnas; sin los códigos que no tienen stock, uso ni compra en camino (se pueden mostrar) y chips por familia para afinar.
-const APP_INVB = { qf:'', todo:false };
+const APP_INVB = { qf:'', qe:'', todo:false, _opc:{} };   // v1132: qf familia · qe estado (filtros en la cabecera, sin chips)
 function appInvBusHtml(l){ const e = escapeHtml, nom = function(f){ const t = String(f).toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
   const nNada = l.filter(function(x){ return x.e === 'nada' && !x.camino; }).length, base = APP_INVB.todo ? l : l.filter(function(x){ return x.e !== 'nada' || x.camino; });
-  const C = new Map(); base.forEach(function(x){ C.set(x.famU, (C.get(x.famU) || 0) + 1); });
-  const qf = C.has(APP_INVB.qf) ? APP_INVB.qf : '', V = qf ? base.filter(function(x){ return x.famU === qf; }) : base;
+  const estT = function(x){ return (APP_INV_EST[x.e] || ['', ''])[1] || 'Sin estado'; };
+  const cuenta = function(L, f){ const M = new Map(); L.forEach(function(x){ const k = f(x); M.set(k, (M.get(k) || 0) + 1); }); return M; };
+  const famN = function(x){ return nom(x.famU); }, qe0 = APP_INVB.qe, qf0 = APP_INVB.qf;
+  const C = cuenta(qe0 ? base.filter(function(x){ return estT(x) === qe0; }) : base, famN), CE = cuenta(qf0 ? base.filter(function(x){ return famN(x) === qf0; }) : base, estT);
+  const qf = C.has(qf0) ? qf0 : '', qe = CE.has(qe0) ? qe0 : ''; APP_INVB.qf = qf; APP_INVB.qe = qe;
+  const ops = function(M){ return [...M.entries()].sort(function(a, b){ return b[1] - a[1] || String(a[0]).localeCompare(b[0], 'es'); }); };
+  APP_INVB._opc = { qf:ops(C), qe:ops(CE) };
+  const V = base.filter(function(x){ return (!qf || famN(x) === qf) && (!qe || estT(x) === qe); });
+  const embu = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg>';
+  const thf = function(k, t){ return `<span class="rqx-skf-w ct2-thf"><button type="button" class="rqx-skf-b${APP_INVB[k] ? ' on' : ''}" data-ct2thf="${k}" data-thfs="inv" title="${APP_INVB[k] ? e(APP_INVB[k]) + ' · toca para cambiar' : 'Filtrar por ' + t.toLowerCase()}">${t}${APP_INVB[k] ? ' · 1' : ''} ${embu}</button></span>`; };
   const G = new Map(); V.forEach(function(x){ if(!G.has(x.famU)) G.set(x.famU, []); G.get(x.famU).push(x); });
   const orden = function(M){ return [...M.keys()].sort(function(a, b){ const na = M.get(a), nb = M.get(b); return (nb.length || nb) - (na.length || na) || String(a).localeCompare(b, 'es'); }); };
   const tope = 300; let n = 0;
@@ -22123,9 +22132,8 @@ function appInvBusHtml(l){ const e = escapeHtml, nom = function(f){ const t = St
       <td class="c">${est[1] ? `<span class="m-badge ${est[0]}">${est[1]}</span>` : ''}</td>${invDispSedes(r).map(celda).join('')}<td class="c ivb-n${+r.transito > 0 ? ' cam' : ''}">${+r.transito > 0 ? appN(r.transito, 2) : '—'}</td><td class="c">${e(r.unidad || '')}</td><td class="c ivb-ir">›</td></tr>`; };
   const cuerpo = orden(G).map(function(f){ const L = G.get(f); if(n >= tope) return '';
     return `<tr class="ivb-g"><td colspan="8">${iconForFamilia(sinAcentos(f))} <b>${e(nom(f))}</b><small>${appN(L.length)}</small></td></tr>` + L.map(function(x){ return n++ < tope ? fila(x) : ''; }).join(''); }).join('');
-  const chips = C.size > 1 ? `<div class="ivb-chips"><button type="button" data-invbf="" class="${qf ? '' : 'on'}">Todas <b>${appN(base.length)}</b></button>${orden(C).map(function(f){ return `<button type="button" data-invbf="${e(f)}" class="${qf === f ? 'on' : ''}">${iconForFamilia(sinAcentos(f))} ${e(nom(f))} <b>${appN(C.get(f))}</b></button>`; }).join('')}</div>` : '';
-  return `<div class="ivb-res"><span><b>${appN(V.length)}</b> producto${V.length === 1 ? '' : 's'} con «${e(APP_INV.q)}» · disponible = stock menos lo reservado en la app</span>${nNada ? `<button type="button" class="ivb-todo" data-invbtodo="1">${APP_INVB.todo ? 'Ocultar' : 'Ver también'} ${appN(nNada)} sin stock ni uso</button>` : ''}</div>${chips}
-    ${V.length ? `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivb-t"><thead><tr><th>Producto</th><th class="c">Estado</th><th class="c">Lurín</th><th class="c">Trujillo</th><th class="c">Ica</th><th class="c">En camino</th><th class="c">U.M</th><th></th></tr></thead><tbody>${cuerpo}</tbody></table></div></div></div>`
+  return `<div class="ivb-res"><span><b>${appN(V.length)}</b> producto${V.length === 1 ? '' : 's'} con «${e(APP_INV.q)}» · disponible = stock menos lo reservado en la app</span>${nNada ? `<button type="button" class="ivb-todo" data-invbtodo="1">${APP_INVB.todo ? 'Ocultar' : 'Ver también'} ${appN(nNada)} sin stock ni uso</button>` : ''}</div>
+    ${V.length ? `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivb-t"><thead><tr><th>Producto · ${thf('qf', 'Familia')}</th><th class="c">${thf('qe', 'Estado')}</th><th class="c">Lurín</th><th class="c">Trujillo</th><th class="c">Ica</th><th class="c">En camino</th><th class="c">U.M</th><th></th></tr></thead><tbody>${cuerpo}</tbody></table></div></div></div>`
       : '<div class="ini-vacio">Solo hay códigos sin stock ni uso: toca «Ver también» para verlos.</div>'}${V.length > tope ? `<div class="td-res">Se muestran ${tope} de ${appN(V.length)}: escribe más para afinar o elige una familia.</div>` : ''}`; }
 function appInvCompletar(){
   const el = document.getElementById('invResto');
