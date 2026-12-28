@@ -22603,6 +22603,7 @@ function appPanelMostrar(html){
     if(b.dataset.ocleo){ appOCCerrar(); return polarAbrir('OC ' + b.dataset.ocleo); }
     if(b.dataset.occot){ const s0 = COTD.sol.find(function(x){ return x.cot === b.dataset.occot; }); if(!s0) return appToast('Aún no cargan las cotizaciones.'); const pila = (el._pila || []).concat([el.innerHTML]); cotComparativaAbrir(s0, ''); el._pila = pila; return; }   // v653: la COT desde la OC
     if(b.dataset.occotsub) return cotSubirAbrir(b.dataset.occotsub);   // v655: subir una cotización que no llegó por correo
+    if(b.dataset.cotsubcot) return cotSubirAbrir('', b.dataset.cotsubcot);   // v1134: desde la vista de la cotización
     if(b.dataset.ocprov){ appOCCerrar(); return polarAbrir('correo de ' + b.dataset.ocprov); }
     if(b.dataset.ocpdf) return appPanelPdf();
     if(b.dataset.geirrep){ const v = appFPersonas().find(function(x){ return pdPersona(x) === b.dataset.geirrep; }); appOCCerrar(); APP_F.indicadores.persona = v || ''; APP_REP.sec = 'equipo'; return appInicio('indicadores'); }
@@ -23899,9 +23900,11 @@ function cotComparativaAbrir(s, cod){ const e = escapeHtml, TC = (TIPO_CAMBIO &&
       <div class="cot3-pide"><h4>Lo que se pidió <em>${appN(its.length)} producto${its.length === 1 ? '' : 's'}</em></h4><table class="cot3-pt"><thead><tr><th class="c">#</th><th>Producto</th><th class="c">Cantidad</th><th class="c">Unidad</th></tr></thead><tbody>${its.map(function(it, k){ return `<tr><td class="c"><i>${k + 1}</i></td><td>${e(it.desc)}</td><td class="c"><b>${appN(it.cant)}</b></td><td class="c">${e(String(it.um || '').toUpperCase())}</td></tr>`; }).join('')}</tbody></table></div></div>`;   // v1102: como tabla al centro   // v1096 (Piero: "pon lo que se pidió de una mejor forma, en el centro bonito")
   // v1124 (Piero: "primero análisis de precios, luego resumen"): Análisis de precios es la primera pestaña y la que se abre
   const tabs = `<div class="rsvm-seg ncm-mod rag-seg cot3-seg"><button type="button" class="on" data-cot3tab="an" style="--fam:#1e8a4f"><i></i>Análisis de precios <b>${appN(P.length)}</b></button><button type="button" data-cot3tab="res" style="--fam:#0a1e64"><i></i>Resumen</button></div>`;
+  // v1134 (Piero: "añade ahí la opción para subir desde ahí la cotización"): botón junto a las pestañas (y sobre "Esperando respuestas")
+  const subB = `<button type="button" class="cot3-sub" data-cotsubcot="${e(s.cot)}" title="Subir una cotización (PDF o Excel) que llegó por WhatsApp, teléfono o la web: Claude la lee en su revisión diaria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>Subir cotización</button>`;
   appListaAbrir('Cotización · ' + e(s.cot), appN(its.length) + ' productos' + (s.creado ? ' · enviada el ' + e(fmtDate(new Date(s.creado))) : ''), `<div class="cot-an">${P.length
-    ? tabs + `<div data-cot3p="an">${cie ? kpis : ''}${ley}${ctxIg && ctx0 ? `<div class="cot3-ctx">${e(ctx0)}</div>` : ''}${tabla}</div><div data-cot3p="res" hidden>${cie || kpis + res0}</div>`
-    : cie + espera}</div>`);   // sin "Quién respondió" (v571, Piero: "quita esto"); arriba queda cuántos respondieron
+    ? `<div class="cot3-bar">${tabs}${subB}</div>` + `<div data-cot3p="an">${cie ? kpis : ''}${ley}${ctxIg && ctx0 ? `<div class="cot3-ctx">${e(ctx0)}</div>` : ''}${tabla}</div><div data-cot3p="res" hidden>${cie || kpis + res0}</div>`
+    : `<div class="cot3-bar">${subB}</div>` + cie + espera}</div>`);   // sin "Quién respondió" (v571, Piero: "quita esto"); arriba queda cuántos respondieron
   const oc = document.getElementById('appOC'); if(oc) oc.classList.add('ancho'); }
 // Cotización cerrada (30.11.2026, Piero: "una vez se cierre la oc la cotización debe especificar esa cotización con la que se cerró y detallar
 // mejor el ahorro que se hizo"): por cada producto con OC, la oferta con la que se cerró (la del proveedor de la OC) y lo que se paga en la OC
@@ -24069,16 +24072,16 @@ async function cotCarpeta(){ let h = null; try{ h = await sbCache('cotDir'); }ca
   h = await window.showDirectoryPicker({ id:'fpCotizaciones', mode:'readwrite' });
   try{ await h.getFileHandle('BD Cotizaciones.xlsx'); }catch(err){ appToast('Elige la carpeta «Cotizaciones» del OneDrive (la que tiene BD Cotizaciones.xlsx).'); return null; }
   try{ await sbCache('cotDir', h); }catch(err){} return h; }
-function cotSubirAbrir(cod){ const d = appOCDatos(cod); if(!d) return appToast('No encontré la OC ' + cod); if(!COTD.ok) cotCargar();
+function cotSubirAbrir(cod, cotFijo){ const d = cotFijo ? { items:[], f0:{} } : appOCDatos(cod); if(!d) return appToast('No encontré la OC ' + cod); if(!COTD.ok) cotCargar();   // v1134: cotFijo = subir desde la vista de una cotización COT
   const e = escapeHtml, corto = cod.replace(/^000\d-0*/, ''), its = [];
   d.items.forEach(function(i){ const r = i.r, c = String(r.idProducto || '').trim(); if(!c) return; const x = its.find(function(y){ return y.cod === c; }); if(x){ x.cant += +i.q || 0; return; }
     its.push({ cod:c, desc:r.producto || '', cant:+i.q || 0, um:r.unidad || '', ped:r.codPedido || '', req:r.codRequerimiento || r.req || '', pry:r.idProyecto || '', sol:r.solicitante || '', oc:cod }); });
-  const cot0 = function(){ if(!COTD.ok) return ''; const l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))];
+  const cot0 = function(){ if(cotFijo) return cotFijo; if(!COTD.ok) return ''; const l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))];
     return l.find(function(c){ const s = COTD.sol.find(function(x){ return x.cot === c; }), cs = new Set(((s && s.items) || []).map(function(it){ return String(it.cod || '').trim(); })); return its.every(function(it){ return cs.has(it.cod); }); }) || ''; };
   const pc = typeof window.showDirectoryPicker === 'function', c0 = cot0(); let nuevo = '';
-  const f = rsvModal(`<header><div><small>OC ${e(corto)} · ${e(polarCorta(d.f0.proveedor || '', 40))}</small><h3>Subir cotización</h3><p>Para lo cotizado por WhatsApp, teléfono o la web. Claude lee el archivo en su próxima revisión (lun–vie, 7:36 a. m.) y arma la comparativa y el ahorro de la OC.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+  const f = rsvModal(`<header><div><small>${cotFijo ? e(cotFijo) : 'OC ' + e(corto) + ' · ' + e(polarCorta(d.f0.proveedor || '', 40))}</small><h3>Subir cotización</h3><p>Para lo cotizado por WhatsApp, teléfono o la web. Claude lee el archivo en su próxima revisión (lun–vie, 7:36 a. m.) y arma la comparativa y el ahorro de la OC.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
     ${pc ? `<label class="cotsub-f"><input type="file" id="cotSubF" accept=".pdf,.xlsx,.xls,application/pdf" multiple hidden><b>📎 Elegir archivos</b><small id="cotSubN">PDF o Excel, uno por proveedor · también puedes soltarlos aquí</small></label>
-      <p class="cotsub-p">${c0 ? 'Se guarda en <b>' + e(c0) + '</b>, la cotización de esta OC.' : 'Se registra una cotización nueva con ' + (its.length === 1 ? 'el ítem' : 'los ' + its.length + ' ítems') + ' de esta OC.'} La primera vez eliges la carpeta <b>Cotizaciones</b> del OneDrive.</p>`
+      <p class="cotsub-p">${c0 ? 'Se guarda en <b>' + e(c0) + '</b>' + (cotFijo ? '.' : ', la cotización de esta OC.') : 'Se registra una cotización nueva con ' + (its.length === 1 ? 'el ítem' : 'los ' + its.length + ' ítems') + ' de esta OC.'} La primera vez eliges la carpeta <b>Cotizaciones</b> del OneDrive.</p>`
       : '<p class="cotsub-p">Desde el celular no se puede guardar en la carpeta del OneDrive: súbelo desde la PC (Chrome o Edge).</p>'}
     <footer><button type="button" class="rsv-b" data-rsvx="1">${pc ? 'Cancelar' : 'Cerrar'}</button>${pc ? '<button type="button" class="rsv-b ok" id="cotSubOk">Guardar</button>' : ''}</footer>`);
   if(!pc) return; const ok = f.querySelector('#cotSubOk'), inp = f.querySelector('#cotSubF'), zona = f.querySelector('.cotsub-f');
