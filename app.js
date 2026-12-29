@@ -28336,6 +28336,7 @@ const CPX_ICO = {
   chip:function(c, s){ return cpxSvg(s, s, `<rect x="6" y="6" width="12" height="12" rx="1.5" stroke="${c}" stroke-width="1.8"/><rect x="9.5" y="9.5" width="5" height="5" fill="${c}"/><path d="M9 2.5v3M12 2.5v3M15 2.5v3M9 18.5v3M12 18.5v3M15 18.5v3M2.5 9h3M2.5 12h3M2.5 15h3M18.5 9h3M18.5 12h3M18.5 15h3" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`); },
 };
 function cpxBandera(w){ return `<svg width="${w}" height="${Math.round(w * 2 / 3)}" viewBox="0 0 3 2"><rect width="1" height="2" fill="#e8112d"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#e8112d"/><rect x=".01" y=".01" width="2.98" height="1.98" fill="none" stroke="#d9dee5" stroke-width=".03"/></svg>`; }
+const CPX_AHORRO = false;   // v1140: la tarjeta de ahorro en la foto de Gestión de compras (apagada por ahora)
 function cpxSemaforo(){ return `<svg width="160" height="400" viewBox="0 0 160 400">
     <rect x="66" y="2" width="28" height="22" rx="4" fill="#2b2b2b"/><rect x="8" y="20" width="144" height="320" rx="26" fill="#1d1d1f"/><rect x="18" y="30" width="124" height="300" rx="20" fill="#2c2c2e"/>
     <circle cx="80" cy="95" r="44" fill="#0f0f10"/><circle cx="80" cy="95" r="37" fill="#33d14b"/><circle cx="68" cy="82" r="11" fill="#fff" opacity=".35"/>
@@ -28347,7 +28348,11 @@ function cpxSemaforo(){ return `<svg width="160" height="400" viewBox="0 0 160 4
 function cpxIgualar(root){ const L = [...root.querySelectorAll('.cpx-hoja.cpx-fija')]; if(!L.length) return;
   L.forEach(function(e){ e.style.height = 'auto'; e.style.minHeight = '0'; });
   const mx = Math.max(700, ...L.map(function(e){ return Math.ceil(Math.max(e.scrollHeight, e.offsetHeight)); }));   // v951: alto real de la hoja (getBoundingClientRect incluía el zoom de 75 % de la PC y las hojas se cortaban)
-  L.forEach(function(e){ e.style.height = mx + 'px'; e.style.minHeight = mx + 'px'; const m = e.closest('.cres-h'); if(m) m.style.height = (mx * (cpxEsc(e) || 1)) + 'px'; }); }
+  L.forEach(function(e){ e.style.height = mx + 'px'; e.style.minHeight = mx + 'px'; const m = e.closest('.cres-h'); if(m) m.style.height = (mx * (cpxEsc(e) || 1)) + 'px'; });
+  // v1140 (Piero: "no cortarse en la foto"): si el logo o las letras aún no cargaban, la hoja crecía después de medirla y se cortaba abajo
+  const imgs = [...root.querySelectorAll('.cpx-hoja img')].filter(function(i){ return !i.complete; });
+  if(imgs.length && !root._cpxEsp){ root._cpxEsp = 1; Promise.all(imgs.map(function(i){ return i.decode ? i.decode().catch(function(){}) : null; })).then(function(){ root._cpxEsp = 0; if(document.body.contains(root)) cpxIgualar(root); }); }
+  if(document.fonts && document.fonts.status !== 'loaded' && !root._cpxFt){ root._cpxFt = 1; document.fonts.ready.then(function(){ root._cpxFt = 0; if(document.body.contains(root)) cpxIgualar(root); }); } }
 function cpxEsc(e){ const m = e.closest('.cres'); if(!m) return 1; const v = parseFloat(getComputedStyle(m).getPropertyValue('--cz')); return v > 0 ? v : 1; }
 // Achica la letra de un número largo para que no se salga de su casilla (Año: montos de 7 cifras)
 function cpxFit(txt, base, maxCh){ const l = String(txt).length; return l > maxCh ? Math.max(Math.floor(base * maxCh / l), Math.round(base * 0.5)) : base; }
@@ -28360,14 +28365,31 @@ function cmpMesSem(R){ const c = String(R.corte || isoDay(appIndCorte())), y0 = 
 // norte, centro o sur, que se vea de cada cliente, y la familia de lo que ha representado sus compras"): lo comprado en las OC del período (US$ sin IGV),
 // por zona (departamento del proyecto; si no tiene, la zona del cliente; ALMACEN GENERAL = stock en Lurín, centro) y por las 9 familias del Directorio.
 const CMP_ZN = { NORTE:['Norte', '#2f7de1'], CENTRO:['Centro', '#e08a1e'], SUR:['Sur', '#8e44ad'], SIN:['Sin zona', '#8b98a4'] };
-function cmpZonaDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'CENTRO'; const pi = pryInfo(l.pry); let z = pi && pi.dep ? pmZona(pi.dep) : '';
-  if(!z || z === 'OTRAS') z = rqZonaCli().get(l.cl) || ''; return z === 'NORTE' || z === 'CENTRO' || z === 'SUR' ? z : 'SIN'; }
-function cmpDepDe(l){ if(l.cl === 'ALMACEN GENERAL') return 'LIMA'; const pi = pryInfo(l.pry), k = pi && pi.dep ? pmDepK(pi.dep) : ''; return k && PM_PERU.dep[k] ? k : ''; }   // v688
+// v1140 (29.12.2026, Piero: "¿por qué algunos salen sin zona? si tiene nombre de cliente y PRY se debe saber siempre a qué zona pertenece… pintarlo
+// bien en el mapa la zona donde corresponda"): las líneas "sin zona" eran de clientes con PRY ALMACEN GENERAL (El Pedregal, Agro Floral, TA Export…).
+// Ahora: zona fija del cliente (J.R.M.) → departamento del proyecto → departamento más frecuente de los proyectos del cliente (aunque tenga obras en
+// varias zonas) → la regla del OTIF (que nunca deja sin zona). El mapa pinta ese departamento; si no se sabe, el de la sede de la zona.
+function cmpCliDep(cli){ const M = appMemo('cmpCliDep', function(){ const C = new Map(), pon = function(c, dep){ c = appImpNombre(c); const k = dep ? pmDepK(dep) : ''; if(!c || !k || !PM_PERU.dep[k]) return;
+    const m = C.get(c) || C.set(c, new Map()).get(c); m.set(k, (m.get(k) || 0) + 1); };
+  getReqRows().forEach(function(r){ const pi = pryInfo(r.idProyecto); if(pi && pi.dep) pon(r.proyecto, pi.dep); });
+  [PRY_INFO_SNAP, PRY_INFO_RM, PRY_INFO_PSR].forEach(function(O){ Object.keys(O || {}).forEach(function(k){ const x = O[k]; if(x && x.dep && x.cl) pon(x.cl, x.dep); }); });
+  const R = new Map(); C.forEach(function(m, c){ R.set(c, [...m.entries()].sort(function(a, b){ return b[1] - a[1]; })[0][0]); }); return R; });
+  return M.get(appImpNombre(cli)) || M.get(String(cli || '').trim()) || ''; }
+const CMP_DEP_ZONA = { NORTE:'LA LIBERTAD', CENTRO:'LIMA', SUR:'ICA' };   // sedes: Trujillo, Lurín, Ica
+function cmpZonaDe(l){ const ok = function(z){ return z === 'NORTE' || z === 'CENTRO' || z === 'SUR' ? z : ''; }, cl = String(l.cl || '').trim();
+  if(/^(ALMACEN GENERAL|STOCK|SIN PROYECTO)/i.test(cl)) return 'CENTRO';   // stock en Lurín
+  const pi = pryInfo(l.pry); let z = zonaCliFija(cl) || (pi && pi.dep ? ok(pmZona(pi.dep)) : '');
+  if(!z && cl){ const dk = cmpCliDep(cl); if(dk) z = ok(pmZona(dk)); }
+  return z || ok(otifZona(l.pry, cl)) || 'CENTRO'; }
+function cmpDepDe(l, z){ const cl = String(l.cl || '').trim(); if(/^(ALMACEN GENERAL|STOCK|SIN PROYECTO)/i.test(cl)) return 'LIMA';
+  const pi = pryInfo(l.pry), ok = function(k){ return k && PM_PERU.dep[k] && (!z || pmZona(k) === z) ? k : ''; };
+  return ok(pi && pi.dep ? pmDepK(pi.dep) : '') || ok(cl ? cmpCliDep(cl) : '') || (z ? CMP_DEP_ZONA[z] || '' : ''); }
 function cmpZonaFam(E){ const TC = (TIPO_CAMBIO && TIPO_CAMBIO.USD) || 3.375, Z = {}, F = new Map(), D = {}; let tot = 0;
   Object.keys(CMP_ZN).forEach(function(k){ Z[k] = { v:0, cl:new Map(), oc:new Set() }; });
-  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), nf = dirNisFam(l.ic, l.fam || 'Sin familia'), f = dirCat(nf, l.ic), dk = cmpDepDe(l); tot += u;   // v737: familia de Nisira if(dk) D[dk] = (D[dk] || 0) + u;
+  E.forEach(function(o){ (o.lin || []).forEach(function(l){ const u = l.mon === 'S/' ? l.v / TC : l.v, z = cmpZonaDe(l), nf = dirNisFam(l.ic, l.fam || 'Sin familia'), f3 = fam3De(l.ic), f = f3 ? fam3Tit(f3[0]) : dirCat(nf, l.ic), sf = f3 ? fam3Tit(f3[1]) : nf, dk = cmpDepDe(l, z); tot += u;   // v737: familia de Nisira · v1140: las familias del maestro (Piero: "las familias deben estar según lo que nosotros hicimos")
+    if(dk) D[dk] = (D[dk] || 0) + u;   // v1140: estaba dentro del comentario de arriba y el mapa no pintaba ningún departamento
     Z[z].v += u; Z[z].oc.add(o.co); const c = Z[z].cl.get(l.cl || 'Sin cliente') || { v:0, oc:new Set() }; c.v += u; c.oc.add(o.co); Z[z].cl.set(l.cl || 'Sin cliente', c);
-    const x = F.get(f) || { v:0, oc:new Set(), fam:new Map() }; x.v += u; x.oc.add(o.co); x.fam.set(nf, (x.fam.get(nf) || 0) + u); F.set(f, x); }); });
+    const x = F.get(f) || { v:0, oc:new Set(), fam:new Map() }; x.v += u; x.oc.add(o.co); x.fam.set(sf, (x.fam.get(sf) || 0) + u); F.set(f, x); }); });
   return { tot:tot, Z:Z, D:D, F:[...F.entries()].map(function(e){ return { f:e[0], v:e[1].v, oc:e[1].oc.size, fam:[...e[1].fam.entries()].sort(function(a, b){ return b[1] - a[1]; }) }; }).sort(function(a, b){ return b.v - a.v; }) }; }
 function cmpMapa(ZF, alto){   // v688 (Piero: "pinta solo las zonas donde compramos, no todo el Perú"): solo los departamentos con compras, en el color de su zona
   const P = PM_PERU, D = ZF.D || {}, mx = Math.max(1e-9, ...Object.keys(D).map(function(k){ return D[k]; })), cen = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] }, todo = { NORTE:[0, 0, 0], CENTRO:[0, 0, 0], SUR:[0, 0, 0] };
@@ -28385,10 +28407,10 @@ function cmpHojaZona(R, cab, per){ const e = escapeHtml, ZF = R.zf || { tot:0, Z
   const zonas = ['NORTE', 'CENTRO', 'SUR', 'SIN'].filter(function(z){ return z !== 'SIN' || (ZF.Z.SIN && ZF.Z.SIN.v > 0.5); }).map(function(z){ const Z = ZF.Z[z] || { v:0, cl:new Map() }, L = [...Z.cl.entries()].sort(function(a, b){ return b[1].v - a[1].v; });
     return `<div class="cpx-zn" style="--zc:${CMP_ZN[z][1]}"><div class="cpx-zn-h"><b>${CMP_ZN[z][0]}</b><span>${pc(Z.v)}</span><small>US$ ${n(Z.v)}</small></div>
       ${L.slice(0, 3).map(function(c){ return `<div class="cpx-zn-c"><span>${e(polarCorta(c[0], 24))}</span><b>${pc(c[1].v)}</b></div>`; }).join('') || '<div class="cpx-zn-c"><span>Sin compras</span></div>'}${L.length > 3 ? `<div class="cpx-zn-m">+${L.length - 3} clientes más</div>` : ''}</div>`; }).join('');
-  const F = ZF.F.slice(0, 9);
+  const F = ZF.F;   // v1140: todas las familias del maestro (14 como máximo)
   return `<div class="cpx-hoja cpx-fija">${cab('Compras por zona<br>y familia', per, 'm')}
       <div class="cpx-card" data-cres="zon"><h3 class="cpx-t">¿Dónde se compró? <em>(US$ sin IGV)</em></h3>${ZF.tot ? `<div class="cpx-zmap"><div class="cpx-zmap-m">${cmpMapa(ZF, 470)}</div><div class="cpx-zmap-z">${zonas}</div></div>` : '<p class="cpx-nota">Sin OC con monto en el período.</p>'}</div>
-      <div class="cpx-card" data-cres="fam"><h3 class="cpx-t">Familias <em>· de lo comprado: US$ ${n(ZF.tot)}</em></h3>
+      <div class="cpx-card${F.length > 9 ? ' cpx-fams-n' : ''}" data-cres="fam"><h3 class="cpx-t">Familias <em>· de lo comprado: US$ ${n(ZF.tot)}</em></h3>
         ${F.map(function(x, i){ return `<div class="cpx-cp cpx-fm"><span>${e(x.f)}</span><i><em style="width:${(ZF.tot ? x.v / ZF.tot * 100 : 0).toFixed(1)}%;background:${col[i % col.length]}"></em></i><b>${pc(x.v)} <small>US$ ${n(x.v)}</small></b></div>`; }).join('') || '<p class="cpx-nota">Sin compras en el período.</p>'}</div></div>`; }
 function cpxLogo(){   // v684 (04.12.2026, Piero: "ponle como logo en lugar de grupo friopacking el logo de logística"): el de Logística y Almacén
   return `<div class="cpx-logo"><img class="cpx-logo-area" src="${LOGO_AREA_B64}" alt="Logística y Almacén"></div>`; }
@@ -28441,9 +28463,10 @@ function cmpHojas(R, conVol){
       ${B.n ? '' : '<p class="cpx-nota">Sin compras sin cotización con una compra anterior del mismo origen.</p>'}` : ''}
       <div class="cpx-rfq">${CPX_ICO.info(26)}<span>Ahorro registrado con el <b>nuevo proceso de cotización RFQ</b>, en funcionamiento oficial desde el lunes 07/12/2026.</span></div>`;   // v677: se ve aparte lo ahorrado sin COT · v680: apagado (AHO_SINCOT)
   const lev = function(col, v, t){ return `<div class="cpx-lv"><i style="background:${col}"></i><b>${n(v)}</b><span>${t}</span></div>`; };
+  // v1140 (29.12.2026, Piero: "por ahora no consideres la 3ra foto de ahorro de compras, pero sí deja lo del semáforo"): CPX_AHORRO apagado.
   const h1 = `<div class="cpx-hoja cpx-fija">${cab('Gestión de compras', per)}
-      <div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>
-      <div class="cpx-card cpx-semf" data-cres="sem"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3><div class="cpx-mes">${e(MS.lbl.toUpperCase())} · último mes registrado</div>
+      ${CPX_AHORRO ? `<div class="cpx-card cpx-crece" data-cres="aho">${ahorro2}</div>` : ''}
+      <div class="cpx-card cpx-semf${CPX_AHORRO ? '' : ' cpx-solo'}" data-cres="sem"><div class="cpx-semf-l">${cpxSemaforo()}</div><div class="cpx-semf-r"><h3 class="cpx-t">OC a tiempo en Lurín</h3><div class="cpx-mes">${e(MS.lbl.toUpperCase())} · último mes registrado</div>
         <b style="color:${pT == null ? '#050f36' : pT >= 80 ? '#2f9a5c' : pT >= 50 ? '#c98a12' : '#cf5a5a'}">${pT == null ? '—' : pT + '%'}</b><p>${tl ? n(s[0]) + ' de ' + n(tl) + ' OC' : 'sin recepciones en Lurín'}${RS.rec.reg ? ' · sin ' + n(RS.rec.reg) + ' de regularización' : ''}</p>
         <div class="cpx-lvs">${lev('#33d14b', s[1], 'leve')}${lev('#f7a823', s[2], 'media')}${lev('#e5262c', s[3], 'crítica')}</div></div></div></div>`;
   // 2) Reporte de compras
