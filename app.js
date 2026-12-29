@@ -24144,8 +24144,12 @@ function ocAhoDato(A){ if(!A || !A.n) return '<div class="ocx2-d ocx2-ahod" data
 // el archivo va a OneDrive/Cotizaciones/COT-…/ como "AAAAMMDD-HHmm manual <archivo>" (hora UTC, como los del flujo de Outlook). La COT es la de la OC si ya
 // tiene todos sus códigos; si no, se registra una nueva ("Cotización manual · OC …") con los ítems de la OC. La tarea "Leer cotizaciones COT" lo lee (proveedor
 // y precios salen del PDF) y la comparativa y el ahorro salen solos. La carpeta se elige una vez en la PC (Chrome o Edge) y queda recordada en el equipo.
-async function cotCarpeta(){ let h = null; try{ h = await sbCache('cotDir'); }catch(err){}
-  if(h && h.queryPermission){ try{ let p = await h.queryPermission({ mode:'readwrite' }); if(p !== 'granted') p = await h.requestPermission({ mode:'readwrite' }); if(p === 'granted') return h; }catch(err){} }
+// v1142 (29.12.2026, Piero: "para subir cotización sale así [el selector de carpetas], por favor arréglalo"): ya no se pide elegir la carpeta. Si esta PC
+// ya tiene recordada la carpeta Cotizaciones del OneDrive, se guarda ahí como antes; si no (otra PC, el celular), el archivo va al bucket 'cotizaciones'
+// de Supabase (fp_cot_subidas) y la tarea diaria lo copia a OneDrive/Cotizaciones/<COT>/ antes de leerlo.
+async function cotCarpetaGuardada(){ let h = null; try{ h = await sbCache('cotDir'); }catch(err){} if(!h || !h.queryPermission) return null;
+  try{ let p = await h.queryPermission({ mode:'readwrite' }); if(p === 'prompt') p = await h.requestPermission({ mode:'readwrite' }); return p === 'granted' ? h : null; }catch(err){ return null; } }
+async function cotCarpeta(){ let h = await cotCarpetaGuardada(); if(h) return h;
   h = await window.showDirectoryPicker({ id:'fpCotizaciones', mode:'readwrite' });
   try{ await h.getFileHandle('BD Cotizaciones.xlsx'); }catch(err){ appToast('Elige la carpeta «Cotizaciones» del OneDrive (la que tiene BD Cotizaciones.xlsx).'); return null; }
   try{ await sbCache('cotDir', h); }catch(err){} return h; }
@@ -24155,10 +24159,10 @@ function cotSubirAbrir(cod, cotFijo){ const d = cotFijo ? { items:[], f0:{} } : 
     its.push({ cod:c, desc:r.producto || '', cant:+i.q || 0, um:r.unidad || '', ped:r.codPedido || '', req:r.codRequerimiento || r.req || '', pry:r.idProyecto || '', sol:r.solicitante || '', oc:cod }); });
   const cot0 = function(){ if(cotFijo) return cotFijo; if(!COTD.ok) return ''; const l = [...new Set([].concat.apply([], d.items.map(function(i){ return cotDePedido(i.r); })))];
     return l.find(function(c){ const s = COTD.sol.find(function(x){ return x.cot === c; }), cs = new Set(((s && s.items) || []).map(function(it){ return String(it.cod || '').trim(); })); return its.every(function(it){ return cs.has(it.cod); }); }) || ''; };
-  const pc = typeof window.showDirectoryPicker === 'function', c0 = cot0(); let nuevo = '';
+  const pc = true, c0 = cot0(); let nuevo = '';
   const f = rsvModal(`<header><div><small>${cotFijo ? e(cotFijo) : 'OC ' + e(corto) + ' · ' + e(polarCorta(d.f0.proveedor || '', 40))}</small><h3>Subir cotización</h3><p>Para lo cotizado por WhatsApp, teléfono o la web. Claude lee el archivo en su próxima revisión (lun–vie, 7:36 a. m.) y arma la comparativa y el ahorro de la OC.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
     ${pc ? `<label class="cotsub-f"><input type="file" id="cotSubF" accept=".pdf,.xlsx,.xls,application/pdf" multiple hidden><b>📎 Elegir archivos</b><small id="cotSubN">PDF o Excel, uno por proveedor · también puedes soltarlos aquí</small></label>
-      <p class="cotsub-p">${c0 ? 'Se guarda en <b>' + e(c0) + '</b>' + (cotFijo ? '.' : ', la cotización de esta OC.') : 'Se registra una cotización nueva con ' + (its.length === 1 ? 'el ítem' : 'los ' + its.length + ' ítems') + ' de esta OC.'} La primera vez eliges la carpeta <b>Cotizaciones</b> del OneDrive.</p>`
+      <p class="cotsub-p">${c0 ? 'Se guarda en <b>' + e(c0) + '</b>' + (cotFijo ? '.' : ', la cotización de esta OC.') : 'Se registra una cotización nueva con ' + (its.length === 1 ? 'el ítem' : 'los ' + its.length + ' ítems') + ' de esta OC.'}</p>`
       : '<p class="cotsub-p">Desde el celular no se puede guardar en la carpeta del OneDrive: súbelo desde la PC (Chrome o Edge).</p>'}
     <footer><button type="button" class="rsv-b" data-rsvx="1">${pc ? 'Cancelar' : 'Cerrar'}</button>${pc ? '<button type="button" class="rsv-b ok" id="cotSubOk">Guardar</button>' : ''}</footer>`);
   if(!pc) return; const ok = f.querySelector('#cotSubOk'), inp = f.querySelector('#cotSubF'), zona = f.querySelector('.cotsub-f');
@@ -24167,14 +24171,19 @@ function cotSubirAbrir(cod, cotFijo){ const d = cotFijo ? { items:[], f0:{} } : 
   zona.addEventListener('dragover', function(ev){ ev.preventDefault(); zona.classList.add('arr'); }); zona.addEventListener('dragleave', function(){ zona.classList.remove('arr'); });
   zona.addEventListener('drop', function(ev){ ev.preventDefault(); zona.classList.remove('arr'); if(ev.dataTransfer && ev.dataTransfer.files.length){ inp.files = ev.dataTransfer.files; nombres(); } });
   ok.addEventListener('click', async function(){ const L = [...(f.querySelector('#cotSubF').files || [])]; if(!L.length) return appToast('Elige el PDF de la cotización.');
-    let dir = null; try{ dir = await cotCarpeta(); }catch(err){ if(err && err.name === 'AbortError') return; return appToast('No se pudo abrir la carpeta: ' + (err.message || err)); } if(!dir) return;
+    const dir = await cotCarpetaGuardada();
     ok.disabled = true; ok.textContent = 'Guardando…';
     try{ let cot = nuevo || cot0();
       if(!cot){ const r = await sbFetch('/rest/v1/rpc/fp_cot_crear', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ p:{ asunto:'Cotización manual · OC ' + cod + (d.f0.proveedor ? ' · ' + d.f0.proveedor : ''), para:'', cc:'', cco:'', items:its } }) });
         if(!r.ok) throw new Error('Supabase respondió ' + r.status); cot = nuevo = String(await r.json() || ''); if(!cot) throw new Error('no se generó el código COT'); }
-      const sub = await dir.getDirectoryHandle(cot, { create:true }), t = new Date().toISOString(), sello = t.slice(0, 10).replace(/-/g, '') + '-' + t.slice(11, 16).replace(':', '');
+      const sub = dir ? await dir.getDirectoryHandle(cot, { create:true }) : null, t = new Date().toISOString(), sello = t.slice(0, 10).replace(/-/g, '') + '-' + t.slice(11, 16).replace(':', '');
       for(const a of L){ const nom = sello + ' manual ' + (String(a.name || 'cotizacion.pdf').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'cotizacion.pdf');
-        const w = await (await sub.getFileHandle(nom, { create:true })).createWritable(); await w.write(a); await w.close(); }
+        if(sub){ const w = await (await sub.getFileHandle(nom, { create:true })).createWritable(); await w.write(a); await w.close(); continue; }
+        const ruta = cot + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ((String(a.name || '').match(/\.([a-z0-9]{2,5})$/i) || [0, 'pdf'])[1].toLowerCase());
+        const up = await sbFetch('/storage/v1/object/cotizaciones/' + ruta, { method:'POST', headers:{ 'Content-Type':a.type || 'application/octet-stream', 'x-upsert':'false' }, body:a });
+        if(!up.ok) throw new Error('Supabase (archivo) respondió ' + up.status);
+        const rg = await sbFetch('/rest/v1/fp_cot_subidas', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify({ ruta:ruta, cot:cot, archivo:nom }) });
+        if(!rg.ok) throw new Error('Supabase (registro) respondió ' + rg.status); }
       rsvCerrar(); COTD.t = 0; cotCargar(); appToast('✅ ' + (L.length === 1 ? 'Guardado' : L.length + ' archivos guardados') + ' en ' + cot + '. Claude lo lee en su próxima revisión.');
     }catch(err){ ok.disabled = false; ok.textContent = 'Guardar'; appToast('No se pudo guardar: ' + (err.message || err)); } }); }
 // Registro de cotizaciones (v573, 26.11.2026, Piero: "un módulo para consultar estas cotizaciones… que tenga el registro"): cada solicitud COT
