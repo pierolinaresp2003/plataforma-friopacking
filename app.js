@@ -7548,7 +7548,7 @@ function invComprasPorCodigo(){
     ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){
       if(!r.codigo || !(r.anio >= 2023)) return;
       const usd = (r.moneda === 'US$' || r.moneda === 'USD') ? (+r.montoNativo || 0) : (+r.montoPEN || 0) / tc;
-      const x = m.get(r.codigo) || { usd:0, q:{}, org:{}, pv:{} }; x.usd += usd; x.q[r.anio] = (x.q[r.anio] || 0) + (+r.cantidad || 0);
+      const x = m.get(r.codigo) || { usd:0, q:{}, org:{}, pv:{}, uy:{} }; x.usd += usd; x.q[r.anio] = (x.q[r.anio] || 0) + (+r.cantidad || 0); x.uy[r.anio] = (x.uy[r.anio] || 0) + usd;   // uy: US$ por año (v1138)
       x.org[r.origen || 'nacional'] = (x.org[r.origen || 'nacional'] || 0) + usd; x.pv[r.proveedor || '—'] = (x.pv[r.proveedor || '—'] || 0) + usd; m.set(r.codigo, x);
     });
     return m;
@@ -7785,8 +7785,8 @@ function invEsDanfoss(r){ const c = invDanfossCods(), d = sinAcentos(String(r.de
 function invParetoFilas(g){
   const C = invComprasPorCodigo(), yF = appIndCorte().getUTCFullYear(), anios = []; for(let y = 2023; y <= yF; y++) anios.push(y);
   const l = g.rows.map(function(r){
-    const cods = (r.codigos && r.codigos.length) ? r.codigos : [r.codigo], q = {}, sal = {}, org = {}, pv = {}; let usd = 0;
-    cods.forEach(function(c){ const x = C.get(c); if(!x) return; usd += x.usd;
+    const cods = (r.codigos && r.codigos.length) ? r.codigos : [r.codigo], q = {}, sal = {}, org = {}, pv = {}, uy = {}; let usd = 0;
+    cods.forEach(function(c){ const x = C.get(c); if(!x) return; usd += x.usd; Object.keys(x.uy || {}).forEach(function(k){ uy[k] = (uy[k] || 0) + x.uy[k]; });
       Object.keys(x.org).forEach(function(k){ org[k] = (org[k] || 0) + x.org[k]; }); Object.keys(x.pv).forEach(function(k){ pv[k] = (pv[k] || 0) + x.pv[k]; }); });
     // Lo que salió cada año (hojas Movimientos del Reporte Almacén, las 3 sedes; el producto ya viene homologado).
     // Sin traslados entre sedes (m.t): eso no es consumo de la empresa, solo cambia de almacén.
@@ -7804,7 +7804,7 @@ function invParetoFilas(g){
     // si hay bastante importación, el ROP y SS de importación"): origen = el que más se compró en US$; stock de Lurín + en tránsito ≤ ROP.
     const esImpO = (org.importado || 0) > (org.nacional || 0), ropA = ropRedondo(esImpO && r.ropImp > 0 ? r.ropImp : r.rop);
     const posA = (+r.lima || 0) + (+r.transito || 0), alerta = ropA > 0 && posA <= ropA ? { rop:ropA, imp:esImpO && r.ropImp > 0, pos:posA, tr:+r.transito || 0 } : null;
-    return { r:r, usd:usd, met:met, alerta:alerta, q:q, sal:sal, origen:origen, pv:pvTop, stock:+r.lima || 0, pedir:(r.hayQuePedir !== false && r.aPedir > 0) ? Math.round(r.aPedir) : 0 };
+    return { r:r, usd:usd, uy:uy, met:met, alerta:alerta, q:q, sal:sal, origen:origen, pv:pvTop, stock:+r.lima || 0, pedir:(r.hayQuePedir !== false && r.aPedir > 0) ? Math.round(r.aPedir) : 0 };
   }).sort(function(a, b){ return b.met - a.met || (b.r.consumoMensual || 0) - (a.r.consumoMensual || 0) || b.usd - a.usd; });
   const tot = l.reduce(function(a, x){ return a + x.usd; }, 0), totC = l.reduce(function(a, x){ return a + x.met; }, 0); let ac = 0;
   l.forEach(function(x){ const antes = ac; ac += x.met; x.acum = totC ? ac / totC : 0; x.cls = !x.met ? '' : (antes / (totC || 1) < 0.8 ? 'A' : (antes / (totC || 1) < 0.95 ? 'B' : 'C')); });
@@ -7996,7 +7996,7 @@ async function invExcel(meses){
     const fam = !!(H.todos && X.keyOf), o = fam ? 1 : 0, P = invParetoFilas({ label:X.label, rows:H.rows });
     let nm = (H.nom.length > 31 ? H.nom.replace(/\s*\(.*$/, '') : H.nom).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31).trim() || 'Hoja'; for(let k = 2; usados.has(nm.toLowerCase()); k++) nm = nm.slice(0, 27) + ' (' + k + ')'; usados.add(nm.toLowerCase());
     const ws = wb.addWorksheet(nm, { views:[{ state:'frozen', xSplit:2, ySplit:3, showGridLines:false }] });
-    const cab = ['Código', 'Descripción'].concat(fam ? ['Familia'] : [], ['U.M', 'Stock Lurín', 'En tránsito', 'Consumo/mes', 'A pedir (' + meses + ' meses)', 'Último precio', 'Clase', 'Comprado US$'],
+    const cab = ['Código', 'Descripción'].concat(fam ? ['Familia'] : [], ['U.M', 'Stock Lurín', 'En tránsito', 'Consumo/mes', 'A pedir (' + meses + ' meses)', 'Último precio', 'Clase', 'Comprado ' + P.anios[P.anios.length - 1] + ' US$'],
       [].concat.apply([], P.anios.map(function(y){ return [y + ' entró', y + ' salió']; })));
     const hom = P.l.some(function(x){ return (x.r.codigos || []).length > 1; }); if(hom) cab.push('Otros códigos (homologados)');   // al final, solo si hay
     const t = ws.getCell(1, 1); t.value = X.label + (X.por === 'grupo' || !X.sub ? '' : ' › ' + X.sub) + ' · datos al ' + corte; t.font = { bold:true, size:13, color:{ argb:NAVY } };
@@ -8007,7 +8007,7 @@ async function invExcel(meses){
       const pide = cm > 0 ? Math.max(0, Math.ceil(cm * meses - (x.stock + tr))) : 0;   // solo el consumo de los meses (30.10.2026)
       const r2 = function(v){ return Math.round((+v || 0) * 100) / 100; };
       row.values = [r.codigo, r.descripcion || ''].concat(fam ? [fk[1] && fk[1] !== fk[0] ? fk[0] + ' › ' + fk[1] : (fk[0] || 'Otros')] : [],
-        [(r.unidad || '').trim(), r2(x.stock), r2(tr), r2(cm), pide, ul ? r2(ul.pu) : '', x.cls || '', Math.round(x.usd || 0)],
+        [(r.unidad || '').trim(), r2(x.stock), r2(tr), r2(cm), pide, ul ? r2(ul.pu) : '', x.cls || '', Math.round((x.uy || {})[P.anios[P.anios.length - 1]] || 0)],
         [].concat.apply([], P.anios.map(function(y){ return [r2(x.q[y]), r2(x.sal[y])]; })), hom ? [(r.codigos || []).slice(1).join(', ')] : []);
       row.eachCell({ includeEmpty:true }, function(c, k){ const izq = k === 2 || (fam && k === 3);
         c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:izq };
@@ -8073,16 +8073,16 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   // v1137 (Piero: "tiene demasiado texto y está disperso… hazlo bien sin dejar espacios en blanco y sin quitar información; quita cosas como
   // «62 productos · … bajo el punto de reorden»"): en la app la familia es una tabla compacta como la de búsqueda. Los rótulos (años, consumo,
   // stock) van una sola vez en la cabecera, sin el resumen de texto, y la fila entera abre el detalle.
-  if(app){ const ys = P.anios;
+  if(app){ const ys = P.anios, yU = ys[ys.length - 1];
     const fila = function(x, i){ const r = x.r, al = x.alerta, nc = (r.codigos || []).length;
       const alT = al ? `Por debajo del punto de reorden${al.imp ? ' de importación' : ''}: stock Lurín ${n(x.stock)}${al.tr ? ' + en tránsito ' + n(al.tr) : ''} ≤ ROP ${n(al.rop)}` : '';
-      return `<tr class="ivf-f${al ? ' al' : ''}" data-clic="1" data-invkdx="${e(r.codigo)}"${al ? ` title="${e(alT)}"` : ''}><td class="c ivf-pos">${i + 1}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${nc > 1 ? `<small>+${nc - 1} homolog.</small>` : ''}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
-        <td class="c ivf-usd">${x.cls ? '<span class="par-cls ' + x.cls + '">' + x.cls + '</span> ' : ''}${usdK(x.usd)}</td>${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
-          return `<td class="c ivf-y"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}"` : ''}>${c ? n(c) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}"` : ''}>${sl ? n(sl) : '·'}</b></td>`; }).join('')}
-        <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st"><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP${al.imp ? ' imp.' : ''} ${n(al.rop, 0)}</small>` : ''}</td><td class="c ivb-ir">›</td></tr>`; };
+      return `<tr class="ivf-f${al ? ' al' : ''}" data-clic="1" data-invkdx="${e(r.codigo)}"${al ? ` title="${e(alT)}"` : ''}><td class="c ivf-pos">${i + 1}${x.cls ? '<span class="par-cls ' + x.cls + '" title="Clase ' + x.cls + ' por consumo ' + ys[0] + '–' + yU + '">' + x.cls + '</span>' : ''}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
+        <td class="c ivf-usd">${usdK((x.uy || {})[yU])}</td>${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
+          return `<td class="c ivf-y${ys.indexOf(y) % 2 ? ' alt' : ''}"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}"` : ''}>${c ? n(c) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}"` : ''}>${sl ? n(sl) : '·'}</b></td>`; }).join('')}
+        <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st"><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP${al.imp ? ' imp.' : ''} ${n(al.rop, 0)}</small>` : ''}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, ys.length + 9)}`; };
     return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
     <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um"><col class="k-usd">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-k"><col class="k-k"><col class="k-st"><col class="k-ir"></colgroup>
-      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th><th class="c">Comprado US$</th>${ys.map(function(y){ return `<th class="c">${y}<small><i class="c">entró</i> · <i class="s">salió</i></small></th>`; }).join('')}<th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín</th><th></th></tr></thead>
+      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th><th class="c">Comprado ${yU}<small>US$</small></th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín</th><th></th></tr></thead>
       <tbody>${P.l.map(fila).join('') || `<tr><td colspan="${ys.length + 9}" class="c">Nada en esta vista.</td></tr>`}</tbody></table></div></div></div></div>`; }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
@@ -22134,6 +22134,11 @@ function invHomItems(){ const C = appInvIndice(); return appMemo('invHom|' + C.f
         e:pedir > 0 ? (disp <= 0 ? 'sin' : 'reponer') : L.some(function(x){ return x.e === 'ok'; }) ? 'ok' : P.e, hom:L.length }); }
     out.push(it); L.forEach(function(x){ de.set(x.r.codigo, it); }); });
   return { items:out, de:de }; }); }
+// v1138 (Piero: "da la opción de poder ver esos códigos homologados"): "+N homolog. ▾" abre debajo los códigos con su descripción y stock
+function invHomBtn(r){ const nc = (r.codigos || []).length; return nc > 1 ? `<button type="button" class="ivf-hom" data-ivfhom="1" title="Ver los códigos homologados">+${nc - 1} homolog. <span>▾</span></button>` : ''; }
+function invHomFila(r, cols){ const M = r.miembros || []; if(M.length < 2) return ''; const e = escapeHtml, q = function(v){ return +v ? appN(v, 2) : '—'; };
+  return `<tr class="ivf-homr" hidden><td colspan="${cols}"><table class="ivf-homt"><thead><tr><th>Código</th><th>Descripción original</th><th>U.M</th><th>Lurín</th><th>Trujillo</th><th>Ica</th><th>En camino</th></tr></thead><tbody>${M.map(function(m){
+    return `<tr><td class="mono">${e(m.codigo)}</td><td class="d">${e(m.descripcion || '')}</td><td>${e(m.unidad || '')}</td><td>${q(m.lima)}</td><td>${q(m.trujillo)}</td><td>${q(m.ica)}</td><td>${q(m.transito)}</td></tr>`; }).join('')}</tbody></table></td></tr>`; }
 function invHomDetHtml(x){ const e = escapeHtml, l = (x && x.r.miembros) || []; if(l.length < 2) return '';
   return `<div class="kx-hom"><div class="kx-hom-t">🔗 Códigos homologados (${l.length}) · son el mismo producto: el stock, el consumo y el kardex van sumados</div><div class="kx-hom-s"><table><thead><tr><th>Código</th><th>Descripción</th><th>Lurín</th><th>Trujillo</th><th>Ica</th><th>En camino</th></tr></thead><tbody>${l.map(function(m, i){
     return `<tr><td><b>${e(m.codigo)}</b>${i === 0 ? ' <span class="kx-hom-p">principal</span>' : ''}</td><td>${e(m.descripcion || '')}</td><td class="kx-hom-n">${appN(m.lima, 2)}</td><td class="kx-hom-n">${appN(m.trujillo, 2)}</td><td class="kx-hom-n">${appN(m.ica, 2)}</td><td class="kx-hom-n">${appN(m.transito, 2)}</td></tr>`; }).join('')}</tbody></table></div></div>`; }
@@ -22201,8 +22206,8 @@ function appInvBusHtml(l){ const e = escapeHtml, nom = function(f){ const t = St
   // v1133 (Piero: "mira todo el espacio en blanco… que resalte el stock, en camino; el estado quítalo; el código que sea una columna antes de la descripción")
   const fila = function(x){ const r = x.r, nc = (r.codigos || []).length;
     const celda = function(d){ return `<td class="c ivb-n${d.libre > 0 ? ' si' : ''}"${d.q > 0 ? ` title="${appN(d.q, 2)} reservado en la app"` : ''}>${d.libre > 0 ? `<b>${appN(d.libre, 2)}</b>` : '—'}</td>`; };
-    return `<tr class="skt-f ivb-f" data-clic="1" data-invbus="${e(r.codigo)}"${r.homG || r.descOrig ? ' data-invg="1"' : ''}${r.descOrig ? ` title="${e((r.miembros || [{ descripcion:r.descOrig }]).map(function(m){ return (m.codigo ? m.codigo + ' · ' : '') + m.descripcion; }).join('\n'))}"` : ''}><td class="c ivb-cod"><span class="mono">${e(r.codigo)}</span>${nc > 1 ? `<small>+${nc - 1} homolog.</small>` : ''}</td><td class="ivb-p"><b>${e(r.descripcion || r.codigo)}</b></td><td class="c ivb-um">${e(r.unidad || '')}</td>
-      ${invDispSedes(r).map(celda).join('')}<td class="c ivb-n${+r.transito > 0 ? ' cam' : ''}">${+r.transito > 0 ? `<b>${appN(r.transito, 2)}</b>` : '—'}</td><td class="c ivb-ir">›</td></tr>`; };
+    return `<tr class="skt-f ivb-f" data-clic="1" data-invbus="${e(r.codigo)}"${r.homG || r.descOrig ? ' data-invg="1"' : ''}${r.descOrig ? ` title="${e((r.miembros || [{ descripcion:r.descOrig }]).map(function(m){ return (m.codigo ? m.codigo + ' · ' : '') + m.descripcion; }).join('\n'))}"` : ''}><td class="c ivb-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivb-p"><b>${e(r.descripcion || r.codigo)}</b></td><td class="c ivb-um">${e(r.unidad || '')}</td>
+      ${invDispSedes(r).map(celda).join('')}<td class="c ivb-n${+r.transito > 0 ? ' cam' : ''}">${+r.transito > 0 ? `<b>${appN(r.transito, 2)}</b>` : '—'}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, 8)}`; };
   const cuerpo = orden(G).map(function(f){ const L = G.get(f); if(n >= tope) return '';
     return (V.length > 1 ? `<tr class="ivb-g"><td colspan="8">${iconForFamilia(sinAcentos(f))} <b>${e(nom(f))}</b><small>${appN(L.length)}</small></td></tr>` : '') + L.map(function(x){ return n++ < tope ? fila(x) : ''; }).join(''); }).join('');
   return `<div class="ivb-res"><span><b>${appN(V.length)}</b> producto${V.length === 1 ? '' : 's'} con «${e(APP_INV.q)}» · disponible = stock menos lo reservado en la app</span>${nNada ? `<button type="button" class="ivb-todo" data-invbtodo="1">${APP_INVB.todo ? 'Ocultar' : 'Ver también'} ${appN(nNada)} sin stock ni uso</button>` : ''}</div>
@@ -31011,6 +31016,7 @@ function appClickInicio(e){
   if(b.dataset.parsub !== undefined && (b.closest('.par-box.app') || b.closest('#invLista'))){ invParetoSub = { fam:APP_INV.fam, sub:b.dataset.parsub }; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invfam !== undefined){ invParetoSub = { fam:'', sub:'' }; APP_INV.fam = b.dataset.invfam; APP_INV.q = ''; APP_INV.sel = ''; APP_INV.kdx = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invxls) return invExcelElegir();
+  if(b.dataset.ivfhom){ const tr = b.closest('tr'), sg = tr && tr.nextElementSibling; if(sg && sg.classList.contains('ivf-homr')){ sg.hidden = !sg.hidden; b.classList.toggle('on', !sg.hidden); } return; }
   if(b.dataset.invkdx){ if(APP_INV.kdx !== b.dataset.invkdx){ kardexOrigen = null; kdxRango = null; } APP_INV.kdx = b.dataset.invkdx; APP_INV.kdxG = true; APP_INV.q = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invkdxvolver){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
     const f = c && document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila, tr').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return; }

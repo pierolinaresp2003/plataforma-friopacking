@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1138" as="script">
+<link rel="preload" href="app.min.js?v=1139" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6324,8 +6324,8 @@ table.ctb.ivf-t th:nth-child(3){text-align:left;padding-left:12px;}
 table.ctb.ivf-t th.sd{font-size:13px;font-weight:800;letter-spacing:.04em;}
 .ivf-t th small{display:block;font-size:10px;font-weight:700;text-transform:none;letter-spacing:0;margin-top:2px;}
 .ivf-t th small i{font-style:normal;} .ivf-t th small i.c{color:#7ee2ad;} .ivf-t th small i.s{color:#a9c1ff;}
-.ivf-t col.k-pos{width:40px;} .ivf-t col.k-cod{width:128px;} .ivf-t col.k-um{width:64px;} .ivf-t col.k-usd{width:132px;}
-.ivf-t col.k-y{width:106px;} .ivf-t col.k-k{width:120px;} .ivf-t col.k-st{width:132px;} .ivf-t col.k-ir{width:34px;}
+.ivf-t col.k-pos{width:62px;} .ivf-t col.k-cod{width:132px;} .ivf-t col.k-pro{width:25%;} .ivf-t col.k-um{width:58px;} .ivf-t col.k-usd{width:112px;}
+.ivf-t col.k-ir{width:34px;}
 .ivf-t td{padding:5px 6px;vertical-align:middle;}
 .ivf-t td.c{text-align:center;white-space:nowrap;}
 .ivf-t td.ivf-p{text-align:left;white-space:normal;padding-left:12px;}
@@ -6346,6 +6346,29 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
  .ivf-t tr.ivf-f:hover td{background:color-mix(in srgb,#1f4fd1 6%,var(--card));}
 .ivf-t tr.al td{background:color-mix(in srgb,#caa149 11%,var(--card));}
  .ivf-t tr.al td:first-child{box-shadow:inset 4px 0 0 #caa149;}
+/* v1138 (Piero: "sigue habiendo espacios en blanco… haz la división entre columnas… que resalte cada año los ingresos y salidas"):
+   producto al 25 % y el resto de columnas se reparte; líneas entre columnas; entró/salió en pastillas de color y años intercalados */
+.ivf-t td+td, .ivb-t td+td{border-left:1px solid var(--border);}
+.ivf-t th+th, .ivb-t th+th{border-left:1px solid rgba(255,255,255,.14);}
+.ivf-t td.ivf-y.alt{background:color-mix(in srgb,#1f4fd1 5%,var(--card));}
+.ivf-t td.ivf-y b{display:block;width:max-content;min-width:62px;margin:2px auto;padding:1px 8px;border-radius:6px;font-size:13.5px;font-weight:800;}
+ .ivf-t td.ivf-y b.c.clic{background:color-mix(in srgb,#1b9a55 15%,transparent);color:#157a45;}
+ .ivf-t td.ivf-y b.s.clic{background:color-mix(in srgb,#1f4fd1 13%,transparent);color:#1f4fd1;}
+ html[data-theme="dark"] .ivf-t td.ivf-y b.c.clic{color:#4ade80;} html[data-theme="dark"] .ivf-t td.ivf-y b.s.clic{color:#8fb0ff;}
+.ivf-t th.ivf-yh{font-size:12.5px;}
+ .ivf-t th.ivf-yh small i{display:inline-block;padding:0 5px;border-radius:5px;}
+ .ivf-t th.ivf-yh small i.c{background:rgba(126,226,173,.18);} .ivf-t th.ivf-yh small i.s{background:rgba(169,193,255,.2);}
+.ivf-t td.ivf-pos .par-cls{display:inline-block;margin-left:5px;vertical-align:middle;}
+.ivf-hom{all:unset;cursor:pointer;display:block;width:max-content;margin:3px auto 0;padding:1px 7px;border-radius:6px;font:800 10.5px Inter,sans-serif;color:#1f4fd1;background:color-mix(in srgb,#1f4fd1 8%,transparent);}
+ .ivf-hom:hover, .ivf-hom.on{background:color-mix(in srgb,#1f4fd1 18%,transparent);}
+ .ivf-hom span{display:inline-block;transition:transform .15s;} .ivf-hom.on span{transform:rotate(180deg);}
+ html[data-theme="dark"] .ivf-hom{color:#8fb0ff;}
+.ivf-homr[hidden]{display:none !important;}
+.ivf-homr > td{background:var(--surface-2) !important;padding:6px 12px 10px 70px !important;text-align:left !important;border-left:0 !important;}
+.ivf-t .ivf-homt, .ivb-t .ivf-homt{width:auto;border-collapse:collapse;font-size:12px;}
+.ivf-t .ivf-homt th, .ivb-t .ivf-homt th{background:none;color:var(--ink-soft);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;padding:3px 12px;text-align:left;border:0;width:auto;}
+.ivf-t .ivf-homt td, .ivb-t .ivf-homt td{padding:4px 12px;border:0;border-top:1px solid var(--border);text-align:left;white-space:nowrap;font-size:12px;color:var(--ink);background:none;}
+ .ivf-t .ivf-homt td.d, .ivb-t .ivf-homt td.d{white-space:normal;max-width:560px;}
 </style>
 </head>
 <body>
@@ -6819,7 +6842,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1138" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1139" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
