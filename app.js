@@ -4086,7 +4086,7 @@ function firmaProducto(desc){
   // con pantalla; YSLY vs YSLCY). Como el CY se limpia junto con el resto del modelo, la pantalla se
   // detecta ANTES y se vuelve a escribir como un token explícito, para que la distinción no dependa de
   // qué palabras hayan sobrevivido a la limpieza.
-  const esApantallado = /APANTALLAD|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b/.test(s);
+  const esApantallado = /APANTALLAD|\bAPANT\b|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b/.test(s);   // v1137: "APANT." (CABLE CONTROL APANT.12X18AWG) también es pantalla
   s = s.replace(/²/g,'2').replace(/³/g,'3').replace(/[“”]/g,'"').replace(/[’′]/g,"'");
   s = s.replace(/''/g, '"');   // en el archivo real las pulgadas se escriben con 2 apóstrofes o con comilla
   // Medidas en pulgadas con fracción → UN solo token decimal. Es indispensable: al limpiar la "/" más
@@ -22057,7 +22057,9 @@ function appInvFiltrada(){
     const pal = q.split(' ').filter(Boolean);
     // v1131: primero lo que empieza con lo buscado, luego la frase completa y lo que tiene stock o viene en camino; después, consumo y stock
     const pts = function(x){ const d = polarNorm(x.r.descripcion || ''); return (d.indexOf(pal[0]) === 0 ? 4 : 0) + (pal.length > 1 && d.indexOf(q) !== -1 ? 2 : 0) + (x.tot > 0 ? 2 : 0) + (x.camino ? 1 : 0); };
-    l = idx.filter(function(x){ const d = polarNorm(x.r.codigo + ' ' + (x.r.descripcion || '')); return pal.every(function(w){ return polarContiene(d, w); }); })
+    // v1137: se busca en los productos homologados (todos sus códigos y descripciones originales)
+    const txt = function(x){ const r = x.r; return polarNorm(((r.codigos && r.codigos.length) ? r.codigos.join(' ') : r.codigo) + ' ' + (r.descripcion || '') + ' ' + (r.descOrig || '') + ' ' + (r.miembros || []).map(function(m){ return m.descripcion || ''; }).join(' ')); };
+    l = invHomItems().items.filter(function(x){ const d = txt(x); return pal.every(function(w){ return polarContiene(d, w); }); })
       .sort(function(a,b){ return pts(b) - pts(a) || b.cons - a.cons || b.tot - a.tot; });
   } else {
     const orden = { sin:0, reponer:1, ok:2, sinmov:3, sinrop:4, nada:5 };
@@ -22074,7 +22076,70 @@ const APP_INV_PRIMEROS = 40;
 // Familias que muestran también los códigos sin stock (se compran por proyecto, no se tienen en almacén): TUBERÍAS SCH y JUNTAS Y
 // VÁLVULAS CHECK (03.11.2026, Piero: "no salen en la familia" las juntas de 6", 8" y 10" porque no tienen stock).
 function invFamTodos(fam){ return fam === 'TUBERÍAS SCH' || fam === 'JUNTAS Y VÁLVULAS CHECK'; }
-function appInvFamRows(fam){ return appInvIndice().items.filter(function(x){ return (x.e !== 'nada' || invFamTodos(fam)) && x.famU === fam; }).map(function(x){ return x.r; }); }
+function appInvFamRows(fam){ return invHomItems().items.filter(function(x){ return (x.e !== 'nada' || invFamTodos(fam)) && x.famU === fam; }).map(function(x){ return x.r; }); }   // v1137: homologados en una fila
+// v1137 (Piero: "debes homologar los códigos que sean lo mismo y simplificarlos para que se entienda de forma uniforme y simple, por ejemplo qué cables
+// son; no debo ver repetidos 2x1 y 2x18AWG cuando son lo mismo, o RZ1 4G2.5; RV-K sí es distinto"): en Inventario (familia y búsqueda) los códigos con
+// la misma firma (firmaProducto: AWG = mm², marca, tensión, prefijo C/…, G ≠ X, pantalla, instrumentación ≠ control) y la misma U.M van en UNA fila con
+// stock, consumo y kardex sumados. Cada código sigue existiendo: al buscar un código exacto sale ese código solo, con su kardex (v657).
+const INV_CAB_TIPOS = [['RZ1-K', /\bRZ1\s*-?\s*K\b/], ['RV-K', /\bRV\s*-?\s*K\b/], ['NHX-80', /\bNHX\s*-?\s*80\b/], ['NHX-90', /\bNHX\s*-?\s*90\b|\bNHX\b/], ['NH-80', /\bNH\s*-?\s*80\b/], ['N2XOH', /\bN2XOH\b/], ['N2XSY', /\bN2XSY\b/],
+  ['N2XY', /\bN2XY\b/], ['NYY', /\bNYY\b/], ['THW-90', /\bTHW\s*-?\s*90\b/], ['THW', /\bTHW\b/], ['TW', /\bTW\b/], ['GPT', /\bGPT\b/], ['CPT', /\bCPT\b/], ['NLT', /\bNLT\b/], ['NMT', /\bNMT\b/], ['VULCANIZADO', /VULCANIZAD/], ['MELLIZO', /MELLIZO/], ['DESNUDO', /DESNUD/]];
+// Solo se renombra lo que ES un cable desde el inicio de la descripción (no "PUERTA RÁPIDA 2400X3000MM", "MANGA … P/CABLE 4MM2" ni sensores con cable)
+const INV_CAB_INI = /^(NO\s+USAR\s*-*\s*)?(CABLE|C\s*\/|CONDUCTOR|RZ1|RV\s*-?\s*K|NHX|NH\s*-?\s*\d|N2X|THW|OPVC|OLFLEX|YSL|GPT|CPT|TW\b)/;
+/** Nombre simple y uniforme de un cable: CABLE [tipo | APANTALLADO INSTRUMENTACIÓN/CONTROL] sección [color]. null si no se reconoce la sección. */
+function invNombreCable(desc){ let s = sinAcentos(String(desc || '')).toUpperCase().trim(); if(!INV_CAB_INI.test(s)) return null;
+  if(/\+|VDF|VFD|RS\s*-?\s*485|ETHERNET|\bUTP\b|\bFTP\b|\bCAT\s*\.?\s*\d|COAXIAL|TELEFON|MALLA|\bPANTALLA\b/.test(s)) return null;   // especiales: se deja la descripción tal cual
+  const pant = /APANTALLAD|APTANALLAD|\bAPANT\b|\bCY\b|[A-Z]{2,}CY\b|-\s*CY\b/.test(s), ins = /INSTRUM/.test(s), noUsar = /^NO\s+USAR/.test(s), awg0 = (s.match(/\b(\d+)\s*AWG\b/) || [])[1];
+  s = s.replace(/²/g, '2').replace(/(\d),(\d)/g, '$1.$2').replace(/\(([^)]*AWG[^)]*)\)/g, ' ');   // la sección repetida en AWG entre paréntesis
+  s = s.replace(/(\d+)\s*X\s*(\d+)\s*AWG\b/g, function(m, n, a){ return AWG_A_MM2[a] ? n + 'X' + AWG_A_MM2[a] + 'MM2' : m; });
+  const nn = function(v){ return String(+v); };
+  let sec = '', m = s.match(/\b(\d+)\s*X\s*(\d+)\s*X\s*(\d+(?:\.\d+)?)\s*MM/), h = s.match(/\b(\d+)\s*HILOS?\s*X?\s*(\d+(?:\.\d+)?)\s*MM/), p3 = s.match(/\b(\d+)\s*-\s*1\s*X\s*(\d+(?:\.\d+)?)\s*MM/);   // pares 2X2X1 · 7 HILOS X 1 · paralelo 3-1X150
+  const ok = function(n, v){ return +n > 0 && +n <= 61 && +v > 0 && +v <= 400; };   // conductores y sección de un cable (fuera "2400X3000")
+  if(m && ok(m[2], m[3])) sec = m[1] + 'X' + m[2] + 'X' + nn(m[3]) + ' MM²';
+  else if(h && ok(h[1], h[2])) sec = h[1] + 'X' + nn(h[2]) + ' MM²';
+  else if(p3 && ok(p3[1], p3[2])) sec = p3[1] + '-1X' + nn(p3[2]) + ' MM²';
+  else if((m = s.match(/\b(\d+)\s*([GX])\s*X?\s*(\d+(?:\.\d+)?)\s*MM/)) && ok(m[1], m[3])) sec = m[1] + m[2] + nn(m[3]) + ' MM²';
+  else if((m = s.match(/\b(\d+(?:\.\d+)?)\s*MM\s*2\b/)) && ok(1, m[1])) sec = (/TRIPOLAR/.test(s) ? '3X' : /BIPOLAR/.test(s) ? '2X' : '') + nn(m[1]) + ' MM²';
+  else if((m = s.match(/\b(\d+)\s*AWG\b/))) sec = AWG_A_MM2[m[1]] ? AWG_A_MM2[m[1]] + ' MM²' : m[1] + ' AWG';
+  if(!sec) return null;
+  if(awg0 && AWG_A_MM2[awg0] && sec.indexOf('AWG') === -1) sec += ' (' + awg0 + ' AWG)';   // si lo escribieron en AWG, se deja también
+  const tp = INV_CAB_TIPOS.find(function(t){ return t[1].test(s); });
+  const cs = s.match(/\b(ROJ[OA]|NEGR[OA]|AZUL|BLANC[OA]|VERDE|AMARILL[OA]|GRIS|MARRON|CELESTE|NARANJA)\b/g);   // con varios colores manda el último ("C/AMARILLO-TIERRA … / NEGRO")
+  const col = /VERDE\s*[\/ -]\s*AMARILLO|AMARILLO\s*[\/ -]\s*VERDE/.test(s) ? ['', 'VERDE/AMARILLO'] : cs ? ['', ({ ROJA:'ROJO', NEGRA:'NEGRO', BLANCA:'BLANCO', AMARILLA:'AMARILLO' })[cs[cs.length - 1]] || cs[cs.length - 1]] : null;
+  const uso = pant ? 'APANTALLADO ' + (ins ? 'INSTRUMENTACIÓN' : 'CONTROL') : !tp && /\bCONTROL\b/.test(s) ? 'CONTROL' : '';
+  return (noUsar ? 'NO USAR · ' : '') + ['CABLE', uso, tp ? tp[0] : '', sec, col ? col[1] : ''].filter(Boolean).join(' '); }
+// Solo se usa el nombre simple si dice el tipo o el uso (RZ1-K, APANTALLADO…): "CABLE 10 MM² NEGRO" a secas juntaría en el nombre cables distintos
+function invNombreCabTipado(desc){ const c = invNombreCable(desc); return c && !/^(NO USAR · )?CABLE \d/.test(c) ? c : null; }
+function invNombreHom(L){ const ds = L.map(function(x){ return String(x.r.descripcion || '').trim(); }).filter(Boolean).sort(function(a, b){ return /^NO\s+USAR/i.test(a) - /^NO\s+USAR/i.test(b); });
+  const c = ds.map(invNombreCabTipado).find(Boolean); if(c) return c;
+  return ds.slice().sort(function(a, b){ return a.length - b.length; })[0] || L[0].r.codigo; }
+function invHomItems(){ const C = appInvIndice(); return appMemo('invHom|' + C.firma, function(){
+  const G = new Map();
+  C.items.forEach(function(x){ const f = x.r.descripcion ? firmaProducto(x.r.descripcion) : '', um = String(x.r.unidad || '').trim().toUpperCase();
+    // v1137 (Piero: "no debo ver códigos repetidos como 2x1 y otro 2x18awg… rz1 4g2.5"): un cable con tipo o uso reconocido se junta por su nombre simple
+    // (tipo + sección + pantalla + color); un código muerto en UND (sin stock ni movimientos) va con los de metros
+    const nc = invNombreCable(x.r.descripcion), base = nc ? nc.replace(/^NO USAR · /, '') : '', muerto = !x.tot && !(x.r.kardexMovs || []).length && !(+x.r.consumoMensual);
+    const k = base && !/^CABLE \d/.test(base) ? 'cab|' + base + '|' + (/^(MTS?|M|MT|ML|METROS?)$/.test(um) || muerto ? 'M' : um) : f ? f + '||' + um : 'cod|' + x.r.codigo;
+    if(!G.has(k)) G.set(k, []); G.get(k).push(x); });
+  const out = [], de = new Map();
+  G.forEach(function(L){ let it;
+    if(L.length === 1){ const nm = invNombreCabTipado(L[0].r.descripcion); it = nm && nm !== L[0].r.descripcion ? Object.assign({}, L[0], { r:Object.assign({}, L[0].r, { descripcion:nm, descOrig:L[0].r.descripcion }) }) : L[0]; }
+    else { const P = L.slice().sort(function(a, b){ return (b.cons || 0) - (a.cons || 0) || b.tot - a.tot || (+b.r.lima || 0) - (+a.r.lima || 0); })[0];
+      const S = function(f){ return L.reduce(function(a, x){ return a + (+x.r[f] || 0); }, 0); }, Q = function(f){ return L.reduce(function(a, x){ return a + (+x[f] || 0); }, 0); };
+      const cods = [P.r.codigo].concat(L.filter(function(x){ return x !== P; }).map(function(x){ return x.r.codigo; }));
+      const movs = [].concat.apply([], L.map(function(x){ return x.r.kardexMovs || []; })).sort(function(a, b){ return a.f < b.f ? -1 : a.f > b.f ? 1 : 0; });
+      const r = Object.assign({}, P.r, { codigos:cods, nCodigos:cods.length, descripcion:invNombreHom(L), descOrig:P.r.descripcion, homG:true, kardexMovs:movs,
+        unidad:L.some(function(x){ return /^MTS$/i.test(String(x.r.unidad || '').trim()); }) ? 'MTS' : P.r.unidad,
+        miembros:L.map(function(x){ return { codigo:x.r.codigo, descripcion:x.r.descripcion, unidad:x.r.unidad, lima:+x.r.lima || 0, ica:+x.r.ica || 0, trujillo:+x.r.trujillo || 0, transito:+x.r.transito || 0 }; }),
+        lima:S('lima'), ica:S('ica'), trujillo:S('trujillo'), transito:S('transito'), reserva:S('reserva'), picking:S('picking'), rop:S('rop'), ropImp:S('ropImp'), consumoMensual:S('consumoMensual'),
+        aPedir:S('aPedir'), stockSeguridad:S('stockSeguridad'), stockSeguridadImp:S('stockSeguridadImp'), hayQuePedir:L.some(function(x){ return x.r.hayQuePedir !== false && x.r.aPedir > 0; }) || P.r.hayQuePedir });
+      const disp = Q('disp'), cons = Q('cons'), pedir = Q('pedir');
+      it = Object.assign({}, P, { r:r, tot:Q('tot'), disp:disp, cons:cons, cob:cons > 0 ? disp / cons : null, pedir:pedir, camino:L.some(function(x){ return x.camino; }),
+        e:pedir > 0 ? (disp <= 0 ? 'sin' : 'reponer') : L.some(function(x){ return x.e === 'ok'; }) ? 'ok' : P.e, hom:L.length }); }
+    out.push(it); L.forEach(function(x){ de.set(x.r.codigo, it); }); });
+  return { items:out, de:de }; }); }
+function invHomDetHtml(x){ const e = escapeHtml, l = (x && x.r.miembros) || []; if(l.length < 2) return '';
+  return `<div class="kx-hom"><div class="kx-hom-t">🔗 Códigos homologados (${l.length}) · son el mismo producto: el stock, el consumo y el kardex van sumados</div><div class="kx-hom-s"><table><thead><tr><th>Código</th><th>Descripción</th><th>Lurín</th><th>Trujillo</th><th>Ica</th><th>En camino</th></tr></thead><tbody>${l.map(function(m, i){
+    return `<tr><td><b>${e(m.codigo)}</b>${i === 0 ? ' <span class="kx-hom-p">principal</span>' : ''}</td><td>${e(m.descripcion || '')}</td><td class="kx-hom-n">${appN(m.lima, 2)}</td><td class="kx-hom-n">${appN(m.trujillo, 2)}</td><td class="kx-hom-n">${appN(m.ica, 2)}</td><td class="kx-hom-n">${appN(m.transito, 2)}</td></tr>`; }).join('')}</tbody></table></div></div>`; }
 // Supervisor: solo lo que hay (stock por sede y en camino), sin Pareto, reposición ni consumo
 function invSupFila(x){ const r = x.r, e = escapeHtml, n = function(v, t, cls){ return `<span class="td-n k-${t === 'Lurín' ? 'l' : 'o'} ${v > 0 ? cls || 'si' : 'no'}"><b>${v > 0 ? appN(v, 2) : '—'}</b><small>${t}</small></span>`; };
   return `<div class="rqm-card td-c td-fila iv-sf"><span class="td-fi">${iconForFamilia(sinAcentos(x.famU || ''))}</span><span class="td-ft"><b>${e(r.descripcion || r.codigo)}</b><small><span class="cod">${e(r.codigo)}</span> · ${e(r.unidad || '')}</small></span>
@@ -22088,7 +22153,7 @@ function appInvFamiliaHtml(){
   return invParetoHtml({ label:APP_INV.fam, rows:appInvFamRows(APP_INV.fam) }, true);
 }
 function appInvKdxHtml(){   // el gráfico lo pone appInvKdxPintar después de poner el HTML (ver appRenderInicio)
-  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Historial de compras: costo, proveedores y precios">📦 Historial de compras</button></div><div class="kx-chart"></div>${homDetHtml(APP_INV.kdx)}</div>`;   // v876 · v957: códigos homologados
+  return `<div class="ini-card m-kx" id="appKdx"><div class="kx-cab"><h3 class="kx-title"></h3><button type="button" class="kx-ficha" data-skuficha="${escapeHtml(APP_INV.kdx || '')}" title="Historial de compras: costo, proveedores y precios">📦 Historial de compras</button></div><div class="kx-chart"></div>${(function(){ const H = APP_INV.kdxG && invHomItems().de.get(APP_INV.kdx); return H && H.r.homG ? invHomDetHtml(H) : homDetHtml(APP_INV.kdx); })()}</div>`;   // v876 · v957: códigos homologados
 }
 // v957 (21.12.2026, Piero: "que salga el detalle de esos que están homologados"): en el kardex del producto, los códigos del mismo grupo de
 // homologación (fp_maestro «homolog», revisado el 21.12.2026): el principal primero, descripción, stock en las 3 sedes y por qué es el mismo producto.
@@ -22100,7 +22165,7 @@ function homDetHtml(cod){ cod = String(cod || '').trim(); if(!cod || !HOM_GRUPOS
   return `<div class="kx-hom"><div class="kx-hom-t">🔗 Códigos homologados (${l.length}) · son el mismo producto</div><div class="kx-hom-s"><table><thead><tr><th>Código</th><th>Descripción</th><th>Stock (3 sedes)</th><th>Por qué es el mismo</th></tr></thead><tbody>${filas}</tbody></table></div></div>`; }
 function appInvKdxPintar(){
   const cont = document.getElementById('appKdx'); if(!cont) return;
-  const x = appInvIndice().items.find(function(y){ return y.r.codigo === APP_INV.kdx; });
+  const x = (APP_INV.kdxG && invHomItems().de.get(APP_INV.kdx)) || appInvIndice().items.find(function(y){ return y.r.codigo === APP_INV.kdx; });   // v1137
   if(!x){ cont.querySelector('.kx-chart').innerHTML = '<div class="ini-vacio">No se encontró el código ' + escapeHtml(APP_INV.kdx) + '.</div>'; return; }
   if(!(x.r.kardexMovs && x.r.kardexMovs.length)){ cont.querySelector('.kx-title').textContent = x.r.codigo + ' — ' + (x.r.descripcion || ''); cont.querySelector('.kx-chart').innerHTML = '<div class="ini-vacio">Este código no tiene movimientos en el Reporte Almacén.</div>'; return; }
   drawKardexSimple(x.r, cont);
@@ -22139,12 +22204,12 @@ function appInvBusHtml(l){ const e = escapeHtml, nom = function(f){ const t = St
   // v1133 (Piero: "mira todo el espacio en blanco… que resalte el stock, en camino; el estado quítalo; el código que sea una columna antes de la descripción")
   const fila = function(x){ const r = x.r, nc = (r.codigos || []).length;
     const celda = function(d){ return `<td class="c ivb-n${d.libre > 0 ? ' si' : ''}"${d.q > 0 ? ` title="${appN(d.q, 2)} reservado en la app"` : ''}>${d.libre > 0 ? `<b>${appN(d.libre, 2)}</b>` : '—'}</td>`; };
-    return `<tr class="skt-f ivb-f" data-clic="1" data-invbus="${e(r.codigo)}"><td class="c ivb-cod"><span class="mono">${e(r.codigo)}</span>${nc > 1 ? `<small>+${nc - 1} homolog.</small>` : ''}</td><td class="ivb-p"><b>${e(r.descripcion || r.codigo)}</b></td>
-      ${invDispSedes(r).map(celda).join('')}<td class="c ivb-n${+r.transito > 0 ? ' cam' : ''}">${+r.transito > 0 ? `<b>${appN(r.transito, 2)}</b>` : '—'}</td><td class="c ivb-um">${e(r.unidad || '')}</td><td class="c ivb-ir">›</td></tr>`; };
+    return `<tr class="skt-f ivb-f" data-clic="1" data-invbus="${e(r.codigo)}"${r.homG || r.descOrig ? ' data-invg="1"' : ''}${r.descOrig ? ` title="${e((r.miembros || [{ descripcion:r.descOrig }]).map(function(m){ return (m.codigo ? m.codigo + ' · ' : '') + m.descripcion; }).join('\n'))}"` : ''}><td class="c ivb-cod"><span class="mono">${e(r.codigo)}</span>${nc > 1 ? `<small>+${nc - 1} homolog.</small>` : ''}</td><td class="ivb-p"><b>${e(r.descripcion || r.codigo)}</b></td><td class="c ivb-um">${e(r.unidad || '')}</td>
+      ${invDispSedes(r).map(celda).join('')}<td class="c ivb-n${+r.transito > 0 ? ' cam' : ''}">${+r.transito > 0 ? `<b>${appN(r.transito, 2)}</b>` : '—'}</td><td class="c ivb-ir">›</td></tr>`; };
   const cuerpo = orden(G).map(function(f){ const L = G.get(f); if(n >= tope) return '';
-    return `<tr class="ivb-g"><td colspan="8">${iconForFamilia(sinAcentos(f))} <b>${e(nom(f))}</b><small>${appN(L.length)}</small></td></tr>` + L.map(function(x){ return n++ < tope ? fila(x) : ''; }).join(''); }).join('');
+    return (V.length > 1 ? `<tr class="ivb-g"><td colspan="8">${iconForFamilia(sinAcentos(f))} <b>${e(nom(f))}</b><small>${appN(L.length)}</small></td></tr>` : '') + L.map(function(x){ return n++ < tope ? fila(x) : ''; }).join(''); }).join('');
   return `<div class="ivb-res"><span><b>${appN(V.length)}</b> producto${V.length === 1 ? '' : 's'} con «${e(APP_INV.q)}» · disponible = stock menos lo reservado en la app</span>${nNada ? `<button type="button" class="ivb-todo" data-invbtodo="1">${APP_INVB.todo ? 'Ocultar' : 'Ver también'} ${appN(nNada)} sin stock ni uso</button>` : ''}</div>
-    ${V.length ? `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivb-t"><colgroup><col class="k-cod"><col class="k-pro"><col class="k-n"><col class="k-n"><col class="k-n"><col class="k-n"><col class="k-um"><col class="k-ir"></colgroup><thead><tr><th class="c">Código</th><th>Producto · ${thf('qf', 'Familia')}</th><th class="c">Lurín</th><th class="c">Trujillo</th><th class="c">Ica</th><th class="c">En camino</th><th class="c">U.M</th><th></th></tr></thead><tbody>${cuerpo}</tbody></table></div></div></div>`
+    ${V.length ? `<div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivb-t"><colgroup><col class="k-cod"><col class="k-pro"><col class="k-um"><col class="k-n"><col class="k-n"><col class="k-n"><col class="k-n"><col class="k-ir"></colgroup><thead><tr><th class="c">Código</th><th>Producto · ${thf('qf', 'Familia')}</th><th class="c">U.M</th><th class="c sd">Lurín</th><th class="c sd">Trujillo</th><th class="c sd">Ica</th><th class="c sd">En camino</th><th></th></tr></thead><tbody>${cuerpo}</tbody></table></div></div></div>`
       : '<div class="ini-vacio">Solo hay códigos sin stock ni uso: toca «Ver también» para verlos.</div>'}${V.length > tope ? `<div class="td-res">Se muestran ${tope} de ${appN(V.length)}: escribe más para afinar o elige una familia.</div>` : ''}`; }
 function appInvCompletar(){
   const el = document.getElementById('invResto');
@@ -30867,7 +30932,7 @@ function appAbrirProyecto(idPry){
   const b = document.getElementById('rqBuscar'); b.value = ''; RQ.q = '';
   s.value = idPry; s.dispatchEvent(new Event('change', { bubbles:true }));
 }
-function appAbrirInv(q){
+function appAbrirInv(q, hom){ APP_INV.kdxG = !!hom;   // v1137: hom = abrir el producto homologado (kardex sumado)
   const x = appInvIndice().items.find(function(y){ return y.r.codigo === q || (y.r.codigos || []).indexOf(q) !== -1; });
   if(x){ APP_INV.fam = x.famU || x.fam; APP_INV.kdx = x.r.codigo; APP_INV.q = ''; APP_INV.sel = ''; kardexOrigen = null; kdxRango = null; return appInicio('inventario'); }   // detalle en la app (22.10.2026)
   irASeccion('alertas');
@@ -30949,11 +31014,11 @@ function appClickInicio(e){
   if(b.dataset.parsub !== undefined && (b.closest('.par-box.app') || b.closest('#invLista'))){ invParetoSub = { fam:APP_INV.fam, sub:b.dataset.parsub }; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invfam !== undefined){ invParetoSub = { fam:'', sub:'' }; APP_INV.fam = b.dataset.invfam; APP_INV.q = ''; APP_INV.sel = ''; APP_INV.kdx = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invxls) return invExcelElegir();
-  if(b.dataset.invkdx){ if(APP_INV.kdx !== b.dataset.invkdx){ kardexOrigen = null; kdxRango = null; } APP_INV.kdx = b.dataset.invkdx; APP_INV.q = ''; appRenderInicio(); return window.scrollTo(0, 0); }
+  if(b.dataset.invkdx){ if(APP_INV.kdx !== b.dataset.invkdx){ kardexOrigen = null; kdxRango = null; } APP_INV.kdx = b.dataset.invkdx; APP_INV.kdxG = true; APP_INV.q = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invkdxvolver){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
     const f = c && document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return; }
   // Abrir o cerrar un producto repinta solo esa tarjeta: la lista completa son miles.
-  if(b.dataset.invbus){ const q = APP_INV.q; appAbrirInv(b.dataset.invbus); APP_INV.desdeQ = q; return window.scrollTo(0, 0); }
+  if(b.dataset.invbus){ const q = APP_INV.q; appAbrirInv(b.dataset.invbus, !!b.dataset.invg); APP_INV.desdeQ = q; return window.scrollTo(0, 0); }
   if(b.dataset.invbf !== undefined || b.dataset.invbtodo){ if(b.dataset.invbtodo) APP_INVB.todo = !APP_INVB.todo; else APP_INVB.qf = b.dataset.invbf; const il = document.getElementById('invLista'); if(il) il.innerHTML = appInvLista(); return; }   // v1131
   if(b.dataset.invsel){ const antes = APP_INV.sel; APP_INV.sel = antes === b.dataset.invsel ? '' : b.dataset.invsel;
     const idx = appInvIndice().items, pinta = function(cod){ if(!cod) return; const x = idx.find(function(y){ return y.r.codigo === cod; });
