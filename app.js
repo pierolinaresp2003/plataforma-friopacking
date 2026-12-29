@@ -8074,6 +8074,55 @@ function invEsDanfoss(r){ const c = invDanfossCods(), d = sinAcentos(String(r.de
   if(/DANFOSS/.test(d)) return true;
   if(INV_DNF_NO.test(d)) return false;
   return ((r.codigos && r.codigos.length) ? r.codigos : [r.codigo]).some(function(x){ return c.has(x); }) || INV_DNF_PN.test(d) || INV_DNF_MOD.test(d); }
+// v1149 (29.12.2026, Piero: "lo que quiero es poder filtrar por los que faltaría comprar… al lado de stock Lurín la cantidad a comprar para cuánto
+// tiempo y en otra columna la cantidad de meses según cada producto… considera el stock en tránsito y aplica leyes de ingeniería… haz un pronóstico
+// adecuado para saber cuánto ya debe comprarse"): reposición de Lurín con revisión periódica (R, S) y punto de reorden.
+//  · Demanda: salidas de Lurín de los últimos 24 meses cerrados (consumo en proyectos, ventas y traslados a otras sedes; sin ajustes ni devoluciones).
+//  · Pronóstico mensual F: suavizamiento exponencial simple (α 0.2) si la demanda es regular; Croston-SBA (α 0.15) si es intermitente (ADI ≥ 1.32).
+//  · σ mensual = desviación estándar de las salidas de los últimos 12 meses (con los meses en cero).
+//  · Lead time L: mediana real OC → recepción de sus OC desde 2024 (del origen con el que hoy se compra); si no hay, el del Excel; si tampoco, 15 / 90 días.
+//  · Meses R que cubre cada compra: intervalo económico de pedido T* = √(2·S / (i·C·D)) con S = US$ 30 por pedido nacional / 250 importación,
+//    i = 25 % al año y C = costo unitario; entre 1 y 6 meses (nacional) y 3 y 12 (importación).
+//  · Nivel de servicio por clase del Pareto: A 95 % (z 1.65), B 90 % (1.28), C 85 % (1.04).
+//  · ROP = F·L + z·σ·√L · S = F·(L + R) + z·σ·√(L + R) · posición = stock Lurín + en tránsito libre (sin lo que ya viene para un requerimiento).
+//  · Se repone si posición ≤ ROP y se compra S − posición. Con salidas en menos de 3 de los 24 meses, o ninguna en los últimos 12, no se repone
+//    para stock (se compra contra pedido).
+const INV_REPO = { n:24, z:{ A:1.65, B:1.28, C:1.04 }, S:{ nacional:30, importado:250 }, i:0.25, R:{ nacional:[1, 6], importado:[3, 12] }, LT:{ nacional:15, importado:90 } };
+let INV_SOLO_REPO = false;
+function invRepoLT(cods, org, r){
+  const idx = indiceOcPorProducto(), L = [], DIA = 864e5;
+  cods.forEach(function(c){ const g = idx.get(String(c).trim()); if(!g) return;
+    g.forEach(function(o, oc){ const f = o.fila; if(origenForDocumento(oc) !== org || !f.fOrden || !f.fRecep || f.fOrden.getUTCFullYear() < 2024) return;
+      const d = (f.fRecep - f.fOrden) / DIA; if(d >= 1 && d <= 365) L.push(d); }); });
+  if(L.length){ L.sort(function(a, b){ return a - b; }); const h = L.length >> 1; return { d:L.length % 2 ? L[h] : (L[h - 1] + L[h]) / 2, f:'real, ' + L.length + ' OC' }; }
+  const x = org === 'importado' ? r.leadTimeImp : r.leadTime; if(x > 0 && x <= 365) return { d:x, f:'Excel' };
+  return { d:INV_REPO.LT[org], f:'referencia' }; }
+function invRepoCalc(x){
+  const r = x.r, cods = (r.codigos && r.codigos.length) ? r.codigos : [r.codigo], cut = appIndCorte(), cy = cut.getUTCFullYear(), cm = cut.getUTCMonth(), N = INV_REPO.n, pos = new Map(), d = [];
+  for(let k = N; k >= 1; k--){ const t = new Date(Date.UTC(cy, cm - k, 1)); pos.set(t.getUTCFullYear() * 100 + t.getUTCMonth() + 1, N - k); d.push(0); }
+  (r.kardexMovs || []).forEach(function(m){ if(!m.f || !(m.q < 0) || (m.s || 'lima') !== 'lima' || (m.mo && !ALM_CONSUMO.test(m.mo))) return;
+    const i = pos.get(+m.f.slice(0, 4) * 100 + +m.f.slice(5, 7)); if(i != null) d[i] -= m.q; });
+  const nz = d.filter(function(v){ return v > 0; }).length, rec = d.slice(-12).some(function(v){ return v > 0; });
+  if(nz < 3 || !rec) return { F:0, need:false, nota:nz ? 'Pocas salidas en 24 meses: se compra contra pedido, no para stock' : 'Sin salidas de Lurín en 24 meses' };
+  let F, met;
+  if(N / nz < 1.32){ met = 'suavizamiento exponencial'; const a = 0.2; let lv = d.slice(0, 6).reduce(function(s, v){ return s + v; }, 0) / 6;
+    for(let t = 6; t < N; t++) lv += a * (d[t] - lv); F = lv; }
+  else { met = 'Croston (demanda intermitente)'; const a = 0.15, t0 = d.findIndex(function(v){ return v > 0; }); let z = d[t0], p = t0 + 1, q = 1;
+    for(let t = t0 + 1; t < N; t++){ if(d[t] > 0){ z += a * (d[t] - z); p += a * (q - p); q = 1; } else q++; } F = (1 - a / 2) * z / p; }
+  const d12 = d.slice(-12), m12 = d12.reduce(function(s, v){ return s + v; }, 0) / 12, sig = Math.sqrt(d12.reduce(function(s, v){ return s + (v - m12) * (v - m12); }, 0) / 11);
+  const cp = comprasDeProducto(cods), org = cp.origen === 'importado' || (!cp.origen && x.origen === 'importado') ? 'importado' : 'nacional';
+  const LT = invRepoLT(cods, org, r), Lm = LT.d / 30.4;
+  let C = +r.costoUnit > 0 ? +r.costoUnit : 0; if(!C){ const Cm = invComprasPorCodigo(); let u = 0, qq = 0; cods.forEach(function(c){ const g = Cm.get(c); if(!g) return; [cy - 1, cy].forEach(function(y){ u += g.uy[y] || 0; qq += g.q[y] || 0; }); }); C = qq > 0 ? u / qq : 0; }
+  const lim = INV_REPO.R[org]; let R = org === 'importado' ? 4 : 2;
+  if(C > 0 && F > 0) R = Math.min(lim[1], Math.max(lim[0], Math.round(12 * Math.sqrt(2 * INV_REPO.S[org] / (INV_REPO.i * C * F * 12)))));
+  const z = INV_REPO.z[x.cls] || 1.04, rop = F * Lm + z * sig * Math.sqrt(Lm), S = F * (Lm + R) + z * sig * Math.sqrt(Lm + R);
+  const tr = transitoDisponible(r), ip = (+r.lima || 0) + tr, need = ip <= rop && S - ip > 0;
+  return { F:F, sig:sig, met:met, L:LT.d, Lf:LT.f, R:R, z:z, rop:rop, S:S, ip:ip, tr:tr, need:need, q:need ? Math.ceil(S - ip) : 0, org:org, C:C }; }
+function invRepoTxt(rp, um){ const k = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:1 }); };
+  if(!rp || !(rp.F > 0)) return (rp && rp.nota) || '';
+  return (rp.need ? 'Reponer: posición ' + k(rp.ip) + ' (Lurín + ' + k(rp.tr) + ' en tránsito libre) ≤ ROP ' + k(rp.rop) + '. Comprar ' + Math.ceil(rp.S - rp.ip) + ' ' + um + ' para llegar a ' + k(rp.S) + '.'
+    : 'No hace falta reponer: posición ' + k(rp.ip) + ' > ROP ' + k(rp.rop) + '.') + '\nPronóstico ' + k(rp.F) + ' ' + um + '/mes (' + rp.met + ') · σ ' + k(rp.sig) + ' · lead time ' + Math.round(rp.L) + ' días (' + rp.Lf + ', ' + rp.org + ')'
+    + ' · cubre ' + rp.R + (rp.R === 1 ? ' mes' : ' meses') + ' · servicio ' + (rp.z >= 1.6 ? '95' : rp.z >= 1.2 ? '90' : '85') + ' %'; }
 function invParetoFilas(g){
   const C = invComprasPorCodigo(), yF = appIndCorte().getUTCFullYear(), anios = []; for(let y = 2023; y <= yF; y++) anios.push(y);
   const l = g.rows.map(function(r){
@@ -8100,6 +8149,7 @@ function invParetoFilas(g){
   }).sort(function(a, b){ return b.met - a.met || (b.r.consumoMensual || 0) - (a.r.consumoMensual || 0) || b.usd - a.usd; });
   const tot = l.reduce(function(a, x){ return a + x.usd; }, 0), totC = l.reduce(function(a, x){ return a + x.met; }, 0); let ac = 0;
   l.forEach(function(x){ const antes = ac; ac += x.met; x.acum = totC ? ac / totC : 0; x.cls = !x.met ? '' : (antes / (totC || 1) < 0.8 ? 'A' : (antes / (totC || 1) < 0.95 ? 'B' : 'C')); });
+  l.forEach(function(x, i){ x.pos = i; try{ x.repo = invRepoCalc(x); }catch(err){ x.repo = null; } });   // v1149: reposición pronosticada
   const cods = new Set(); g.rows.forEach(function(r){ ((r.codigos && r.codigos.length) ? r.codigos : [r.codigo]).forEach(function(c){ cods.add(c); }); });
   return { l:l, tot:tot, totC:totC, anios:anios, cods:cods };
 }
@@ -8379,16 +8429,17 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   // «62 productos · … bajo el punto de reorden»"): en la app la familia es una tabla compacta como la de búsqueda. Los rótulos (años, consumo,
   // stock) van una sola vez en la cabecera, sin el resumen de texto, y la fila entera abre el detalle.
   if(app){ const ys = P.anios, yU = ys[ys.length - 1];
-    const fila = function(x, i){ const r = x.r, al = x.alerta, nc = (r.codigos || []).length;
-      const alT = al ? `Por debajo del punto de reorden${al.imp ? ' de importación' : ''}: stock Lurín ${n(x.stock)}${al.tr ? ' + en tránsito ' + n(al.tr) : ''} ≤ ROP ${n(al.rop)}` : '';
-      return `<tr class="ivf-f${al ? ' al' : ''}" data-clic="1" data-invkdx="${e(r.codigo)}"${al ? ` title="${e(alT)}"` : ''}><td class="c ivf-pos">${i + 1}${x.cls ? '<span class="par-cls ' + x.cls + '" title="Clase ' + x.cls + ' por consumo ' + ys[0] + '–' + yU + '">' + x.cls + '</span>' : ''}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
+    const fila = function(x, i){ const r = x.r, rp = x.repo, al = rp && rp.need ? rp : null, um = (r.unidad || '').trim(), rt = invRepoTxt(rp, um);   // v1149
+      return `<tr class="ivf-f" data-clic="1" data-invkdx="${e(r.codigo)}"><td class="c ivf-pos">${(x.pos != null ? x.pos : i) + 1}${x.cls ? '<span class="par-cls ' + x.cls + '" title="Clase ' + x.cls + ' por consumo ' + ys[0] + '–' + yU + '">' + x.cls + '</span>' : ''}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
         ${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
           return `<td class="c ivf-y${ys.indexOf(y) % 2 ? ' alt' : ''}"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}"` : ''}>${c ? n(c) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}"` : ''}>${sl ? n(sl) : '·'}</b></td>`; }).join('')}<td class="c ivf-usd">${usdK((x.uy || {})[yU])}</td>
-        <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st"><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP${al.imp ? ' imp.' : ''} ${n(al.rop, 0)}</small>` : ''}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, ys.length + 9)}`; };
+        <td class="c ivf-k">${n(r.consumoMensual)}${al ? `<small class="ivf-pr" title="Pronóstico de salidas de Lurín por mes con el que se calcula la compra">pronóstico ${n(al.F, 1)}</small>` : ''}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st${al ? ' rep' : ''}"${rt ? ` title="${e(rt)}"` : ''}><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP ${n(Math.ceil(al.rop), 0)}</small>` : ''}</td>
+        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, ys.length + 11)}`; };
+    const nRep = P.l.filter(function(x){ return x.repo && x.repo.need; }).length, LL = INV_SOLO_REPO ? P.l.filter(function(x){ return x.repo && x.repo.need; }) : P.l;
     return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
-    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-usd"><col class="k-k"><col class="k-k"><col class="k-st"><col class="k-ir"></colgroup>
-      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Comprado ${yU}<small>US$</small></th><th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín</th><th></th></tr></thead>
-      <tbody>${P.l.slice(0, INV_LOTE_N).map(fila).join('') || `<tr><td colspan="${ys.length + 9}" class="c">Nada en esta vista.</td></tr>`}${invLoteIni(P.l, fila, ys.length + 9)}</tbody></table></div></div></div></div>`; }
+    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-usd"><col class="k-k"><col class="k-k"><col class="k-st"><col class="k-cp"><col class="k-ms"><col class="k-ir"></colgroup>
+      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Comprado ${yU}<small>US$</small></th><th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín <span class="rqx-skf-w ct2-thf ivf-rf"><button type="button" class="rqx-skf-b${INV_SOLO_REPO ? ' on' : ''}" data-ivfrep="1" title="${INV_SOLO_REPO ? 'Mostrando solo los que hay que reponer · toca para ver todos' : 'Ver solo los que hay que reponer (casilla amarilla)'}">${n(nRep, 0)} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th><th class="c">Comprar</th><th class="c">Meses</th><th></th></tr></thead>
+      <tbody>${LL.slice(0, INV_LOTE_N).map(fila).join('') || `<tr><td colspan="${ys.length + 11}" class="c">${INV_SOLO_REPO ? 'Ningún producto de esta vista necesita reponerse.' : 'Nada en esta vista.'}</td></tr>`}${invLoteIni(LL, fila, ys.length + 11)}</tbody></table></div></div></div></div>`; }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
     <div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${app && INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')} <small>${n(P.l.length, 0)} productos · ${n(P.totC, 0)} unid. salieron de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]} · ${n(A.length, 0)} son clase A (80 % del consumo) · ${usd(P.tot)} comprados${P.l.some(function(x){ return x.alerta; }) ? ` · <b class="par-al">⚠ ${n(P.l.filter(function(x){ return x.alerta; }).length, 0)} bajo el punto de reorden</b>` : ''}</small></h3>${app ? INV_XLS_BTN : ''}
@@ -31376,6 +31427,7 @@ function appClickInicio(e){
   if(b.dataset.parsub !== undefined && (b.closest('.par-box.app') || b.closest('#invLista'))){ invParetoSub = { fam:APP_INV.fam, sub:b.dataset.parsub }; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invfam !== undefined){ invParetoSub = { fam:'', sub:'' }; APP_INV.fam = b.dataset.invfam; APP_INV.q = ''; APP_INV.sel = ''; APP_INV.kdx = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invxls) return invExcelElegir();
+  if(b.dataset.ivfrep){ INV_SOLO_REPO = !INV_SOLO_REPO; return appRenderInicio(); }   // v1149: solo los que hay que reponer
   if(b.dataset.ivfhom){ const tr = b.closest('tr'), sg = tr && tr.nextElementSibling; if(sg && sg.classList.contains('ivf-homr')){ sg.hidden = !sg.hidden; b.classList.toggle('on', !sg.hidden); } return; }
   if(b.dataset.invkdx){ if(APP_INV.kdx !== b.dataset.invkdx){ kardexOrigen = null; kdxRango = null; } APP_INV.kdx = b.dataset.invkdx; APP_INV.kdxG = true; APP_INV.q = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invkdxvolver){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
