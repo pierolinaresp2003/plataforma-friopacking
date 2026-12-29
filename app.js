@@ -28240,6 +28240,7 @@ function appCmpRep(cod, desde, hasta){
       if(r.fAprob && (!o.fb || r.fAprob > o.fb)) o.fb = r.fAprob;   // v676: fecha de aprobación de la OC (para el ahorro)
       o.sku.add(r.idProducto || r.producto || ''); if(r.cantOrden != null && r.precioUnit != null) o.sum += r.cantOrden * r.precioUnit;
       if(r.cantOrden > 0 && r.precioUnit > 0){ if(!o.lin) o.lin = []; o.lin.push({ fam:r.familia || '', ic:r.idProducto || '', pr:r.producto || '', cl:cmpCliNom(r.proyecto), pry:r.idProyecto || '', mon:monedaLabel(r.moneda), v:r.cantOrden * r.precioUnit }); }   // v687: zona y familia
+      if(!o.cp) o.cp = new Map(); if(!o.cp.has(r.idProducto || '')) o.cp.set(r.idProducto || '', { cl:cmpCliNom(r.proyecto), pry:r.idProyecto || '' });   // v1141: cliente y PRY de cada código de la OC
       const cl = cmpCliNom(r.proyecto);   // v651: clientes con OC y su PRY · v679: "sin proyecto" = ALMACEN GENERAL
       if(cl){ if(!o.cl) o.cl = new Map(); const st = o.cl.get(cl) || o.cl.set(cl, new Set()).get(cl); if(r.idProyecto && /\d/.test(r.idProyecto) && !/^SIN/i.test(r.idProyecto)) st.add(r.idProyecto); }
       O.set(r.codOrden, o); });
@@ -28247,7 +28248,12 @@ function appCmpRep(cod, desde, hasta){
     const E = [...O.values()].filter(function(o){ return en(o.fo); });
     const emi = E.filter(function(o){ return o.fp; }).map(function(o){ return Math.max(0, busdayCount(o.fp, o.fOrden) || 0); });
     const gasto = new Map(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(!r.oc || !O.has(r.oc) || !(r.montoNativo > 0)) return;
-      const g = gasto.get(r.oc) || { mon:monedaLabel(r.moneda), v:0, pen:0 }; g.v += r.montoNativo; g.pen += r.montoPEN || 0; gasto.set(r.oc, g); });
+      const g = gasto.get(r.oc) || { mon:monedaLabel(r.moneda), v:0, pen:0, l:[] }; g.v += r.montoNativo; g.pen += r.montoPEN || 0; g.l.push(r); gasto.set(r.oc, g); });
+    // v1141 (29.12.2026): "Zona y familia" sumaba solo las líneas con precio en el Reporte Maestro y dejaba fuera OC enteras (sobre todo importaciones:
+    // US$ 1.05 M de Carolina contra US$ 2.8 M reales). Ahora sus líneas salen de lo comprado (Consulta, lo mismo que "Monto comprado"), con el cliente y
+    // el PRY de cada código; sin líneas en Consulta, siguen las del Reporte Maestro.
+    E.forEach(function(o){ const g = gasto.get(o.co); if(!g || !g.l.length) return; const cp = o.cp || new Map(), d0 = cp.values().next().value || { cl:'', pry:'' };
+      o.lin = g.l.map(function(r){ const c = cp.get(r.codigo) || d0; return { fam:r.familia || '', ic:r.codigo || '', pr:r.producto || '', cl:c.cl, pry:c.pry, mon:monedaLabel(r.moneda), v:r.montoNativo }; }); });
     const m = { s:0, d:0, sPen:0, dPen:0, uSin:0 };
     E.forEach(function(o){ const g = gasto.get(o.co), mon = g ? g.mon : o.mon, v = g ? g.v : o.sum, igv = o.imp ? 1 : CMP_IGV;
       const pen = g && g.v ? g.pen / g.v * v : (mon === 'S/' ? v : v * TIPO_CAMBIO.USD);
