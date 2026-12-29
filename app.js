@@ -2882,7 +2882,8 @@ function dic26ComexSitio(d){
   const ord = function(A, k){ return A.sort(function(a, b){ return (b[k] || 0) - (a[k] || 0); }); };
   const pcont = function(A){ const c = sum(A, function(e){ return e.c; }); return c ? U.r2(sum(A, function(e){ return e.c > 0 ? e.f : 0; }) / c) : null; };
   const transito = function(A){ const V = A.filter(function(e){ return e.mod === 'Marítimo'; }).map(function(e){ return e.dias != null ? e.dias : e.re; }).filter(function(v){ return v != null && v >= 0; }); return V.length ? U.r1(U.avg(V)) : null; };
-  const puntual = function(A){ const M = A.filter(function(e){ return e.ok != null; }), T = M.filter(function(e){ return !e.ok; }); return { n:M.length, ok:M.length - T.length, tarde:T.length, atrasoProm:T.length ? Math.round(U.avg(T.map(function(e){ return e.atr; }))) : 0 }; };
+  const puntual = function(A){ const M = A.filter(function(e){ return e.ok != null; }), T = M.filter(function(e){ return !e.ok; }); return { n:M.length, ok:M.length - T.length, tarde:T.length, atrasoProm:T.length ? Math.round(U.avg(T.map(function(e){ return e.atr; })) * 10) / 10 : null }; };
+  const puntualN = function(A){ const p = puntual(A); return p.n ? p : null; };   // v1145: agente o naviera sin viajes medidos → «sin medir» (antes «0 de 0 a tiempo»)
   const totales = { flete:U.r2(flete), emb:L.length, ocs:ocsAll.size, contenedores:sum(L, function(e){ return e.c; }), c40:sum(L, function(e){ return e.c40; }), c20:sum(L, function(e){ return e.c20; }),
     teu:sum(L, function(e){ return e.c20 + 2 * e.c40; }), porCont:pcont(FCL), transito:transito(L), paises:new Set(L.map(function(e){ return e.pais; }).filter(Boolean)).size, sinPais:L.filter(function(e){ return !e.pais; }).length,
     puertosOrigen:new Set(L.map(function(e){ return e.po; }).filter(Boolean)).size };
@@ -2911,13 +2912,13 @@ function dic26ComexSitio(d){
   const agAll = [...grp(L.filter(function(e){ return e.ag; }), function(e){ return e.ag; }).entries()].map(function(x){ const A = x[1], f = sum(A, function(e){ return e.f; });
     return { k:x[0], emb:A.length, flete:U.r2(f), pct:U.pc(f, flete), porImp:U.r2(f / A.length),
       modos:{ contenedor:sum(A, function(e){ return e.c; }), aereo:A.filter(function(e){ return e.mod === 'Aéreo'; }).length, lcl:A.filter(function(e){ return e.mod === 'Marítimo' && !e.c; }).length, terrestre:A.filter(function(e){ return e.mod === 'Terrestre'; }).length },
-      paises:[...new Set(A.map(function(e){ return e.pais; }).filter(Boolean))].slice(0, 8), navieras:[...new Set(A.map(function(e){ return e.nv; }).filter(Boolean))].slice(0, 6), transito:transito(A), puntual:puntual(A) }; });
+      paises:[...new Set(A.map(function(e){ return e.pais; }).filter(Boolean))].slice(0, 8), navieras:[...new Set(A.map(function(e){ return e.nv; }).filter(Boolean))].slice(0, 6), transito:transito(A), puntual:puntualN(A) }; });
   ord(agAll, 'flete'); const sinAg = L.filter(function(e){ return !e.ag; });
   const top3 = agAll.slice(0, 3), fleteMar = sum(MAR, function(e){ return e.f; });
   const navieras = ord([...grp(MAR.filter(function(e){ return e.nv; }), function(e){ return e.nv; }).entries()].map(function(x){ const A = x[1], f = sum(A, function(e){ return e.f; }), pt = { '20DV':0, '40DV':0, '40HC':0, 'Sin tipo':0 };
     A.forEach(function(e){ if(e.c) pt[tipo(e)] += e.c; }); const V = A.map(function(e){ return e.re; }).filter(function(v){ return v != null && v >= 0; });
     return { k:x[0], emb:A.length, flete:U.r2(f), pct:U.pc(f, fleteMar), contenedores:sum(A, function(e){ return e.c; }), porTipo:pt,
-      transito:{ mediana:V.length ? U.med(V) : null, min:V.length ? Math.min.apply(null, V) : null, max:V.length ? Math.max.apply(null, V) : null, n:V.length }, puntual:puntual(A) }; }), 'flete');
+      transito:{ mediana:V.length ? U.med(V) : null, min:V.length ? Math.min.apply(null, V) : null, max:V.length ? Math.max.apply(null, V) : null, n:V.length }, puntual:puntualN(A) }; }), 'flete');
   const CMP = MAR.filter(function(e){ return e.pr != null && e.re != null; }).map(function(e){ return { emb:e.e, prov:e.prov, pais:e.pais, nv:e.nv || 'Sin dato', fw:e.ag || 'Sin dato', pr:e.pr, re:e.re, ext:e.re - e.pr }; })
     .sort(function(a, b){ return b.ext - a.ext; });
   const cumplimiento = { maritimas:MAR.length, comparables:CMP.length, antes:CMP.filter(function(x){ return x.ext < 0; }).length, enFecha:CMP.filter(function(x){ return x.ext === 0; }).length,
@@ -2950,7 +2951,7 @@ function dic26ComexSitio(d){
     agentes:agAll, agentesN:agAll.length, concentracionTop3:{ pct:U.pc(sum(top3, function(a){ return a.flete; }), flete), nombres:top3.map(function(a){ return a.k; }) },
     sinAgente:{ emb:sinAg.length, flete:U.r2(sum(sinAg, function(e){ return e.f; })) }, navieras:navieras, navierasN:navieras.length, fleteMaritimo:U.r2(fleteMar),
     cumplimiento:cumplimiento, puntual:{ medidas:pu.n, ok:pu.ok }, fletes:fletes, ocViaje:ocViaje,
-    embarques:L.map(function(e){ return { e:e.e, y:e.y, m:e.m, mod:e.mod, pais:e.pais || 'Sin dato', cont:e.cont, po:e.po || '—', nv:e.nv || '—', ag:e.ag || 'Sin dato', prov:e.prov, f:U.r2(e.f), c:e.c, pd:e.pd || '—', kg:e.kg, inc:e.inc, v:U.r2(e.v) }; }) };
+    embarques:L.map(function(e){ return { e:e.e, y:e.y, m:e.m, mod:e.mod, pais:e.pais || 'Sin dato', cont:e.cont, po:e.po || 'Sin dato', nv:e.nv || (e.mod === 'Marítimo' ? 'Sin dato' : '—'), ag:e.ag || 'Sin dato', prov:e.prov, f:U.r2(e.f), c:e.c, pd:e.pd || 'Sin dato', kg:e.kg, inc:e.inc, v:U.r2(e.v) }; }) };
 }
 // ---- comex-proyectos: líneas del Reporte Maestro con OC de importación (0002), del requerimiento a la obra ----
 function dic26ComexProyectos(d, CS){
@@ -2962,7 +2963,7 @@ function dic26ComexProyectos(d, CS){
     const fr = U.dia(r.fReq); if(!fr || +fr.slice(0, 4) !== Y) return;
     const k = (r.codRequerimiento || '') + '|' + (r.idProducto || '') + '|' + oc; let x = M.get(k);
     if(!x){ const pu = +r.precioUnit || 0, q = +r.cantOrden || +r.cantidad || 0, usd = /S\//.test(r.moneda || '') || /PEN|SOL/i.test(r.moneda || '') ? pu * q / TC : pu * q;
-      x = { rq:r.codRequerimiento || '', prod:r.producto || '', v:Math.round(usd), ocn:oc, prov:r.proveedor || '', mod:(OV[oc.replace(/^0002-0*/, '')] || {}).mod || 'Sin dato', pais:PAIS.get(oc) || 'Sin dato',
+      x = { rq:r.codRequerimiento || '', prod:r.producto || '', v:Math.round(usd), ocn:oc, prov:r.proveedor || '', mod:(OV[oc.replace(/^0002-0*/, '')] || {}).mod || 'Sin dato', pais:(OV[oc.replace(/^0002-0*/, '')] || {}).pais || PAIS.get(oc) || 'Sin dato',   /* v1145: país del embarque primero */
         py:r.idProyecto || '', cli:r.proyecto || '', fam:r.familia || '', comp:U.dia(r.fCompromiso) }; ET.forEach(function(e){ x[e[0]] = null; }); M.set(k, x); }
     ET.forEach(function(e){ const f = U.dia(r[e[2]]); if(f && (!x[e[0]] || f < x[e[0]])) x[e[0]] = f; });
     const c = U.dia(r.fCompromiso); if(c && (!x.comp || c > x.comp)) x.comp = c; });
@@ -3095,7 +3096,8 @@ setInterval(dirRefrescarYa, 30000); document.addEventListener('visibilitychange'
 function dirMostrar(cont){
   if(cont) cont.innerHTML = '';
   if(document.getElementById('dirMarco')) return;
-  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; f.src = new URLSearchParams(location.search).get('gerencial') === '2026-12' ? 'directorio-2026-12/index.html?v=1144' : 'directorio/index.html?v=822';   // v949: edición de diciembre   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
+  const f = document.createElement('iframe'); f.id = 'dirMarco'; f.title = 'Directorio de Gestión Logística'; const ed = new URLSearchParams(location.search).get('gerencial');
+  f.src = ed === '2026-12' ? 'directorio-2026-12/index.html?v=1145' : ed === '2026-11' ? 'directorio/index.html?v=1145' : 'directorio-inicio/index.html?v=1145';   // v1145 (29.12.2026, Piero: "juntalo en uno como lo de karen"): se entra por la portada del Directorio (Noviembre · Diciembre · 2027)   // v949: edición de diciembre   // v712: subir con cada cambio del Directorio (si no, el navegador usa el index.html guardado)
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:250;background:#f5f8fc';   // debajo de la portada/clave (300)
   f.addEventListener('load', function(){ try{ ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(t){ f.contentWindow.addEventListener(t, function(){ DIR_REF.ult = Date.now(); }, { capture:true, passive:true }); }); }catch(e){} });   // v820
   document.body.appendChild(f); document.documentElement.style.overflow = 'hidden'; }
@@ -15859,7 +15861,7 @@ function appLanzador(forzar){
   // Gerencia (15.10.2026, Piero): primero Gerencial y abajo "Logística", que abre Compras, Comex y Almacén (18.11.2026).
   // v825 (15.12.2026, Piero: "en gerencial que haya un desglose de 2026 que es lo que ya tenemos de reporte ejecutivo y gerencial y otro de 2027 que aún no
   // incluya nada porque eso lo vamos a crear"): Gerencial se abre como Logística: 2026 lleva al Resumen ejecutivo y Gerencial de hoy; 2027 aún vacío.
-  const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, '2026 · Diciembre', 'Directorio de diciembre', GD_LINK + '=2026-12')}${gdA(i + 1, '2026 · Noviembre', 'Resumen ejecutivo y Gerencial')}`   // v949: diciembre (nuevo) y noviembre (el anterior)
+  const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, 'Directorio de Gestión Logística', '2026 · Noviembre y Diciembre')}`   // v1145 (Piero: "juntalo en uno como lo de karen y manten las cosas"): una fila; adentro se elige el mes, como en el Directorio de Karen
     // v1143 (29.12.2026, Piero: "súbelo como un módulo que reemplace Reportes de Compras" y "elimina este" — la fila 2027 por crear):
     + (vs.indexOf('compras') !== -1 ? `<button type="button" class="pz-mod pz-gerencial" data-lzrw="1" style="--i:${i + 2}"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>Rewind Compras 2026</b><span>El año de Compras en historias: equipo y cada comprador</span></span>${abrir}</button>` : '')
     + `</div></div>`; };
