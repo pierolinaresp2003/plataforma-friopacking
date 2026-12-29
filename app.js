@@ -8242,6 +8242,19 @@ function invSubgruposHtml(g, keyOf, cnt, app, nivel){
 // Exportar a Excel lo que se ve (27.10.2026, Piero: "la opción de exportar a Excel como ícono arriba a la derecha, en base a lo que se
 // muestra… toda la información tal cual"): los productos de la familia / subgrupo abierto con todas las columnas de la lista.
 let INV_XLS = null;
+// v1148 (29.12.2026, Piero: "se laguea mucho cuando veo lo de inventario"): la tabla de la familia tenía TODOS sus productos a la vez (Eléctrico:
+// 1,609 filas, ~38 mil elementos y 82 mil px de alto). Ahora pinta los primeros INV_LOTE_N y agrega el resto por tandas al bajar (no se quita nada:
+// todos los productos siguen en la lista y en el Excel). Los clics ya van por delegación (data-invkdx, data-kxmov, data-ivfhom), así que sirven igual.
+const INV_LOTE_N = 60, INV_LOTE_MAS = 120; let INV_LOTE = null;
+function invLoteIni(l, fila, cols){ const id = Date.now() + '' + Math.random().toString(36).slice(2, 6);
+  INV_LOTE = l.length > INV_LOTE_N ? { id:id, l:l, fila:fila, n:INV_LOTE_N } : null; if(!INV_LOTE) return '';
+  requestAnimationFrame(invLoteChk); return `<tr class="ivf-mas" data-ivfmas="${id}"><td colspan="${cols}">Mostrando ${appN(INV_LOTE_N)} de ${appN(l.length)} · baja para ver más</td></tr>`; }
+function invLoteChk(){ const L = INV_LOTE; if(!L) return; const s = document.querySelector('tr.ivf-mas[data-ivfmas="' + L.id + '"]'); if(!s){ if(!document.querySelector('tr.ivf-mas')) INV_LOTE = null; return; }
+  if(s.getBoundingClientRect().top > innerHeight + 1200) return;
+  const fin = Math.min(L.l.length, L.n + INV_LOTE_MAS); let h = ''; for(let i = L.n; i < fin; i++) h += L.fila(L.l[i], i); L.n = fin;
+  s.insertAdjacentHTML('beforebegin', h);
+  if(fin >= L.l.length){ s.remove(); INV_LOTE = null; } else { s.firstElementChild.textContent = 'Mostrando ' + appN(fin) + ' de ' + appN(L.l.length) + ' · baja para ver más'; requestAnimationFrame(invLoteChk); } }
+document.addEventListener('scroll', function(){ if(INV_LOTE) invLoteChk(); }, { capture:true, passive:true });
 const INV_XLS_BTN = '<button type="button" class="pc-img-btn inv-xls" data-invxls="1" title="Exportar a Excel lo que se muestra" aria-label="Exportar a Excel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="#1d7a45"/><path d="M8.2 7.5l7.6 9M15.8 7.5l-7.6 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
 // Excel amigable (27.10.2026, Piero: "¿no puedes crear hojas por cada familia? … más amigable y simple, tal cual se muestra, con esas
 // columnas principales"): una hoja por familia (o por subgrupo si estás dentro de una), con las columnas de la fila de la app:
@@ -8375,7 +8388,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
     return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
     <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-usd"><col class="k-k"><col class="k-k"><col class="k-st"><col class="k-ir"></colgroup>
       <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Comprado ${yU}<small>US$</small></th><th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín</th><th></th></tr></thead>
-      <tbody>${P.l.map(fila).join('') || `<tr><td colspan="${ys.length + 9}" class="c">Nada en esta vista.</td></tr>`}</tbody></table></div></div></div></div>`; }
+      <tbody>${P.l.slice(0, INV_LOTE_N).map(fila).join('') || `<tr><td colspan="${ys.length + 9}" class="c">Nada en esta vista.</td></tr>`}${invLoteIni(P.l, fila, ys.length + 9)}</tbody></table></div></div></div></div>`; }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
     <div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${app && INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')} <small>${n(P.l.length, 0)} productos · ${n(P.totC, 0)} unid. salieron de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]} · ${n(A.length, 0)} son clase A (80 % del consumo) · ${usd(P.tot)} comprados${P.l.some(function(x){ return x.alerta; }) ? ` · <b class="par-al">⚠ ${n(P.l.filter(function(x){ return x.alerta; }).length, 0)} bajo el punto de reorden</b>` : ''}</small></h3>${app ? INV_XLS_BTN : ''}
