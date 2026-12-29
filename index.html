@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1142" as="script">
+<link rel="preload" href="app.min.js?v=1143" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -2825,6 +2825,13 @@ addEventListener('load', function(){ setTimeout(function(){ appXlsx().catch(func
     /* Pantalla de módulos al iniciar (13.10.2026) */
     /* Pantalla de módulos (14.10.2026): marca a la izquierda, módulos a la derecha; en el celular, una arriba de la otra. */
     .lz{position:fixed;inset:0;z-index:300;display:none;overflow-y:auto;background:#eff4fb;color:#0a1e64;}
+    /* v1143: Rewind Compras 2026 a pantalla completa */
+    .rw-capa{position:fixed;inset:0;z-index:10000;display:none;background:#0a1650;}
+    .rw-capa.abierto{display:block;}
+    .rw-capa iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}
+    .rw-capa .rw-msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 15px/1.4 Inter,system-ui,sans-serif;padding:24px;text-align:center;}
+    .rw-capa .rw-x{position:absolute;z-index:2;left:max(10px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font:400 26px/40px system-ui,sans-serif;cursor:pointer;-webkit-backdrop-filter:none;backdrop-filter:none;}
+    html.rw-on,html.rw-on body{overflow:hidden;}
     .lz.abierto{display:block;animation:lzFondo .22s ease;} .lz.fuera{animation:appFondoSale .18s ease-in forwards;pointer-events:none;}
     .lz-in{display:grid;grid-template-columns:minmax(380px,42%) 1fr;min-height:100%;}
     .lz-brand{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:44px 48px;color:#fff;
@@ -6851,7 +6858,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1142" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1143" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

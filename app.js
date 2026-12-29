@@ -15313,6 +15313,7 @@ function appAtrasInv(){
   return false;
 }
 function appAtras(){
+  if(appRewindCerrar()) return true;
   if(appAtrasInv()) return true;
   if(appAtrasCf()) return true;   // de una sección a Inicio de la familia, y de ahí a la lista de familias
   if(APP.enInicio && APP.pantalla === 'almdesp' && (DESP_UI.k || DESP_UI.pal)){ DESP_UI.k = ''; DESP_UI.pal = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }   // del detalle a la lista de Despachos (25.11.2026)
@@ -15518,6 +15519,20 @@ function pzResumenGuardar(){ const u = APP.usuario ? APP.usuario.correo : ''; if
 // Módulos de la portada: los permitidos más Gerencial (vive en su link con clave) para quien lo tenga (18.11.2026).
 function appModulosPortada(){ const vs = appVistasPermitidas().filter(function(k){ return APP_VISTAS[k]; });
   return APP.usuario && !GD_MODO && !appSinGer() && (APP_ACCESO[APP.usuario.tipo] || []).indexOf('gerencial') !== -1 ? ['gerencial'].concat(vs) : vs; }
+// v1143: Rewind Compras 2026 a pantalla completa. La página (con sus datos) se lee del bucket privado 'rewind' con la sesión del usuario.
+function appRewind(){
+  let el = document.getElementById('appRw');
+  if(!el){ document.body.insertAdjacentHTML('beforeend', '<div id="appRw" class="rw-capa" role="dialog" aria-label="Rewind Compras 2026"><button type="button" class="rw-x" aria-label="Cerrar">×</button><div class="rw-msg">Cargando el Rewind…</div></div>');
+    el = document.getElementById('appRw'); el.querySelector('.rw-x').addEventListener('click', appRewindCerrar);
+    document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape') appRewindCerrar(); }); }
+  el.classList.add('abierto'); document.documentElement.classList.add('rw-on');
+  if(el.querySelector('iframe')) return;
+  const msg = el.querySelector('.rw-msg'); msg.textContent = 'Cargando el Rewind…'; msg.style.display = '';
+  sbFetch('/storage/v1/object/rewind/compras-2026.html').then(function(r){ if(!r.ok) throw new Error(r.status === 400 || r.status === 404 ? 'Aún no está disponible.' : 'No se pudo abrir (' + r.status + ').'); return r.text(); })
+    .then(function(html){ if(!el.classList.contains('abierto') || el.querySelector('iframe')) return; const f = document.createElement('iframe'); f.title = 'Rewind Compras 2026'; f.setAttribute('allow', 'fullscreen'); f.srcdoc = html; el.appendChild(f); msg.style.display = 'none'; })
+    .catch(function(e){ msg.textContent = e && e.message || 'No se pudo abrir el Rewind.'; }); }
+function appRewindCerrar(){ const el = document.getElementById('appRw'); if(!el || !el.classList.contains('abierto')) return false;
+  el.classList.remove('abierto'); document.documentElement.classList.remove('rw-on'); const f = el.querySelector('iframe'); if(f) f.remove(); return true; }
 function appLanzador(forzar){
   const vs = appModulosPortada();
   if(vs.length < 2 && !forzar) return;
@@ -15527,6 +15542,7 @@ function appLanzador(forzar){
     el.addEventListener('click', function(e){ if(e.target.closest('[data-lzusr]')){ el.classList.remove('abierto', 'pz-ya'); return appCerrarUsuario(); }
       if(e.target.closest('[data-lzreint]')){ SNAP_ESTADO = 'cargando'; appLanzador(el._desdeLogo); return loadPublishedSnapshot(true).then(function(){ if(el.classList.contains('abierto')) appLanzador(el._desdeLogo); }); }
       const gr = e.target.closest('[data-lzgrupo]'); if(gr){ gr.parentNode.classList.toggle('on'); return; }
+      if(e.target.closest('[data-lzrw]')) return appRewind();
       const b = e.target.closest('[data-lzv]'); if(!b || el._yendo) return;
       el._yendo = true; b.classList.add('pulsado'); el.classList.add('fuera');
       const v = b.dataset.lzv, desdeLogo = el._desdeLogo;
@@ -15554,8 +15570,9 @@ function appLanzador(forzar){
   // v825 (15.12.2026, Piero: "en gerencial que haya un desglose de 2026 que es lo que ya tenemos de reporte ejecutivo y gerencial y otro de 2027 que aún no
   // incluya nada porque eso lo vamos a crear"): Gerencial se abre como Logística: 2026 lleva al Resumen ejecutivo y Gerencial de hoy; 2027 aún vacío.
   const gerG = function(i){ return `<div class="lz-grupo">${fila('gerencial', i, true)}<div class="lz-subs">${gdA(i + 1, '2026 · Diciembre', 'Directorio de diciembre', GD_LINK + '=2026-12')}${gdA(i + 1, '2026 · Noviembre', 'Resumen ejecutivo y Gerencial')}`   // v949: diciembre (nuevo) y noviembre (el anterior)
-    + (vs.indexOf('compras') !== -1 ? `<button type="button" class="pz-mod pz-gerencial" data-lzv="compras" data-lzp="cmprep" style="--i:${i + 2}"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>Reportes de Compras</b><span>Por comprador: pedidos, gestión, zona y familia, pendientes</span></span>${abrir}</button>` : '')   // v1064: Reportes sale de Compras y vive aquí
-    + `<div class="pz-mod pz-gerencial" aria-disabled="true" style="--i:${i + 2};opacity:.6;cursor:default"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>2027</b><span>Por crear · aún sin contenido</span></span></div></div></div>`; };
+    // v1143 (29.12.2026, Piero: "súbelo como un módulo que reemplace Reportes de Compras" y "elimina este" — la fila 2027 por crear):
+    + (vs.indexOf('compras') !== -1 ? `<button type="button" class="pz-mod pz-gerencial" data-lzrw="1" style="--i:${i + 2}"><span class="pz-ic">${ico.gerencial}</span><span class="pz-tx"><b>Rewind Compras 2026</b><span>El año de Compras en historias: equipo y cada comprador</span></span>${abrir}</button>` : '')
+    + `</div></div>`; };
   const resto = vs.filter(function(k){ return k !== 'gerencial'; });
   const filas = vs.indexOf('gerencial') !== -1 && resto.length
     ? gerG(0) + `<div class="lz-grupo">${fila('logistica', 1, true)}<div class="lz-subs">${resto.map(function(k, i){ return fila(k, i + 2); }).join('')}</div></div>`
