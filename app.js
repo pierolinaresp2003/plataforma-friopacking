@@ -7988,54 +7988,36 @@ async function invExcel(meses){
     [...m.keys()].sort(function(a, b){ return orden(a) - orden(b); }).forEach(function(k){ hojas.push({ nom:k, rows:m.get(k) }); }); }
   else hojas.push({ nom:X.sub ? X.sub.split(' › ').pop() : X.label, rows:X.rows });
   if(hojas.length > 1) hojas.splice(0, hojas.length, { nom:'Todos', rows:X.rows, todos:true });   // solo la hoja "Todos" con la columna Familia (30.10.2026, Piero)   // 1.ª hoja: todo lo descargado junto (28.10.2026, Piero)
-  const wb = new EJ.Workbook(), usados = new Set(), C = { navy:'FF25344A', teal:'FF2E7360', azul:'FF3D5C82', borde:'FFE2E6EC', alerta:'FFFDF6E0', naranja:'FF9A6B1F', gris:'FF6B7785', anio:'FFEDF1F6', navy2:'FF3A4B63', tinta:'FF000000', linea:'FFD3DAE3', sep:'FF8C9BAE' };   // paleta sobria (28.10.2026, Piero)
-  const relleno = function(c){ return { type:'pattern', pattern:'solid', fgColor:{ argb:c } }; }, borde = { style:'thin', color:{ argb:C.borde } };
-  const linea = function(k){ return { style:'thin', color:{ argb:(k === 7 + oG || k === 7 + oG + nYg * 2 || (k > 7 + oG && k < 7 + oG + nYg * 2 && (k - 7 - oG) % 2 === 0)) ? C.sep : C.linea } }; };   // más marcada entre años
-  let nYg = 0, oG = 0;
-  const fmtQ = function(v){ return Number.isInteger(v) ? '#,##0;-#,##0;"·"' : '#,##0.00;-#,##0.00;"·"'; };
+  // v1137 (Piero: "el export a Excel también hazlo simple"): una sola fila de títulos, sin rótulos de texto ni colores intercalados;
+  // primero lo que se usa para pedir (stock, tránsito, consumo, a pedir, precio) y después la clase, lo comprado y el entró/salió por año.
+  const wb = new EJ.Workbook(), usados = new Set(), NAVY = 'FF0F2A4A', borde = { style:'thin', color:{ argb:'FFD9DEE5' } }, NUM = '#,##0.##;-#,##0.##;""';
   const corte = rqFecha(appIndCorte());
   hojas.forEach(function(H){
-    // En "Todos" una columna con la familia/subgrupo de cada código (30.10.2026, Piero); el orden es el del Pareto (consumo).
-    const fam = !!(H.todos && X.keyOf), o = fam ? 1 : 0, Y0 = 7 + o;
-    const P = invParetoFilas({ label:X.label, rows:H.rows }), nY = P.anios.length, nc = 6 + o + nY * 2 + 6; nYg = nY; oG = o;
+    const fam = !!(H.todos && X.keyOf), o = fam ? 1 : 0, P = invParetoFilas({ label:X.label, rows:H.rows });
     let nm = (H.nom.length > 31 ? H.nom.replace(/\s*\(.*$/, '') : H.nom).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31).trim() || 'Hoja'; for(let k = 2; usados.has(nm.toLowerCase()); k++) nm = nm.slice(0, 27) + ' (' + k + ')'; usados.add(nm.toLowerCase());
-    const ws = wb.addWorksheet(nm, { views:[{ state:'frozen', xSplit:3, ySplit:5, showGridLines:false }], properties:{ tabColor:{ argb:H.todos ? C.navy : 'FF8A9BB0' } } });
-    ws.mergeCells(1, 1, 1, nc); const t = ws.getCell(1, 1); t.value = X.label + (X.por === 'grupo' || !X.sub ? '' : ' › ' + X.sub) + (X.por && !H.todos ? ' › ' + H.nom : H.todos ? ' · todos los productos' : '');
-    t.font = { bold:true, size:14, color:{ argb:C.navy } };
-    ws.mergeCells(2, 1, 2, nc); const st = ws.getCell(2, 1);
-    st.value = P.l.length + ' productos · clase A = suman el 80 % del consumo · por año: entró / salió · almacén Lurín · A pedir = consumo/mes × ' + meses + ' meses − (stock Lurín + en tránsito) · datos al ' + corte;
-    st.font = { italic:true, size:10, color:{ argb:C.gris } };
-    // Cabecera en 2 filas: el año arriba y "Entró / Salió" abajo.
-    const cab = ['N°', 'Código', 'Descripción'].concat(fam ? ['Familia'] : [], ['UM', 'Clase', 'US$ comprado']), fin = ['Consumo/mes', 'Consumo/año', 'Stock Lurín', 'En tránsito', 'A pedir (' + meses + ' meses)', 'Último precio de compra'];   // el precio después de "A pedir" (30.10.2026)
-    cab.forEach(function(h, i){ ws.mergeCells(4, i + 1, 5, i + 1); ws.getCell(4, i + 1).value = h; });
-    P.anios.forEach(function(y, i){ const c = Y0 + i * 2; ws.mergeCells(4, c, 4, c + 1); ws.getCell(4, c).value = y; ws.getCell(5, c).value = 'Entró'; ws.getCell(5, c + 1).value = 'Salió'; });
-    fin.forEach(function(h, i){ const c = Y0 + nY * 2 + i; ws.mergeCells(4, c, 5, c); ws.getCell(4, c).value = h; });
-    for(let r = 4; r <= 5; r++) for(let c = 1; c <= nc; c++){ const x = ws.getCell(r, c); x.fill = relleno(C.navy); x.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } };
-      x.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; x.border = { top:borde, left:borde, bottom:borde, right:borde };
-      const j = c - Y0; if(j >= 0 && j < nY * 2 && Math.floor(j / 2) % 2 === 1) x.fill = relleno(C.navy2); }   // años intercalados por color
-    P.l.forEach(function(x, i){ const r = x.r, al = x.alerta, row = ws.getRow(6 + i), fk = fam ? String(X.keyOf.get(r) || '').split(' › ') : [];
-      const v = [i + 1, r.codigo, r.descripcion || ''].concat(fam ? [fk[1] && fk[1] !== fk[0] ? fk[0] + ' › ' + fk[1] : (fk[0] || 'Otros')] : [], [(r.unidad || '').trim(), x.cls || '', Math.round(x.usd || 0)]);
-      P.anios.forEach(function(y){ v.push(Math.round((x.q[y] || 0) * 100) / 100, Math.round((x.sal[y] || 0) * 100) / 100); });
-      const cm = +r.consumoMensual || 0, tr = +r.transito || 0, ul = appSkuHistorial(r.codigo).find(function(h){ return h.pu != null; }), pos = x.stock + tr;
-      // Solo el consumo de los meses, sin sumar el punto de reorden (30.10.2026, Piero: "no lo estamos trabajando así, va a confundir el análisis").
-      const pide = cm > 0 ? Math.max(0, Math.ceil(cm * meses - pos)) : 0;
-      v.push(Math.round(cm * 100) / 100, Math.round(cm * 12), Math.round(x.stock * 100) / 100, Math.round(tr * 100) / 100, pide, ul ? Math.round(ul.pu * 100) / 100 : '—');
-      row.values = v;
-      row.eachCell({ includeEmpty:true }, function(c, k){ c.border = { bottom:borde, left:linea(k), right:linea(k + 1) }; c.font = { size:10, color:{ argb:C.tinta } }; const izq = k === 3 || (fam && k === 4); c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:izq };   // sin amarillo: lo que hay que pedir ya lleva "A pedir" (30.10.2026)
-        const j = k - Y0; if(j >= 0 && j < nY * 2) c.fill = relleno(Math.floor(j / 2) % 2 === 0 ? C.anio : 'FFF3F0FA');   // años intercalados: celeste / lila muy claro (30.10.2026)
-        if(k === Y0 + nY * 2 + 2) c.fill = relleno('FFE9ECEF'); if(k === Y0 + nY * 2 + 3) c.fill = relleno('FFFFF6D6'); });   // stock Lurín gris claro · en tránsito amarillo claro
-      const q = function(k, color){ const c = row.getCell(k); c.numFmt = fmtQ(c.value || 0); if(color) c.font = { size:10, color:{ argb:color } }; };
-      row.getCell(2).numFmt = '@'; row.getCell(6 + o).numFmt = '"US$ "#,##0;;"—"';
-      if(x.cls){ const c = row.getCell(5 + o); c.fill = relleno(x.cls === 'A' ? 'FFE6F0EC' : x.cls === 'B' ? 'FFFBF3E2' : 'FFF0F2F5'); c.font = { bold:true, size:10, color:{ argb:x.cls === 'A' ? C.teal : x.cls === 'B' ? C.naranja : C.gris } }; }
-      P.anios.forEach(function(y, j){ q(Y0 + j * 2, C.tinta); q(Y0 + 1 + j * 2, C.tinta); });   // números en negro
-      const b = Y0 + nY * 2; q(b, null); row.getCell(b).numFmt = '#,##0.00;;"·"'; q(b + 1, null);
-      row.getCell(b + 2).numFmt = '#,##0.##;;"—"'; row.getCell(b + 2).numFmt = fmtQ(x.stock).replace('"·"', '"—"'); row.getCell(b + 2).font = { bold:true, size:10, color:{ argb:C.tinta } };
-      q(b + 3, null); const mf = ul && ul.mon === 'S/' ? '"S/ "#,##0.00' : '"US$ "#,##0.00';
-      row.getCell(b + 5).numFmt = mf;
-      const cp = row.getCell(b + 4); cp.numFmt = '#,##0;;"—"'; if(pide){ cp.fill = relleno('FFE2EFEA'); cp.font = { bold:true, size:10, color:{ argb:C.tinta } }; } });
-    [6, 14, 52].concat(fam ? [30] : [], [7, 7, 14],P.anios.reduce(function(a){ return a.concat([10, 10]); }, []), [13, 13, 12, 12, 13, 16]).forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
-    ws.getRow(4).height = 20; ws.getRow(5).height = 18;
-    ws.autoFilter = { from:{ row:5, column:1 }, to:{ row:5 + P.l.length, column:nc } };
+    const ws = wb.addWorksheet(nm, { views:[{ state:'frozen', xSplit:2, ySplit:3, showGridLines:false }] });
+    const cab = ['Código', 'Descripción'].concat(fam ? ['Familia'] : [], ['U.M', 'Stock Lurín', 'En tránsito', 'Consumo/mes', 'A pedir (' + meses + ' meses)', 'Último precio', 'Clase', 'Comprado US$'],
+      [].concat.apply([], P.anios.map(function(y){ return [y + ' entró', y + ' salió']; })));
+    const hom = P.l.some(function(x){ return (x.r.codigos || []).length > 1; }); if(hom) cab.push('Otros códigos (homologados)');   // al final, solo si hay
+    const t = ws.getCell(1, 1); t.value = X.label + (X.por === 'grupo' || !X.sub ? '' : ' › ' + X.sub) + ' · datos al ' + corte; t.font = { bold:true, size:13, color:{ argb:NAVY } };
+    const hr = ws.getRow(3); hr.values = cab; hr.height = 30;
+    hr.eachCell(function(c){ c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:NAVY } }; c.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } }; c.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; });
+    P.l.forEach(function(x, i){ const r = x.r, row = ws.getRow(4 + i), fk = fam ? String(X.keyOf.get(r) || '').split(' › ') : [];
+      const cm = +r.consumoMensual || 0, tr = +r.transito || 0, ul = appSkuHistorial(r.codigo).find(function(h){ return h.pu != null; });
+      const pide = cm > 0 ? Math.max(0, Math.ceil(cm * meses - (x.stock + tr))) : 0;   // solo el consumo de los meses (30.10.2026)
+      const r2 = function(v){ return Math.round((+v || 0) * 100) / 100; };
+      row.values = [r.codigo, r.descripcion || ''].concat(fam ? [fk[1] && fk[1] !== fk[0] ? fk[0] + ' › ' + fk[1] : (fk[0] || 'Otros')] : [],
+        [(r.unidad || '').trim(), r2(x.stock), r2(tr), r2(cm), pide, ul ? r2(ul.pu) : '', x.cls || '', Math.round(x.usd || 0)],
+        [].concat.apply([], P.anios.map(function(y){ return [r2(x.q[y]), r2(x.sal[y])]; })), hom ? [(r.codigos || []).slice(1).join(', ')] : []);
+      row.eachCell({ includeEmpty:true }, function(c, k){ const izq = k === 2 || (fam && k === 3);
+        c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:izq };
+        if(typeof c.value === 'number') c.numFmt = NUM; });
+      row.getCell(1).numFmt = '@'; row.getCell(4 + o).font = { bold:true, size:10 };
+      if(pide) row.getCell(7 + o).font = { bold:true, size:10, color:{ argb:'FF157A45' } };
+      row.getCell(8 + o).numFmt = ul && ul.mon === 'S/' ? '"S/ "#,##0.00' : '"US$ "#,##0.00';
+      row.getCell(10 + o).numFmt = '"US$ "#,##0;;""'; });
+    [14, 52].concat(fam ? [28] : [], [7, 11, 11, 12, 13, 13, 7, 14], P.anios.reduce(function(a){ return a.concat([10, 10]); }, []), hom ? [34] : []).forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
+    ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:3 + P.l.length, column:cab.length } };
   });
   const nom = sinAcentos(X.label + (X.sub ? ' - ' + X.sub : '')).replace(/[\\/:*?"<>|›]+/g, '-').replace(/\s+/g, ' ').trim();
   const buf = await wb.xlsx.writeBuffer();
@@ -8078,7 +8060,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   let svg = '';
   const cb = app ? P.l.filter(function(x){ return x.met > 0; }).slice(0, 150) : [];
   if(cb.length > 1){
-    const W = 1000, H = 210, pl = 64, pr = 46, pt = 12, pb = 24, mx = cb[0].met, bw = (W - pl - pr) / cb.length;
+    const W = 1600, H = 180, pl = 64, pr = 46, pt = 12, pb = 24, mx = cb[0].met, bw = (W - pl - pr) / cb.length;
     const yv = function(v){ return pt + (H - pt - pb) * (1 - v / mx); }, yp = function(v){ return pt + (H - pt - pb) * (1 - v); };
     svg = `<svg class="par-svg" viewBox="0 0 ${W} ${H}"><line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--border)"/>`
       + `<line class="l80" x1="${pl}" x2="${W - pr}" y1="${yp(0.8).toFixed(1)}" y2="${yp(0.8).toFixed(1)}"/><text x="${W - pr + 6}" y="${(yp(0.8) + 4).toFixed(1)}">80 %</text><text x="${W - pr + 6}" y="${yp(1) + 8}">100 %</text>`
@@ -8086,8 +8068,22 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
       + `<polyline class="acum" points="${cb.map(function(x, i){ return (pl + i * bw + bw / 2).toFixed(1) + ',' + yp(x.acum).toFixed(1); }).join(' ')}"/>`
       + `<text x="${pl - 8}" y="${pt + 8}" text-anchor="end">${n(mx, 0)}</text><text x="${pl - 8}" y="${H - pb}" text-anchor="end">0</text>`
       + `<text x="${pl}" y="${H - 6}">Productos de mayor a menor consumo (salidas de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]}) →</text></svg>`
-      + `<div class="par-ley"><span><i class="bA"></i>Clase A: suman el 80 % del consumo (${n(A.length, 0)})</span><span><i class="bB"></i>Clase B: hasta el 95 %</span><span><i class="bC"></i>Clase C: el resto</span><span><i class="acum"></i>% acumulado</span></div>`;
+      + `<div class="par-ley"><span><i class="bA"></i>Clase A: suman el 80 % del consumo (${n(A.length, 0)})</span><span><i class="bB"></i>Clase B: hasta el 95 %</span><span><i class="bC"></i>Clase C: el resto</span><span><i class="acum"></i>% acumulado</span><span class="ivf-ley-y">Por año: <b class="c">entró</b> · <b class="s">salió</b> · almacén Lurín</span></div>`;
   }
+  // v1137 (Piero: "tiene demasiado texto y está disperso… hazlo bien sin dejar espacios en blanco y sin quitar información; quita cosas como
+  // «62 productos · … bajo el punto de reorden»"): en la app la familia es una tabla compacta como la de búsqueda. Los rótulos (años, consumo,
+  // stock) van una sola vez en la cabecera, sin el resumen de texto, y la fila entera abre el detalle.
+  if(app){ const ys = P.anios;
+    const fila = function(x, i){ const r = x.r, al = x.alerta, nc = (r.codigos || []).length;
+      const alT = al ? `Por debajo del punto de reorden${al.imp ? ' de importación' : ''}: stock Lurín ${n(x.stock)}${al.tr ? ' + en tránsito ' + n(al.tr) : ''} ≤ ROP ${n(al.rop)}` : '';
+      return `<tr class="ivf-f${al ? ' al' : ''}" data-clic="1" data-invkdx="${e(r.codigo)}"${al ? ` title="${e(alT)}"` : ''}><td class="c ivf-pos">${i + 1}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${nc > 1 ? `<small>+${nc - 1} homolog.</small>` : ''}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
+        <td class="c ivf-usd">${x.cls ? '<span class="par-cls ' + x.cls + '">' + x.cls + '</span> ' : ''}${usdK(x.usd)}</td>${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
+          return `<td class="c ivf-y"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}"` : ''}>${c ? n(c) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}"` : ''}>${sl ? n(sl) : '·'}</b></td>`; }).join('')}
+        <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st"><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP${al.imp ? ' imp.' : ''} ${n(al.rop, 0)}</small>` : ''}</td><td class="c ivb-ir">›</td></tr>`; };
+    return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
+    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um"><col class="k-usd">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-k"><col class="k-k"><col class="k-st"><col class="k-ir"></colgroup>
+      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th><th class="c">Comprado US$</th>${ys.map(function(y){ return `<th class="c">${y}<small><i class="c">entró</i> · <i class="s">salió</i></small></th>`; }).join('')}<th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín</th><th></th></tr></thead>
+      <tbody>${P.l.map(fila).join('') || `<tr><td colspan="${ys.length + 9}" class="c">Nada en esta vista.</td></tr>`}</tbody></table></div></div></div></div>`; }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
     <div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${app && INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')} <small>${n(P.l.length, 0)} productos · ${n(P.totC, 0)} unid. salieron de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]} · ${n(A.length, 0)} son clase A (80 % del consumo) · ${usd(P.tot)} comprados${P.l.some(function(x){ return x.alerta; }) ? ` · <b class="par-al">⚠ ${n(P.l.filter(function(x){ return x.alerta; }).length, 0)} bajo el punto de reorden</b>` : ''}</small></h3>${app ? INV_XLS_BTN : ''}
@@ -15311,7 +15307,7 @@ function appAtrasInv(){
   if(!APP.enInicio || APP.pantalla !== 'inventario' || APP_INV.q) return false;
   if(APP_INV.kdx && APP_INV.desdeQ){ APP_INV.q = APP_INV.desdeQ; APP_INV.desdeQ = ''; APP_INV.kdx = ''; APP_INV.fam = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }   // vuelve a la búsqueda
   if(APP_INV.kdx){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
-    const f = document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return true; }
+    const f = document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila, tr').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return true; }
   if(APP_INV.fam && INV_SUBFAM[APP_INV.fam] && invParetoSub.fam === APP_INV.fam && invParetoSub.sub && invParetoSub.sub !== '*'){ invParetoSub = { fam:APP_INV.fam, sub:'' }; appRenderInicio(); window.scrollTo(0, 0); return true; }   // v1135: de una subfamilia vuelve a toda la familia (sin tarjetas)
   if(APP_INV.fam){ APP_INV.fam = ''; appRenderInicio(); window.scrollTo(0, 0); return true; }
   return false;
@@ -22098,13 +22094,14 @@ function invNombreCable(desc){ let s = sinAcentos(String(desc || '')).toUpperCas
   else if(h && ok(h[1], h[2])) sec = h[1] + 'X' + nn(h[2]) + ' MM²';
   else if(p3 && ok(p3[1], p3[2])) sec = p3[1] + '-1X' + nn(p3[2]) + ' MM²';
   else if((m = s.match(/\b(\d+)\s*([GX])\s*X?\s*(\d+(?:\.\d+)?)\s*MM/)) && ok(m[1], m[3])) sec = m[1] + m[2] + nn(m[3]) + ' MM²';
-  else if((m = s.match(/\b(\d+(?:\.\d+)?)\s*MM\s*2\b/)) && ok(1, m[1])) sec = (/TRIPOLAR/.test(s) ? '3X' : /BIPOLAR/.test(s) ? '2X' : '') + nn(m[1]) + ' MM²';
+  else if((m = s.match(/\b(\d+(?:\.\d+)?)\s*MM\s*2\b/)) && ok(1, m[1])) sec = (/TRIPOLAR/.test(s) ? '3X' : /BIPOLAR/.test(s) ? '2X' : /\bTRIPLE\b/.test(s) ? '3-1X' : '') + nn(m[1]) + ' MM²';
+  else if((m = s.match(/\b(\d)\s*\/\s*0\s*AWG\b/))) sec = m[1] + '/0 AWG';
   else if((m = s.match(/\b(\d+)\s*AWG\b/))) sec = AWG_A_MM2[m[1]] ? AWG_A_MM2[m[1]] + ' MM²' : m[1] + ' AWG';
   if(!sec) return null;
-  if(awg0 && AWG_A_MM2[awg0] && sec.indexOf('AWG') === -1) sec += ' (' + awg0 + ' AWG)';   // si lo escribieron en AWG, se deja también
   const tp = INV_CAB_TIPOS.find(function(t){ return t[1].test(s); });
   const cs = s.match(/\b(ROJ[OA]|NEGR[OA]|AZUL|BLANC[OA]|VERDE|AMARILL[OA]|GRIS|MARRON|CELESTE|NARANJA)\b/g);   // con varios colores manda el último ("C/AMARILLO-TIERRA … / NEGRO")
-  const col = /VERDE\s*[\/ -]\s*AMARILLO|AMARILLO\s*[\/ -]\s*VERDE/.test(s) ? ['', 'VERDE/AMARILLO'] : cs ? ['', ({ ROJA:'ROJO', NEGRA:'NEGRO', BLANCA:'BLANCO', AMARILLA:'AMARILLO' })[cs[cs.length - 1]] || cs[cs.length - 1]] : null;
+  const cn = cs ? cs.map(function(c){ return ({ ROJA:'ROJO', NEGRA:'NEGRO', BLANCA:'BLANCO', AMARILLA:'AMARILLO' })[c] || c; }).filter(function(c, i, a){ return a.indexOf(c) === i; }) : [];
+  const col = /VERDE\s*[\/ -]\s*AMAR|AMAR(ILLO)?\s*[\/ -]\s*VERDE/.test(s) ? ['', 'VERDE/AMARILLO'] : cn.length >= 3 ? ['', cn.join('/')] : cn.length ? ['', cn[cn.length - 1]] : null;   // triple: NEGRO/ROJO/BLANCO
   const uso = pant ? 'APANTALLADO ' + (ins ? 'INSTRUMENTACIÓN' : 'CONTROL') : !tp && /\bCONTROL\b/.test(s) ? 'CONTROL' : '';
   return (noUsar ? 'NO USAR · ' : '') + ['CABLE', uso, tp ? tp[0] : '', sec, col ? col[1] : ''].filter(Boolean).join(' '); }
 // Solo se usa el nombre simple si dice el tipo o el uso (RZ1-K, APANTALLADO…): "CABLE 10 MM² NEGRO" a secas juntaría en el nombre cables distintos
@@ -31016,7 +31013,7 @@ function appClickInicio(e){
   if(b.dataset.invxls) return invExcelElegir();
   if(b.dataset.invkdx){ if(APP_INV.kdx !== b.dataset.invkdx){ kardexOrigen = null; kdxRango = null; } APP_INV.kdx = b.dataset.invkdx; APP_INV.kdxG = true; APP_INV.q = ''; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invkdxvolver){ const c = APP_INV.kdx; APP_INV.kdx = ''; appRenderInicio();
-    const f = c && document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return; }
+    const f = c && document.querySelector('#invLista [data-invkdx="' + CSS.escape(c) + '"]'); if(f) f.closest('.par-fila, tr').scrollIntoView({ block:'center' }); else window.scrollTo(0, 0); return; }
   // Abrir o cerrar un producto repinta solo esa tarjeta: la lista completa son miles.
   if(b.dataset.invbus){ const q = APP_INV.q; appAbrirInv(b.dataset.invbus, !!b.dataset.invg); APP_INV.desdeQ = q; return window.scrollTo(0, 0); }
   if(b.dataset.invbf !== undefined || b.dataset.invbtodo){ if(b.dataset.invbtodo) APP_INVB.todo = !APP_INVB.todo; else APP_INVB.qf = b.dataset.invbf; const il = document.getElementById('invLista'); if(il) il.innerHTML = appInvLista(); return; }   // v1131
