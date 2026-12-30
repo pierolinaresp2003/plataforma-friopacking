@@ -31960,8 +31960,9 @@ function polarEnviar(texto, porVoz){
 // con sus reglas; solo si no entiende, manda el TEXTO de la pregunta (nunca los datos) a la función fp-leo de Supabase. Gemini (plan gratis)
 // la reescribe como una consulta que Leo sí entiende y Leo responde con los datos de la plataforma. Si no hay cupo o falla, queda como antes.
 function polarIaFalla(texto){ const r = POLAR.resultado; return r === 'no entendió' || ((r === 'no encontró' || r === 'sin') && String(texto).trim().split(/\s+/).length >= 3); }
+function polarCatalogo(){ const d = document.createElement('div'); d.innerHTML = polarAyuda(); return d.textContent.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, 5000); }
 async function polarGemini(texto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
-  const d = document.createElement('div'); d.innerHTML = polarAyuda(); const cat = d.textContent.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, 5000);
+  const cat = polarCatalogo();
   const ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 12000);
   try{ const r = await fetch(SB_URL + '/functions/v1/fp-leo', { method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json' }, body:JSON.stringify({ pregunta:texto, previa:POLAR.ultPreg || '', catalogo:cat }), signal:ctl.signal });
     const j = await r.json().catch(function(){ return {}; }); if(!r.ok) throw new Error(j.error || r.status); return j; }
@@ -31974,7 +31975,54 @@ function polarConIA(texto, r){ return polarGemini(texto).then(function(j){
     if(j.tipo === 'charla' && j.respuesta){ POLAR.resultado = 'ok'; POLAR.entendido = 'IA: charla'; return '<p>' + escapeHtml(j.respuesta) + '</p>'; }
     if(j.tipo === 'fuera' && j.respuesta) return '<p>' + escapeHtml(j.respuesta) + '</p>' + r;
     return r; }).catch(function(){ return r; }); }
+// v1183 (Piero: "que responda todo con gemini ahora ya no con su lógica" y "no quiero mandarle los montos a google"): con sesión, TODA pregunta
+// la responde Gemini. Gemini decide qué consultar (herramienta "leo" = las reglas de Leo, y las de detalle de polarHerramienta), eso corre aquí
+// con los datos cargados y Gemini redacta. Los montos de dinero nunca salen: se cambian por {M1}, {M2}… y se vuelven a poner al mostrar.
+// Si Gemini no responde (sin cupo, sin red), contesta Leo con sus reglas como antes.
+POLAR.gHist = [];
+function polarIaMascara(){ const M = [];
+  return { tapar:function(t){ return String(t).replace(APP_MONTO_RE, function(m){ M.push(m); return '{M' + M.length + '}'; }); },
+    poner:function(t){ return String(t).replace(/\{M(\d+)\}/g, function(x, n){ return M[+n - 1] || x; }); },
+    quitar:function(t){ return String(t).replace(/\{M\d+\}/g, '(monto)'); } }; }
+function polarHtmlTexto(html){ const d = document.createElement('div');
+  d.innerHTML = String(html).replace(/(<\/(?:b|span|em|small|strong|i|td|th)>)(?=\s*<)/gi, '$1 · ').replace(/<\/(p|li|div|tr|h\d)>|<br\s*\/?>/gi, '$&\n');   // " · " entre cifras y etiquetas: así "Monto US$" no se pega al número de al lado
+  d.querySelectorAll('button, .asis-cal, script, style').forEach(function(b){ b.remove(); });
+  return d.textContent.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }
+async function polarGemPost(t, body){ const ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 30000);
+  try{ const r = await fetch(SB_URL + '/functions/v1/fp-leo', { method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json' }, body:JSON.stringify(body), signal:ctl.signal });
+    const j = await r.json().catch(function(){ return {}; }); if(!r.ok) throw new Error(j.error || r.status); return j; }
+  finally{ clearTimeout(to); } }
+function polarGemHerr(nombre, a, mk, ver){
+  if(nombre === 'leo'){ const q = String(a.consulta || '').trim(); if(!q) return { error:'Falta la consulta' };
+    const h = polarResponder(q); if(POLAR.resultado === 'ok') ver(h);
+    return { resultado:POLAR.resultado, respuesta:mk.tapar(polarHtmlTexto(h)).slice(0, 7000) }; }
+  if(nombre === 'gasto_compras') return { error:'Usa la herramienta leo.' };
+  const r = polarHerramienta(nombre, a), x = mk.tapar(JSON.stringify(r === undefined ? null : r));
+  if(x.length > 9000) return { parcial:x.slice(0, 9000) };
+  try{ return JSON.parse(x); }catch(err){ return { texto:x.slice(0, 9000) }; } }
+async function polarGemAgente(texto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
+  const mk = polarIaMascara(), cat = polarCatalogo(); let detalle = '';
+  const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }] }]);
+  for(let v = 0; v < 5; v++){
+    const j = await polarGemPost(t, { accion:'agente', contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat });
+    const parts = (j.content && j.content.parts) || []; contents.push({ role:'model', parts:parts });
+    const llam = parts.filter(function(p){ return p.functionCall; });
+    if(!llam.length){ const txt = parts.filter(function(p){ return p.text && !p.thought; }).map(function(p){ return p.text; }).join('').trim();
+      if(!txt) throw new Error('Gemini no respondió');
+      POLAR.gHist = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }] }, { role:'model', parts:[{ text:mk.quitar(txt) }] }]).slice(-8);
+      let html = mk.poner(polarMarkdown(txt)); if(polarSinPrecios()) html = polarQuitarMontos(html);
+      return { html:html, detalle:detalle }; }
+    contents.push({ role:'user', parts:llam.map(function(p){ const f = p.functionCall; let r;
+      try{ r = polarGemHerr(f.name, f.args || {}, mk, function(h){ detalle = h; }); }catch(err){ r = { error:String(err && err.message || err) }; }
+      return { functionResponse:{ id:f.id, name:f.name, response:{ resultado:r } } }; }) });
+  }
+  throw new Error('La consulta necesitó demasiados pasos.'); }
 function polarEnviarRespuesta(texto, porVoz, burbuja){
+  if(sbSesion()) return polarGemAgente(texto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
+      polarEnviarFin(texto, porVoz, burbuja, o.html + (o.detalle ? '<details class="asis-gdet"><summary>Ver detalle</summary>' + o.detalle + '</details>' : '')); })
+    .catch(function(){ polarEnviarReglas(texto, porVoz, burbuja); });
+  polarEnviarReglas(texto, porVoz, burbuja); }
+function polarEnviarReglas(texto, porVoz, burbuja){
   let r;
   try{ r = polarResponder(texto); }catch(err){ POLAR.resultado = 'error'; r = '<p>Uy, tuve un problema leyendo esa consulta. Intenta de nuevo con un N° de requerimiento o un código.</p>'; }
   if(polarIaFalla(texto) && sbSesion()) return polarConIA(texto, r).then(function(h){ polarEnviarFin(texto, porVoz, burbuja, h); });
