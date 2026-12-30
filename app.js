@@ -27022,10 +27022,14 @@ function rqSemaforo(r, c, lm){
 function rqDh(f){ const n = f ? Math.max(0, busdayCount(f, new Date())) : 0; return n === 0 ? 'hoy' : 'hace ' + n + (n === 1 ? ' día hábil' : ' días hábiles'); }
 function rqOcCorta(o){ return 'OC ' + String(o || '').replace(/^000\d-0*/, ''); }
 function rqProvCorto(p){ return polarCorta(appImpNombre(p || ''), 34); }
-function rqComoVa(r){
+function rqComoVa(r, c){
     const e = r.estadoCalc || '', um = r.unidad || '', n = function(v){ return polarNum(v) + ' ' + um; }
     if(r.partido && !(r.cantRecep > 0 || r.fRecep))
       return 'Salieron ' + n(r.cantSalida) + ' del stock; el resto (' + n(r.cantPedido) + ') ' + (r.codOrden ? 'está comprado a ' + rqProvCorto(r.proveedor) + ' (' + rqOcCorta(r.codOrden) + ').' : 'está en Compras, todavía sin orden de compra.');
+    // v1192 (Piero: "hay una parte que tiene OC en camino pero sale como si almacén siguiera revisando; debería salir que se atenderá con la OC en camino")
+    if(e === 'En Revisión' && c && c.libres && c.libres.length){ const y = c.libres[0], eta = y.lleg ? String(y.lleg.etaTxt || '').replace(/\s*\(.*\)\s*$/, '') : '';
+      return 'Se atenderá con la ' + c.libres.map(function(x){ return rqOcCorta(x.oc); }).join(' y ') + ' en camino (' + rqProvCorto(y.prov) + ')' + (!eta || /definir/i.test(eta) ? ', fecha de llegada por definir' : ', llega aprox. ' + eta)
+        + (c.total >= c.falta - 0.001 ? '.' : '; cubre una parte (' + n(c.total) + ' de ' + n(c.falta) + ').'); }
     if(e === 'En Revisión') return 'Almacén está revisando si lo atiende con stock o lo pide a Compras (desde ' + rqDh(r.fReq) + ').';
     if(e === 'Pedido pendiente') return 'Está en Compras, todavía sin orden de compra (' + rqDh(r.fPedido || r.fReq) + ').';
     if(e === 'Enviado a pedido — cuenta con OC'){
@@ -34772,7 +34776,7 @@ function rqHojaComoVa(filas, wb){
   const cv = [['N° Requerimiento', '#', 'Código', 'Producto', 'Pidió', 'UM', 'Estado', 'Semáforo', '¿Cómo va?', 'Disponible en Lima', '¿Alcanza con Lima?', 'En camino sin REQ', 'OC en camino', 'Proveedor (en camino)', 'Situación', 'ETA', '¿Cubre lo que falta?']];
   orden.forEach(function(cod){ const l = porReq.get(cod), ls = l.filter(function(r){ return !rqItemListo(r); }).concat(l.filter(rqItemListo));
     ls.forEach(function(r, i){ const c = cr.get(r), y = c ? c.libres[0] : null, lm = rqLimaLibre(r), sm = rqSemaforo(r, c, lm);
-      cv.push([cod, i + 1, r.idProducto || '', r.producto || '', r.cantidad != null ? r.cantidad : '', r.unidad || '', estLbl(r), semTx[sm] || '', rqComoVa(r),
+      cv.push([cod, i + 1, r.idProducto || '', r.producto || '', r.cantidad != null ? r.cantidad : '', r.unidad || '', estLbl(r), semTx[sm] || '', rqComoVa(r, c),
         lm && lm.falta > 0 ? lm.libre : '', lm && lm.falta > 0 ? (lm.libre >= lm.falta - 0.001 ? 'Sí, alcanza' : lm.libre > 0 ? 'Solo una parte' : 'No hay libre') : '',
         c ? c.total : '', c ? c.libres.map(function(x){ return x.oc; }).join(' · ') : '', y ? appImpNombre(y.prov) : '', y ? y.lleg.est[1].replace(/^\S+\s/, '') : '',
         y ? String(y.lleg.etaTxt || '').replace(/\s*\(.*\)\s*$/, '') : '', c ? (c.total >= c.falta - 0.001 ? 'Sí, alcanza' : 'Solo una parte') : '']); }); });
