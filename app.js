@@ -15609,7 +15609,8 @@ function appConstruir(){
       <div class="asis-det" id="asisDet"></div>
       <div class="asis-sug" id="asisSug"></div>
       <form class="asis-pie" id="asisForm" autocomplete="off">
-        <input type="text" id="asisInput" placeholder="Escribe tu consulta…" enterkeyhint="send">
+        <label class="asis-foto" title="Subir una foto para que Leo la lea" aria-label="Subir foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="asisFoto" accept="image/*" hidden></label>
+        <div class="asis-in"><div class="asis-adj" id="asisAdj" hidden></div><textarea id="asisInput" rows="1" placeholder="Escribe tu consulta…" enterkeyhint="send"></textarea></div>
         <button type="button" class="asis-mic" id="asisMic" aria-label="Hablarle a Leo" hidden><svg viewBox="0 0 24 24" width="22" height="22"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button type="submit" aria-label="Enviar">➤</button></form>
       <div class="asis-escucha" id="asisEscucha" hidden><span class="ondas"><i></i><i></i><i></i><i></i><i></i></span><b>Te escucho…</b><small>Al terminar, toca ➤ para enviar</small></div>
@@ -15731,9 +15732,17 @@ function appConstruir(){
       if(!tv){ POLAR_VOZ.enviar = true; try{ POLAR_VOZ.rec.stop(); }catch(err){} return; }
       POLAR_VOZ.enviado = true; try{ POLAR_VOZ.rec.abort(); }catch(err){}
       polarVozCerrarUi(); i.value = ''; POLAR_VOZ.pendiente = false; polarEnviar(tv.charAt(0).toUpperCase() + tv.slice(1), true); return; }
-    const t = i.value.trim(), voz = POLAR_VOZ.pendiente; POLAR_VOZ.pendiente = false;
-    if(t){ i.value = ''; polarEnviar(t, voz); }
+    let t = i.value.trim(); const voz = POLAR_VOZ.pendiente; POLAR_VOZ.pendiente = false;
+    if(POLAR.foto){ if(!t) t = 'Revisa esta foto'; POLAR.fotoEnvio = POLAR.foto; polarFotoQuitar(); }
+    if(t){ i.value = ''; i.style.height = ''; polarEnviar(t, voz); }
   });
+  // v1186 (Piero: "al escribir debe habilitarse con Shift+Enter bajar para seguir escribiendo" y "la opción de subir fotos para que pueda
+  // leerlas, por ejemplo consultar si hay stock de esto"): Enter envía, Shift+Enter baja de línea y el cuadro crece; la foto la lee Gemini.
+  (function(){ const i = document.getElementById('asisInput'), crece = function(){ i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 130) + 'px'; };
+    i.addEventListener('input', crece);
+    i.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); const f = i.form; if(f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable:true })); } });
+    document.getElementById('asisFoto').addEventListener('change', function(){ const f = this.files && this.files[0]; this.value = ''; if(f) polarFotoCargar(f); });
+    document.getElementById('asisAdj').addEventListener('click', function(e){ if(e.target.closest('[data-fotox]')) polarFotoQuitar(); }); })();
   document.getElementById('asisChat').addEventListener('click', polarAccion);
   document.getElementById('asisDet').addEventListener('click', polarDetClick);
   document.getElementById('asisDet').addEventListener('input', function(e){ if(e.target.id !== 'asisDetBusca') return;
@@ -31937,8 +31946,17 @@ function polarMsg(html, quien){
   if(quien === 'bot') polarVerInicio(d); else c.scrollTop = c.scrollHeight;
 }
 function polarBot(html){ polarMsg(html, 'bot'); }
+function polarFotoCargar(f){ if(!/^image\//.test(f.type)) return appToast('Sube una imagen (foto o captura).');
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = function(){ const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const du = c.toDataURL('image/jpeg', .85);
+    POLAR.foto = { mime:'image/jpeg', b64:du.split(',')[1], url:du };
+    const a = document.getElementById('asisAdj'); a.innerHTML = '<img src="' + du + '" alt=""><span>Foto lista: escribe qué quieres saber o envía así</span><button type="button" data-fotox="1" aria-label="Quitar foto">✕</button>'; a.hidden = false;
+    document.getElementById('asisInput').focus(); };
+  img.onerror = function(){ URL.revokeObjectURL(url); appToast('No pude abrir esa imagen.'); }; img.src = url; }
+function polarFotoQuitar(){ POLAR.foto = null; const a = document.getElementById('asisAdj'); if(a){ a.hidden = true; a.innerHTML = ''; } }
 function polarEnviar(texto, porVoz){
-  polarMsg((porVoz ? '🎤 ' : '') + escapeHtml(texto), 'yo');
+  polarMsg((POLAR.fotoEnvio ? '<img class="asis-yo-img" src="' + POLAR.fotoEnvio.url + '" alt="">' : '') + (porVoz ? '🎤 ' : '') + escapeHtml(texto), 'yo');
   if(POLAR_IA_URL && appHayDatos()){
     polarBot('<p class="asis-pensando">Leo está pensando<span>.</span><span>.</span><span>.</span></p>');
     const chat = document.getElementById('asisChat'), burbuja = chat.lastElementChild;
@@ -31997,7 +32015,57 @@ function polarQuien(){ const u = APP.usuario || {}, usr = u.correo ? appUsuarioD
   const area = polarSinPrecios() ? 'supervisor de obra' : COP_FIRMA_P.indexOf(String(usr).toUpperCase()) !== -1 ? 'Compras (comprador)'
     : ({ compras:'Compras', almacen:'Almacén', comex:'Comercio exterior', gerencia:'Gerencia' })[v] || 'Logística';
   return { nombre:polarMiNombre() || u.nombre || '', usuario:usr, area:area }; }
+// v1185 (Piero: "¿Gemini está leyendo bien la base de datos? para Agroberries sí hay componentes que falta que les den salida y los tenemos en
+// almacén") : herramienta buscar_items, que lee directo los ítems de requerimientos (RQ.filas) por cliente/proyecto, estado y producto.
+// Regla de Piero (30.12.2026): lo pendiente de 2025 o antes que no ha llegado (por llegar, sin OC, en revisión) ya no va a llegar: se da por
+// finalizado y no se lista como pendiente (solo se cuenta aparte). Lo que ya está en almacén sí se lista, aunque sea antiguo.
+const POLAR_IA_EST = { en_almacen:'Recibido en Almacén', por_llegar:'Enviado a pedido — cuenta con OC', sin_oc:'Pedido pendiente', en_revision:'En Revisión', enviado_obra:'Enviado a Obra', recibido_obra:'Recibido en Obra' };
+const POLAR_IA_ESTTX = { 'Recibido en Almacén':'en almacén, falta despachar a obra', 'Enviado a pedido — cuenta con OC':'con OC, por llegar', 'Pedido pendiente':'en Compras, sin OC', 'En Revisión':'en revisión de almacén', 'Enviado a Obra':'enviado a obra', 'Recibido en Obra':'recibido en obra' };
+function polarIaPalabras(t){ const stop = ['componente', 'componentes', 'material', 'materiales', 'cosa', 'cosas', 'item', 'items', 'producto', 'productos', 'para', 'los', 'las', 'del', 'que', 'con', 'una', 'unos'];
+  return polarNorm(t).split(' ').filter(function(w){ return w.length >= 3 && stop.indexOf(w) === -1; }).map(function(w){ w = w.replace(/s$/, ''); return w.length > 5 ? w.replace(/[aeo]$/, '') : w; }); }
+function polarIaItems(a){ rqPreparar(); const lim = Math.min(80, Math.max(1, +a.limite || 40)), hoy = Date.now();
+  const cp = polarIaPalabras(a.cliente_o_proyecto || ''), pr = polarIaPalabras(a.producto || ''), so = polarIaPalabras(a.solicitante || ''), pv = polarIaPalabras(a.proveedor || '');
+  const tiene = function(txt, W){ const n = polarNorm(txt); return W.every(function(w){ return n.indexOf(w) !== -1; }); };
+  const noLlego = ['Enviado a pedido — cuenta con OC', 'Pedido pendiente', 'En Revisión'];
+  const viejo = function(r){ const f = r.fOrden || r.fReq; return noLlego.indexOf(r.estadoCalc) !== -1 && f && f.getFullYear && f.getFullYear() <= 2025; };
+  let F = RQ.filas.filter(function(r){ return r.estadoCalc !== 'Archivado' && (!cp.length || tiene((r.idProyecto || '') + ' ' + (r.proyecto || ''), cp))
+    && (!pr.length || tiene((r.producto || '') + ' ' + (r.familia || ''), pr)) && (!so.length || tiene(r.responsable || '', so)) && (!pv.length || tiene(r.proveedor || '', pv)); });
+  const antiguos = F.filter(viejo).length; F = F.filter(function(r){ return !viejo(r); });
+  const quiere = a.estado && a.estado !== 'pendiente' && a.estado !== 'todos' ? [POLAR_IA_EST[a.estado]].filter(Boolean)
+    : a.estado === 'todos' ? null : ['Recibido en Almacén'].concat(noLlego);
+  if(quiere) F = F.filter(function(r){ return quiere.indexOf(r.estadoCalc) !== -1; });
+  const cnt = {}; F.forEach(function(r){ const k = POLAR_IA_ESTTX[r.estadoCalc] || r.estadoCalc; cnt[k] = (cnt[k] || 0) + 1; });
+  F.sort(function(x, y){ return (x.estadoCalc === 'Recibido en Almacén' ? (x.fRecep || 0) - (y.fRecep || 0) : (y.fReq || 0) - (x.fReq || 0)); });
+  const d = function(f){ return f && f.getFullYear ? fmtDate(f) : null; };
+  return { total_items:F.length, por_estado:cnt, antiguos_2025_o_antes_dados_por_finalizados:antiguos || undefined, items:F.slice(0, lim).map(function(r){
+    return { req:r.codRequerimiento, fecha_req:d(r.fReq), proyecto:r.idProyecto, cliente:r.proyecto, solicitante:r.responsable, codigo:r.idProducto, producto:r.producto, familia:r.familia, pedido:r.codPedido || null,
+      cantidad:r.cantidad, unidad:r.unidad, estado:POLAR_IA_ESTTX[r.estadoCalc] || r.estadoCalc, oc:r.codOrden || null, proveedor:r.proveedor || null,
+      entrega_pactada:d(r.fCompromiso), ingreso_almacen:d(r.fRecep), dias_en_almacen:r.estadoCalc === 'Recibido en Almacén' && r.fRecep ? Math.round((hoy - r.fRecep) / 864e5) : undefined,
+      recibido:r.cantRecep || undefined, despachado:r.cantSalida || undefined }; }) }; }
+// v1185: pendientes de Compras con el detalle del producto (pdFilas = lo mismo que el módulo Pendiente), con la regla de 2025.
+function polarIaPendientes(a){ const lim = Math.min(80, Math.max(1, +a.limite || 40));
+  const per = a.persona ? (polarPersonaEn(polarNorm(a.persona), true) || String(a.persona).toUpperCase()) : null;
+  const pv = polarIaPalabras(a.proveedor || ''), pr = polarIaPalabras(a.producto || ''), cp = polarIaPalabras(a.cliente_o_proyecto || '');
+  const tiene = function(txt, W){ const n = polarNorm(txt); return W.every(function(w){ return n.indexOf(w) !== -1; }); };
+  let F = pdFilas().filter(function(r){ return (!per || r.persona === per) && (!pv.length || tiene(r.proveedor || '', pv)) && (!pr.length || tiene((r.producto || '') + ' ' + (r.familia || ''), pr))
+    && (!cp.length || tiene((r.idProyecto || '') + ' ' + (r.proyecto || ''), cp)) && (a.tipo === 'oc' ? r.tipo === 'oc' : a.tipo === 'pedido' ? r.tipo === 'ped' : true); });
+  const viejo = function(r){ const f = r.fOrden || r.fPedido || r.fReq; return f && f.getFullYear && f.getFullYear() <= 2025; };
+  const antiguos = new Set(F.filter(viejo).map(function(r){ return r.codOrden || r.codPedido; })).size; F = F.filter(function(r){ return !viejo(r); });
+  const dv = function(r){ return r.tipo === 'oc' && !ocEnTransito(r.codOrden) ? polarDiasVencida(r) : 0; };
+  if(a.solo_vencidas) F = F.filter(function(r){ return dv(r) > 0; });
+  F.sort(function(x, y){ return (dv(y) || 0) - (dv(x) || 0) || ((y.fOrden || y.fPedido || 0) - (x.fOrden || x.fPedido || 0)); });
+  const d = function(f){ return f && f.getFullYear ? fmtDate(f) : null; };
+  const ocs = new Set(F.filter(function(r){ return r.tipo === 'oc'; }).map(function(r){ return r.codOrden; })), venc = new Set(F.filter(function(r){ return dv(r) > 0; }).map(function(r){ return r.codOrden; }));
+  return { comprador:per ? pdEtiquetaPersona(per) : 'todos', oc_por_llegar:ocs.size, oc_vencidas:venc.size, pedidos_sin_oc:new Set(F.filter(function(r){ return r.tipo === 'ped'; }).map(function(r){ return r.codPedido; })).size,
+    antiguos_2025_o_antes_dados_por_finalizados:antiguos || undefined, total_items:F.length,
+    items:F.slice(0, lim).map(function(r){ const q = r.tipo === 'oc' ? r.cantOrden : r.cantPedido, v = dv(r);
+      return { tipo:r.tipo === 'oc' ? 'OC por llegar' : 'pedido sin OC', oc:r.codOrden || undefined, pedido:r.codPedido || undefined, proveedor:r.proveedor || undefined,
+        codigo:r.idProducto, producto:r.producto, cantidad:q, unidad:r.unidad, recibido:r.tipo === 'oc' ? (r.cantRecep || 0) : undefined, falta:r.tipo === 'oc' && q != null ? Math.round((q - (r.cantRecep || 0)) * 1000) / 1000 : undefined,
+        emitida:d(r.fOrden), fecha_pedido:d(r.fPedido), entrega_pactada:d(r.fCompromiso), vencida_dias_habiles:v > 0 ? v : undefined, en_transito:r.tipo === 'oc' && ocEnTransito(r.codOrden) ? true : undefined,
+        requerimiento:r.req || undefined, proyecto:r.idProyecto, cliente:r.proyecto, solicitante:r.solicitante, comprador:pdEtiquetaPersona(r.persona) }; }) }; }
 function polarGemHerr(nombre, a, mk, ver){
+  if(nombre === 'buscar_items') return polarIaItems(a);
+  if(nombre === 'pendientes_compras') return polarIaPendientes(a);
   if(nombre === 'leo'){ const q = String(a.consulta || '').trim(); if(!q) return { error:'Falta la consulta' };
     const h = polarResponder(q); if(POLAR.resultado === 'ok') ver(h);
     return { resultado:POLAR.resultado, respuesta:mk.tapar(polarHtmlTexto(h)).slice(0, 7000) }; }
@@ -32005,16 +32073,16 @@ function polarGemHerr(nombre, a, mk, ver){
   const r = polarHerramienta(nombre, a), x = mk.tapar(JSON.stringify(r === undefined ? null : r));
   if(x.length > 9000) return { parcial:x.slice(0, 9000) };
   try{ return JSON.parse(x); }catch(err){ return { texto:x.slice(0, 9000) }; } }
-async function polarGemAgente(texto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
+async function polarGemAgente(texto, foto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
   const mk = polarIaMascara(), cat = polarCatalogo(); let detalle = '';
-  const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }] }]);
+  const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }].concat(foto ? [{ inlineData:{ mimeType:foto.mime, data:foto.b64 } }] : []) }]);
   for(let v = 0; v < 5; v++){
     const j = await polarGemPost(t, { accion:'agente', contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat, quien:polarQuien() });
     const parts = (j.content && j.content.parts) || []; contents.push({ role:'model', parts:parts });
     const llam = parts.filter(function(p){ return p.functionCall; });
     if(!llam.length){ const txt = parts.filter(function(p){ return p.text && !p.thought; }).map(function(p){ return p.text; }).join('').trim();
       if(!txt) throw new Error('Gemini no respondió');
-      POLAR.gHist = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }] }, { role:'model', parts:[{ text:mk.quitar(txt) }] }]).slice(-8);
+      POLAR.gHist = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto + (foto ? ' [con una foto]' : '') }] }, { role:'model', parts:[{ text:mk.quitar(txt) }] }]).slice(-8);
       let html = mk.poner(polarMarkdown(txt)); if(polarSinPrecios()) html = polarQuitarMontos(html);
       return { html:html, detalle:detalle }; }
     contents.push({ role:'user', parts:llam.map(function(p){ const f = p.functionCall; let r;
@@ -32032,15 +32100,18 @@ function polarLimiteAviso(){ const seg = Math.max(1, Math.round((POLAR.gemHasta 
   return '<p><b>Por hoy se acabaron mis consultas con IA.</b> El plan gratis tiene un límite diario.</p><p>Vuelvo a responderte ' + dia + ' desde las <b>' + f(h, { hour:'numeric', minute:'2-digit' }) + '</b> (hora de Lima).</p>'; }
 function polarEnviarLimite(texto, porVoz, burbuja){ let r = ''; try{ r = polarResponder(texto); }catch(err){ r = ''; } POLAR.entendido = 'límite IA';
   polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + (r ? '<details class="asis-gdet"><summary>Ver respuesta básica</summary>' + r + '</details>' : '')); }
-function polarEnviarRespuesta(texto, porVoz, burbuja){
+function polarEnviarRespuesta(texto, porVoz, burbuja){ const foto = POLAR.fotoEnvio; POLAR.fotoEnvio = null;
+  if(foto && (!sbSesion() || (POLAR.gemHasta && Date.now() < POLAR.gemHasta))){ POLAR.entendido = 'foto sin IA';
+    return polarEnviarFin(texto, porVoz, burbuja, sbSesion() ? polarLimiteAviso() + '<p>Las fotos las leo con IA: mándamela de nuevo a esa hora.</p>' : '<p>Para leer fotos necesito que entres con tu usuario.</p>'); }
   if(sbSesion()){
     if(POLAR.gemHasta && Date.now() < POLAR.gemHasta) return polarEnviarLimite(texto, porVoz, burbuja);
-    return polarGemAgente(texto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
+    return polarGemAgente(texto, foto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
       polarEnviarFin(texto, porVoz, burbuja, o.html + (o.detalle ? '<details class="asis-gdet"><summary>Ver detalle</summary>' + o.detalle + '</details>' : '')); })
     .catch(function(err){ const i = err && err.info;
       if(err && err.status === 429 && i && i.limite){ POLAR.gemLim = i.limite;
         POLAR.gemHasta = i.limite === 'dia' && i.hasta ? Date.parse(i.hasta) : Date.now() + Math.max(10, +i.reintentar_seg || 60) * 1000;
-        return polarEnviarLimite(texto, porVoz, burbuja); }
+        return foto ? polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + '<p>Las fotos las leo con IA: mándamela de nuevo a esa hora.</p>') : polarEnviarLimite(texto, porVoz, burbuja); }
+      if(foto) return polarEnviarFin(texto, porVoz, burbuja, '<p>No pude leer la foto en este momento (' + escapeHtml(String(err && err.message || err)) + '). Intenta de nuevo en un momento.</p>');
       polarEnviarReglas(texto, porVoz, burbuja); }); }
   polarEnviarReglas(texto, porVoz, burbuja); }
 function polarEnviarReglas(texto, porVoz, burbuja){
