@@ -15908,7 +15908,7 @@ body.app-pc .rqm-desc{font-size:20px !important;font-weight:800;margin-top:6px;}
   body.app-pc .asis-fab .i{width:100%;height:100%;margin:0;}
   body.app-pc.vista-supervisor .asis-fab{left:auto;transform:none;}
   body.app-pc .asis-fab:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 14px 34px rgba(10,30,100,.5);}
-  body.app-pc .asis{inset:auto 16px 16px auto;width:min(620px, calc(100vw / var(--zm, 1) - 32px));height:min(640px, calc(100vh / var(--zm, 1) - 32px));border-radius:22px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(10,20,40,.3);}
+  body.app-pc .asis{inset:auto 16px 16px auto;width:min(620px, calc(100vw / var(--zm, 1) - 32px));height:min(780px, calc(100vh / var(--zm, 1) - 32px));border-radius:22px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(10,20,40,.3);}
   body.app-pc.vista-supervisor .asis{inset:0;width:auto;border-radius:0;border:0;box-shadow:none;}
   body.app-pc.vista-supervisor .asis-cab, body.app-pc.vista-supervisor .asis-chat, body.app-pc.vista-supervisor .asis-sug, body.app-pc.vista-supervisor .asis-pie{
     padding-left:max(16px, calc((100% - 860px) / 2));padding-right:max(16px, calc((100% - 860px) / 2));}
@@ -32122,18 +32122,18 @@ function polarGemHerr(nombre, a, mk, ver){
   if(x.length > 9000) return { parcial:x.slice(0, 9000) };
   try{ return JSON.parse(x); }catch(err){ return { texto:x.slice(0, 9000) }; } }
 async function polarGemAgente(texto, foto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
-  const mk = polarIaMascara(), cat = polarCatalogo(); let detalle = '';
+  const mk = polarIaMascara(), cat = polarCatalogo(); let detalle = ''; const plan = [];
   const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }].concat(!foto ? [] : foto.texto != null ? [{ text:'Archivo adjunto "' + foto.nombre + '" (contenido):\n' + foto.texto }] : [{ inlineData:{ mimeType:foto.mime, data:foto.b64 } }]) }]);
   for(let v = 0; v < 5; v++){
-    const j = await polarGemPost(t, { accion:'agente', contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat, quien:polarQuien() });
+    const j = await polarGemPost(t, { accion:'agente', pregunta:texto, contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat, quien:polarQuien() });
     const parts = (j.content && j.content.parts) || []; contents.push({ role:'model', parts:parts });
     const llam = parts.filter(function(p){ return p.functionCall; });
     if(!llam.length){ const txt = parts.filter(function(p){ return p.text && !p.thought; }).map(function(p){ return p.text; }).join('').trim();
       if(!txt) throw new Error('Gemini no respondió');
       POLAR.gHist = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto + (foto ? (foto.doc ? ' [con el archivo ' + foto.nombre + ']' : ' [con una imagen]') : '') }] }, { role:'model', parts:[{ text:mk.quitar(txt) }] }]).slice(-8);
       let html = mk.poner(polarMarkdown(txt)); if(polarSinPrecios()) html = polarQuitarMontos(html);
-      return { html:html, detalle:detalle }; }
-    contents.push({ role:'user', parts:llam.map(function(p){ const f = p.functionCall; let r;
+      return { html:html, detalle:detalle, plan:plan, txt:mk.quitar(txt) }; }
+    contents.push({ role:'user', parts:llam.map(function(p){ const f = p.functionCall; let r; plan.push({ name:f.name, args:f.args || {} });
       try{ r = polarGemHerr(f.name, f.args || {}, mk, function(h){ detalle = h; }); }catch(err){ r = { error:String(err && err.message || err) }; }
       return { functionResponse:{ id:f.id, name:f.name, response:{ resultado:r } } }; }) });
   }
@@ -32148,13 +32148,20 @@ function polarLimiteAviso(){ const seg = Math.max(1, Math.round((POLAR.gemHasta 
   return '<p><b>Por hoy se acabaron mis consultas con IA.</b> El plan gratis tiene un límite diario.</p><p>Vuelvo a responderte ' + dia + ' desde las <b>' + f(h, { hour:'numeric', minute:'2-digit' }) + '</b> (hora de Lima).</p>'; }
 function polarEnviarLimite(texto, porVoz, burbuja){ let r = ''; try{ r = polarResponder(texto); }catch(err){ r = ''; } POLAR.entendido = 'límite IA';
   polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + (r ? '<details class="asis-gdet"><summary>Ver respuesta básica</summary>' + r + '</details>' : '')); }
+// v1193 (Piero: "deberíamos aplicar machine learning para que la IA de Gemini piense mejor y entienda bien lo que necesitamos"): cada respuesta queda en
+// la memoria de Leo (Supabase, sin montos) con las herramientas que usó; el 👍/👎 y "¿qué esperabas?" se guardan con ella. En cada pregunta nueva,
+// fp-leo busca las más parecidas y se las da a Gemini como ejemplos (lo que funcionó) y correcciones (lo que no).
+function polarMemPost(body){ return sbToken().then(function(t){ if(!t) return {}; return polarGemPost(t, body); }).catch(function(){ return {}; }); }
+function polarMemGuardar(burbuja, texto, o){ polarMemPost({ accion:'guardar', pregunta:texto, plan:o.plan || [], respuesta:o.txt || '', area:polarQuien().area }).then(function(j){ if(j && j.id && burbuja) burbuja.dataset.mem = j.id; }); }
+function polarMemVotar(burbuja, c){ const id = burbuja && burbuja.dataset.mem; if(id) polarMemPost(Object.assign({ accion:'votar', id:+id }, c)); }
 function polarEnviarRespuesta(texto, porVoz, burbuja){ const foto = POLAR.fotoEnvio; POLAR.fotoEnvio = null;
   if(foto && (!sbSesion() || (POLAR.gemHasta && Date.now() < POLAR.gemHasta))){ POLAR.entendido = 'foto sin IA';
     return polarEnviarFin(texto, porVoz, burbuja, sbSesion() ? polarLimiteAviso() + '<p>Las imágenes y documentos los leo con IA: mándalo de nuevo a esa hora.</p>' : '<p>Para leer imágenes y documentos necesito que entres con tu usuario.</p>'); }
   if(sbSesion()){
     if(POLAR.gemHasta && Date.now() < POLAR.gemHasta) return polarEnviarLimite(texto, porVoz, burbuja);
     return polarGemAgente(texto, foto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
-      polarEnviarFin(texto, porVoz, burbuja, o.html + (o.detalle ? '<details class="asis-gdet"><summary>Ver detalle</summary>' + o.detalle + '</details>' : '')); })
+      polarEnviarFin(texto, porVoz, burbuja, o.html + (o.detalle ? '<details class="asis-gdet"><summary>Ver detalle</summary>' + o.detalle + '</details>' : ''));
+      if(!foto) polarMemGuardar(burbuja, texto, o); })
     .catch(function(err){ const i = err && err.info;
       if(err && err.status === 429 && i && i.limite){ POLAR.gemLim = i.limite;
         POLAR.gemHasta = i.limite === 'dia' && i.hasta ? Date.parse(i.hasta) : Date.now() + Math.max(10, +i.reintentar_seg || 60) * 1000;
@@ -32291,13 +32298,13 @@ function polarAccion(e){
     const bien = b.dataset.leocal === 'bien';
     cal.remove();
     const resumenB = polarResumenBurbuja(burbuja);
-    polarAnotar(burbuja.dataset.preg || '', bien ? '👍 le sirvió' : '👎 respuesta incorrecta', burbuja.dataset.ent, resumenB);
+    polarAnotar(burbuja.dataset.preg || '', bien ? '👍 le sirvió' : '👎 respuesta incorrecta', burbuja.dataset.ent, resumenB); polarMemVotar(burbuja, { voto:bien ? 1 : -1 });
     // Con 👎 se pregunta qué esperaba ver: eso es lo que Leo necesita para aprender bien (06.10.2026).
     cal.innerHTML = bien ? '<span>¡Gracias! 🙌</span>' : '<form class="asis-espera"><span>Gracias. ¿Qué esperabas ver? (opcional)</span><div><input type="text" maxlength="250" placeholder="Ej.: los últimos 5 precios, no solo el último"><button type="submit">Enviar</button></div></form>';
     burbuja.appendChild(cal);
     const f = cal.querySelector('form');
     if(f){ f.addEventListener('submit', function(ev){ ev.preventDefault(); const t = f.querySelector('input').value.trim();
-      if(t) polarAnotar(burbuja.dataset.preg || '', '👎 qué esperaba', burbuja.dataset.ent, resumenB, t);
+      if(t){ polarAnotar(burbuja.dataset.preg || '', '👎 qué esperaba', burbuja.dataset.ent, resumenB, t); polarMemVotar(burbuja, { esperaba:t }); }
       cal.innerHTML = '<span>' + (t ? '¡Anotado! Con eso Leo aprende a responderla. 🙌' : 'Gracias, lo reviso para que Leo aprenda.') + '</span>'; });
       setTimeout(function(){ try{ f.querySelector('input').focus(); }catch(err){} }, 50); }
     return;
