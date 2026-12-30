@@ -18649,7 +18649,7 @@ function supPasoEstado(items, k){
 }
 // Requerimientos como en Almacén también para Supervisor, solo para ver (13.11.2026, Piero: "que puedan solo ver las cosas, pero no editar")
 function appVeAlmRq(){ return APP.vista === 'almacen' || APP.vista === 'super'; }
-function supEsSupervisor(){ return !!(APP.usuario && APP.usuario.tipo === 'supervisor'); }
+function supEsSupervisor(){ try{ return !!(APP.usuario && APP.usuario.tipo === 'supervisor'); }catch(err){ return false; } }   // v1177: sbFetch lo llama al arrancar, antes de que exista APP (daba «Cannot access … before initialization»)
 // v1174 (Piero: supervisores con Compras, Comex y Almacén "limitada en privilegios y en lo que puede ver de datos sensibles (costos)"):
 // <html class="solo-ver"> esconde los botones que cambian datos y se borran de la pantalla los montos (US$, S/, $) apenas aparecen.
 var APP_MONTOS_OBS = null;   // var: appRenderInicio puede correr antes de esta línea al cargar (v1175)
