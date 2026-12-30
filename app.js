@@ -18652,12 +18652,12 @@ function appVeAlmRq(){ return APP.vista === 'almacen' || APP.vista === 'super'; 
 function supEsSupervisor(){ return !!(APP.usuario && APP.usuario.tipo === 'supervisor'); }
 // v1174 (Piero: supervisores con Compras, Comex y Almacén "limitada en privilegios y en lo que puede ver de datos sensibles (costos)"):
 // <html class="solo-ver"> esconde los botones que cambian datos y se borran de la pantalla los montos (US$, S/, $) apenas aparecen.
-let APP_MONTOS_OBS = null;
-const APP_MONTO_RE = /(?:US\$|S\/\.?|USD|\$)\s?-?\d[\d.,]*(?:\s?(?:mil|millones|MM|M|k)\b)?/g;
+var APP_MONTOS_OBS = null;   // var: appRenderInicio puede correr antes de esta línea al cargar (v1175)
+var APP_MONTO_RE = /(?:US\$|S\/\.?|USD|\$)\s?-?\d[\d.,]*(?:\s?(?:mil|millones|MM|M|k)\b)?/g;
 function appSinMontos(raiz){ if(!raiz) return; if(raiz.nodeType === 3){ if(APP_MONTO_RE.test(raiz.nodeValue)){ APP_MONTO_RE.lastIndex = 0; raiz.nodeValue = raiz.nodeValue.replace(APP_MONTO_RE, '—'); } APP_MONTO_RE.lastIndex = 0; return; }
   const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), L = []; let n; while((n = w.nextNode())){ APP_MONTO_RE.lastIndex = 0; if(APP_MONTO_RE.test(n.nodeValue)) L.push(n); }
   APP_MONTO_RE.lastIndex = 0; L.forEach(function(t){ t.nodeValue = t.nodeValue.replace(APP_MONTO_RE, '—'); }); }
-function appSoloVerMarcar(){ const sv = supEsSupervisor(); document.documentElement.classList.toggle('solo-ver', sv);
+function appSoloVerMarcar(){ const sv = supEsSupervisor() && !!APP_MONTO_RE; document.documentElement.classList.toggle('solo-ver', supEsSupervisor());
   if(!sv){ if(APP_MONTOS_OBS){ APP_MONTOS_OBS.disconnect(); APP_MONTOS_OBS = null; } return; }
   if(APP_MONTOS_OBS) return; appSinMontos(document.body);
   APP_MONTOS_OBS = new MutationObserver(function(ms){ ms.forEach(function(m){ if(m.type === 'characterData') return appSinMontos(m.target); m.addedNodes.forEach(appSinMontos); }); });
