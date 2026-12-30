@@ -4371,7 +4371,9 @@ const RX_ES_CABLE = /APANTALLAD|\bCABLE\b|CONDUCTOR|\bAWG\b|\d+\s*[GX]\s*X?\s*[\
 function esCableDescripcion(desc){
   return RX_ES_CABLE.test(sinAcentos(String(desc==null?'':desc)).toUpperCase());
 }
-function firmaProducto(desc){
+const FIRMA_CACHE = new Map();   // v1190: la firma de una descripción no cambia; antes se recalculaba en cada búsqueda del inventario
+function firmaProducto(desc){ const k = String(desc == null ? '' : desc); let v = FIRMA_CACHE.get(k); if(v === undefined){ v = firmaProductoCalc(desc); if(FIRMA_CACHE.size > 60000) FIRMA_CACHE.clear(); FIRMA_CACHE.set(k, v); } return v; }
+function firmaProductoCalc(desc){
   let s = sinAcentos(String(desc==null?'':desc)).toUpperCase();
   // ¿Es un cable? Se evalúa sobre el texto original, antes de recortar prefijos.
   const esCable = RX_ES_CABLE.test(s);
@@ -13310,6 +13312,9 @@ function rqPreparar(){
     const vivo = L.some(function(r){ return !r.pedArch && r.estadoCalc !== 'Archivado'; });
     pa.forEach(function(r, k){ if(vivo || k > 0){ r.estadoCalc = 'Archivado'; r.pedReemp = true; } }); });
   RQ.filas.forEach(function(r){ if(r.pedArch && !r.pedReemp) Object.assign(r, { pedArchCod:r.codPedido, pedArchResp:r.responsablePedido || '', codPedido:'', cantPedido:null, fPedido:null, estadoPedido:'', responsablePedido:'' }); });
+  // v1190 (Piero: "optimiza todo el app… se laguea por ratos"): las salidas por proyecto|producto se indexan una vez; antes cada grupo recorría TODAS
+  // las filas (≈2,8 s en cada carga de datos). Mismo resultado.
+  let SALH = null; const salH = function(){ if(!SALH){ SALH = new Map(); RQ.filas.forEach(function(x){ if(!x.docSalida || !(x.cantSalida > 0)) return; const k = x.idProyecto + '|' + x.idProducto, a = SALH.get(k); if(a) a.push(x); else SALH.set(k, [x]); }); } return SALH; };
   G.forEach(function(L){ L = L.filter(function(r){ return !r.pedArch; }); if(!L.length) return; const r0 = L[0], tot = r0.cantidad; if(!r0.fReq || r0.fReq < PD_PARCIAL_DESDE) return;   // solo requerimientos de 2026
     // v1010 (Piero: "¿y si fuera una alerta real? estás poniendo que se atendieron los 3500 solo porque salieron 1500"): aunque ya haya salido o
     // llegado a obra, si el pedido fue por menos que el requerimiento y lo movido no lo completa, el resto sale "En revisión". No sale si el resto
@@ -13318,7 +13323,7 @@ function rqPreparar(){
     let movido = 0, conHom = 0;
     if(salio){ const vs = new Set(), docs = new Set(); L.forEach(function(r){ if(r.docSalida) docs.add(r.docSalida); const k = (r.docSalida || '') + '|' + (r.cantSalida || 0); if(r.cantSalida > 0 && !vs.has(k)){ vs.add(k); movido += r.cantSalida; } });
       const hom = (typeof homGrupo === 'function' ? homGrupo(r0.idProducto) : [r0.idProducto]).filter(function(c){ return c !== r0.idProducto; }), vh = new Set();
-      if(hom.length && docs.size) RQ.filas.forEach(function(x){ if(x.idProyecto !== r0.idProyecto || hom.indexOf(x.idProducto) === -1 || !docs.has(x.docSalida) || !(x.cantSalida > 0)) return; const k = x.codRequerimiento + '|' + x.idProducto + '|' + x.docSalida + '|' + x.cantSalida; if(!vh.has(k)){ vh.add(k); conHom += x.cantSalida; } });
+      if(hom.length && docs.size) new Set(hom).forEach(function(c){ (salH().get(r0.idProyecto + '|' + c) || []).forEach(function(x){ if(!docs.has(x.docSalida)) return; const k = x.codRequerimiento + '|' + x.idProducto + '|' + x.docSalida + '|' + x.cantSalida; if(!vh.has(k)){ vh.add(k); conHom += x.cantSalida; } }); });
       if(movido + conHom >= tot * 0.98) return; }
     if(L.every(function(r){ return r.estadoCalc === 'Archivado'; }) || /archiv/i.test(String(r0.estado || ''))) return;
     const vistos = new Set(); let ped = 0; L.forEach(function(r){ if(!r.codOrden && /archiv|anul/i.test(String(r.estadoPedido || ''))) return; const k = r.codPedido + '|' + r.cantPedido; if(!vistos.has(k)){ vistos.add(k); ped += r.cantPedido; } });
@@ -15903,7 +15908,7 @@ body.app-pc .rqm-desc{font-size:20px !important;font-weight:800;margin-top:6px;}
   body.app-pc .asis-fab .i{width:100%;height:100%;margin:0;}
   body.app-pc.vista-supervisor .asis-fab{left:auto;transform:none;}
   body.app-pc .asis-fab:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 14px 34px rgba(10,30,100,.5);}
-  body.app-pc .asis{inset:auto 16px 16px auto;width:min(720px, calc(100vw / var(--zm, 1) - 32px));height:min(520px, calc(100vh / var(--zm, 1) - 32px));border-radius:22px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(10,20,40,.3);}
+  body.app-pc .asis{inset:auto 16px 16px auto;width:min(620px, calc(100vw / var(--zm, 1) - 32px));height:min(640px, calc(100vh / var(--zm, 1) - 32px));border-radius:22px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(10,20,40,.3);}
   body.app-pc.vista-supervisor .asis{inset:0;width:auto;border-radius:0;border:0;box-shadow:none;}
   body.app-pc.vista-supervisor .asis-cab, body.app-pc.vista-supervisor .asis-chat, body.app-pc.vista-supervisor .asis-sug, body.app-pc.vista-supervisor .asis-pie{
     padding-left:max(16px, calc((100% - 860px) / 2));padding-right:max(16px, calc((100% - 860px) / 2));}
@@ -17831,6 +17836,18 @@ let APP_TOQUE = 0; ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(fun
 function appRenderFondo(){ clearTimeout(appRenderFondo._t); appRenderFondo._t = setTimeout(function(){ if(!APP.enInicio) return;
     const lz = document.getElementById('appLanz'); if(lz && lz.classList.contains('abierto') && !lz.classList.contains('fuera')){ appRenderFondo._salto = true; return; }   // v1074: se arma al elegir el módulo
     appRenderFondo._salto = false; APP._fondo = true; try{ appRenderInicio(); } finally{ APP._fondo = false; } }, 150); }
+// v1190 (Piero: "optimiza todo el app… se laguea por ratos"): estas marcas en <html> reemplazan a los selectores html:has(…)/.content:has(…) del CSS,
+// que obligaban al navegador a recalcular el estilo de TODA la página con cada cambio. Se ponen apenas cambia el DOM (antes de pintar).
+(function(){ const H = document.documentElement, id = function(x){ return document.getElementById(x); }, IMX = document.getElementsByClassName('imx'), MW = document.getElementsByClassName('imx-mw');
+  const enC = function(el){ return !!(el && el.closest('.content')); }, sec = function(el){ const s = id('section-inicio'); return !!(el && s && s.classList.contains('active') && s.contains(el)); };
+  let pend = 0;
+  const marcar = function(){ pend = 0; const oc = id('appOC'); let imx = false, ncm = false; for(let i = 0; i < IMX.length; i++){ if(!enC(IMX[i])) continue; if(IMX[i].classList.contains('ncm')) ncm = true; else imx = true; }
+    const c = { 'h-oc':!!(oc && oc.classList.contains('abierto')), 'h-modal':!!(id('ct2PedM') || id('rsvFondo')), 'h-mapa':sec(id('ncmMapa')) || sec(id('imxMapa')),
+      'h-imxmw':!!(MW[0] && enC(MW[0])), 'h-imx':imx, 'h-ncm':ncm, 'h-rtm':enC(id('rtm')) };
+    for(const k in c) if(H.classList.contains(k) !== c[k]) H.classList.toggle(k, c[k]); };
+  // Una vez por cuadro (antes de pintar), no en cada cambio del DOM.
+  try{ new MutationObserver(function(){ if(!pend) pend = requestAnimationFrame(marcar); }).observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); }catch(e){}
+  marcar(); })();
 function appPonerInicio(cont, html){ if(APP._fondo && cont._h === html && cont.firstChild) return false; cont.innerHTML = html; cont._h = html; return true; }
 function appRenderInicio(){
   const cont = document.getElementById('section-inicio'); appSoloVerMarcar();
@@ -22012,12 +22029,14 @@ const APP_MEMO_FAM = /^(rqFifo|resP|resIdx|resSet|supRsv|gdFlujo|caminoIdx|entre
 function appMemo(clave, fn){
   const f = appFirmaDatos(), m = APP_MEMO.m;
   if(f !== APP_MEMO.firma){ APP_MEMO.firma = f; m.clear(); }
-  if(m.has(clave)){ const v0 = m.get(clave); if(clave.charCodeAt(0) === 104 && clave.indexOf('html:') === 0){ m.delete(clave); m.set(clave, v0); } return v0; }
+  if(m.has(clave)){ const v0 = m.get(clave); m.delete(clave); m.set(clave, v0); return v0; }   // v1190: lo usado sube al final (antes solo las pantallas)
   const v = fn();
   const fam = APP_MEMO_FAM.exec(clave); if(fam) for(const k of m.keys()){ if(k.indexOf(fam[1]) === 0 && k !== clave) m.delete(k); }
   m.set(clave, v);
   if(clave.indexOf('html:') === 0){ let n = 0; for(const k of m.keys()) if(k.indexOf('html:') === 0) n++; if(n > 16) for(const k of m.keys()){ if(k.indexOf('html:') === 0){ m.delete(k); if(--n <= 16) break; } } }
-  else if(m.size > 500){ let x = m.size - 400; for(const k of m.keys()){ if(k.indexOf('html:') !== 0){ m.delete(k); if(--x <= 0) break; } } }
+  else if(m.size > 500){ let x = m.size - 400;   // v1190: primero los cálculos por ítem (skuHist:…, etc.); antes se iban los índices grandes (líneas de OC, inventario) y se recalculaban
+    for(const k of m.keys()){ if(k.indexOf('html:') !== 0 && k.indexOf(':') !== -1){ m.delete(k); if(--x <= 0) break; } }
+    if(x > 0) for(const k of m.keys()){ if(k.indexOf('html:') !== 0){ m.delete(k); if(--x <= 0) break; } } }
   return v;
 }
 function appIndDatos(f){ return appMemo('ind' + JSON.stringify(f || {}), function(){ return appIndDatosCalc(f); }); }
@@ -23670,8 +23689,11 @@ function appPendComprasHtml(soloLista, sinCaras){
   const clis = new Map(), addCli = function(n, k){ if(n && pasaQ(polarNorm(n))){ if(!clis.has(n)) clis.set(n, new Set()); clis.get(n).add(k); } };
   if(q){ filas.forEach(function(r){ addCli(cliDe(r), r.tipo === 'oc' ? r.codOrden : r.codPedido); }); entAll.forEach(function(o){ o.clis.forEach(function(n){ addCli(n, o.oc); }); }); }
   const cliSel = q && APP_PC.cli && (soloLista === 'datos' || clis.has(APP_PC.cli)) ? APP_PC.cli : '';
-  const pasa = function(r){ if(cliSel) return cliDe(r) === cliSel;
-    return pasaQ(polarNorm([r.codOrden, r.codPedido, r.req, r.idProducto, r.producto, r.proveedor, r.proyecto, r.idProyecto, r.solicitante, r.obs, r.familia, r.tipo === 'oc' ? '' : skuFamCC(r), (ncUbi(r.proveedor) || {}).n].join(' '))); };
+  // v1190: el texto de búsqueda de cada fila se arma y normaliza una sola vez por carga de datos (antes en cada tecla, para cada fila)
+  const TXT = appMemo('pcTxtFila', function(){ return new WeakMap(); });
+  const pasa = function(r){ if(cliSel) return cliDe(r) === cliSel; let x = TXT.get(r);
+    if(!x){ x = { n:polarNorm([r.codOrden, r.codPedido, r.req, r.idProducto, r.producto, r.proveedor, r.proyecto, r.idProyecto, r.solicitante, r.obs, r.familia, r.tipo === 'oc' ? '' : skuFamCC(r), (ncUbi(r.proveedor) || {}).n].join(' ')) }; TXT.set(r, x); }
+    return q.split(' ').filter(Boolean).every(function(w){ return x.n.indexOf(w) !== -1 || (x.c !== undefined ? x.c : (x.c = polarCompacto(x.n))).indexOf(polarCompacto(w)) !== -1; }); };
   const opC = function(v, t){ return `<option value="${escapeHtml(v)}"${v === cliSel ? ' selected' : ''}>${escapeHtml(t)}</option>`; };
   const cliFiltro = q ? `<div class="m-filtros pc-cli"><label><span>👥 Cliente</span><select class="ini-select" id="pcCli">${opC('', 'Todo lo que dice "' + APP_PC.q + '"')}${[...clis.entries()].sort(function(a, b){ return a[0].localeCompare(b[0]); }).map(function(x){ return opC(x[0], x[0] + ' · ' + x[1].size); }).join('')}</select></label>`
     + INV_XLS_BTN.replace('data-invxls="1"', 'data-pcxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el status de lo filtrado') + '</div>' : '';
@@ -25843,9 +25865,9 @@ async function appPcListaExcel(){
 // ---------- Ficha del SKU (07.10.2026, Piero) ----------
 // Al tocar un SKU sin OC: el pedido (req., PRY y proyecto), el stock en las 3 sedes (0 si no figura), el
 // historial de precios (de las OC de Nisira), a quién se le compró por última vez y con quién cotizar.
-function appSkuStock(cod){
-  const rows = (ALMACEN_DATA && ALMACEN_DATA.rows) || [];
-  const r = rows.find(function(x){ return x.codigo === cod || (x.codigos || []).indexOf(cod) !== -1; });
+function appSkuStock(cod){   // v1190: con índice por código (antes recorría todo el almacén por cada SKU de la lista)
+  const I = appMemo('skuStockIdx', function(){ const M = new Map(); ((ALMACEN_DATA && ALMACEN_DATA.rows) || []).forEach(function(x){ [x.codigo].concat(x.codigos || []).forEach(function(c){ if(c != null && !M.has(c)) M.set(c, x); }); }); return M; });
+  const r = I.get(cod);
   if(!r) return { lima:0, ica:0, trujillo:0, transito:0, grupo:null };
   const m = (r.miembros || []).find(function(x){ return x.codigo === cod; }) || r;
   return { lima:m.lima || 0, ica:m.ica || 0, trujillo:m.trujillo || 0, transito:m.transito || 0, grupo:(r.miembros && r.miembros.length > 1) ? r : null };
@@ -25862,7 +25884,7 @@ function appSkuHistorial(cod){
   return appMemo('skuHist:' + cod, function(){
     const porOC = new Map();
     // 1) Consulta.xlsx: compras desde 2020 (OC aprobadas/atendidas) con cantidad y precio unitario.
-    ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){
+    (appMemo('gastoPorCod', function(){ const M = new Map(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ const a = M.get(r.codigo); if(a) a.push(r); else M.set(r.codigo, [r]); }); return M; }).get(cod) || []).forEach(function(r){   // v1190: solo las filas del código
       if(r.codigo !== cod || !r.oc) return;
       const o = porOC.get(r.oc) || { oc:r.oc, f:new Date(Date.UTC(r.anio, r.mes - 1, r.dia)), prov:r.proveedor || '', ruc:r.ruc || '', q:0, total:0, mon:monedaLabel(r.moneda), um:'', pry:'', conMonto:false };
       if(r.cantidad != null) o.q += r.cantidad; if(r.montoNativo != null){ o.total += r.montoNativo; o.conMonto = true; }
@@ -25870,7 +25892,8 @@ function appSkuHistorial(cod){
     });
     const deConsulta = new Set(porOC.keys());
     // 2) Nisira (2026): las OC que todavía no están en Consulta.xlsx, como las que faltan aprobar.
-    polarLineasOC().forEach(function(r){
+    const LOC = appMemo('lineasOCPorProd', function(){ const M = new Map(); polarLineasOC().forEach(function(r){ const a = M.get(r.idProducto); if(a) a.push(r); else M.set(r.idProducto, [r]); }); return M; }).get(cod) || [];
+    LOC.forEach(function(r){
       if(r.idProducto !== cod || !r.codOrden || !r.fOrden || deConsulta.has(r.codOrden) || /anul/i.test(r.estadoOrden || '')) return;
       const q = r.cantidadOrden != null ? r.cantidadOrden : r.cantOrden;
       const o = porOC.get(r.codOrden) || { oc:r.codOrden, f:r.fOrden, prov:r.proveedor || '', ruc:r.rucProveedor || '', q:0, total:0, mon:monedaLabel(r.moneda), um:r.unidad || '', pry:r.proyecto || '', conMonto:false };
@@ -25878,7 +25901,7 @@ function appSkuHistorial(cod){
       porOC.set(r.codOrden, o);
     });
     // Unidad: la del pedido/almacén (Consulta.xlsx no la trae en el snapshot).
-    const um = ((polarLineasOC().find(function(r){ return r.idProducto === cod && r.unidad; }) || {}).unidad) || '';
+    const um = ((LOC.find(function(r){ return r.idProducto === cod && r.unidad; }) || {}).unidad) || '';
     porOC.forEach(function(o){ if(!o.um) o.um = um; });
     return [...porOC.values()].map(function(o){ o.pu = o.conMonto && o.q > 0 ? o.total / o.q : null; return o; }).sort(function(a, b){ return b.f - a.f; });
   });
@@ -31888,14 +31911,15 @@ function appCerrarSheet(){
 // si el módulo Gerencial ya se abrió con la clave.
 // ===================================================================================================
 const POLAR = { saludo:false };
-function polarNorm(t){ return sinAcentos(String(t || '')).toLowerCase().replace(/\s+/g, ' ').trim(); }
+const POLAR_NORM_C = new Map();   // v1190: caché (los buscadores normalizaban los mismos textos en cada tecla)
+function polarNorm(t){ const k = String(t || ''); let v = POLAR_NORM_C.get(k); if(v === undefined){ v = sinAcentos(k).toLowerCase().replace(/\s+/g, ' ').trim(); if(POLAR_NORM_C.size > 80000) POLAR_NORM_C.clear(); POLAR_NORM_C.set(k, v); } return v; }
 function polarCorta(t, n){ t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
 function polarNum(v){ return v == null ? '—' : Number(v).toLocaleString('es-PE', { maximumFractionDigits:2 }); }
 
 function polarChips(){
   const v = APP.vista || 'supervisor';
   let req = '';
-  try{ rqPreparar(); const u = appResumenReqs(RQ.filas)[0]; if(u) req = u.cod.replace(/^0001-0*/, ''); }catch(err){}
+  if(['gerencia', 'logistica', 'compras', 'almacen'].indexOf(v) === -1) try{ rqPreparar(); const u = appResumenReqs(RQ.filas)[0]; if(u) req = u.cod.replace(/^0001-0*/, ''); }catch(err){}   // v1190: solo lo usa el supervisor
   if(v === 'gerencia') return ['¿Cómo vamos esta semana?', 'Indicador más bajo', 'Gasto de este mes', 'Top proveedores'];
   if(v === 'logistica') return ['OC por llegar esta semana', '¿Qué se queda sin stock?', 'Pedidos sin OC', 'OC vencidas'];
   if(v === 'compras') return ['OC por llegar esta semana', 'Pedidos sin OC', 'OC vencidas', 'Estatus de embarques', '¿Cómo vamos esta semana?'];
@@ -32724,7 +32748,8 @@ function polarContiene(d, w){
   return w.length >= 4 && /s$/.test(w) && d.indexOf(w.slice(0, -1)) !== -1;
 }
 // "qpack" calza con "Q PACK S.A.C.": se compara también sin espacios ni puntos.
-function polarCompacto(t){ return polarNorm(t).replace(/[^a-z0-9]/g, ''); }
+const POLAR_COMP_C = new Map();   // v1190: caché, como polarNorm (los buscadores lo pedían por cada fila en cada tecla)
+function polarCompacto(t){ const k = String(t || ''); let v = POLAR_COMP_C.get(k); if(v === undefined){ v = polarNorm(k).replace(/[^a-z0-9]/g, ''); if(POLAR_COMP_C.size > 80000) POLAR_COMP_C.clear(); POLAR_COMP_C.set(k, v); } return v; }
 function polarNombreCalza(n, w){ return polarContiene(n, w) || (w.length >= 4 && polarCompacto(n).indexOf(w) !== -1); }
 function polarItemsPorProducto(filas, palabras){
   if(!palabras.length) return [];
@@ -32818,11 +32843,12 @@ const OC_SAL = ['fSalida', 'cantSalida', 'docSalida', 'sedeSalida', 'fObra', 'ca
 // Velocidad (v838): la clave sin los campos de salida se arma copiando la fila sin ellos y JSON.stringify nativo (antes una función por cada campo).
 const OC_SAL_S = new Set(OC_SAL);
 function ocSinSal(r){ const o = {}; for(const k in r) if(!OC_SAL_S.has(k)) o[k] = r[k]; return o; }
+function ocSoloSal(r){ const o = {}; for(const k in r) if(OC_SAL_S.has(k)) o[k] = r[k]; return JSON.stringify(o); }
 function ocLineasReales(filas){ const G = new Map(), out = [];
   filas.forEach(function(r){ if(!r.codOrden) return; const k = r.codOrden + '|' + r.idProducto + '|' + (r.codRequerimiento || ''), g = G.get(k); if(g) g.push(r); else G.set(k, [r]); });
   G.forEach(function(g){ const q = g.filter(function(r){ return +(r.cantOrden != null ? r.cantOrden : r.cantidadOrden) > 0; });
     if(q.length < 2){ out.push(q[0] || g[0]); return; }
-    const L = new Map(); q.forEach(function(r){ const ls = JSON.stringify(ocSinSal(r)), fs = JSON.stringify(r), l = L.get(ls) || { r:r, n:new Map() };
+    const L = new Map(); q.forEach(function(r){ const ls = JSON.stringify(ocSinSal(r)), fs = ls + ocSoloSal(r), l = L.get(ls) || { r:r, n:new Map() };   // v1190: sin volver a serializar la fila entera
       L.set(ls, l); l.n.set(fs, (l.n.get(fs) || 0) + 1); });
     L.forEach(function(l){ const m = Math.max.apply(null, [...l.n.values()]); for(let i = 0; i < m; i++) out.push(l.r); }); });
   return out; }

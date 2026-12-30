@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1189" as="script">
+<link rel="preload" href="app.min.js?v=1191" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -1893,7 +1893,7 @@ addEventListener('load', function(){ setTimeout(function(){ appXlsx().catch(func
   .asis-det{position:absolute;inset:0;z-index:5;background:var(--bg);display:none;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;}
   .asis-det > *{flex-shrink:0;}
   .app-oc{position:fixed;inset:0;z-index:96;background:var(--bg);display:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-  html:has(.app-oc.abierto), body:has(.app-oc.abierto){overflow:hidden;}   /* con el panel abierto solo se desplaza el panel (07.10.2026) */
+  html.h-oc.h-oc, html.h-oc body{overflow:hidden;}   /* v1190: clase en vez de html:has() (recalculaba el estilo de toda la página) */   /* con el panel abierto solo se desplaza el panel (07.10.2026) */
   /* Abre y cierra en su sitio, sin deslizarse de un lado (17.11.2026, Piero) */
   .app-oc.abierto{display:block;animation:appOcAbre .26s cubic-bezier(.22,.8,.2,1);} .app-oc.cerrando{animation:appOcCierra .2s ease-in forwards;pointer-events:none;}
   @keyframes appOcAbre{from{opacity:0;transform:scale(.985);}to{opacity:1;transform:none;}} @keyframes appOcCierra{from{opacity:1;}to{opacity:0;transform:scale(.985);}}
@@ -4505,7 +4505,7 @@ button.imx-stl{border:0;cursor:pointer;} .imx-his-b{background:#1e8a4f;} .imx-hi
 .pmm-ley-s li i.imx-lf{width:14px;height:14px;border-radius:50%;background:linear-gradient(180deg,#d52b1e 50%,#fff 50%);box-shadow:0 0 0 2px #0a1e64;} .pmm-ley-s li i.imx-ls{width:14px;height:14px;} .pmm-ley-s li i.imx-lc{width:14px;height:14px;border-radius:4px;background:#1e8a4f;}
 html[data-theme="dark"] .imx-mw{background:radial-gradient(1400px 800px at 55% 40%,#1b1b3a,#13132c);} html[data-theme="dark"] .imx-p{fill:#29294f;stroke:#12122a;} html[data-theme="dark"] .imx-p.pe{fill:#1f4a3a;}
 @media (prefers-reduced-motion:reduce){ .imx-ru.viva, .imx-sh, .imx-cd .pu, .imx-pan{animation:none;} }
-@media (min-width:901px){ .content:has(.imx-mw){padding-bottom:18px;} }
+@media (min-width:901px){ html.h-imxmw .content{padding-bottom:18px;} }
 @media (max-width:1500px){ .imx-pan{width:420px;} .imx.con .imx-zoom{right:470px;} .imx.con .imx-chips{max-width:calc(100% - 490px);} }
 @media (max-width:900px){ .imx-mw{height:auto;min-height:0;border:0;border-radius:0;overflow:visible;background:none;}
   .imx-mapa{position:relative;inset:auto;height:calc(62vh / var(--zm, 1));border-radius:20px;overflow:hidden;border:1px solid var(--border);background:radial-gradient(700px 500px at 55% 40%,#f2f7fc,#e6ebef);}
@@ -4527,11 +4527,11 @@ html[data-theme="dark"] .imx-mw{background:radial-gradient(1400px 800px at 55% 4
 html[data-theme="dark"] .imx-sh text.l{fill:#fff;stroke:#16162f;} html[data-theme="dark"] .imx-lk a{background:rgba(96,142,217,.16);color:#6d97dc;} html[data-theme="dark"] .imx:not(.ncm) .imx-mw{background:linear-gradient(180deg,#17173a,#16162f);} html[data-theme="dark"] .imx:not(.ncm) .imx-p{fill:#253246;stroke:#3a4a60;} html[data-theme="dark"] .imx-gr{stroke-opacity:.08;} html[data-theme="dark"] .imx-oc{fill:#5f7896;}
 /* Mapas a pantalla completa (18.11.2026, Piero: "así se buguea a veces en el scroll"): en PC la página no se desplaza; solo los paneles */
 /* Solo con el mapa a la vista (18.11.2026): el de Seguimiento queda en la página al ir a Certificados y bloqueaba su scroll */
-@media (min-width:901px){ html:has(#section-inicio.active #ncmMapa), html:has(#section-inicio.active #imxMapa){overflow:hidden;} html:has(#section-inicio.active #ncmMapa) .content, html:has(#section-inicio.active #imxMapa) .content, html:has(#section-inicio.active #ncmMapa) body, html:has(#section-inicio.active #imxMapa) body{padding-bottom:0;} }
+@media (min-width:901px){ html.h-mapa{overflow:hidden;} html.h-mapa.h-mapa.h-mapa body .content, html.h-mapa.h-mapa.h-mapa body{padding-bottom:0;} }
 .imx-cards, .imx-pl, .ncm-provs, .ncm-perl, .imx-lado{overscroll-behavior:contain;}
 /* Importaciones estilo MarineTraffic (18.11.2026, Piero): el mapa a toda la pantalla, mar y tierra como carta náutica, barcos minimalistas uno por uno */
 @media (min-width:901px){ .imx:not(.ncm){margin:-22px -32px 0;} .imx:not(.ncm) .imx-mw{height:calc(calc(100vh / var(--zm, 1)) - 64px);min-height:480px;border:0;border-radius:0;}
-  .content:has(.imx:not(.ncm)) .ini-datos{position:fixed;right:84px;bottom:8px;z-index:5;margin:0;font-size:11px;opacity:.75;pointer-events:none;} }
+  html.h-imx.h-imx .content .ini-datos{position:fixed;right:84px;bottom:8px;z-index:5;margin:0;font-size:11px;opacity:.75;pointer-events:none;} }
 .imx:not(.ncm) .imx-mw{background:linear-gradient(180deg,#d0dbe4 0%,#a5bed4 100%);} .imx:not(.ncm) .imx-p{fill:#f4f2ec;stroke:#c9c2b2;stroke-width:.6;} .imx:not(.ncm) .imx-p.pe{fill:#dcefe2;stroke:#8fbf9f;}
 .imx:not(.ncm) .imx-gr{stroke:#fff;stroke-opacity:.35;} .imx:not(.ncm) .imx-oc{fill:#5f84ab;}
 .imx-sh{--sc:#1f6fd6;} .imx-sh.tarde{--sc:#d92d20;}
@@ -4589,7 +4589,7 @@ html[data-theme="dark"] .imx-nv-al{background:rgba(212,166,74,.14);color:#d9b061
 .imx-fi .nvc{border-radius:16px;flex:none;} .imx-pan .nvc-h{display:flex;grid-template-columns:none;align-items:center;} .imx-pan .nvc-h h3{color:#fff;}
 /* Seguimiento como Importaciones (18.11.2026): mapa a toda la pantalla, barra encima, mar y tierra como carta, camiones simples por OC */
 @media (min-width:901px){ .imx.ncm{margin:-22px -32px 0;} .imx.ncm .imx-mw{height:calc(calc(100vh / var(--zm, 1)) - 64px);min-height:480px;border:0;border-radius:0;}
-  .content:has(.imx.ncm) .ini-datos{position:fixed;right:84px;bottom:8px;z-index:5;margin:0;font-size:11px;opacity:.75;pointer-events:none;}
+  html.h-ncm.h-ncm .content .ini-datos{position:fixed;right:84px;bottom:8px;z-index:5;margin:0;font-size:11px;opacity:.75;pointer-events:none;}
   .ncm .ncm-bar{position:absolute;left:16px;right:90px;top:16px;z-index:7;margin:0;pointer-events:none;} .ncm .ncm-bar > *{pointer-events:auto;} .ncm .ncm-est{top:78px;} }
 .imx.ncm .imx-mw{background:linear-gradient(180deg,#d0dbe4 0%,#a5bed4 100%);} .ncm .ncm-dep{fill:#f4f2ec;stroke:#d3ccbd;} .ncm .ncm-d{fill:#f7f5ef;stroke:#d8d1c2;}
 .ncm .ncm-mod, .ncm .ncm-izq .pmm-q{box-shadow:0 10px 22px -16px rgba(16,24,40,.5);}
@@ -4826,7 +4826,7 @@ html[data-theme="dark"] .skt-d.rojo{background:#3b1d1c;color:#da6e65;} html[data
 @media (max-width:900px){ .rt-ag{grid-template-columns:repeat(7,minmax(86px,1fr));overflow-x:auto;padding-bottom:4px;} .rt-r{grid-template-columns:minmax(0,1fr);gap:6px;} .rt-r > .rt-rest{justify-self:start;} .rt-racc{justify-content:flex-start;max-width:none;}
   .rtr-g2{grid-template-columns:1fr;} .rt-nuevo{margin-left:0;} .rt-g{margin-left:0;} .rt-g li{grid-template-columns:minmax(0,1fr) 60px;} .rt-g li small{display:none;} }
 /* Seguimiento de rutas: el mapa manda (17.11.2026) */
-@media (min-width:901px){ .content:has(#rtm){padding-bottom:18px;} }
+@media (min-width:901px){ html.h-rtm.h-rtm.h-rtm body .content{padding-bottom:18px;} }
 .rtm{position:relative;height:calc(calc(100vh / var(--zm, 1)) - 104px);min-height:560px;border-radius:24px;overflow:hidden;border:1px solid var(--border);background:radial-gradient(1200px 700px at 60% 40%,#eef4fb,#e9edf1);}
 .rtm-mapa{position:absolute;inset:0;} .rtm-mapa svg{display:block;width:100%;height:100%;}
 .rtm-deps{filter:drop-shadow(0 18px 26px rgba(10,30,100,.14));} .rtm-dep{fill:#fbfdff;stroke:#d3deea;stroke-width:1;vector-effect:non-scaling-stroke;}
@@ -5459,11 +5459,11 @@ html[data-theme="dark"] .cot2-o .st.ok{color:#5fc28f;} html[data-theme="dark"] .
 /* Compras › Lista con el formato de Pendientes (v599) */
 .cop-w{margin-top:4px;} .cop-ctb tr.ctb-gh td{box-shadow:inset 4px 0 0 var(--fam);}
 /* v1178: separadores por estado, sutiles (Piero: "sepáralo con esos separadores pero que sea sutil para que no maree") */
-html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) tr.ctb-gh td{background:color-mix(in srgb,var(--fam) 4%,var(--card));border-top:0;padding:4px 12px;box-shadow:inset 3px 0 0 color-mix(in srgb,var(--fam) 70%,transparent);}
-html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd{gap:7px;} html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd i{width:6px;height:6px;opacity:.8;} html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd b{font-size:10.5px;font-weight:700;letter-spacing:.05em;opacity:.9;} html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd span{background:none;padding:0;font-size:10.5px;font-weight:600;}
-html[data-theme="dark"] table.cop-ctb:not(.rag-ctb):not(.crt-ctb) tr.ctb-gh td{background:color-mix(in srgb,var(--fam) 7%,#1c1c1f);} .cop-ctb td.est{white-space:nowrap;width:1%;}
+html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) tr.ctb-gh td{background:color-mix(in srgb,var(--fam) 16%,var(--card));border-top:0;padding:5px 12px;box-shadow:inset 4px 0 0 var(--fam);}   /* v1190: más intenso (Piero) */
+html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd{gap:7px;} html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd i{width:7px;height:7px;} html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd b{font-size:11px;font-weight:800;letter-spacing:.05em;filter:brightness(.8);} html table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd span{background:none;padding:0;font-size:10.5px;font-weight:600;}
+html[data-theme="dark"] table.cop-ctb:not(.rag-ctb):not(.crt-ctb) tr.ctb-gh td{background:color-mix(in srgb,var(--fam) 24%,#1c1c1f);} html[data-theme="dark"] table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd b{filter:brightness(1.25);} .cop-ctb td.est{white-space:nowrap;width:1%;}
 /* v1174: supervisores solo ven (html.solo-ver): sin botones que cambian datos, sin descargas ni Excel, sin costos */
-html.solo-ver :is([data-copurg],[data-copurgm],[data-copopdnueva],[data-correo],[data-rcb],[data-ocfit],[data-copfeb],[data-copmarca],[data-copconf],[data-coppago],[data-copenviar],[data-copmail],[data-copssoma],[data-copeml],#ncsCot,[data-skusel],[data-skuselsub],[data-skuselg],#ct2Drop,.ct2-mail,.crt-mail,[data-crtsube],[data-crtborrar],[data-crtmail],[data-crtmailprov],[data-ct2guardar],[data-occotsub],[data-occerrar],[data-ragsube],[data-ragdel],[data-ragok],[data-rsvlib],[data-rsvx],[data-rsvxab],[data-rsvselok],[data-valok],[data-valobs],[data-valfoto],[data-valtodo],[data-despnuevo],[data-despagregar],[data-despquitar],[data-lzdesc],[data-invxls],[data-pcxls],[data-pclxls],[data-pcwa],[data-cresimg],.inv-xls,.cop-acc,.ocx3-fib,.kx-ficha){display:none !important;}
+html.solo-ver :is([data-copurg],[data-copurgm],[data-copopdnueva],[data-correo],[data-rcb],[data-ocfit],[data-copfeb],[data-copmarca],[data-copconf],[data-coppago],[data-copenviar],[data-copmail],[data-copssoma],[data-copeml],#ncsCot,[data-skusel],[data-skuselsub],[data-skuselg],#ct2Drop,.ct2-mail,.crt-mail,[data-crtsube],[data-crtborrar],[data-crtmail],[data-crtmailprov],[data-ct2guardar],[data-occotsub],[data-ragsube],[data-ragdel],[data-ragok],[data-rsvlib],[data-rsvx],[data-rsvxab],[data-rsvselok],[data-valok],[data-valobs],[data-valfoto],[data-valtodo],[data-despnuevo],[data-despagregar],[data-despquitar],[data-lzdesc],[data-invxls],[data-pcxls],[data-pclxls],[data-pcwa],[data-cresimg],.inv-xls,.cop-acc,.ocx3-fib,.kx-ficha){display:none !important;}
 html.solo-ver .cop-ctb :is(th.urg,td.urg,th.mt,td.mt,th.acc,td.acc){display:none;}
 /* v1173: cabecera azul con letras blancas, como las otras tablas */
 .cop-ctb thead th{background:#0F2A4A;color:#fff;border-color:rgba(255,255,255,.14);}
@@ -6223,7 +6223,7 @@ html[data-theme="dark"] .ct2-ib2{color:#c9d6ff;}
 /* v1107 (Piero: "se laguea todo en Certificados y al entrar a Cotizaciones"): el fondo con íconos girando obligaba a recomponer toda la pantalla
    en cada cuadro detrás de tablas de miles de filas. Ahora gira solo en el Inicio; en los módulos queda quieto y sin capas extra. */
 .fp-fondo .pz-iso{animation-play-state:paused !important;will-change:auto !important;}
-body.app-home:not(:has(.app-oc.abierto)) .fp-fondo .pz-iso{animation-play-state:running !important;}
+html:not(.h-oc) body.app-home .fp-fondo .pz-iso{animation-play-state:running !important;}
 @media (prefers-reduced-motion:reduce){ .fp-fondo .pz-iso{animation:none !important;} }
 /* v1108: el fondo fijo en su propia capa (el scroll no lo vuelve a pintar) */
 .fp-fondo{will-change:transform;transform:translateZ(0);contain:strict;}
@@ -6310,7 +6310,7 @@ html[data-theme="dark"] .ct2-fsel.on{background:rgba(111,148,220,.14);} html[dat
 .ct2-mr .n .cer-cod{color:#1f4fd1;font-weight:800;} .ct2-mr .ct2-btn{justify-content:center;padding:8px 12px;font-size:12.5px;}
 .ct2-mvac{padding:22px;text-align:center;font:700 13.5px Inter,sans-serif;color:#1b7f4a;background:#e9f7ef;border-radius:14px;}
 /* v1120: con una ventana abierta, lo de atrás no se mueve al hacer scroll */
-html:has(#ct2PedM), html:has(#rsvFondo), html:has(#ct2PedM) body, html:has(#rsvFondo) body{overflow:hidden;}
+html.h-modal, html.h-modal body{overflow:hidden;}
 .ct2-mod{z-index:9000;} .ct2-mod-l{overscroll-behavior:contain;}
 /* v1121: pestañas arriba en la ventana de pedir certificados */
 .ct2-mtabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--surface-2);}
@@ -6952,7 +6952,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1189" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1191" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
