@@ -27039,9 +27039,12 @@ function rqComoVa(r, c){
     if(e === 'Recibido en Almacén') return 'Ya está en el almacén' + (r.fRecep ? ' desde el ' + rqFecha(r.fRecep) : '') + '; falta enviarlo a obra.';
     if(e === 'Enviado a Obra'){
       const f = r.cantidad != null && r.cantSalida != null ? Math.round((r.cantidad - r.cantSalida) * 100) / 100 : 0;
-      return f > 0 ? 'Salió una parte a obra (' + n(r.cantSalida) + ' de ' + n(r.cantidad) + '); faltan ' + n(f) + '.' : 'Salió a obra el ' + rqFecha(r.fSalida) + (r.sedeSalida ? ' desde ' + r.sedeSalida : '') + '.';
+      // v1194 (Piero: "¿se puede especificar la cantidad que salió? de repente salió un parcial"): cantidad, fecha, sede y guía
+      const cuando = (r.fSalida ? ' el ' + rqFecha(r.fSalida) : '') + (r.sedeSalida ? ' desde ' + r.sedeSalida : '') + (r.docSalida ? ' (guía ' + r.docSalida + ')' : '');
+      if(r.cantSalida == null) return 'Salió a obra' + cuando + '.';
+      return f > 0 ? 'Salió una parte a obra: ' + polarNum(r.cantSalida) + ' de ' + n(r.cantidad) + cuando + '; faltan ' + n(f) + '.' : 'Salió completo a obra: ' + n(r.cantSalida) + cuando + '.';
     }
-    if(e === 'Recibido en Obra') return 'Recibido en obra el ' + rqFecha(r.fObra || r.fSalida) + '.';
+    if(e === 'Recibido en Obra') return 'Recibido en obra' + (r.cantObra != null ? ': ' + n(r.cantObra) : r.cantSalida != null ? ': ' + n(r.cantSalida) : '') + ' el ' + rqFecha(r.fObra || r.fSalida) + (r.docSalida ? ' (guía ' + r.docSalida + ')' : '') + '.';
     if(e === 'Archivado') return 'Archivado (ya no se atiende).';
     return e || '—';
   }
