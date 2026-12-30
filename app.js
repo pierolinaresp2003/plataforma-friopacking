@@ -24982,6 +24982,9 @@ function copCuerpo(info, x){ const e = escapeHtml, doc = x.tipo === 'opd' ? 'Ord
     + P('Agradeceremos enviar los productos por la agencia <b>' + e(x.agencia || '(agencia por definir)') + '</b> a nombre de:')
     + copUl(dl.length ? dl : ['(destinatario por definir)'])
     + P('Por favor, adjuntar por este medio el <b>voucher, la clave y la guía</b> del envío.') + copFactHtml();
+  else if(x.mod === 'sup') h += P('Adjunto la ' + doc + ' ' + num + ' correspondiente a la adquisición de ' + it1 + '.') + tabla
+    + P('El material será recogido en su almacén por nuestro supervisor:') + copUl(dl.length ? dl : ['(supervisor por definir)'])
+    + P('Agradeceremos confirmarnos la fecha y hora en que el material estará listo, y la dirección y horario de atención del almacén.') + copFactHtml();
   else if(x.mod === 'reg') h += P('Hacemos entrega formal de la ' + doc + ' ' + num + ' en calidad de <b>regularización</b>, correspondiente a materiales ya suministrados y entregados directamente en obra.') + tabla
     + P('Agradeceremos emitir la factura por el monto total de la orden y la guía de remisión correspondiente.') + copFactHtml();
   else h += P('Adjunto la ' + doc + ' ' + num + '. Agradeceremos confirmar la fecha de entrega del producto.') + tabla
@@ -25096,7 +25099,8 @@ async function copAbrirCorreo(to, cc, asunto, html){ const tmp = document.create
 // Abrir el correo NO lo marca como enviado (v597, 27.11.2026, Piero: "¿qué pasa si le doy al botón pero no envío el correo?"): después de abrirlo
 // la ventana pregunta «¿Ya lo enviaste?» y solo con «Sí, ya lo envié» se marca ✓, la OPD pasa a Enviada, la OC queda «Por agencia» o se abre la ficha de recojo.
 function copMailRec(m){ return (m.dest || []).filter(function(p){ return p && (p.n || p.dni); }).map(function(p){ return { nombre:String(p.n || '').trim().replace(/\s+/g, ' '), dni:String(p.dni || '').replace(/[\s.-]/g, '').toUpperCase() }; }); }
-function copMailFalta(m){ if(!(m.tipo === 'oc' && m.mod === 'agencia')) return ''; const rec = copMailRec(m);
+function copMailFalta(m){ if(m.tipo === 'oc' && m.mod === 'sup' && !copMailRec(m).length) return 'Escribe el supervisor que recoge y su DNI.';
+  if(!(m.tipo === 'oc' && m.mod === 'agencia')) return ''; const rec = copMailRec(m);
   if(!m.agencia) return 'Escribe la agencia.'; if(!rec.length) return 'Pon al menos un destinatario con su DNI.';
   const mal = rec.find(function(p){ return !p.nombre || !/^(\d{8}|[0-9A-Z]{9,12})$/.test(p.dni); }); return mal ? (mal.nombre ? 'Revisa el DNI de ' + mal.nombre + '.' : 'Falta el nombre de quien tiene DNI ' + mal.dni + '.') : ''; }
 async function copMailEnviar(eml){ const m = APP_COP.m; if(!m) return; const to = document.getElementById('copTo').value.trim(), cc = document.getElementById('copCcI').value, as = document.getElementById('copAs').value, html = document.getElementById('copPrev').innerHTML;
@@ -25228,7 +25232,7 @@ async function copMetaGuardar(oc, cambios){ const prev = APP_COP.meta[oc] || {};
     const fi = Object.assign({}, prev.fent_items || {}); it.forEach(function(x){ delete fi[x.p]; });   // v1076: la fecha general vale para todo lo que falta (quita las de cada producto)
     cambios = Object.assign({ fent_items:fi }, cambios, { fent_hist:(prev.fent_hist || []).concat([{ f:cambios.fent_manual || null, ant:ant, en:new Date().toISOString(), por:copYo(), it:it }]) }); }
   const m = Object.assign({}, prev.oc ? prev : { oc:oc }, cambios, { oc:oc, por:copYo(), actualizado:new Date().toISOString() }); APP_COP.meta[oc] = m; APP_COP.v++;
-  try{ const r = await sbFetch('/rest/v1/fp_oc_meta?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([{ oc:oc, reg:!!m.reg, fent_manual:m.fent_manual || null, obs:m.obs || null, urgente:!!m.urgente, urgente_motivo:m.urgente_motivo || null, fent_hist:m.fent_hist || [], fent_items:m.fent_items || {}, por:m.por, actualizado:m.actualizado }]) });
+  try{ const r = await sbFetch('/rest/v1/fp_oc_meta?on_conflict=oc', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify([{ oc:oc, reg:!!m.reg, fent_manual:m.fent_manual || null, obs:m.obs || null, urgente:!!m.urgente, urgente_motivo:m.urgente_motivo || null, fent_hist:m.fent_hist || [], fent_items:m.fent_items || {}, envio:m.envio || null, pago:m.pago || null, por:m.por, actualizado:m.actualizado }]) });
     if(!r.ok) throw new Error(r.status); }catch(err){ appToast('No se pudo guardar en Supabase (' + (err.message || err) + ').'); } copRefrescar(); }
 // OC urgente (v833, 15.12.2026, Piero: "en 'compras' en el filtro de cada comprador debes añadir una opción para que puedan colocar si una oc es
 // urgente o no" y "que estas urgentes marcadas salgan primero en el reporte con la observación del motivo"): el ⚡ de la fila de la OC pide el motivo;
@@ -25373,12 +25377,54 @@ document.addEventListener('click', function(ev){ if(!(ev.target.closest && ev.ta
 // ✉ correo al proveedor (en verde si ya se envió; ya no va la columna "Correo" aparte) · 💰 pago a Tesorería. Entregadas y anuladas: sin íconos.
 // Agencia y recojo ya no van como íconos (v593, Piero: "solo quedaría como ícono el mensaje y el pago"): salen del correo según su modalidad
 // (Envío por agencia → «Por agencia»; Recojo por Friopacking → ficha de recojo y «Por recoger»), y se ven o editan tocando el estado.
-function copAcc(oc, s){ const e = escapeHtml, fin = ['ent', 'cer', 'anu'].indexOf(s) !== -1, sinMail = fin, c = APP_CORREO.m[oc];   // en camino también lleva ✉ y 💰 (v596, Piero: "las en camino deben tener la opción de enviar por correo… y la solicitud de pago")
+function copAcc(oc, s){ const fin = ['ent', 'cer', 'anu'].indexOf(s) !== -1, sinMail = fin;   // en camino también lleva ✉ y 💰 (v596, Piero: "las en camino deben tener la opción de enviar por correo… y la solicitud de pago")
   const ic = function(p){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; };
   // v693 (07.12.2026, Piero: "a la izquierda del correo añade el botón para indicar si es por agencia o no… para que pueda ir al módulo de regularización de almacén"): el camión de la tarjeta.
-  return (sinMail ? '' : appAgBtn(oc) + `<button type="button" class="oc2-ag${c ? ' cop-env' : ''}" data-copmail="${e(oc)}" title="${c ? 'Correo enviado' + (c.f ? ' el ' + e(c.f) : '') + (c.u ? ' · ' + e(String(c.u).replace(/^Outlook · /, '')) : '') + ' · toca para volver a abrirlo' : 'Correo de la OC al proveedor'}" aria-label="Correo al proveedor">${ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}</button>`
-    + `<button type="button" class="oc2-ag" data-coppago="${e(oc)}" title="Solicitud de pago a Tesorería" aria-label="Solicitud de pago">${ic('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>')}</button>`)
-; }
+  return sinMail || !copPuedeEnviar() ? '' : copEnvBtn(oc);   // v1176: un solo botón (encuesta de envío); antes ✉, 💰 y el camión de agencia
+}
+// v1176 (30.12.2026, Piero: "las acciones deben ser solo un ícono que al dar clic te haga como una encuesta para saber el tipo de envío de la OC…
+// que te pregunte primero si vendrá a Lurín, si es recojo en el local del proveedor, envío por agencia o recojo del supervisor en el almacén del proveedor;
+// luego si es al contado (necesita solicitud de pago: factura y OC) o a crédito (procede normal)… más simple y moderno, sin el preview de la OC… la firma
+// de quien está en la cuenta… solo los 5 compradores y Manuel… siempre en copia Katherine, Javier y Mary, menos en la solicitud de pago"):
+// un solo botón por OC; lo elegido queda en fp_oc_meta (envio, pago) para todos. El correo es el mismo .eml de antes (copMailEnviar / copMailConfirmar).
+const COP_ENV = { lurin:['📦', 'Entrega en Lurín', 'El proveedor la trae al almacén de Lurín'], recojo:['🚚', 'Recojo por Friopacking', 'La recogemos en el local del proveedor'],
+  agencia:['🚢', 'Envío por agencia', 'El proveedor la envía por agencia'], sup:['👷', 'Recojo del supervisor', 'El supervisor la recoge en el almacén del proveedor'] };
+function copPuedeEnviar(){ return COP_FIRMA_P.indexOf(copUsr()) !== -1; }
+function copEnvBtn(oc){ const e = escapeHtml, me = APP_COP.meta[oc] || {}, c = APP_CORREO.m[oc], x = COP_ENV[me.envio];
+  const t = c ? 'Correo enviado' + (c.f ? ' el ' + c.f : '') + (x ? ' · ' + x[1] : '') + (me.pago === 'contado' ? ' · al contado' : '') : x ? x[1] + (me.pago ? ' · ' + (me.pago === 'contado' ? 'al contado' : 'a crédito') : '') + ' · falta enviar el correo' : 'Envío de la OC: cómo llega y cómo se paga';
+  return `<button type="button" class="cen-b${c ? ' ok' : x ? ' a' : ''}" data-copenv="${e(oc)}" title="${e(t)}" aria-label="Envío de la OC">${x ? x[0] : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>'}${c ? '<em>✓</em>' : ''}</button>`; }
+function copEnvAbrir(oc){ if(!copPuedeEnviar()) return appToast('Solo los compradores y Manuel envían las OC.'); const info = copOcInfo(oc); if(!info) return appToast('No encuentro la OC ' + oc + ' en el Reporte Maestro.');
+  const me = APP_COP.meta[oc] || {}, cr = /CREDITO|\d+\s*DIAS|FACTURA (A|NEGOCIABLE)/.test(sinAcentos(String(info.cond).toUpperCase())) && !/CONTADO/i.test(info.cond), sup = copSup(info.resp);
+  APP_COP.env = { oc:oc, envio:me.envio || '', pago:me.pago || (info.cond ? (cr ? 'credito' : 'contado') : '') };
+  APP_COP.m = { info:info, tipo:'oc', mod:me.envio || 'lurin', agencia:'', dest:[{ n:sup.n, dni:sup.dni }, {}, {}], opdId:'', enviado:false };
+  const f = rsvModal('<div class="cen" id="cenW"></div>'); if(f) f.classList.add('cen-modal'); copEnvPintar(); }
+function copEnvPintar(){ const w = document.getElementById('cenW'), z = APP_COP.env, m = APP_COP.m; if(!w || !z || !m) return; const e = escapeHtml, i = m.info;
+  const opt = function(k, x, on, at){ return `<button type="button" class="cen-o${on ? ' on' : ''}" ${at}="${k}"><i>${x[0]}</i><span><b>${x[1]}</b><small>${x[2]}</small></span></button>`; };
+  w.innerHTML = `<header class="cen-h"><div><small>OC ${e(String(i.oc).replace(/^000\d-0*/, ''))} · ${e(appImpNombre(i.prov) || '—')}</small><h3>¿Cómo se envía esta OC?</h3></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <section class="cen-s"><p class="cen-q"><span>1</span>¿Cómo llega?</p><div class="cen-g">${Object.keys(COP_ENV).map(function(k){ return opt(k, COP_ENV[k], z.envio === k, 'data-cenenv'); }).join('')}</div></section>
+    <section class="cen-s${z.envio ? '' : ' off'}"><p class="cen-q"><span>2</span>¿Cómo se paga?${i.cond ? `<em>En la OC: ${e(titleCase(i.cond))}</em>` : ''}</p><div class="cen-g dos">${opt('credito', ['🗓️', 'Crédito', 'Procede normal, sin solicitud de pago'], z.pago === 'credito', 'data-cenpago')}${opt('contado', ['💵', 'Contado', 'Necesita solicitud de pago: factura y OC'], z.pago === 'contado', 'data-cenpago')}</div></section>
+    ${z.envio && z.pago ? copEnvPaso3() : ''}`;
+  if(z.envio && z.pago){ copOcPintar(); copFirmaPintar(); if(z.envio === 'lurin') copSsomaPintar(); } }
+function copEnvPaso3(){ const e = escapeHtml, z = APP_COP.env, m = APP_COP.m, i = m.info, pv = cotProvDe(i.prov, i.ruc), to = (pv && pv.to) || '', sups = copSupLista(), d0 = m.dest[0] || {};
+  const fila = function(cont, btn){ return `<div class="cen-l">${cont}${btn ? `<span class="cen-lb">${btn}</span>` : ''}</div>`; };
+  const ag = z.envio === 'agencia' ? `<label class="rsv-lbl">Agencia<input id="copAgN" list="copAgL" value="${e(m.agencia || '')}" placeholder="Shalom, Olva, CIVA… o escribe otra" autocomplete="off"></label><datalist id="copAgL">${COP_AGENCIAS.map(function(a){ return `<option value="${e(a)}">`; }).join('')}</datalist>` : '';
+  const dest = (z.envio === 'agencia' ? [0, 1, 2] : [0]).map(function(k){ const d = m.dest[k] || {}; return `<div class="cop-ff"><label class="rsv-lbl">${z.envio === 'sup' ? 'Supervisor que recoge' : 'Destinatario ' + (k + 1)}<input data-copdn="${k}" list="copSupL" value="${e(d.n || '')}" placeholder="Nombre" autocomplete="off"></label><label class="rsv-lbl">DNI<input data-copdd="${k}" value="${e(d.dni || '')}" inputmode="numeric" autocomplete="off"></label></div>`; }).join('');
+  return `<section class="cen-s cen-fin"><p class="cen-q"><span>3</span>Correo al proveedor</p>
+    ${z.envio === 'agencia' || z.envio === 'sup' ? `<div id="copAg" class="cen-ag">${ag}${dest}<datalist id="copSupL">${sups.map(function(n){ return `<option value="${e(n)}">`; }).join('')}</datalist></div>` : ''}
+    <div class="cen-ls" id="copOcBox">${fila('<span id="copOcT">📄 PDF de la OC: revisando…</span>', '<label class="cen-mini"><span id="copOcB">Subir PDF</span><input type="file" accept="application/pdf" id="copOcF" multiple hidden></label>')}
+      ${z.envio === 'lurin' ? fila('<span id="copSsomaT">📎 Cartilla SSOMA: revisando…</span>', '<button type="button" class="cen-mini" data-copssoma="1" id="copSsomaD" hidden>Ver</button><label class="cen-mini"><span id="copSsomaB">Subir</span><input type="file" accept="application/pdf" id="copSsomaF" hidden></label>') : ''}
+      ${fila('<span id="copFirmaT">✍ Tu firma: revisando…</span>', '<label class="cen-mini"><span id="copFirmaB">Subir</span><input type="file" accept="image/png,image/jpeg,image/gif" id="copFirmaF" hidden></label>')}
+      ${fila('👥 En copia: Katherine, Javier, Mary y Compras' + (copSup(i.resp).correo ? ', y el supervisor' : ''))}</div>
+    <label class="rsv-lbl">Para<input id="copTo" value="${e(to)}" placeholder="correo del proveedor"></label>${to ? '' : '<p class="rsv-nota">El proveedor no tiene correo en DB Proveedores: escríbelo aquí o en Outlook.</p>'}
+    <input type="hidden" id="copCcI" value="${e(copCc(i, m.mod, 'oc'))}"><input type="hidden" id="copAs" value="${e(copAsunto(i, 'oc'))}"><div id="copPrev" hidden>${copCuerpo(i, m)}</div>
+    <footer class="cen-pie" id="copPie"><button type="button" class="cen-go" data-copeml="1">✉ Bajar el correo (.eml)</button>${z.pago === 'contado' ? `<button type="button" class="cen-go pago" data-cenpagar="1">💵 Solicitud de pago</button>` : ''}</footer></section>`; }
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copenv],[data-cenenv],[data-cenpago],[data-cenpagar]'); if(!b) return; const d = b.dataset, z = APP_COP.env;
+  if(d.copenv){ ev.preventDefault(); ev.stopPropagation(); return copEnvAbrir(d.copenv); }
+  if(!z || !APP_COP.m) return;
+  if(d.cenpagar) return copPagoAbrir(APP_COP.m.info);   // la solicitud de pago va sin Katherine, Javier ni Mary (COP_MAIL.pagoCc)
+  if(d.cenenv){ z.envio = d.cenenv; APP_COP.m.mod = d.cenenv; if(d.cenenv === 'sup'){ const s = copSup(APP_COP.m.info.resp); APP_COP.m.dest = [{ n:s.n, dni:s.dni }, {}, {}]; } }
+  if(d.cenpago) z.pago = d.cenpago;
+  copMetaGuardar(z.oc, { envio:z.envio || null, pago:z.pago || null }); copEnvPintar(); });
 function copEnFiltro(x, k){ const s = copEstDe(x)[0]; return k === 'ab' ? x.st === 'venc' || x.st === 'luego' || x.st === 'ag' : k === 'sa' ? s === 'sa' : k === 'venc' ? x.st === 'venc' && s !== 'sa' : k === 'cam' ? x.st === 'luego' && s !== 'sa' : k === 'ag' ? x.st === 'ag' || x.st === 'agr' : k === 'ent' ? x.st === 'ent' : true; }
 // Monto de cada OC (sin IGV, en su moneda): la lista de Compras y las fotos de OC sin aprobar (v833).
 function copMontos(){ return appMemo('copMonto' + (TOT_OC ? TOT_OC.size : 0), function(){ const m = new Map(); polarLineasOC().forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { v:0, m:copMon(r.moneda) }).get(r.codOrden); x.v += +r.montoNativo || 0; });
