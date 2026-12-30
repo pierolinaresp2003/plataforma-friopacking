@@ -956,6 +956,9 @@ async function sbToken(){
   return (await sbRenovando).at;
 }
 async function sbFetch(ruta, opts){
+  // v1174 (Piero: supervisores "sin poder para editar nada, obviamente solo visualizar"): se corta aquí cualquier cambio de datos.
+  if(supEsSupervisor() && opts && /^(POST|PATCH|PUT|DELETE)$/i.test(opts.method || '') && !/^\/(storage\/v1\/object\/sign\/|rest\/v1\/rpc\/fp_(operarios|gerencial_clave)\b)/.test(ruta)){
+    const e = new Error('Tu acceso es solo para ver: no puedes cambiar datos.'); e.status = 403; appToast(e.message); throw e; }
   const t = await sbToken(); if(!t){ const e = new Error('Tu sesión terminó: vuelve a entrar.'); e.status = 401; throw e; }
   opts = opts || {}; opts.headers = Object.assign({ apikey:SB_KEY, Authorization:'Bearer ' + t }, opts.headers || {});
   return fetch(SB_URL + ruta, opts);
@@ -8515,7 +8518,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
         ${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
           return `<td class="c ivf-y${ys.indexOf(y) % 2 ? ' alt' : ''}"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}: ${n(c)}"` : ''}>${c ? n(c, c >= 1000 ? 0 : 2) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}: ${n(sl)}"` : ''}>${sl ? n(sl, sl >= 1000 ? 0 : 2) : '·'}</b></td>`; }).join('')}
         <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st${al ? ' rep' : ''}"${rt ? ` title="${e(rt)}"` : ''}><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP ${n(Math.ceil(al.rop), 0)}</small>` : ''}</td>
-        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td><td class="ivf-pv" title="${e(x.prov || '')}">${e(provCorto(x.prov))}</td><td class="c ivf-cc"${x.pu != null ? ` title="Último precio de compra: US$ ${n(x.pu, 2)} por ${e(um)}"` : ''}>${x.costo != null ? `<b>${usd(x.costo)}</b><small>US$ ${n(x.pu, 2)} c/u</small>` : al ? '<small>sin precio</small>' : '—'}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, nc)}`; };
+        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td><td class="ivf-pv" title="${e(x.prov || '')}">${e(provCorto(x.prov))}</td>${polarSinPrecios() ? '' : `<td class="c ivf-cc"${x.pu != null ? ` title="Último precio de compra: US$ ${n(x.pu, 2)} por ${e(um)}"` : ''}>${x.costo != null ? `<b>${usd(x.costo)}</b><small>US$ ${n(x.pu, 2)} c/u</small>` : al ? '<small>sin precio</small>' : '—'}</td>`}<td class="c ivb-ir">›</td></tr>${invHomFila(r, nc)}`; };
     const nRep = P.l.filter(function(x){ return x.repo && x.repo.need; }).length, LL = RP ? P.l.filter(function(x){ return x.repo && x.repo.need; }) : P.l;
     // v1151 (29.12.2026, Piero: "cuando se agrupe por reponer, que se agrupe por proveedor… ordenado por tipo de proveedor… casi siempre
     // será lo de importación lo que salga primero"): importación primero, luego nacional; dentro, proveedores de mayor a menor compra
@@ -8523,10 +8526,10 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
     // v1163 (Piero: "agrupa solo los que sean proveedores internacionales, el resto que no esté ordenado por proveedor"): nacional va en un solo grupo, en su orden.
     const O = RP ? invRepoOrden(LL) : null, gk = O ? O.gk : null, gq = O ? O.gq : {}, gn = O ? O.gn : {};
     const filaG = !RP ? fila : function(x, i){ const k = gk(x);
-      return (!i || gk(LL[i - 1]) !== k ? `<tr class="ivf-gp"><td colspan="${nc}">${x.repo.org === 'importado' ? `🌎 Importación · <b>${e(provCorto(x.prov))}</b>` : '🇵🇪 <b>Nacional</b>'}<small>${n(gn[k], 0)} ${gn[k] === 1 ? 'producto' : 'productos'}${gq[k] > 0 ? ' · ≈ ' + usdK(gq[k]) + ' a comprar' : ''}</small></td></tr>` : '') + fila(x, i); };
+      return (!i || gk(LL[i - 1]) !== k ? `<tr class="ivf-gp"><td colspan="${nc}">${x.repo.org === 'importado' ? `🌎 Importación · <b>${e(provCorto(x.prov))}</b>` : '🇵🇪 <b>Nacional</b>'}<small>${n(gn[k], 0)} ${gn[k] === 1 ? 'producto' : 'productos'}${gq[k] > 0 && !polarSinPrecios() ? ' · ≈ ' + usdK(gq[k]) + ' a comprar' : ''}</small></td></tr>` : '') + fila(x, i); };
     return `<div class="par-box app ivf"><div class="par-head"><h3>${e(g.label)}${g.solo ? ` <small class="ivb-nq">${appN(P.l.length)}</small>` : INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${g.solo ? '' : INV_XLS_BTN}</div>${(void svg, '')}
-    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-k"><col class="k-k"><col class="k-st"><col class="k-cp"><col class="k-ms"><col class="k-pv"><col class="k-cc"><col class="k-ir"></colgroup>
-      <thead><tr><th class="c">Clase</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Consumo<small>por mes</small></th><th class="c">Consumo<small>por año</small></th><th class="c sd">Stock Lurín <span class="rqx-skf-w ct2-thf ivf-rf"><button type="button" class="rqx-skf-b${INV_SOLO_REPO ? ' on' : ''}" data-ivfrep="1" title="${INV_SOLO_REPO ? 'Mostrando solo los que hay que reponer · toca para ver todos' : 'Ver solo los que hay que reponer (casilla amarilla)'}">Reponer ${n(nRep, 0)} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th><th class="c">Comprar</th><th class="c">Meses</th><th>Proveedor</th><th class="c">Costo compra<small>último precio</small></th><th></th></tr></thead>
+    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-k"><col class="k-k"><col class="k-st"><col class="k-cp"><col class="k-ms"><col class="k-pv">${polarSinPrecios() ? '' : '<col class="k-cc">'}<col class="k-ir"></colgroup>
+      <thead><tr><th class="c">Clase</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Consumo<small>por mes</small></th><th class="c">Consumo<small>por año</small></th><th class="c sd">Stock Lurín <span class="rqx-skf-w ct2-thf ivf-rf"><button type="button" class="rqx-skf-b${INV_SOLO_REPO ? ' on' : ''}" data-ivfrep="1" title="${INV_SOLO_REPO ? 'Mostrando solo los que hay que reponer · toca para ver todos' : 'Ver solo los que hay que reponer (casilla amarilla)'}">Reponer ${n(nRep, 0)} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th><th class="c">Comprar</th><th class="c">Meses</th><th>Proveedor</th>${polarSinPrecios() ? '' : '<th class="c ivf-cch">Costo compra<small>último precio</small></th>'}<th></th></tr></thead>
       <tbody>${LL.slice(0, INV_LOTE_N).map(filaG).join('') || `<tr><td colspan="${nc}" class="c">${RP ? 'Ningún producto de esta vista necesita reponerse.' : 'Nada en esta vista.'}</td></tr>`}${invLoteIni(LL, filaG, nc)}</tbody></table></div></div></div></div>`; }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
@@ -15408,7 +15411,7 @@ try{ const v = localStorage.getItem('fp-vista'); if(APP_VISTAS[v]) APP.vista = v
 // La vista Gerencia ya no existe (12.10.2026, Piero): Compras y Almacén tienen lo gerencial; el acceso Gerencia entra a Compras.
 // Módulos (18.11.2026, Piero): Gerencial · Compras · Comex · Almacén para todos menos los supervisores; Supervisor solo para ellos.
 const APP_MODS_LOG = ['gerencial', 'compras', 'comex', 'almacen'];
-const APP_ACCESO = { gerencial:APP_MODS_LOG, gerencia:APP_MODS_LOG, logistica:APP_MODS_LOG, compras:APP_MODS_LOG, almacen:APP_MODS_LOG, supervisor:['super'], frioteam:['frioteam'], operario:APP_EN_PC ? APP_MODS_LOG : ['operario'] };   // Operario: en el celular solo Validar; en la web todos los módulos, con Validar dentro de Almacén (13.11.2026, Piero)
+const APP_ACCESO = { gerencial:APP_MODS_LOG, gerencia:APP_MODS_LOG, logistica:APP_MODS_LOG, compras:APP_MODS_LOG, almacen:APP_MODS_LOG, supervisor:['compras', 'comex', 'almacen'], frioteam:['frioteam'], operario:APP_EN_PC ? APP_MODS_LOG : ['operario'] };   // Operario: en el celular solo Validar; en la web todos los módulos, con Validar dentro de Almacén (13.11.2026, Piero)
 // "Ir al aplicativo" desde el reporte gerencial abre ./?app (11.11.2026): ahí el usuario gerencial entra a su primera vista del
 // aplicativo en vez de rebotar otra vez al link gerencial.
 const GD_APP = /[?&]app\b/.test(location.search);
@@ -15446,7 +15449,7 @@ const APP_DOMINIOS = ['friopacking.pe', 'grupofriopacking.pe', 'friopacking.co']
 // Gerencia de Logística (15.10.2026, Piero): entran primero al módulo Gerencial; también tienen Compras, Almacén y Supervisor.
 const APP_GERENCIAL_USR = ['kalegria', 'mlujan', 'apl', 'rcarlos', 'jascama', 'cmora'];   // cmora = Camila Mora, cmora@grupofriopacking.pe (11.12.2026, Piero: "dale acceso gerencial a camila mora")
 // Usuarios que, además de su acceso normal, pueden entrar a la vista Supervisor para revisar cómo se ve (19.11.2026, Piero: "para PLINARES añade la vista supervisor")
-const APP_SUPER_EXTRA = ['plinares'];   // rcarlos = Renato Carlos Sarmiento (05.11.2026, Piero) · jascama = Jesús Ascama, TI (16.11.2026, Piero)
+const APP_SUPER_EXTRA = [];   // v1174 (Piero: "elimina la vista supervisor"): ya nadie la tiene   // rcarlos = Renato Carlos Sarmiento (05.11.2026, Piero) · jascama = Jesús Ascama, TI (16.11.2026, Piero)
 // Respaldo: copia de DB Supervisores del 29.09.2026 (nombre, correo y Acceso; sin DNI), para que cada uno
 // entre con su acceso y se le salude por su nombre aunque el link publicado todavía no traiga la base.
 // Cuando se publica con la base cargada, manda la publicada (SUPERVISOR_ROL).
@@ -15964,7 +15967,7 @@ function appMenuFlotante(){
       if(b.dataset.mpusr) return appCerrarUsuario(); });
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape') appMenuCerrar(); }); }
   const e = escapeHtml, v = APP_VISTAS[APP.vista] || {}, act = APP.enInicio ? APP.pantalla : ((document.querySelector('.section.active') || {}).id || '').replace(/^section-/, '');
-  const tabs = (v.tabs || []).filter(function(t){ return t[0] !== 'polar'; });
+  const tabs = (v.tabs || []).filter(function(t){ return t[0] !== 'polar' && !(t[0] === 'cotreg' && supEsSupervisor()); });
   const vis = appVistasPermitidas().filter(function(k){ return APP_VISTAS[k]; });
   const col = { compras:'#3a7bd5', comex:'#1f4fd1', almacen:'#1a9c86', super:'#c98a12', frioteam:'#8166d9', operario:'#0e8a7c' };
   m.innerHTML = `<div class="mp-sec">${e(v.nombre || '')}</div>
@@ -16068,7 +16071,7 @@ function appLanzador(forzar){
     el._desdeLogo = !!forzar; return; }
   el._filas = filas; el._correo = correo;
   el.innerHTML = `<div class="pz"><div class="pz-fondo" aria-hidden="true"><i class="pz-iso i1"></i><i class="pz-iso i2"></i><i class="pz-iso o i3"></i><i class="pz-iso i4"></i></div><header class="pz-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
-      ${vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzdesc="1" title="Descargar data (Ingresos y Salidas)" aria-label="Descargar data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></button>' : ''}${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
+      ${!supEsSupervisor() && vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzdesc="1" title="Descargar data (Ingresos y Salidas)" aria-label="Descargar data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></button>' : ''}${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
     <main class="pz-main"><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${hoy}</p>
       <div class="pz-mods">${filas}</div></main></div>`;
   el.classList.add('abierto'); el._desdeLogo = !!forzar;
@@ -16343,7 +16346,7 @@ function appPintarBarra(activa){
   const barra = document.getElementById('appTabbar');
   // Leo ya no va en el centro de la barra (07.10.2026, Piero: "interfiere y da problemas"): es una burbuja
   // flotante a la derecha, encima de la barra (#asisFab).
-  const tabs = v.tabs.filter(function(t){ return t[0] !== 'polar'; });
+  const tabs = v.tabs.filter(function(t){ return t[0] !== 'polar' && !(t[0] === 'cotreg' && supEsSupervisor()); });
   const gb = document.getElementById('appGdBtn'); if(gb) gb.hidden = true;   // sin el candado al link gerencial (26.11.2026, Piero: "quita el candado que sale en los módulos arriba a la derecha")
   // Más de 5 pestañas (Compras y Almacén tienen 8): en el celular la barra se desliza de lado.
   barra.style.gridTemplateColumns = tabs.length > 6 && !APP_EN_PC ? 'repeat(' + tabs.length + ',minmax(78px,1fr))' : 'repeat(' + Math.max(1, tabs.length) + ',minmax(0,1fr))';
@@ -16408,7 +16411,7 @@ function appInicio(pantalla){
   if(appNavYa && !(APP.enInicio && APP.pantalla === (APP_PANTALLAS[pantalla] ? pantalla : 'inicio'))) appNavPush();
   appNavYa = true;
   if(APP.vista === 'supervisor' && RQ_MOVIL.matches){ irASeccion('requerimientos'); polarAbrir(undefined, true); APP.entrada = false; return; }
-  const tabs = ((APP_VISTAS[APP.vista] || APP_VISTAS.supervisor).tabs || []).map(function(t){ return t[0]; });
+  const tabs = ((APP_VISTAS[APP.vista] || APP_VISTAS.supervisor).tabs || []).map(function(t){ return t[0]; }).filter(function(k){ return !(k === 'cotreg' && supEsSupervisor()); });
   const antes = APP.enInicio ? APP.pantalla : null, nueva = APP_PANTALLAS[pantalla] ? pantalla : 'inicio';
   document.querySelectorAll('.section').forEach(function(s){ s.classList.remove('active'); });
   document.getElementById('section-inicio').classList.add('active');
@@ -17813,7 +17816,7 @@ function appRenderFondo(){ clearTimeout(appRenderFondo._t); appRenderFondo._t = 
     appRenderFondo._salto = false; APP._fondo = true; try{ appRenderInicio(); } finally{ APP._fondo = false; } }, 150); }
 function appPonerInicio(cont, html){ if(APP._fondo && cont._h === html && cont.firstChild) return false; cont.innerHTML = html; cont._h = html; return true; }
 function appRenderInicio(){
-  const cont = document.getElementById('section-inicio');
+  const cont = document.getElementById('section-inicio'); appSoloVerMarcar();
   requestAnimationFrame(invLoteObs);   // v1151: retoma la carga por tandas del inventario cuando la pantalla vino guardada (sale antes por varios return)
   const v = APP.vista || 'supervisor';
   const ph = { supervisor:'N° de requerimiento, proyecto o pregunta…', logistica:'Código, producto, OC o pregunta…', compras:'OC, pedido, proveedor o pregunta…', almacen:'Código, producto o pregunta…', gerencia:'Pregunta por un indicador o el gasto…' }[v];
@@ -18647,6 +18650,18 @@ function supPasoEstado(items, k){
 // Requerimientos como en Almacén también para Supervisor, solo para ver (13.11.2026, Piero: "que puedan solo ver las cosas, pero no editar")
 function appVeAlmRq(){ return APP.vista === 'almacen' || APP.vista === 'super'; }
 function supEsSupervisor(){ return !!(APP.usuario && APP.usuario.tipo === 'supervisor'); }
+// v1174 (Piero: supervisores con Compras, Comex y Almacén "limitada en privilegios y en lo que puede ver de datos sensibles (costos)"):
+// <html class="solo-ver"> esconde los botones que cambian datos y se borran de la pantalla los montos (US$, S/, $) apenas aparecen.
+let APP_MONTOS_OBS = null;
+const APP_MONTO_RE = /(?:US\$|S\/\.?|USD|\$)\s?-?\d[\d.,]*(?:\s?(?:mil|millones|MM|M|k)\b)?/g;
+function appSinMontos(raiz){ if(!raiz) return; if(raiz.nodeType === 3){ if(APP_MONTO_RE.test(raiz.nodeValue)){ APP_MONTO_RE.lastIndex = 0; raiz.nodeValue = raiz.nodeValue.replace(APP_MONTO_RE, '—'); } APP_MONTO_RE.lastIndex = 0; return; }
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), L = []; let n; while((n = w.nextNode())){ APP_MONTO_RE.lastIndex = 0; if(APP_MONTO_RE.test(n.nodeValue)) L.push(n); }
+  APP_MONTO_RE.lastIndex = 0; L.forEach(function(t){ t.nodeValue = t.nodeValue.replace(APP_MONTO_RE, '—'); }); }
+function appSoloVerMarcar(){ const sv = supEsSupervisor(); document.documentElement.classList.toggle('solo-ver', sv);
+  if(!sv){ if(APP_MONTOS_OBS){ APP_MONTOS_OBS.disconnect(); APP_MONTOS_OBS = null; } return; }
+  if(APP_MONTOS_OBS) return; appSinMontos(document.body);
+  APP_MONTOS_OBS = new MutationObserver(function(ms){ ms.forEach(function(m){ if(m.type === 'characterData') return appSinMontos(m.target); m.addedNodes.forEach(appSinMontos); }); });
+  APP_MONTOS_OBS.observe(document.body, { childList:true, subtree:true, characterData:true }); }
 // El supervisor ve los req. de todos y con un toque solo los suyos (14.10.2026, Piero: "que los supervisores puedan
 // consultar los de todos y que además tengan una opción simple para que vean sus requerimientos").
 function supSoloMios(){ return supEsSupervisor() && APP_SUP.mios; }
@@ -25449,14 +25464,14 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
       : s[0] === 'prc' ? `<button type="button" class="cop-est k-${s[0]}" data-ocrec="${e(oc)}" title="Ver la ficha de recojo">${s[1]}</button>` : `<i class="cop-est k-${s[0]}">${s[1]}</i>`;
     const l = resp.get(oc) || [];
     return `<tr class="skt-f cop-f k-${s[0]}"><td class="est">${chip}</td>
-      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ncImp(oc) ? '<em class="cop-imp">Importación</em>' : ''}</td>
       <td class="c urg">${ent ? '' : `<button type="button" class="cop-urgck${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" role="checkbox" aria-checked="${!!me.urgente}" title="${e(me.urgente ? 'Urgente para aprobar' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para quitar' : 'Marcar como urgente para su aprobación (sale primero, con su motivo, en las fotos de OC sin aprobar)')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button>`}</td>
-      <td class="prov"><span title="${e(o.prov || '')}">${e(appImpNombre(o.prov || '—'))}</span></td><td class="fp"><span title="${e(fpTxt(oc))}">${e(fpTxt(oc))}</span></td><td class="n">${mt ? copMonto(mt.v, mt.m) : '—'}</td>
       <td class="pyn">${(function(){ const dt = copDetDe(oc), np = dt ? dt.prys.length : 0, mas = np > 1 ? np - 1 : 0, multi = dt && (np > 1 || dt.resp.length > 1 || (dt.dir && np));   // v907: principal + «+N» y detalle al tocar
         const c1 = ent ? cli : (dt && dt.prys[0] ? appImpNombre(dt.prys[0].cl || '') : cli), p1 = dt && dt.prys[0] ? dt.prys[0].id : (p ? p[0] : '');
         const txt = `<span title="${e(c1 || '')}">${e(c1 || (dt && dt.dir && !np ? 'Pedido directo' : 'Stock / sin proyecto'))}</span>${p1 ? `<small class="pry">${e(p1)}${mas ? ` <em class="cop-mas">+${mas}</em>` : ''}</small>` : (dt && dt.dir && np ? '<small class="pry">+ pedido directo</small>' : '')}`;
         return multi ? `<button type="button" class="cop-det" data-copdet="${e(oc)}" title="Ver proyectos, responsables y pedidos de la OC">${txt}</button>` : txt; })()}</td>
       <td>${l.length ? `<span class="ctb-sol" data-clic="1" ${l.length > 1 ? `data-copdet="${e(oc)}"` : `data-supinfo="${e(l[0])}"`} title="${e((l.length > 1 ? 'Ver los responsables: ' : 'Ver los datos de ') + l.map(titleCase).join(' · '))}">${avR(l[0])}<span>${e(ctbNomCorto(l[0]))}${l.length > 1 ? ` <em class="cop-mas">+${l.length - 1}</em>` : ''}</span></span>` : '—'}</td>
+      <td class="b"><button type="button" class="cop-oc" data-oc="${e(oc)}" title="Ver la OC ${e(oc)}">${e(c0(oc))}</button>${ncImp(oc) ? '<em class="cop-imp">Importación</em>' : ''}</td>
+      <td class="prov"><span title="${e(o.prov || '')}">${e(appImpNombre(o.prov || '—'))}</span></td><td class="fp"><span title="${e(fpTxt(oc))}">${e(fpTxt(oc))}</span></td><td class="n mt">${mt ? copMonto(mt.v, mt.m) : '—'}</td>
       ${conComp ? `<td class="c">${ncAv(o.persona)}</td>` : ''}<td class="nw c">${(function(){ const x = fpa.get(oc) || {}; return (x.peds || []).length > 1 ? `<span title="${x.peds.length} pedidos">Varios</span>` : x.fp ? copF(x.fp) : '—'; })()}</td><td class="nw c">${copF(o.fo)}</td><td class="nw c${s[0] === 'sa' ? ' pend' : ''}">${apr}</td>
       <td class="ent${fm ? ' man' : ''}"><span>${copF(fe)}${ent ? '' : `<button type="button" class="cop-fe" data-copfeb="${e(oc)}" title="${fm ? 'Fecha corregida (Maestro: ' + copF(o.f) + ') · toca para cambiar' : 'Corregir la fecha de entrega (el proveedor la movió)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`}</span><small>${e(dias)}</small></td>
       <td class="n">${(function(){ const p = atPct(oc, ent && !o.anul); return p == null ? '—' : `<span class="cop-at${p >= 100 ? ' ok' : p > 0 ? ' par' : ''}"><i style="width:${p}%"></i><b>${p}%</b></span>`; })()}</td>
@@ -25466,8 +25481,9 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   L.forEach(function(x){ const k = x.s[0] === 'cer' ? 'ent' : x.s[0], g = G[G.length - 1]; if(g && g.k === k) g.l.push(x); else G.push({ k:k, l:[x] }); });
   const GN = { venc:'Vencidas', sa:'Sin aprobar', pco:'Pendiente correo', par:'Llegó parcial', cam:'En camino', prc:'Por recoger', ag:'Por agencia', agr:'Agencia regularizada', ent:'Entregadas', anu:'Anuladas' };
   const th = `<thead><tr><th><span class="rqx-skf-w cop-estf"><button type="button" class="rqx-skf-b${fk ? ' on' : ''}" data-copestf="1" title="Filtrar por estado">Estado${fk ? ' · ' + (nk - fk) + ' de ' + nk : ''} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th>
-    <th class="c">OC</th><th class="c">Urgente</th><th>Proveedor</th><th>Forma de pago</th><th class="n">Monto s/IGV</th><th>Cliente / PRY</th><th>Responsable</th>${conComp ? '<th class="c">Comprador</th>' : ''}<th class="c">Pedido</th><th class="c">Emitida</th><th class="c">Aprobada</th><th class="c">Entrega</th><th class="n">Atendido</th><th class="c">Acciones</th></tr></thead>`;
-  const cuerpo = G.length ? G.map(function(g){ return `<tbody class="skt-blk ctb-g" style="--fam:${(COP_ESTN[g.k] || ['', '#64748b'])[1]}"><tr class="ctb-gh"><td colspan="${nCol}"><div class="ctb-ghd"><i></i><b>${GN[g.k] || g.k}</b><span>${appN(cnt[g.k] + (g.k === 'ent' ? cnt.cer || 0 : 0) || g.l.length)} OC</span></div></td></tr>${g.l.map(fila).join('')}</tbody>`; }).join('')
+    <th class="c urg">Urgente</th><th>Cliente / PRY</th><th>Responsable</th><th class="c">OC</th><th>Proveedor</th><th>Forma de pago</th><th class="n mt">Monto s/IGV</th>${conComp ? '<th class="c">Comprador</th>' : ''}<th class="c">Pedido</th><th class="c">Emitida</th><th class="c">Aprobada</th><th class="c">Entrega</th><th class="n">Atendido</th><th class="c acc">Acciones</th></tr></thead>`;
+  // v1173 (Piero: "quita esas barreras como «vencidas», «llegó parcial»… se va a entender simplemente con el cambio de color"): sin fila de título por estado.
+  const cuerpo = G.length ? G.map(function(g){ return `<tbody class="skt-blk ctb-g" style="--fam:${(COP_ESTN[g.k] || ['', '#64748b'])[1]}">${(void GN, '')}${g.l.map(fila).join('')}</tbody>`; }).join('')
     : `<tbody><tr><td colspan="${nCol}" class="cop-vac">Marca al menos un estado en el filtro.</td></tr></tbody>`;
   return (q ? `<div class="cop-chs"><span class="cop-q">“${e(q)}”: ${appN(total)} OC</span></div>` : '')
     + (L.length || fk ? `<div class="skt ctb-w cop-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb cop-ctb">${th}${cuerpo}</table></div><div class="ctb-pie">Mostrando 1–${appN(L.length)} de ${appN(total)}${total > tope ? ` · <button type="button" class="ini-link" data-copmas="1">Ver más (${appN(total - tope)} restantes) ›</button>` : ''}</div></div></div>`
@@ -27080,7 +27096,7 @@ function appCorreoCargar(forzar){
     document.querySelectorAll('button[data-correo]').forEach(function(x){ x.outerHTML = appCorreoBtn(x.dataset.correo); });
   }).catch(function(){}).then(function(){ APP_CORREO.cargando = false; APP_CORREO.t = Date.now(); });
 }
-function appCorreoToggle(b){
+function appCorreoToggle(b){ if(supEsSupervisor()) return appToast('Tu acceso es solo para ver.');   // v1174
   const oc = b.dataset.correo, on = !APP_CORREO.m[oc], hoy = new Date().toLocaleDateString('es-PE', { timeZone:'America/Lima', day:'2-digit', month:'2-digit' });
   const u = APP.usuario ? (APP.usuario.nombre || appNombrePorCorreo(APP.usuario.correo) || '').split(' ')[0] : '';
   if(on) APP_CORREO.m[oc] = { f:hoy, u:u }; else delete APP_CORREO.m[oc];
