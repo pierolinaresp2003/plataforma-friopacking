@@ -8699,10 +8699,11 @@ function drawKardexSimple(p, cont){   // cont: contenedor de la app (Inventario 
     // el día con movimiento más cercano (a menos de 8 px); si no, el stock de la fecha del mouse
     let best = null, bd = 8; vis.forEach(function(v){ const dd = Math.abs(x(v.t) - px); if(dd < bd){ bd = dd; best = v; } });
     let lle = null; if(!best && llV.length && tDe(px) >= hoyT){ let bd2 = 8; llV.forEach(function(a){ const dd = Math.abs(x(a.t) - px); if(dd < bd2){ bd2 = dd; lle = a; } }); }
+    capa.style.cursor = lle ? 'pointer' : '';   // v1155: la bola de lo que llega abre el detalle
     if(!best && llV.length && tDe(px) >= hoyT){   // después de hoy: stock + lo que va llegando
       const t = lle ? lle.t : tDe(px); let stk = stockHoy; llV.forEach(function(a){ if(a.t <= t) stk = a.st; }); const xx = lle ? x(lle.t) : px;
       guia.setAttribute('x1', xx); guia.setAttribute('x2', xx); guia.style.display = ''; foco.setAttribute('cx', xx); foco.setAttribute('cy', ys(stk)); foco.style.display = '';
-      tip.innerHTML = `<b>${fTxt(t)}</b><br>Con lo que llega: <b>${n(stk)}</b> ${um}` + (lle ? `<br><span style="color:var(--green)">🚚 Llega +${n(lle.q)}</span>${lle.oc ? ' · OC ' + e(lle.oc) : ''}<br><small>${lle.atr ? (lle.f ? 'Debió llegar el ' + fTxt(lle.f) : 'Sin fecha de llegada') : 'Llegada estimada'}</small>` : '');
+      tip.innerHTML = `<b>${fTxt(t)}</b><br>Con lo que llega: <b>${n(stk)}</b> ${um}` + (lle ? `<br><span style="color:var(--green)">🚚 Llega +${n(lle.q)}</span>${lle.oc ? ' · OC ' + e(lle.oc) : ''}<br><small>${lle.atr ? (lle.f ? 'Debió llegar el ' + fTxt(lle.f) : 'Sin fecha de llegada') : 'Llegada estimada'}</small><br><small><b>Toca para ver el detalle</b></small>` : '');
       const r = ch.getBoundingClientRect(); let lx = ev.clientX - r.left + 16; if(lx + 190 > r.width) lx -= 210; tip.style.left = lx + 'px'; tip.style.top = Math.max(0, ev.clientY - r.top - 50) + 'px'; tip.style.display = 'block'; return; }
     const t = best ? best.t : tDe(px), stk = best ? best.des : stockEn(t), xx = best ? x(best.t) : px;
     guia.setAttribute('x1', xx); guia.setAttribute('x2', xx); guia.style.display = ''; foco.setAttribute('cx', xx); foco.setAttribute('cy', ys(stk)); foco.style.display = '';
@@ -8712,7 +8713,9 @@ function drawKardexSimple(p, cont){   // cont: contenedor de la app (Inventario 
   capa.addEventListener('mouseleave', function(){ tip.style.display = 'none'; guia.style.display = 'none'; foco.style.display = 'none'; });
   capa.addEventListener('mousedown', function(ev){ ev.preventDefault(); arr = vx(ev); });
   window.addEventListener('mouseup', function fin(ev){ window.removeEventListener('mouseup', fin); if(arr == null) return; const px = vx(ev), a = Math.min(arr, px), b2 = Math.max(arr, px); arr = null; sel.style.display = 'none';
-    if(b2 - a > 12){ kdxRango = { t0:Math.round(tDe(a)), t1:Math.round(tDe(b2)) }; redibujar(); } });
+    if(b2 - a > 12){ kdxRango = { t0:Math.round(tDe(a)), t1:Math.round(tDe(b2)) }; redibujar(); return; }
+    // v1155 (30.12.2026, Piero: "al hacer click en esa bola de OC en camino debe salirme el detalle … como una ventana pop up")
+    if(llV.length && tDe(px) >= hoyT - DIA && llV.some(function(z){ return Math.abs(x(z.t) - px) < 10; })) kxDetalleTransito(p.codigo); });
   capa.addEventListener('dblclick', function(){ kdxRango = null; redibujar(); });
 }
 function drawPedirDetalle(grupos){
