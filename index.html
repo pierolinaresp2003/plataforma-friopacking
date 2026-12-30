@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1163" as="script">
+<link rel="preload" href="app.min.js?v=1164" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -5461,6 +5461,32 @@ html[data-theme="dark"] .cot2-o .st.ok{color:#5fc28f;} html[data-theme="dark"] .
 html[data-theme="dark"] .cop-ssoma{background:#16233a;border-color:#27406b;}
 .cop-acc{display:inline-flex;align-items:center;gap:6px;} .cop-t td.acc .cop-acc .oc2-ag{margin:0;width:30px;height:30px;} .oc2-ag.cop-env{background:#3fae78;border-color:#3fae78;color:#fff;} .cop-t td.fch.pend{color:#b45309;font-weight:700;}
 .cop-ico{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none;} .cop-ico .imx-ib{flex:none;}   /* Excel, OC urgente y Solicitar OPD juntos como íconos (v585) */
+/* v1164: Compras atendidas a obra (la línea de tiempo de cada compra) */
+.cob-ch{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px;}
+.cob-c{border:1px solid var(--border);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;}
+.cob-c b{font-weight:800;} .cob-c.on{background:var(--brand);color:#fff;border-color:var(--brand);}
+.cob{display:flex;flex-direction:column;gap:12px;}
+.cob-oc{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.cob-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;background:var(--surface-3);border-bottom:1px solid var(--border);font-size:12.5px;color:var(--ink-soft);}
+.cob-h b{color:var(--ink);font-size:13px;} .cob-av .skt-av{width:24px;height:24px;font-size:10px;}
+.cob-at{margin-left:auto;font-weight:700;font-size:12px;padding:4px 10px;border-radius:999px;background:#fdecea;color:#b42318;}
+.cob-at.par{background:#fff4dc;color:#8a5a06;} .cob-at.ok{background:#dcefe3;color:#2f7a55;}
+.cob-i{display:grid;grid-template-columns:minmax(220px,1fr) minmax(440px,2fr);gap:10px 18px;align-items:center;padding:12px 14px;}
+.cob-i + .cob-i{border-top:1px dashed var(--border);}
+.cob-p b{display:block;font-size:13px;color:var(--ink);line-height:1.3;} .cob-p small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;}
+.cob-st{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;}
+.cob-st.k-cam{background:#e8eefc;color:#1f5fbf;} .cob-st.k-alm{background:#fff4dc;color:#8a5a06;} .cob-st.k-sal{background:#e2f3f0;color:#0f8f78;} .cob-st.k-obra{background:#dcefe3;color:#2f7a55;}
+.cob-tl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);}
+.cob-tl li{position:relative;text-align:center;padding-top:36px;font-size:11px;color:var(--muted);}
+.cob-tl li::before{content:'';position:absolute;top:14px;left:-50%;right:50%;height:3px;background:var(--track-empty);}
+.cob-tl li:first-child::before{display:none;}
+.cob-tl li i{position:absolute;top:0;left:50%;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:14px;background:var(--surface-2);border:2px solid var(--track-empty);z-index:1;filter:grayscale(1);opacity:.55;}
+.cob-tl li b{display:block;font-weight:700;color:var(--ink-soft);font-size:11px;line-height:1.2;} .cob-tl li small{display:block;font-size:10.5px;margin-top:2px;}
+.cob-tl li.ok::before{background:#2f9a5c;} .cob-tl li.ok i{background:#dcefe3;border-color:#2f9a5c;filter:none;opacity:1;} .cob-tl li.ok b{color:var(--ink);}
+.cob-tl li.ya i{border-color:#f59e0b;background:#fff4dc;filter:none;opacity:1;box-shadow:0 0 0 4px rgba(245,158,11,.18);}
+.cob-tl em{font-style:normal;color:#8a5a06;} .cob-tl em.mal{color:#b42318;font-weight:700;}
+.cob-mas{align-self:center;border:1px solid var(--border);background:var(--card);color:var(--brand);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer;}
+@media (max-width:759px){ .cob-i{grid-template-columns:1fr;} .cob-tl li b{font-size:9.5px;} .cob-at{margin-left:0;} }
 .cop-chs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;} .cop-q{font:700 12.5px Inter,sans-serif;color:var(--ink-soft);margin-right:6px;}
 .cop-ch{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:6px 12px;font:700 12.5px Inter,sans-serif;color:var(--ink);cursor:pointer;} .cop-ch b{font-weight:800;color:var(--ink-soft);margin-left:3px;} .cop-ch.on{background:#0a1e64;border-color:#0a1e64;color:#fff;} .cop-ch.on b{color:#cfe0ff;}
 .cop-tw{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);}
@@ -6883,7 +6909,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1163" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1164" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página

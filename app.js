@@ -17845,7 +17845,7 @@ function appRenderInicio(){
     if(APP.pantalla === 'almrut') setTimeout(function(){ rtsIniciar(); rtpIniciar(); }, 0);   // el zoom del mapa con su tamaño real
     return;
   } else if(APP.pantalla === 'skucons' || APP.pantalla === 'rrp' || APP.pantalla === 'cmprep' || APP.pantalla === 'cmpeq' || APP.pantalla === 'gasto' || APP.pantalla === 'presu' || APP.pantalla === 'gastopresu' || APP.pantalla === 'almrep' || APP.pantalla === 'inventario' || APP.pantalla === 'pendcompras' || APP.pantalla === 'pendiente' || APP.pantalla === 'cotreg' || APP.pantalla === 'pendlog' || APP.pantalla === 'impnav' || APP.pantalla === 'almseg' || APP.pantalla === 'reportes' || GX_MODS[APP.pantalla] || GD_PANT[APP.pantalla]){
-    if(APP.pantalla === 'pendiente'){ if(APP_PC.mod !== 'sku' && APP_PC.mod !== 'osa') APP_PC.mod = 'sku'; } else if(APP.pantalla === 'pendcompras'){ APP_PC.mod = 'oc'; APP_NC.vista = 'lista'; }   // v980: Compras solo en lista; el Resumen va en Reportes
+    if(APP.pantalla === 'pendiente'){ if(APP_PC.mod !== 'sku' && APP_PC.mod !== 'osa') APP_PC.mod = 'sku'; } else if(APP.pantalla === 'pendcompras'){ APP_PC.mod = 'oc'; if(APP_NC.vista !== 'obra') APP_NC.vista = 'lista'; }   // v1164: o Atendidas a obra   // v980: Compras solo en lista; el Resumen va en Reportes
     if(!appPonerInicio(cont, gdNavSi() + appPantallaHtml(APP.pantalla) + (DATA && DATA.corte ? `<div class="ini-datos">Datos al ${fmtDate(DATA.corte)}</div>` : ''))) return;
     if(APP.pantalla === 'inventario'){ setTimeout(appInvCompletar, 0); setTimeout(appInvKdxPintar, 0); }
     if(APP.pantalla === 'pendlog') setTimeout(impMapaIniciar, 0);   // zoom, gestos y marcas del mapa del mundo
@@ -23903,7 +23903,7 @@ function ncPerFiltro(I){ const e = escapeHtml, per = APP_NC.per || '', n = new M
   return `<div class="pmm-ley-w ncm-perw"><button type="button" class="pmm-ley-b ncm-perb${per ? ' sel' : ''}" data-pmley="1" title="${per ? 'Pendientes de ' + e(nom(per)) + ' · toca para cambiar' : 'Filtrar por persona'}" aria-label="Filtrar por persona">${per ? ncAv(per) : ncSvg(NC_ICO.gente)}</button>
     <aside class="pmm-ley ncm-perl"><b>Pendientes de</b>${fila('', `<span class="skt-av sin">${ncSvg(NC_ICO.gente)}</span>`, 'Todo el equipo', tot)}${ks.map(function(k){ return fila(k, ncAv(k), nom(k), n.get(k)); }).join('')}
       <small>OC abiertas nacionales de cada comprador</small></aside></div>`; }
-function ncVista(D, lista){ if(APP_NC.vista === 'lista' || APP_NC.vista === 'opd' || APP_NC.vista === 'res') return copVista(D);   // Lista y OPD (v579)
+function ncVista(D, lista){ if(APP_NC.vista === 'lista' || APP_NC.vista === 'opd' || APP_NC.vista === 'res' || APP_NC.vista === 'obra') return copVista(D);   // Lista y OPD (v579)
   const I = ncItems(D), e = escapeHtml; NCM.I = I; copCargar(false);
   const Z = function(k, t, p){ return `<button type="button" data-nczoom="${k}" title="${t}" aria-label="${t}">${p.charAt(0) === '<' ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>` : `<span class="ncm-zt">${p}</span>`}</button>`; };
   const con = APP_NC.d || APP_NC.est || APP_PC.q || APP_NC.foco;
@@ -24911,7 +24911,7 @@ async function copCargar(forzar){ if(!sbSesion() || APP_COP.cargando || (!forzar
     if(f !== APP_COP.firma){ APP_COP.firma = f; APP_COP.opd = opd; APP_COP.meta = {}; met.forEach(function(m){ APP_COP.meta[m.oc] = m; }); APP_COP.v++; cambio = true; }
   }catch(err){} finally{ APP_COP.t = Date.now(); APP_COP.cargando = false; }
   if(cambio){ copRefrescar(); if(APP.enInicio && document.querySelector('[data-tab="pendiente"].on')) appRenderInicio(); } }
-function copRefrescar(){ const t = document.getElementById('copTabla'); if(!t) return; t.innerHTML = APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : copListaHtml(appPendComprasHtml('datos', true));
+function copRefrescar(){ const t = document.getElementById('copTabla'); if(!t) return; t.innerHTML = APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : APP_NC.vista === 'obra' ? cobHtml() : copListaHtml(appPendComprasHtml('datos', true));
   const s = document.querySelector('.cop-vis [data-copvis="opd"] b'); if(s) s.textContent = appN(copOpdAbiertas().length); }
 function copYo(){ return (APP.usuario && APP.usuario.correo) || crtCorreoYo() || ''; }
 function copHoy(){ return isoDay(new Date(Date.now() - 5 * 36e5)); }
@@ -25482,9 +25482,59 @@ function ncPerCaras(){ const e = escapeHtml, per = APP_NC.per || '', n = new Map
   return `<div class="ncs-fil"><div class="ncs-per">${b('', '<span class="skt-av sin">👥</span>', 'Todo el equipo', tot)}${ks.map(function(k){ return b(k, ncAv(k), nom(k), n.get(k)); }).join('')}</div></div>`; }   // sin OPD (v971, Piero: "quita eso de opd")
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
-  return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${APP_NC.vista === 'res' ? cresPerFiltro() : ''}${APP_NC.vista === 'res' ? cresFechas() : `<label class="pmm-q ncs-q cop-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
-      <span class="cop-ico">${APP_NC.vista === 'res' ? PCW_BTN.replace('data-pcwa="1"', 'data-cresimg="1"').replace('Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'Descargar imágenes del resumen').replace('Fotos de pedidos sin OC por comprador', 'Descargar imágenes del resumen') : ''}${APP_NC.vista === 'lista' ? `${PCW_BTN.replace('data-pcwa="1"', 'data-ocsawa="1"').replace('los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'las OC sin aprobar de cada comprador (las urgentes primero, con su motivo)').replace('Fotos de pedidos sin OC por comprador', 'Fotos de OC sin aprobar por comprador')}` : ''}${copOps(true)}</span></div></div>${APP_NC.vista === 'lista' ? ncPerCaras() : ''}
-    <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : copListaHtml(D)}</div></div>`; }
+  return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${APP_NC.vista === 'res' ? cresPerFiltro() : ''}${APP_NC.vista === 'obra' ? '<button type="button" class="imx-ib cop-tb" data-copvis="lista" title="Volver a Compras">‹ Compras</button>' : ''}${APP_NC.vista === 'res' ? cresFechas() : `<label class="pmm-q ncs-q cop-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : APP_NC.vista === 'obra' ? 'Buscar OC, producto, proveedor o proyecto' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
+      <span class="cop-ico">${APP_NC.vista === 'res' ? PCW_BTN.replace('data-pcwa="1"', 'data-cresimg="1"').replace('Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'Descargar imágenes del resumen').replace('Fotos de pedidos sin OC por comprador', 'Descargar imágenes del resumen') : ''}${APP_NC.vista === 'lista' ? `<button type="button" class="imx-ib" data-copvis="obra" title="Compras atendidas a obra: la línea de tiempo de cada compra" aria-label="Compras atendidas a obra">${ncSvg('<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.8 12h2.9M14.3 12h2.9"/><path d="M12 4.5v5M19.5 16v3.5M4.5 16v3.5"/>')}</button>` : ''}${copOps(true)}</span></div></div>${APP_NC.vista === 'lista' ? ncPerCaras() : ''}
+    <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : APP_NC.vista === 'obra' ? cobHtml() : copListaHtml(D)}</div></div>`; }
+// v1164 (30.12.2026, Piero: "un nuevo módulo como un icono en compras, en lugar de las fotos… te dirige a una pestaña que indique por cada
+// compra que hizo la persona si eso ya se atendió a la obra, como si fuera una línea de tiempo"): cada línea de OC (con requerimiento de un
+// proyecto) de los últimos 12 meses, agrupada por OC, con sus pasos: OC emitida → aprobada → llegó a almacén → salió a obra → recibida en obra.
+const COB = { est:'', tope:25 };
+const COB_ET = [['oc', 'OC emitida', 'fOrden', '🧾'], ['apr', 'Aprobada', 'fAprob', '✅'], ['rec', 'Llegó a almacén', 'fRecep', '🏬'], ['sal', 'Salió a obra', 'fSalida', '🚚'], ['obra', 'Recibido en obra', 'fObra', '🏗️']];
+const COB_EST = [['', 'Todas'], ['cam', 'Por llegar'], ['alm', 'En almacén, falta despachar'], ['sal', 'Salió a obra'], ['obra', 'Recibido en obra']];
+function cobLineas(){ return appMemo('cobLin', function(){ const M = new Map(), desde = +appIndCorte() - 365 * 864e5;
+  getReqRows().forEach(function(r){ if(!r.codOrden || !r.fOrden || +r.fOrden < desde || /anul|rechaz/i.test(r.estadoOrden || '')) return;
+    if(!r.idProyecto || /^SIN PROYECTO/i.test(r.idProyecto)) return;   // compras para stock: no van a obra
+    const cod = String(r.idProducto || '').trim(), k = r.codOrden + '|' + cod + '|' + (r.codRequerimiento || ''); let x = M.get(k);
+    if(!x){ x = { oc:r.codOrden, per:pdPersona(r.usuarioCompras), prod:r.producto || cod, cod:cod, um:String(r.unidad || '').trim(), q:+r.cantOrden || 0, prov:r.proveedor || '',
+      pry:r.idProyecto, cli:r.proyecto || '', req:r.codRequerimiento || '', fx:r.fCompromiso || null, f:{}, gs:'', gob:'' }; M.set(k, x); }
+    COB_ET.forEach(function(t){ const v = r[t[2]]; if(v && (!x.f[t[0]] || +v < +x.f[t[0]])) x.f[t[0]] = v; });
+    if(!x.gs && r.docSalida) x.gs = r.docSalida; if(!x.gob && r.docObra) x.gob = r.docObra; if(!x.fx && r.fCompromiso) x.fx = r.fCompromiso; });
+  const L = [...M.values()];
+  L.forEach(function(x){ let p = -1; COB_ET.forEach(function(t, i){ if(x.f[t[0]]) p = i; }); x.p = p;   // último paso con fecha; los de antes cuentan como hechos
+    x.st = x.f.obra ? 'obra' : x.f.sal ? 'sal' : x.f.rec ? 'alm' : 'cam'; });
+  return L; }); }
+function cobHtml(){ const e = escapeHtml, hoy = +appIndCorte(), per = APP_NC.per || '', ws = polarNorm(APP_PC.q || '').trim().split(' ').filter(Boolean);
+  const T = cobLineas(), cnt = new Map(); T.forEach(function(x){ if(x.per) cnt.set(x.per, (cnt.get(x.per) || 0) + 1); });
+  let L = T.filter(function(x){ return (!per || x.per === per) && (!ws.length || ws.every(function(w){ return polarNorm([x.oc, x.prod, x.cod, x.prov, x.pry, x.cli, x.req].join(' ')).indexOf(w) !== -1; })); });
+  const n = {}; L.forEach(function(x){ n[x.st] = (n[x.st] || 0) + 1; }); const tot = L.length;
+  if(COB.est) L = L.filter(function(x){ return x.st === COB.est; });
+  const ks = [...cnt.keys()].sort(function(a, b){ const ia = APP_DAILY_COMPRAS.indexOf(a), ib = APP_DAILY_COMPRAS.indexOf(b); return (ia === -1) - (ib === -1) || ia - ib || cnt.get(b) - cnt.get(a); });
+  const cara = function(k, av, tx, c){ return `<button type="button" data-ncper="${e(k)}" class="${per === k ? 'on' : ''}" title="${e(tx)} · ${appN(c)} compras" aria-label="${e(tx)}">${av}</button>`; };
+  const caras = `<div class="ncs-fil"><div class="ncs-per">${cara('', '<span class="skt-av sin">👥</span>', 'Todo el equipo', T.length)}${ks.map(function(k){ return cara(k, ncAv(k), String(PD_PERSONAS[k] || k), cnt.get(k)); }).join('')}</div></div>`;
+  const chips = `<div class="cob-ch">${COB_EST.map(function(s){ const c = s[0] ? (n[s[0]] || 0) : tot; return `<button type="button" class="cob-c k-${s[0] || 'todo'}${COB.est === s[0] ? ' on' : ''}" data-cobest="${s[0]}">${s[1]} <b>${appN(c)}</b></button>`; }).join('')}</div>`;
+  const G = new Map(); L.forEach(function(x){ (G.get(x.oc) || G.set(x.oc, []).get(x.oc)).push(x); });
+  const O = [...G.values()].sort(function(a, b){ return (+b[0].f.oc || 0) - (+a[0].f.oc || 0) || String(b[0].oc).localeCompare(String(a[0].oc)); });
+  const fc = function(d){ const t = new Date(d); return String(t.getUTCDate()).padStart(2, '0') + '/' + String(t.getUTCMonth() + 1).padStart(2, '0') + '/' + t.getUTCFullYear(); };
+  const corto = function(c){ return String(c || '').replace(/^000\d-0*/, ''); };
+  const paso = function(x, t, i){ const f = x.f[t[0]], hecho = i <= x.p, ahora = i === x.p + 1;
+    let sub = f ? fc(f) : hecho ? 'hecho' : '—';
+    if(!f && !hecho && t[0] === 'rec' && x.fx){ const venc = +x.fx < hoy; sub = `<em class="${venc ? 'mal' : ''}">${venc ? 'vencida ' : 'aprox. '}${fc(x.fx)}</em>`; }
+    const doc = t[0] === 'sal' && x.gs ? ' · ' + e(x.gs) : t[0] === 'obra' && x.gob ? ' · ' + e(x.gob) : '';
+    return `<li class="${hecho ? 'ok' : ahora ? 'ya' : ''}" title="${e(t[1])}${f ? ' el ' + fc(f) : ''}${doc ? e(doc) : ''}"><i>${t[3]}</i><b>${e(t[1])}</b><small>${sub}</small></li>`; };
+  const ST = { cam:['Por llegar', 'cam'], alm:['En almacén', 'alm'], sal:['Salió a obra', 'sal'], obra:['Recibido en obra', 'obra'] };
+  const oc = function(I){ const x0 = I[0], at = I.filter(function(x){ return x.st === 'sal' || x.st === 'obra'; }).length, todo = at === I.length;
+    return `<div class="cob-oc${todo ? ' fin' : ''}"><div class="cob-h"><button type="button" class="pm-oc" data-oc="${e(x0.oc)}">OC ${e(corto(x0.oc))}</button><b>${e(titleCase(x0.prov || ''))}</b>
+      <span>${e(x0.pry)}${x0.cli ? ' · ' + e(titleCase(x0.cli)) : ''}</span><span>Emitida ${x0.f.oc ? fc(x0.f.oc) : '—'}</span>${!per && x0.per ? `<span class="cob-av" title="${e(PD_PERSONAS[x0.per] || x0.per)}">${ncAv(x0.per)}</span>` : ''}
+      <span class="cob-at${todo ? ' ok' : at ? ' par' : ''}">${todo ? '✔ Atendida a obra' : at ? 'Atendida a obra ' + at + ' de ' + I.length : 'Aún no sale a obra'}</span></div>
+      ${I.map(function(x){ const d = x.f.oc && (x.f.obra || x.f.sal) ? Math.round((+(x.f.obra || x.f.sal) - +x.f.oc) / 864e5) : null;
+        return `<div class="cob-i"><div class="cob-p"><b>${e(x.prod)}</b><small>${e(x.cod)} · ${appN(x.q, 2)} ${e(x.um.toLowerCase())}${x.req ? ' · Req. ' + e(corto(x.req)) : ''}</small>
+          <span class="cob-st k-${ST[x.st][1]}">${ST[x.st][0]}${d != null ? ` · ${appN(d)} día${d === 1 ? '' : 's'} desde la OC` : ''}</span></div><ol class="cob-tl">${COB_ET.map(function(t, i){ return paso(x, t, i); }).join('')}</ol></div>`; }).join('')}</div>`; };
+  const ver = O.slice(0, COB.tope);
+  return `${caras}${chips}<div class="cob">${ver.length ? ver.map(oc).join('') : `<div class="pmf-vacio">${ws.length ? 'Ninguna compra coincide con «' + e(APP_PC.q) + '».' : 'No hay compras en este estado.'}</div>`}
+    ${O.length > COB.tope ? `<button type="button" class="cob-mas" data-cobmas="1">Ver más OC (${appN(O.length - COB.tope)} más)</button>` : ''}</div>`; }
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-cobest],[data-cobmas]'); if(!b) return;
+  if(b.dataset.cobmas){ COB.tope += 25; return copRefrescar(); }
+  COB.est = COB.est === b.dataset.cobest ? '' : b.dataset.cobest; COB.tope = 25; copRefrescar(); });
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-copvis],[data-copmarca],[data-copconf],[data-copssoma],[data-copeml],[data-copmas],[data-copestf],[data-copestv],[data-copest],[data-copopdf],[data-copmail],[data-coppago],[data-copurg],[data-copurgok],[data-copmod],[data-copcopiar],[data-copenviar],[data-coppagoenv],[data-copopdnueva],[data-copopdsave],[data-copopdrec],[data-coprecsave],[data-copopdenv],[data-copopdpago],[data-copdoc],[data-copfeb],[data-copurgm]');
   if(!b) return; const d = b.dataset;
   if(d.copvis){ APP_NC.vista = d.copvis; try{ localStorage.setItem('fp-cop-vista', d.copvis); }catch(err){} APP_NC.d = ''; APP_NC.foco = ''; if(d.copvis !== 'mapa') APP_NC.est = ''; return appRenderInicio(); }
