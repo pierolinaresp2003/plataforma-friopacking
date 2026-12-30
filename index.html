@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1196" as="script">
+<link rel="preload" href="app.min.js?v=1197" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6030,6 +6030,37 @@ html[data-theme="dark"] #appLanz .pz-ic{background:rgba(255,255,255,.07) !import
 html[data-theme="dark"] #appLanz .pz-go{background:#e6ebf5 !important;color:#12304a !important;} html[data-theme="dark"] #appLanz .pz-go svg{color:#12304a !important;stroke:#12304a !important;}
 html[data-theme="dark"] #appLanz .lz-grupo > .pz-mod .pz-go{background:rgba(255,255,255,.08) !important;} html[data-theme="dark"] #appLanz .lz-grupo > .pz-mod .pz-go svg{color:#e6ebf5 !important;stroke:#e6ebf5 !important;}
 html[data-theme="dark"] #appLanz .pz-hola b{color:#f1f3f9 !important;} html[data-theme="dark"] #appLanz .pz-fecha{color:#a3a8cf !important;}
+/* v1197 (Piero: "gerencial y logística están muy pegados al buenas tardes"): aire entre el saludo y los módulos */
+#appLanz .pz-sub:empty + .pz-mods{margin-top:34px;} @media(max-width:759px){ #appLanz .pz-sub:empty + .pz-mods{margin-top:22px;} }
+/* v1197 (30.12.2026, Piero: "que el modo oscuro tenga colores acorde a la colorimetría para que no resalte y afecte a la vista"):
+   acentos menos saturados y estados en tono suave (fondo translúcido + texto claro), sin blancos que encandilen */
+html[data-theme="dark"]{--teal:#45b3a5;--teal-ink:#7cc9bd;--teal-bg:rgba(69,179,165,.14);--brand-2:#45b3a5;--brand-2-dark:#3a9c90;--neon:#45b3a5;--neon-glow:rgba(69,179,165,.35);
+  --green:#5bb87f;--green-ink:#86cda3;--green-bg:rgba(91,184,127,.14);--red:#cf6b64;--red-ink:#e3958f;--red-bg:rgba(207,107,100,.14);--amber:#cfa260;--amber-ink:#dcb67b;--amber-bg:rgba(207,162,96,.14);
+  --dk-red:#e8a29c;--dk-red-bg:rgba(207,107,100,.18);--dk-amb:#e3c08a;--dk-amb-bg:rgba(207,162,96,.18);--dk-grn:#98d0b0;--dk-grn-bg:rgba(91,184,127,.17);
+  --dk-blu:#a9bdee;--dk-blu-bg:rgba(111,148,220,.19);--dk-pur:#c4b5ec;--dk-pur-bg:rgba(150,125,220,.19);--dk-tea:#93d2c8;--dk-tea-bg:rgba(69,179,165,.17);
+  --dk-pnk:#eeaac8;--dk-pnk-bg:rgba(219,90,150,.17);--dk-gri:#b9bdd4;--dk-gri-bg:rgba(255,255,255,.07);}
+html[data-theme="dark"] .cop-est{background:var(--dk-blu-bg);color:var(--dk-blu);}
+html[data-theme="dark"] .cop-est.k-venc{background:var(--dk-red-bg);color:var(--dk-red);} html[data-theme="dark"] .cop-est.k-sa{background:var(--dk-amb-bg);color:var(--dk-amb);}
+html[data-theme="dark"] .cop-est.k-par, html[data-theme="dark"] .cop-est.k-prc{background:var(--dk-tea-bg);color:var(--dk-tea);}
+html[data-theme="dark"] .cop-est.k-ag{background:var(--dk-pur-bg);color:var(--dk-pur);} html[data-theme="dark"] .cop-est.k-agr{background:rgba(150,125,220,.11);color:var(--dk-pur);}
+html[data-theme="dark"] .cop-est.k-ent{background:var(--dk-grn-bg);color:var(--dk-grn);} html[data-theme="dark"] .cop-est.k-pco{background:var(--dk-pnk-bg);color:var(--dk-pnk);}
+html[data-theme="dark"] .cop-est.k-cer, html[data-theme="dark"] .cop-est.k-anu{background:var(--dk-gri-bg);color:var(--dk-gri);}
+html[data-theme="dark"] table.cop-ctb .cop-urgck{background:rgba(255,255,255,.03);border-color:#474b70;} html[data-theme="dark"] table.cop-ctb .cop-urgck.on{background:#b9605a;border-color:#b9605a;color:#fff;}
+html[data-theme="dark"] .cop-at{background:rgba(255,255,255,.07);} html[data-theme="dark"] .cop-at i{background:rgba(111,148,220,.34);}
+html[data-theme="dark"] .cop-at.par i{background:rgba(207,162,96,.34);} html[data-theme="dark"] .cop-at.ok i{background:rgba(91,184,127,.34);} html[data-theme="dark"] .cop-at b{color:#e4e6f1;}
+html[data-theme="dark"] .cop-oc{color:#9fb6ee;text-decoration-color:rgba(159,182,238,.45);}
+html[data-theme="dark"] .cop-ctb tr.k-venc td.ent small{color:var(--dk-red);} html[data-theme="dark"] .cop-ctb td.ent.man > span{color:var(--dk-amb);}
+html[data-theme="dark"] .cop-ctb td.pyn small.pry, html[data-theme="dark"] .ctb td.pry{color:#8db6c4;}
+html[data-theme="dark"] .ctb-av{filter:saturate(.65) brightness(.9);}
+html[data-theme="dark"] table.cop-ctb:not(.rag-ctb):not(.crt-ctb) tr.ctb-gh td{background:color-mix(in srgb,var(--fam) 12%,#1c1c1f);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--fam) 65%,#1c1c1f);}
+html[data-theme="dark"] table.cop-ctb:not(.rag-ctb):not(.crt-ctb) .ctb-ghd b{filter:none;color:color-mix(in srgb,var(--fam) 50%,#eef0f7);}
+html[data-theme="dark"] .cop-ctb tr.ctb-gh td{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--fam) 65%,#1c1c1f);}
+html[data-theme="dark"] thead th .rqx-skf-b.on{background:rgba(255,255,255,.14) !important;color:#f4f4f9 !important;border-color:rgba(255,255,255,.18) !important;}
+html[data-theme="dark"] .cen-b.ok{border-color:rgba(91,184,127,.45);background:rgba(91,184,127,.08);} html[data-theme="dark"] .cen-b.a{border-color:rgba(207,162,96,.5);background:rgba(207,162,96,.09);}
+html[data-theme="dark"] .cen-b em{background:#4e9a70;}
+html[data-theme="dark"] tr.skt-f{background:transparent;}
+html[data-theme="dark"] em.iv-f-r{background:var(--dk-amb-bg);color:var(--dk-amb);}
+html[data-theme="dark"] .rsvm-seg button.on, html[data-theme="dark"] .nvc-h, html[data-theme="dark"] .sup-c2-d i{filter:saturate(.7) brightness(.92);}
 /* v1044: ventana del resumen por familia */
 .sfm-velo{position:fixed;inset:0;z-index:9999;background:rgba(12,22,48,.38);display:grid;place-items:center;padding:20px;opacity:0;transition:opacity .2s ease;}
 .sfm-velo.ver{opacity:1;}
@@ -7047,7 +7078,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1196" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1197" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
