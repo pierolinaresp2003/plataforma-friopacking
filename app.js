@@ -25187,21 +25187,23 @@ function copUrgContinuar(){ const v = function(id){ return (document.getElementB
 // ---- Solicitud de pago de una OC a Tesorería ----
 function copPagoCalc(info){ const t = {}; info.items.forEach(function(it){ t[it.mon] = (t[it.mon] || 0) + (it.monto || 0); });
   const mon = Object.keys(t).sort(function(a, b){ return t[b] - t[a]; })[0] || 'S/'; return { mon:mon, sub:Math.round((t[mon] || 0) * 100) / 100, mezcla:Object.keys(t).length > 1 }; }
-function copPagoAbrir(info){ const e = escapeHtml, c = copPagoCalc(info), credito = /CREDITO|\d+\s*DIAS|FACTURA (A|NEGOCIABLE)/.test(sinAcentos(String(info.cond).toUpperCase())) && !/CONTADO/i.test(info.cond);
+function copPagoAbrir(info){ const e = escapeHtml, c = copPagoCalc(info), credito = !(APP_COP.env && APP_COP.env.oc === info.oc && APP_COP.env.pago === 'contado') && /CREDITO|\d+\s*DIAS|FACTURA (A|NEGOCIABLE)/.test(sinAcentos(String(info.cond).toUpperCase())) && !/CONTADO/i.test(info.cond);
   APP_COP.m = { info:info, tipo:'pago', mon:c.mon, sub:c.sub, igv:true, pct:100, fact:'', sinFact:false, credito:credito, concepto:'Compra de materiales' + (info.prys[0] ? ' — ' + info.prys[0][0] + (info.prys[0][1] ? ' — ' + appImpNombre(info.prys[0][1]) : '') : '') };
-  const f = rsvModal(`<header><div><small>Solicitud de pago a Tesorería</small><h3>OC ${e(info.oc)} · ${e(appImpNombre(info.prov))}</h3><p>Monto de la OC según el Reporte Maestro (sin IGV) + IGV. Puedes subir la factura: se leen su número y el total (del monto en letras). Adjunta en Outlook la cotización, la OC y la factura.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
-    <label class="cop-drop"><input type="file" accept="application/pdf" id="copPagoF" multiple><b>🧾 Subir la factura o la cotización (PDF)</b><small id="copPagoS">La factura manda: su número, monto y moneda</small></label>
-    <div class="cop-ff"><label class="rsv-lbl">Subtotal sin IGV<input id="copPsub" type="number" step="0.01" value="${c.sub || ''}"></label><label class="rsv-lbl">Moneda<select id="copPmon" class="ini-select">${['S/', 'US$', '€'].map(function(m){ return `<option${m === c.mon ? ' selected' : ''}>${m}</option>`; }).join('')}</select></label>
-      <label class="rsv-lbl">IGV<select id="copPigv" class="ini-select"><option value="1">Lleva IGV (18 %)</option><option value="0">Exonerada / ya incluido</option></select></label></div>
-    <div class="cop-ff"><label class="rsv-lbl">% a pagar<select id="copPpct" class="ini-select"${credito ? ' disabled' : ''}><option value="100">100 %</option><option value="50">50 %</option><option value="otro">Otro</option></select></label><label class="rsv-lbl">Otro %<input id="copPpo" type="number" min="1" max="100" placeholder="—"${credito ? ' disabled' : ''}></label><label class="rsv-lbl">Factura N°<input id="copPfac" placeholder="F001-00000123"></label></div>
-    ${credito ? `<p class="rsv-nota">Condición de la OC: <b>${e(info.cond)}</b> (crédito): se pide el 100 %.</p>` : info.cond ? `<p class="rsv-nota">Condición de la OC: <b>${e(info.cond)}</b>.</p>` : ''}${c.mezcla ? '<p class="rsv-err">La OC tiene líneas en más de una moneda: revisa el subtotal.</p>' : ''}
-    <label class="cop-chk"><input type="checkbox" id="copPsin"> El proveedor aún no emite la factura (la emite después de recibir la constancia de pago)</label>
-    <label class="rsv-lbl">Concepto<input id="copPcon" value="${e(APP_COP.m.concepto)}"></label>
-    <div class="cop-ff"><label class="rsv-lbl">Para<input id="copTo" value="${e(COP_MAIL.tes)}"></label><label class="rsv-lbl">CC<input id="copCcI" value="${e(COP_MAIL.pagoCc.join('; '))}"></label></div>
-    <label class="rsv-lbl">Asunto<input id="copAs" value="${e('Solicitud de Pago — OC N° ' + info.oc + ' — ' + appImpNombre(info.prov))}"></label>
-    <div class="cop-prev" id="copPrev" contenteditable="true"></div>
-    <footer id="copPie"><button type="button" class="rsv-b" data-copcopiar="1">📋 Copiar</button><button type="button" class="rsv-b ok" data-coppagoenv="1">✉ Abrir correo</button></footer>`);
-  if(!f) return; f.classList.add('cop-modal'); copPagoRehacer();
+  // v1179 (Piero: "eso también debe tener ese formato simple… porque ya toda la info se tiene ahí"): mismo estilo que la encuesta de envío;
+  // sin Para/CC/Asunto/vista previa a la vista (van igual al correo) y el total a pagar en grande.
+  const volver = APP_COP.env && APP_COP.env.oc === info.oc ? `<button type="button" class="cen-mini" data-copenv="${e(info.oc)}">‹ Volver</button>` : '';
+  const f = rsvModal(`<div class="cen"><header class="cen-h"><div><small>OC ${e(String(info.oc).replace(/^000\d-0*/, ''))} · ${e(appImpNombre(info.prov) || '—')}</small><h3>Solicitud de pago</h3></div><span class="cen-hb">${volver}<button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></span></header>
+    <section class="cen-s"><div class="cen-ls"><div class="cen-l"><span id="copPagoS">🧾 Sube la factura (PDF): se leen su número y monto</span><span class="cen-lb"><label class="cen-mini">Subir PDF<input type="file" accept="application/pdf" id="copPagoF" multiple hidden></label></span></div>
+      <div class="cen-l"><span>👥 Para Tesorería · en copia Contabilidad y Compras</span></div></div></section>
+    <section class="cen-s"><div class="cen-g3"><label class="rsv-lbl">Subtotal sin IGV<input id="copPsub" type="number" step="0.01" value="${c.sub || ''}"></label><label class="rsv-lbl">Moneda<select id="copPmon" class="ini-select">${['S/', 'US$', '€'].map(function(m){ return `<option${m === c.mon ? ' selected' : ''}>${m}</option>`; }).join('')}</select></label>
+      <label class="rsv-lbl">IGV<select id="copPigv" class="ini-select"><option value="1">Lleva IGV (18 %)</option><option value="0">Exonerada / ya incluido</option></select></label>
+      <label class="rsv-lbl">Factura N°<input id="copPfac" placeholder="F001-00000123"></label><label class="rsv-lbl">% a pagar<select id="copPpct" class="ini-select"${credito ? ' disabled' : ''}><option value="100">100 %</option><option value="50">50 %</option><option value="otro">Otro</option></select></label><label class="rsv-lbl" id="copPpoL" hidden>Otro %<input id="copPpo" type="number" min="1" max="100" placeholder="—"${credito ? ' disabled' : ''}></label></div>
+    ${credito ? `<p class="rsv-nota">Condición de la OC: <b>${e(info.cond)}</b> (crédito): se pide el 100 %.</p>` : ''}${c.mezcla ? '<p class="rsv-err">La OC tiene líneas en más de una moneda: revisa el subtotal.</p>' : ''}
+    <label class="cop-chk"><input type="checkbox" id="copPsin"> El proveedor emite la factura después de recibir el pago</label>
+    <div class="cen-tot"><span>Total a pagar</span><b id="copPtot">—</b></div>
+    <input type="hidden" id="copPcon" value="${e(APP_COP.m.concepto)}"><input type="hidden" id="copTo" value="${e(COP_MAIL.tes)}"><input type="hidden" id="copCcI" value="${e(COP_MAIL.pagoCc.join('; '))}"><input type="hidden" id="copAs" value="${e('Solicitud de Pago — OC N° ' + info.oc + ' — ' + appImpNombre(info.prov))}"><div id="copPrev" hidden></div>
+    <footer class="cen-pie" id="copPie"><button type="button" class="cen-go pago" data-coppagoenv="1">✉ Abrir correo a Tesorería</button></footer></section></div>`);
+  if(!f) return; f.classList.add('cen-modal'); copPagoRehacer();
   f.addEventListener('input', function(ev){ if(ev.target.closest('#copPrev')) return; copPagoRehacer(); }); f.addEventListener('change', function(ev){ if(ev.target.id === 'copPagoF') return; copPagoRehacer(); });
   f.querySelector('#copPagoF').addEventListener('change', async function(){ const fs = [...(this.files || [])], st = document.getElementById('copPagoS'); if(!fs.length) return; st.textContent = 'Leyendo…'; let fac = null, cot = null;
     for(const fl of fs){ const T = await copPdf(fl); if(!T) continue; const r = copLeerComp(T, fl.name); if(r.factura && !fac) fac = r; else if(!cot) cot = r; }
@@ -25220,7 +25222,9 @@ function copPagoRehacer(){ const m = APP_COP.m; if(!m || m.tipo !== 'pago') retu
     + li('Monto', copMonto(pagar, mon) + (igv ? ' (' + copMonto(base, mon) + ' + IGV ' + copMonto(pagar - base, mon) + ')' : '')) + li('Concepto', e(g('copPcon'))) + '</ul>'
     + (sinF ? P('El proveedor emite la factura únicamente después de recibir la constancia de pago, por lo que esta será remitida en cuanto el proveedor la entregue.') : '')
     + P('Adjunto ' + (sinF ? 'cotización y orden de compra' : 'cotización, orden de compra y factura') + ' correspondientes.') + P('Quedo atento a la confirmación.') + '<p style="margin:0;"><b>Área de Compras — FRIOPACKING S.A.C.</b></p></div>';
-  const p = document.getElementById('copPrev'); if(p) p.innerHTML = h; }
+  const p = document.getElementById('copPrev'); if(p) p.innerHTML = h;
+  const tt = document.getElementById('copPtot'); if(tt) tt.innerHTML = e(copMonto(pagar, mon)) + '<small>' + (igv ? e(copMonto(base, mon)) + ' + IGV ' + e(copMonto(pagar - base, mon)) : 'sin IGV') + (pct < 100 ? ' · ' + pct + ' % del total' : '') + '</small>';
+  const po = document.getElementById('copPpoL'); if(po) po.hidden = m.credito || pctS !== 'otro'; }
 async function copPagoEnviar(){ const to = document.getElementById('copTo').value, cc = document.getElementById('copCcI').value, as = document.getElementById('copAs').value, html = document.getElementById('copPrev').innerHTML;
   await copAbrirCorreo(to, cc, as, html); const pie = document.getElementById('copPie'); if(pie) pie.innerHTML = '<span class="cop-ok">✅ Correo abierto en Outlook</span><button type="button" class="rsv-b" data-rsvx="1">Listo</button>'; }
 // ---- Seguimiento por OC (REG. y fecha de entrega corregida), en fp_oc_meta ----
