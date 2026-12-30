@@ -17425,9 +17425,8 @@ function appInvFamilias(){
       ${m.rep ? `<em class="iv-f-r" title="Códigos para reponer">${appN(m.rep)} por reponer</em>` : ''}`}</button>`; };
   return `<div class="iv">
     ${SUP ? `<div class="iv-head"><div class="iv-tot"><small>Almacén Lurín y sedes · lo que tenemos</small><b>${appN(n('con'))}</b><span>códigos con stock en ${appN(fams.length)} familias</span></div>
-      <div class="iv-ks"><div class="iv-k"><b>${appN(n('cL'))}</b><small>con stock en Lurín</small></div><div class="iv-k"><b>${appN(n('cI'))}</b><small>con stock en Ica</small></div><div class="iv-k"><b>${appN(n('cT'))}</b><small>con stock en Trujillo</small></div></div></div>` : `<div class="iv-head"><div class="iv-tot"><small>Almacén Lurín y sedes · valor del stock</small><b>${cqM(tot)}</b><span>Lurín: <b>${cqM(lima)}</b> · ${appN(n('con'))} códigos con stock</span></div>
-      <div class="iv-ks"><div class="iv-k"><b>${appN(fams.length)}</b><small>familias</small></div><div class="iv-k rep"><b>${appN(n('rep'))}</b><small>códigos por reponer</small></div><div class="iv-k mov"><b>${appN(n('sinmov'))}</b><small>sin movimiento (6 meses)</small></div></div></div>`}
-    ${(void tarjeta, void ver, void lima, invParetoFamHtml(fams))}</div>`;   // v1131: Pareto por familia en lugar del plano 3D y las tarjetas
+      <div class="iv-ks"><div class="iv-k"><b>${appN(n('cL'))}</b><small>con stock en Lurín</small></div><div class="iv-k"><b>${appN(n('cI'))}</b><small>con stock en Ica</small></div><div class="iv-k"><b>${appN(n('cT'))}</b><small>con stock en Trujillo</small></div></div></div>` : `<div class="iv-head"><div class="iv-tot"><small>Almacén Lurín y sedes · valor del stock</small><b>${cqM(tot)}</b><span>Lurín: <b>${cqM(lima)}</b> · ${appN(n('con'))} códigos con stock</span></div></div>`}
+    ${(void tarjeta, void ver, void invParetoFamHtml, '')}</div>`;   // v1160 (Piero): sin el Pareto por familia ni los recuadros familias / por reponer / sin movimiento
 }
 // v1131 (Piero: "en lugar de que sea así en 3D, mejor haz un Pareto por familia y que se pueda ver de cada uno"): barras de mayor a menor valor del
 // stock (en la vista Supervisor, códigos con stock), la línea del % acumulado y la del 80 %; debajo, cada familia con sus números. Tocar una barra o
