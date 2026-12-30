@@ -14823,7 +14823,7 @@ function psrRepetidaCalc(r){ const q = function(x){ return x.cantOrden != null ?
       if(x.codOrden && x.idProducto) m.add('OC|' + String(x.codOrden).trim() + '|' + String(x.idProducto).trim() + '|' + q(x)); }); return m; });
   return !!((r.codPedido && k.has(String(r.codPedido).trim() + '|' + String(r.idProducto || '').trim())) ||
     (r.codOrden && k.has('OC|' + String(r.codOrden).trim() + '|' + String(r.idProducto || '').trim() + '|' + q(r)))); }
-function pdFilas(){ return appMemo('pdFilas' + RES.v, pdFilasCalc).slice(); }
+function pdFilas(){ return appMemo('pdFilas' + RES.v + '|' + RCB.v, pdFilasCalc).slice(); }   // v1157: + cambios de responsable
 // Comprador designado de un producto (19.11.2026, Piero: "a la persona que corresponda según la designación de responsables por producto"):
 // el ResponsablePedido que Nisira le puso a ese código en su pedido más reciente; si nunca se pidió, el que más pedidos tiene de su familia.
 function pdDesignado(r){ const M = appMemo('pdDesig', function(){ const prod = new Map(), fam = new Map();
@@ -14904,7 +14904,8 @@ function pdFilasCalc(){
     // La columna F es quien lo generó, no a quién le toca (20.10.2026, Piero): queda sin comprador asignado.
     else if(pdPedidoAbierto(r)) out.push(Object.assign(base, { tipo:'ped', persona: '', solicitante: r.responsablePedido }));
   });
-  out.forEach(function(r){ if(r.tipo === 'oc') r.fCompromiso = ocFechaVale(r.codOrden, r.fCompromiso); });
+  out.forEach(function(r){ if(r.tipo === 'oc') r.fCompromiso = ocFechaVale(r.codOrden, r.fCompromiso);
+    const c = RCB.m[rcbClave(r)]; if(c){ r.personaNisira = r.persona; r.persona = c.a; r.rcb = c; } });   // v1157: el último cambio de responsable manda
   return out.filter(function(r){ return pdEsComprador(r.persona) || (r.directo && r.tipo === 'ped' && !r.persona) || r.rsv; });
 }
 
@@ -23279,7 +23280,36 @@ function skuFamCC(r){ if(r._skcc) return r._skcc; const p = sinAcentos(String(r.
 // SKU sin OC en tabla para Carolina (v564, 26.11.2026, Piero: "el formato de sku sin oc para carolina debe verse así… solo para carolina"):
 // una fila por SKU con el pedido, quién lo pidió, el proyecto, el código, el requerimiento, si hay stock en tránsito, el estado y la cotización.
 // El más reciente primero. La casilla de la izquierda elige para cotizar (igual que en la vista de siempre); el código abre la ficha del SKU.
-function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
+// v1157 (30.12.2026, Piero: "como ya no podré editar el Excel… que se pueda cambiar de responsable la línea que corresponda, quedando un registro
+// del cambio que se hizo y de quién hizo el cambio"): tabla fp_resp_cambio (solo se agrega; cada fila es un cambio con de → a, quién y cuándo).
+// El último cambio de cada línea manda sobre el comprador que trae Nisira (pdFilasCalc) y se ve al toque en todos (en vivo).
+const RCB = { m:{}, h:{}, ok:false, cargando:false, v:0, firma:'' };
+function rcbClave(r){ const p = String(r.idProducto || '').trim(); return r.tipo === 'oc' ? 'OC|' + r.codOrden + '|' + p : r.codPedido ? 'PED|' + r.codPedido + '|' + p : 'REQ|' + (r.req || '') + '|' + p; }
+async function rcbCargar(forzar){ if(RCB.cargando || (RCB.ok && !forzar) || !sbSesion()) return; RCB.cargando = true; const antes = RCB.ok ? RCB.firma : null;
+  try{ const r = await sbFetch('/rest/v1/fp_resp_cambio?select=clave,doc,producto,de,a,nota,por,por_nombre,creado&order=creado.asc');
+    if(r.ok){ const l = await r.json(), m = {}, h = {}; l.forEach(function(x){ m[x.clave] = x; (h[x.clave] = h[x.clave] || []).push(x); }); RCB.m = m; RCB.h = h; RCB.ok = true; RCB.firma = l.length + '|' + (l.length ? l[l.length - 1].creado : ''); } }catch(e){}
+  RCB.cargando = false; if(!RCB.ok || antes === RCB.firma) return; RCB.v++; APP_VIVO_V++;
+  if(APP.enInicio && appHayDatos() && (APP.pantalla === 'pendcompras' || APP.pantalla === 'pendiente')) appRenderFondo(); }
+function rcbBtn(r){ const e = escapeHtml, c = r.rcb, k = rcbClave(r), nom = function(x){ return PD_PERSONAS[x] || x || 'sin comprador'; };
+  return `<button type="button" class="rcb-b${c ? ' si' : ''}" data-rcb="${e(k)}" title="${e(c ? 'Cambiado a ' + nom(c.a) + ' por ' + (c.por_nombre || c.por) + ' el ' + rqFecha(new Date(c.creado)) + ' (antes: ' + nom(c.de) + ') · toca para cambiar o ver el registro' : 'Cambiar el comprador responsable de esta línea')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.3 3.2-5 6-5s5.2 1.7 6 5"/><path d="M16 7h5m0 0-2-2m2 2-2 2M21 14h-5m0 0 2-2m-2 2 2 2"/></svg></button>`; }
+function rcbAbrir(k){ const e = escapeHtml, r = pdFilas().find(function(x){ return rcbClave(x) === k; }); if(!r) return appToast('No encontré la línea.');
+  const act = r.persona || '', L = Object.keys(PD_PERSONAS).filter(pdEsComprador), H = (RCB.h[k] || []).slice().reverse(), nom = function(x){ return PD_PERSONAS[x] || x || 'Sin comprador'; };
+  const doc = r.tipo === 'oc' ? 'OC ' + r.codOrden : r.codPedido ? 'Pedido ' + r.codPedido : 'Req. ' + (r.req || '');
+  const f = rsvModal(`<header><div><small>${e(doc)} · ${e(r.idProducto || '')}</small><h3>Cambiar comprador responsable</h3><p>${e(r.producto || '')}</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <div class="rcb-l">${L.map(function(c){ return `<button type="button" class="rcb-o${c === act ? ' on' : ''}" data-rcbo="${e(c)}">${e(nom(c))}${c === act ? ' <small>actual</small>' : ''}</button>`; }).join('')}</div>
+    <label class="rsv-lbl">Motivo (opcional)<input type="text" id="rcbN" placeholder="Ej. lo ve otro comprador por la familia"></label>
+    ${H.length ? `<div class="rcb-h"><b>Registro de cambios</b>${H.map(function(x){ return `<div><span>${e(rqFecha(new Date(x.creado)))} ${e(new Date(x.creado).toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit' }))}</span> ${e(nom(x.de))} → <b>${e(nom(x.a))}</b> · por ${e(x.por_nombre || x.por)}${x.nota ? ' · ' + e(x.nota) : ''}</div>`; }).join('')}${r.personaNisira !== undefined ? `<div class="rcb-ni">En Nisira: ${e(nom(r.personaNisira))}</div>` : ''}</div>` : ''}
+    <footer><button type="button" class="rsv-b" data-rsvx="1">Cancelar</button><button type="button" class="rsv-b ok" id="rcbOk" disabled>Guardar</button></footer>`);
+  let sel = ''; const bt = f.querySelector('#rcbOk');
+  f.querySelectorAll('[data-rcbo]').forEach(function(b){ b.addEventListener('click', function(){ sel = b.dataset.rcbo; f.querySelectorAll('[data-rcbo]').forEach(function(y){ y.classList.toggle('sel', y === b); }); bt.disabled = sel === act; }); });
+  bt.addEventListener('click', async function(){ if(bt.disabled || !sel) return; bt.disabled = true;
+    const fila = { clave:k, doc:r.tipo === 'oc' ? r.codOrden : (r.codPedido || r.req || ''), producto:r.idProducto || '', de:act || null, a:sel, nota:f.querySelector('#rcbN').value.trim() || null, por_nombre:(APP.usuario && APP.usuario.nombre) || null };
+    try{ const x = await sbFetch('/rest/v1/fp_resp_cambio', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify(fila) });
+      if(!x.ok) throw sbError(await x.json().catch(function(){ return {}; }), x.status);
+      rsvCerrar(); appToast(doc + ' · ' + (r.idProducto || '') + ' → ' + nom(sel)); await rcbCargar(true); }
+    catch(err){ bt.disabled = false; appToast('No se pudo guardar: ' + ((err && err.message) || err)); } }); }
+document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-rcb]'); if(!b) return; ev.preventDefault(); ev.stopPropagation(); rcbAbrir(b.dataset.rcb); }, true);
+function skuTablaCarolina(l){ const e = escapeHtml; cotCargar(); rcbCargar();
   const fch = function(d){ if(!d) return '—'; d = d instanceof Date ? d : new Date(d); return isNaN(d) ? '—' : String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); };
   const COL = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const av = function(n){ n = String(n || '').trim(); if(!n) return ''; const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
@@ -23307,7 +23337,7 @@ function skuTablaCarolina(l){ const e = escapeHtml; cotCargar();
     const tr = (appSkuStock(r.idProducto) || {}).transito || 0, est = r.rsv ? 'Por regularizar' : (r.estadoPedido || 'Pendiente');
     const sku = `data-sku="${e(r.idProducto || '')}" data-skuped="${e(r.codPedido || '')}" data-skureq="${e(r.req || '')}"`;
     return `<tr class="skt-f${on ? ' sel' : ''}"${sid ? ` data-sub="${sid}"` : ''}><td class="ck"><span class="skt-x${on ? ' on' : ''}" data-clic="1" data-skusel="${e(ck)}" role="checkbox" aria-checked="${on}" title="Elegir para cotizar"></span></td>
-      <td class="b">${r.rsv ? 'Reserva' : e(r.codPedido || '—')}</td><td class="nw">${fch(r.fPedido)}</td>${todosP ? `<td class="nw">${e(PD_PERSONAS[r.persona] || r.persona || '—')}</td>` : ''}
+      <td class="b">${r.rsv ? 'Reserva' : e(r.codPedido || '—')}${rcbBtn(r)}</td><td class="nw">${fch(r.fPedido)}</td>${todosP ? `<td class="nw">${e(PD_PERSONAS[r.persona] || r.persona || '—')}</td>` : ''}
       <td class="pry">${e(pryId || '—')}</td><td class="pyn"><span title="${e(cli)}">${e(cli)}</span></td>
       <td>${r.solicitante ? `<span class="ctb-sol" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${av(r.solicitante)}<span>${e(ctbNomCorto(r.solicitante))}</span></span>` : '—'}</td>
       <td>${r.idProducto && kdxOk && !skuTieneKdx(r.idProducto) && !skuTieneHist(r.idProducto) ? `<span class="ctb-cod0" title="Código nuevo: sin kardex ni compras">${e(r.idProducto)}</span>` : `<button type="button" class="ctb-cod" ${kdxOk ? `data-skukdxg="${e(r.idProducto || '')}" title="${r.idProducto && skuTieneKdx(r.idProducto) ? 'Ver su kardex' : 'Ver su historial de compras'}"` : sku + ' title="Ver la ficha del SKU"'}>${e(r.idProducto || '—')}</button>`}</td>
@@ -23498,7 +23528,7 @@ function appPendComprasHtml(soloLista, sinCaras){
         <span class="skt-p">${e(r.producto || r.idProducto || '—')}</span>
         <span class="skt-q"><span>${r.cantPedido != null ? appN(r.cantPedido, 2) : '—'} <small>${e(r.unidad || '')}</small></span>${par}${r.rsv ? '<small class="skt-pc rsv">faltó en almacén</small>' : ''}</span>
         ${ult}
-        ${r.rsv ? `<span class="skt-n"><i class="skt-rsv" title="Viene de Reservas: al validar en el almacén solo había ${appN(r.rsv.hay, 2)} de ${appN(r.rsv.tot, 2)}. Falta regularizar el pedido en Nisira.">Reserva</i></span>` : `<span class="skt-n" title="Pedido ${e(c(r.codPedido))}${cots.length ? ' · cotizado en ' + e(cots.join(', ')) : ''}">${e(c(r.codPedido))}${cots.length ? `<small class="skt-cotc">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</span>`}
+        ${r.rsv ? `<span class="skt-n"><i class="skt-rsv" title="Viene de Reservas: al validar en el almacén solo había ${appN(r.rsv.hay, 2)} de ${appN(r.rsv.tot, 2)}. Falta regularizar el pedido en Nisira.">Reserva</i></span>` : `<span class="skt-n" title="Pedido ${e(c(r.codPedido))}${cots.length ? ' · cotizado en ' + e(cots.join(', ')) : ''}">${e(c(r.codPedido))}${cots.length ? `<small class="skt-cotc">${e(cots[0].replace(/^COT-\d{4}-0*/, 'COT-'))}</small>` : ''}</span>`}${rcbBtn(r).replace(/^<button type="button"/, '<span role="button" tabindex="0"').replace(/<\/button>$/, '</span>')}
         <span class="skt-r" title="${r.req ? 'Requerimiento ' + e(c(r.req)) : 'Pedido directo, sin requerimiento'}">${r.req ? e(c(r.req)) : '<i>Directo</i>'}</span>
         <span class="skt-c" title="${e([cli || 'Stock / sin proyecto', pryId].filter(Boolean).join(' · '))}">${e(cli || 'Stock')}</span>
         ${r.solicitante ? `<span class="skt-s" data-clic="1" data-supinfo="${e(r.solicitante)}" title="Ver los datos de ${e(titleCase(r.solicitante))}">${e(titleCase(r.solicitante).split(' ').slice(0, 2).join(' '))}</span>` : '<span class="skt-s">—</span>'}
@@ -27029,7 +27059,7 @@ function appAgCargar(forzar){
 // termine para no borrarle lo que está haciendo. Sin conexión en vivo, se revisa cada 30 s mientras la app está a la vista.
 var APP_VIVO_V = 0;   // sube cada vez que cambia algo que comparten los usuarios (reservas, pallets, rutas, agencias): la pantalla guardada ya no sirve
 const VIVO = { ws:null, ref:0, join:'', hb:null, tok:null, re:null, espera:2000, ok:false, ultimo:0, pend:{}, t:null, oculto:0, pon:false, rev:0 };
-const VIVO_TABLAS = ['fp_reservas', 'fp_pallets', 'fp_rutas', 'fp_oc_agencia', 'fp_publicacion', 'fp_gerencial', 'fp_rsv_resp', 'fp_cotizaciones', 'fp_cot_precios', 'fp_cot_archivos'];
+const VIVO_TABLAS = ['fp_reservas', 'fp_pallets', 'fp_rutas', 'fp_oc_agencia', 'fp_publicacion', 'fp_gerencial', 'fp_rsv_resp', 'fp_cotizaciones', 'fp_cot_precios', 'fp_cot_archivos', 'fp_resp_cambio'];
 function vivoEnviar(topic, event, payload){ if(!VIVO.ws || VIVO.ws.readyState !== 1) return ''; const ref = String(++VIVO.ref); VIVO.ws.send(JSON.stringify({ topic:topic, event:event, payload:payload || {}, ref:ref, join_ref:topic === 'phoenix' ? undefined : VIVO.join })); return ref; }
 async function vivoConectar(){ if(VIVO.ws || VIVO.re || !window.WebSocket || !sbSesion() || !APP.usuario) return; let t; try{ t = await sbToken(); }catch(e){ return; } if(!t || VIVO.ws) return;
   const ws = new WebSocket(SB_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SB_KEY) + '&vsn=1.0.0'); VIVO.ws = ws; VIVO.ok = false;
@@ -27063,6 +27093,7 @@ function vivoAplicar(){ if(document.hidden) return; if(vivoOcupado()){ clearTime
   if(P.fp_rutas) rtCargar(true);
   if(P.fp_oc_agencia) appAgCargar(true);
   if(P.fp_rsv_resp && RSP.ok) rspCargar(true);
+  if(P.fp_resp_cambio && RCB.ok) rcbCargar(true);   // v1157
   if(P.fp_gerencial && typeof GD !== 'undefined' && GD.items) gdCargar(true);
   if(P.fp_cotizaciones || P.fp_cot_precios || P.fp_cot_archivos){ COTD.t = 0; cotCargar(); }   // cotizaciones y respuestas en vivo (26.11.2026)
   if(P.fp_publicacion) vivoDatosNuevos(); }
