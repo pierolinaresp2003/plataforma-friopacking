@@ -8454,6 +8454,10 @@ function invRepoOrden(LL){ const gk = function(x){ return x.repo.org === 'import
   LL.forEach(function(x){ const k = gk(x); gn[k] = (gn[k] || 0) + 1; gq[k] = (gq[k] || 0) + (x.costo || 0); });
   LL.sort(function(a, b){ const ia = a.repo.org === 'importado' ? 0 : 1, ib = b.repo.org === 'importado' ? 0 : 1; return ia - ib || (ia ? 0 : gq[gk(b)] - gq[gk(a)] || String(a.pg).localeCompare(String(b.pg))) || a.pos - b.pos; });
   return { gk:gk, gq:gq, gn:gn }; }
+// v1172 (Piero: "cuando hago clic así no me lleva al kardex, cuando hago búsqueda específica"): en la búsqueda la fila abre el kardex como antes
+// (data-invbus: fija la familia y vuelve a la búsqueda); si se buscó un código exacto, el kardex es de ese código solo.
+function invBusAttr(r){ const q = polarNorm(APP_INV.q || ''), cs = (r.codigos && r.codigos.length) ? r.codigos : [r.codigo], qx = cs.find(function(c){ return polarNorm(c) === q; });
+  return `data-invbus="${escapeHtml(qx || r.codigo)}"${qx ? '' : ' data-invg="1"'}`; }
 function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, TODOS los códigos y botón "Ver detalle" en cada fila
   // Subgrupos (26.10.2026, Piero: "la forma de ponerlo así en texto no es cómoda, deben estar también en viñetas como subgrupo"): una
   // familia con subgrupos abre primero sus tarjetas (por grupo, como las familias); al tocar una se ve su Pareto. "Ver todos" = la familia entera.
@@ -8507,7 +8511,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   // stock) van una sola vez en la cabecera, sin el resumen de texto, y la fila entera abre el detalle.
   if(app){ const ys = P.anios, yU = ys[ys.length - 1], RP = INV_SOLO_REPO, nc = ys.length + 12;   // v1153: siempre con Proveedor y Costo compra (sin Comprado del año)
     const fila = function(x, i){ const r = x.r, rp = x.repo, al = rp && rp.need ? rp : null, um = (r.unidad || '').trim(), rt = invRepoTxt(rp, um);   // v1149
-      return `<tr class="ivf-f" data-clic="1" data-invkdx="${e(r.codigo)}"><td class="c ivf-pos">${x.cls ? '<span class="par-cls ' + x.cls + '" title="Clase ' + x.cls + ' por consumo ' + ys[0] + '–' + yU + '">' + x.cls + '</span>' : ''}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
+      return `<tr class="ivf-f" data-clic="1" ${g.solo ? invBusAttr(r) : `data-invkdx="${e(r.codigo)}"`}><td class="c ivf-pos">${x.cls ? '<span class="par-cls ' + x.cls + '" title="Clase ' + x.cls + ' por consumo ' + ys[0] + '–' + yU + '">' + x.cls + '</span>' : ''}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
         ${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
           return `<td class="c ivf-y${ys.indexOf(y) % 2 ? ' alt' : ''}"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}: ${n(c)}"` : ''}>${c ? n(c, c >= 1000 ? 0 : 2) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}: ${n(sl)}"` : ''}>${sl ? n(sl, sl >= 1000 ? 0 : 2) : '·'}</b></td>`; }).join('')}
         <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st${al ? ' rep' : ''}"${rt ? ` title="${e(rt)}"` : ''}><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP ${n(Math.ceil(al.rop), 0)}</small>` : ''}</td>
