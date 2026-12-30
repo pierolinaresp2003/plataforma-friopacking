@@ -16069,7 +16069,7 @@ function appLanzador(forzar){
     el._desdeLogo = !!forzar; return; }
   el._filas = filas; el._correo = correo;
   el.innerHTML = `<div class="pz"><div class="pz-fondo" aria-hidden="true"><i class="pz-iso i1"></i><i class="pz-iso i2"></i><i class="pz-iso o i3"></i><i class="pz-iso i4"></i></div><header class="pz-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
-      ${vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzcarga="1" title="Cargar archivos de Master Data (hasta 7)" aria-label="Cargar archivos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2.2h7.4A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>' : ''}${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
+      ${vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzdesc="1" title="Descargar data (Ingresos y Salidas)" aria-label="Descargar data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></button>' : ''}${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
     <main class="pz-main"><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${hoy}</p>
       <div class="pz-mods">${filas}</div></main></div>`;
   el.classList.add('abierto'); el._desdeLogo = !!forzar;
@@ -16077,6 +16077,7 @@ function appLanzador(forzar){
 document.addEventListener('click', function(e){
   if(e.target.closest('[data-lado]')){ e.stopPropagation(); return appMenuFlotante(); }
   if(e.target.closest('.app-top .app-logo, .app-side-logo img') && APP.usuario) appLanzador(true);
+  if(e.target.closest('[data-lzdesc]')) return descAbrir();   // v1159: descargar Ingresos y Salidas (antes aquí estaba "Cargar archivos")
   if(e.target.closest('[data-lzcarga]')){ const f = document.getElementById('fileInput'); if(f) f.click(); }   // v978: cargar archivos desde el inicio   // también con un solo módulo: ahí está "Cambiar de usuario"
   // Volver en la barra de arriba, a la izquierda del título (14.10.2026, Piero: "el botón para retroceder debe estar
   // en la barra de arriba ... ya no coloques ahí el logo"). Sin nada atrás, abre la pantalla de módulos.
@@ -19429,6 +19430,26 @@ function rsvModal(html){ rsvCerrar(); document.body.insertAdjacentHTML('beforeen
   // v1151: clase en vez de .rsv-box:has(.rv-l) en el CSS — ese :has() hacía recalcular estilos de toda la página en cada fila agregada.
   if(f.querySelector('.rv-l')){ f.classList.add('rvl'); f.firstElementChild.classList.add('rvl'); } return f; }
 function rsvCerrar(){ const f = document.getElementById('rsvFondo'); if(f) f.remove(); }
+// v1159 (30.12.2026, Piero: "en el app dame la opción de descargar esa data tal cual histórica desde 2023… ingresos y salidas… solo valores";
+// "todos los que tengan acceso a compras y almacén"): Claude arma los Excel en cada carga de Extraido (Supabase › historico/salida/descargas).
+const DESC_RUTA = '/storage/v1/object/authenticated/historico/salida/descargas/';
+async function descAbrir(){ const e = escapeHtml, adm = !!(APP.usuario && APP.usuario.admin);
+  const f = rsvModal(`<header><div><small>Datos de Nisira · desde 2023</small><h3>Descargar data</h3><p id="descInfo">Ingresos y salidas de almacén, solo valores.</p></div><button type="button" class="rsv-x" data-rsvx="1" aria-label="Cerrar">×</button></header>
+    <div class="desc-l"><button type="button" class="rsv-b ok" data-desc="Ingresos">⬇ Ingresos (Excel)</button><button type="button" class="rsv-b ok" data-desc="Salidas">⬇ Salidas (Excel)</button></div>
+    ${adm ? '<footer><button type="button" class="rsv-b" data-desccarga="1">📂 Cargar archivos a mano</button></footer>' : ''}`);
+  let fecha = '';
+  try{ const r = await sbFetch(DESC_RUTA + 'info.json'); if(r.ok){ const j = await r.json(); fecha = j.actualizado || ''; const p = f.querySelector('#descInfo');
+    if(p && fecha) p.textContent = 'Ingresos (' + appN(j.Ingresos || 0) + ' filas) y salidas (' + appN(j.Salidas || 0) + ' filas) de almacén, solo valores · actualizado ' + rqFecha(new Date(fecha.replace(' ', 'T'))) + ' ' + fecha.slice(11, 16); } }catch(err){}
+  f.querySelectorAll('[data-desc]').forEach(function(b){ b.addEventListener('click', function(){ descBajar(b.dataset.desc, b, fecha); }); });
+  const c = f.querySelector('[data-desccarga]'); if(c) c.addEventListener('click', function(){ rsvCerrar(); const i = document.getElementById('fileInput'); if(i) i.click(); });
+  void e; }
+async function descBajar(n, b, fecha){ if(b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = 'Descargando…';
+  try{ const r = await sbFetch(DESC_RUTA + n + '.xlsx'); if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
+    const bl = await r.blob(), a = document.createElement('a'), u = URL.createObjectURL(bl);
+    a.href = u; a.download = n + ' desde 2023' + (fecha ? ' (al ' + fecha.slice(8, 10) + '-' + fecha.slice(5, 7) + '-' + fecha.slice(0, 4) + ')' : '') + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 30000); }
+  catch(err){ appToast('No se pudo descargar: ' + ((err && err.message) || err)); }
+  finally{ b.disabled = false; b.textContent = t; } }
 // Reserva de stock por requerimiento (13.11.2026, Piero: "una herramienta completa para registrar las reservas"): solo salen los ítems con
 // stock libre en Lurín, Trujillo o Ica; en cada uno se reparte cuánto se separa de cada almacén (pueden ser varios a la vez). Lo que no se
 // reserva pasa a Compras. Se guarda en fp_reservas (una fila por ítem y almacén, un lote por registro) hasta la salida en Nisira.
