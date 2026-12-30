@@ -15609,7 +15609,7 @@ function appConstruir(){
       <div class="asis-det" id="asisDet"></div>
       <div class="asis-sug" id="asisSug"></div>
       <form class="asis-pie" id="asisForm" autocomplete="off">
-        <label class="asis-foto" title="Subir una foto para que Leo la lea" aria-label="Subir foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="asisFoto" accept="image/*" hidden></label>
+        <label class="asis-foto" title="Adjuntar un documento (PDF, Excel o imagen). También puedes arrastrarlo aquí o pegar una imagen con Ctrl+V" aria-label="Adjuntar documento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><input type="file" id="asisFoto" accept="image/*,application/pdf,.pdf,.xlsx,.xls,.csv" hidden></label>
         <div class="asis-in"><div class="asis-adj" id="asisAdj" hidden></div><textarea id="asisInput" rows="1" placeholder="Escribe tu consulta…" enterkeyhint="send"></textarea></div>
         <button type="button" class="asis-mic" id="asisMic" aria-label="Hablarle a Leo" hidden><svg viewBox="0 0 24 24" width="22" height="22"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button type="submit" aria-label="Enviar">➤</button></form>
@@ -15733,7 +15733,7 @@ function appConstruir(){
       POLAR_VOZ.enviado = true; try{ POLAR_VOZ.rec.abort(); }catch(err){}
       polarVozCerrarUi(); i.value = ''; POLAR_VOZ.pendiente = false; polarEnviar(tv.charAt(0).toUpperCase() + tv.slice(1), true); return; }
     let t = i.value.trim(); const voz = POLAR_VOZ.pendiente; POLAR_VOZ.pendiente = false;
-    if(POLAR.foto){ if(!t) t = 'Revisa esta foto'; POLAR.fotoEnvio = POLAR.foto; polarFotoQuitar(); }
+    if(POLAR.foto){ if(!t) t = POLAR.foto.doc ? 'Revisa este documento' : 'Revisa esta imagen'; POLAR.fotoEnvio = POLAR.foto; polarFotoQuitar(); }
     if(t){ i.value = ''; i.style.height = ''; polarEnviar(t, voz); }
   });
   // v1186 (Piero: "al escribir debe habilitarse con Shift+Enter bajar para seguir escribiendo" y "la opción de subir fotos para que pueda
@@ -15742,7 +15742,15 @@ function appConstruir(){
     i.addEventListener('input', crece);
     i.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); const f = i.form; if(f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable:true })); } });
     document.getElementById('asisFoto').addEventListener('change', function(){ const f = this.files && this.files[0]; this.value = ''; if(f) polarFotoCargar(f); });
-    document.getElementById('asisAdj').addEventListener('click', function(e){ if(e.target.closest('[data-fotox]')) polarFotoQuitar(); }); })();
+    document.getElementById('asisAdj').addEventListener('click', function(e){ if(e.target.closest('[data-fotox]')) polarFotoQuitar(); });
+    // v1187 (Piero: "tengo copiada una foto y no puedo pegarla en el chat de Leo"): Ctrl+V de una imagen con Leo abierto, o arrastrarla al panel.
+    const img = function(lista){ return [...(lista || [])].map(function(x){ return x.getAsFile ? (x.kind === 'file' ? x.getAsFile() : null) : x; }).find(function(f){ return f && /^image\//.test(f.type); }); };
+    document.addEventListener('paste', function(e){ const a = document.getElementById('asis'); if(!a || !a.classList.contains('abierto')) return;
+      if(!(a.contains(e.target) || e.target === document.body || e.target === document.documentElement)) return;
+      const f = img(e.clipboardData && e.clipboardData.items); if(!f) return; e.preventDefault(); polarFotoCargar(f); });
+    const a = document.getElementById('asis');
+    a.addEventListener('dragover', function(e){ if(e.dataTransfer && [...e.dataTransfer.types].indexOf('Files') !== -1) e.preventDefault(); });
+    a.addEventListener('drop', function(e){ const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if(!fs.length) return; e.preventDefault(); polarFotoCargar(fs[0]); }); })();
   document.getElementById('asisChat').addEventListener('click', polarAccion);
   document.getElementById('asisDet').addEventListener('click', polarDetClick);
   document.getElementById('asisDet').addEventListener('input', function(e){ if(e.target.id !== 'asisDetBusca') return;
@@ -15895,7 +15903,7 @@ body.app-pc .rqm-desc{font-size:20px !important;font-weight:800;margin-top:6px;}
   body.app-pc .asis-fab .i{width:100%;height:100%;margin:0;}
   body.app-pc.vista-supervisor .asis-fab{left:auto;transform:none;}
   body.app-pc .asis-fab:hover{transform:translateY(-3px) scale(1.06);box-shadow:0 14px 34px rgba(10,30,100,.5);}
-  body.app-pc .asis{inset:16px 16px 16px auto;width:460px;height:auto;border-radius:22px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(10,20,40,.3);}
+  body.app-pc .asis{inset:auto 16px 16px auto;width:min(720px, calc(100vw / var(--zm, 1) - 32px));height:min(520px, calc(100vh / var(--zm, 1) - 32px));border-radius:22px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(10,20,40,.3);}
   body.app-pc.vista-supervisor .asis{inset:0;width:auto;border-radius:0;border:0;box-shadow:none;}
   body.app-pc.vista-supervisor .asis-cab, body.app-pc.vista-supervisor .asis-chat, body.app-pc.vista-supervisor .asis-sug, body.app-pc.vista-supervisor .asis-pie{
     padding-left:max(16px, calc((100% - 860px) / 2));padding-right:max(16px, calc((100% - 860px) / 2));}
@@ -31946,17 +31954,29 @@ function polarMsg(html, quien){
   if(quien === 'bot') polarVerInicio(d); else c.scrollTop = c.scrollHeight;
 }
 function polarBot(html){ polarMsg(html, 'bot'); }
-function polarFotoCargar(f){ if(!/^image\//.test(f.type)) return appToast('Sube una imagen (foto o captura).');
+// v1188 (Piero: "que la opción de fotos sea con Ctrl+C Ctrl+V y que si se quiere consultar por documentos se arrastre ahí o se seleccione el archivo;
+// en lugar del ícono de cámara pon de documento"): PDF va tal cual a Gemini; Excel/CSV se pasa a texto; imágenes como antes.
+function polarAdjChip(icono, txt){ const a = document.getElementById('asisAdj'); a.innerHTML = icono + '<span>' + txt + '</span><button type="button" data-fotox="1" aria-label="Quitar">✕</button>'; a.hidden = false; document.getElementById('asisInput').focus(); }
+const POLAR_DOC_SVG = '<svg class="asis-doc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+function polarFotoCargar(f){ const e = escapeHtml, nom = f.name || 'archivo';
+  if(/pdf$/i.test(f.type) || /\.pdf$/i.test(nom)){ if(f.size > 8e6) return appToast('El PDF pesa más de 8 MB: envía uno más liviano.');
+    const r = new FileReader(); r.onload = function(){ POLAR.foto = { mime:'application/pdf', b64:String(r.result).split(',')[1], nombre:nom, doc:true };
+      polarAdjChip(POLAR_DOC_SVG, '<b>' + e(nom) + '</b> listo: escribe qué quieres saber o envía así'); }; r.readAsDataURL(f); return; }
+  if(/\.(xlsx|xls|csv)$/i.test(nom)){ f.arrayBuffer().then(function(buf){ return /\.csv$/i.test(nom) ? new TextDecoder().decode(buf) : appXlsxLeer(buf, { type:'array' }).then(function(wb){
+      return wb.SheetNames.map(function(n){ const sh = wb.Sheets[n] || {}; const aoa = sh.__aoa || (window.XLSX ? XLSX.utils.sheet_to_json(sh, { header:1, raw:true, defval:null }) : []);
+        return '### Hoja ' + n + '\n' + aoa.filter(function(row){ return row && row.some(function(c){ return c != null && c !== ''; }); }).map(function(row){ return row.map(function(c){ return c == null ? '' : String(c); }).join('\t'); }).join('\n'); }).join('\n\n'); }); })
+      .then(function(txt){ POLAR.foto = { texto:String(txt).slice(0, 60000), nombre:nom, doc:true }; polarAdjChip(POLAR_DOC_SVG, '<b>' + e(nom) + '</b> listo: escribe qué quieres saber o envía así'); })
+      .catch(function(){ appToast('No pude leer ese Excel.'); }); return; }
+  if(!/^image\//.test(f.type)) return appToast('Adjunta un PDF, un Excel o una imagen.');
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = function(){ const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const du = c.toDataURL('image/jpeg', .85);
     POLAR.foto = { mime:'image/jpeg', b64:du.split(',')[1], url:du };
-    const a = document.getElementById('asisAdj'); a.innerHTML = '<img src="' + du + '" alt=""><span>Foto lista: escribe qué quieres saber o envía así</span><button type="button" data-fotox="1" aria-label="Quitar foto">✕</button>'; a.hidden = false;
-    document.getElementById('asisInput').focus(); };
+    polarAdjChip('<img src="' + du + '" alt="">', 'Imagen lista: escribe qué quieres saber o envía así'); };
   img.onerror = function(){ URL.revokeObjectURL(url); appToast('No pude abrir esa imagen.'); }; img.src = url; }
 function polarFotoQuitar(){ POLAR.foto = null; const a = document.getElementById('asisAdj'); if(a){ a.hidden = true; a.innerHTML = ''; } }
 function polarEnviar(texto, porVoz){
-  polarMsg((POLAR.fotoEnvio ? '<img class="asis-yo-img" src="' + POLAR.fotoEnvio.url + '" alt="">' : '') + (porVoz ? '🎤 ' : '') + escapeHtml(texto), 'yo');
+  const ad = POLAR.fotoEnvio; polarMsg((ad ? (ad.doc ? '<span class="asis-yo-doc">' + POLAR_DOC_SVG + escapeHtml(ad.nombre) + '</span>' : '<img class="asis-yo-img" src="' + ad.url + '" alt="">') : '') + (porVoz ? '🎤 ' : '') + escapeHtml(texto), 'yo');
   if(POLAR_IA_URL && appHayDatos()){
     polarBot('<p class="asis-pensando">Leo está pensando<span>.</span><span>.</span><span>.</span></p>');
     const chat = document.getElementById('asisChat'), burbuja = chat.lastElementChild;
@@ -32075,14 +32095,14 @@ function polarGemHerr(nombre, a, mk, ver){
   try{ return JSON.parse(x); }catch(err){ return { texto:x.slice(0, 9000) }; } }
 async function polarGemAgente(texto, foto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
   const mk = polarIaMascara(), cat = polarCatalogo(); let detalle = '';
-  const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }].concat(foto ? [{ inlineData:{ mimeType:foto.mime, data:foto.b64 } }] : []) }]);
+  const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }].concat(!foto ? [] : foto.texto != null ? [{ text:'Archivo adjunto "' + foto.nombre + '" (contenido):\n' + foto.texto }] : [{ inlineData:{ mimeType:foto.mime, data:foto.b64 } }]) }]);
   for(let v = 0; v < 5; v++){
     const j = await polarGemPost(t, { accion:'agente', contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat, quien:polarQuien() });
     const parts = (j.content && j.content.parts) || []; contents.push({ role:'model', parts:parts });
     const llam = parts.filter(function(p){ return p.functionCall; });
     if(!llam.length){ const txt = parts.filter(function(p){ return p.text && !p.thought; }).map(function(p){ return p.text; }).join('').trim();
       if(!txt) throw new Error('Gemini no respondió');
-      POLAR.gHist = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto + (foto ? ' [con una foto]' : '') }] }, { role:'model', parts:[{ text:mk.quitar(txt) }] }]).slice(-8);
+      POLAR.gHist = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto + (foto ? (foto.doc ? ' [con el archivo ' + foto.nombre + ']' : ' [con una imagen]') : '') }] }, { role:'model', parts:[{ text:mk.quitar(txt) }] }]).slice(-8);
       let html = mk.poner(polarMarkdown(txt)); if(polarSinPrecios()) html = polarQuitarMontos(html);
       return { html:html, detalle:detalle }; }
     contents.push({ role:'user', parts:llam.map(function(p){ const f = p.functionCall; let r;
@@ -32102,7 +32122,7 @@ function polarEnviarLimite(texto, porVoz, burbuja){ let r = ''; try{ r = polarRe
   polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + (r ? '<details class="asis-gdet"><summary>Ver respuesta básica</summary>' + r + '</details>' : '')); }
 function polarEnviarRespuesta(texto, porVoz, burbuja){ const foto = POLAR.fotoEnvio; POLAR.fotoEnvio = null;
   if(foto && (!sbSesion() || (POLAR.gemHasta && Date.now() < POLAR.gemHasta))){ POLAR.entendido = 'foto sin IA';
-    return polarEnviarFin(texto, porVoz, burbuja, sbSesion() ? polarLimiteAviso() + '<p>Las fotos las leo con IA: mándamela de nuevo a esa hora.</p>' : '<p>Para leer fotos necesito que entres con tu usuario.</p>'); }
+    return polarEnviarFin(texto, porVoz, burbuja, sbSesion() ? polarLimiteAviso() + '<p>Las imágenes y documentos los leo con IA: mándalo de nuevo a esa hora.</p>' : '<p>Para leer imágenes y documentos necesito que entres con tu usuario.</p>'); }
   if(sbSesion()){
     if(POLAR.gemHasta && Date.now() < POLAR.gemHasta) return polarEnviarLimite(texto, porVoz, burbuja);
     return polarGemAgente(texto, foto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
@@ -32110,8 +32130,8 @@ function polarEnviarRespuesta(texto, porVoz, burbuja){ const foto = POLAR.fotoEn
     .catch(function(err){ const i = err && err.info;
       if(err && err.status === 429 && i && i.limite){ POLAR.gemLim = i.limite;
         POLAR.gemHasta = i.limite === 'dia' && i.hasta ? Date.parse(i.hasta) : Date.now() + Math.max(10, +i.reintentar_seg || 60) * 1000;
-        return foto ? polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + '<p>Las fotos las leo con IA: mándamela de nuevo a esa hora.</p>') : polarEnviarLimite(texto, porVoz, burbuja); }
-      if(foto) return polarEnviarFin(texto, porVoz, burbuja, '<p>No pude leer la foto en este momento (' + escapeHtml(String(err && err.message || err)) + '). Intenta de nuevo en un momento.</p>');
+        return foto ? polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + '<p>Las imágenes y documentos los leo con IA: mándalo de nuevo a esa hora.</p>') : polarEnviarLimite(texto, porVoz, burbuja); }
+      if(foto) return polarEnviarFin(texto, porVoz, burbuja,  '<p>No pude leer el archivo en este momento (' + escapeHtml(String(err && err.message || err)) + '). Intenta de nuevo en un momento.</p>');
       polarEnviarReglas(texto, porVoz, burbuja); }); }
   polarEnviarReglas(texto, porVoz, burbuja); }
 function polarEnviarReglas(texto, porVoz, burbuja){
