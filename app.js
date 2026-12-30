@@ -31958,9 +31958,30 @@ function polarEnviar(texto, porVoz){
   const burbuja = document.getElementById('asisChat').lastElementChild;
   setTimeout(function(){ polarEnviarRespuesta(texto, porVoz, burbuja); }, 30);
 }
+// v1181 (30.12.2026, Piero: "que ese asistente realmente sí funcione con IA pero de forma gratuita… sí con Gemini"): Leo responde
+// con sus reglas; solo si no entiende, manda el TEXTO de la pregunta (nunca los datos) a la función fp-leo de Supabase. Gemini (plan gratis)
+// la reescribe como una consulta que Leo sí entiende y Leo responde con los datos de la plataforma. Si no hay cupo o falla, queda como antes.
+function polarIaFalla(texto){ const r = POLAR.resultado; return r === 'no entendió' || ((r === 'no encontró' || r === 'sin') && String(texto).trim().split(/\s+/).length >= 3); }
+async function polarGemini(texto){ const t = await sbToken(); if(!t) throw new Error('sin sesión');
+  const d = document.createElement('div'); d.innerHTML = polarAyuda(); const cat = d.textContent.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, 5000);
+  const ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 12000);
+  try{ const r = await fetch(SB_URL + '/functions/v1/fp-leo', { method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json' }, body:JSON.stringify({ pregunta:texto, previa:POLAR.ultPreg || '', catalogo:cat }), signal:ctl.signal });
+    const j = await r.json().catch(function(){ return {}; }); if(!r.ok) throw new Error(j.error || r.status); return j; }
+  finally{ clearTimeout(to); } }
+function polarConIA(texto, r){ return polarGemini(texto).then(function(j){
+    if(j.tipo === 'consulta' && j.consulta && polarNorm(j.consulta) !== polarNorm(texto)){ const antR = POLAR.resultado, antE = POLAR.entendido; let r2 = null;
+      try{ r2 = polarResponder(j.consulta); }catch(err){ r2 = null; }
+      if(r2 && POLAR.resultado !== 'no entendió' && POLAR.resultado !== 'error'){ POLAR.entendido = 'IA: ' + j.consulta; return '<p class="asis-nota">✨ Entendí: ' + escapeHtml(j.consulta) + '</p>' + r2; }
+      POLAR.resultado = antR; POLAR.entendido = antE; return r; }
+    if(j.tipo === 'charla' && j.respuesta){ POLAR.resultado = 'ok'; POLAR.entendido = 'IA: charla'; return '<p>' + escapeHtml(j.respuesta) + '</p>'; }
+    if(j.tipo === 'fuera' && j.respuesta) return '<p>' + escapeHtml(j.respuesta) + '</p>' + r;
+    return r; }).catch(function(){ return r; }); }
 function polarEnviarRespuesta(texto, porVoz, burbuja){
   let r;
   try{ r = polarResponder(texto); }catch(err){ POLAR.resultado = 'error'; r = '<p>Uy, tuve un problema leyendo esa consulta. Intenta de nuevo con un N° de requerimiento o un código.</p>'; }
+  if(polarIaFalla(texto) && sbSesion()) return polarConIA(texto, r).then(function(h){ polarEnviarFin(texto, porVoz, burbuja, h); });
+  polarEnviarFin(texto, porVoz, burbuja, r); }
+function polarEnviarFin(texto, porVoz, burbuja, r){ POLAR.ultPreg = texto;
   burbuja.innerHTML = r; polarVerInicio(burbuja);
   if(porVoz) polarHablar(burbuja);
   const resumen = polarResumenBurbuja(burbuja);
