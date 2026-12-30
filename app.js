@@ -8400,19 +8400,9 @@ function appCargarExcelJs(){
     document.head.appendChild(s); });
   return APP_EXCELJS;
 }
-// Antes de exportar se eligen los meses a cubrir (28.10.2026, Piero: sin nacional/importación, solo la cantidad de meses).
-// A pedir = consumo/mes × meses − (stock Lurín + en tránsito).
-function invExcelElegir(){
-  if(!INV_XLS || !INV_XLS.rows.length){ appToast('No hay productos en esta vista.'); return; }
-  kxModal('Exportar a Excel', `<p class="inv-xls-p">¿Para cuántos meses? La columna <b>A pedir</b> cubre el consumo de esos meses, descontando el stock de Lurín y lo que está en tránsito.</p>
-    <label class="inv-xls-m"><span>Meses a cubrir</span><input type="number" id="invXlsMeses" min="1" max="36" step="1" value="3"></label>
-    <button type="button" class="inv-xls-go" id="invXlsGo">⬇️ Descargar Excel</button>`);
-  const m = document.getElementById('kxModal'), inp = m.querySelector('#invXlsMeses');   // solo meses a cubrir (28.10.2026, Piero: quitar nacional/importación)
-  m.querySelector('#invXlsGo').addEventListener('click', function(){ const n = Math.max(1, Math.min(36, Math.round(+inp.value || 0))); if(!n){ inp.focus(); return; }
-    m.classList.remove('abierto'); invExcel(n); });
-}
-async function invExcel(meses){
-  meses = meses || 3;
+// v1166 (Piero: "no debe salir así por mes a cubrir, simplemente descargar el Excel de lo que se muestra en pantalla así tal cual"):
+// mismas filas (con el filtro «por reponer» y su orden), mismas columnas y mismos valores que la tabla de la familia.
+async function invExcel(){
   const X = INV_XLS; if(!X || !X.rows.length){ appToast('No hay productos en esta vista.'); return; }
   let EJ; try{ EJ = await appCargarExcelJs(); }catch(err){ appToast('No se pudo preparar el Excel: revisa tu conexión.'); return; }
   appToast('Preparando el Excel…');
@@ -8429,37 +8419,41 @@ async function invExcel(meses){
   const wb = new EJ.Workbook(), usados = new Set(), NAVY = 'FF0F2A4A', borde = { style:'thin', color:{ argb:'FFD9DEE5' } }, NUM = '#,##0.##;-#,##0.##;""';
   const corte = rqFecha(appIndCorte());
   hojas.forEach(function(H){
-    const fam = !!(H.todos && X.keyOf), o = fam ? 1 : 0, P = invParetoFilas({ label:X.label, rows:H.rows });
+    const fam = !!(H.todos && X.keyOf), P = invParetoFilas({ label:X.label, rows:H.rows }), RP = INV_SOLO_REPO, ys = P.anios;
+    const L = RP ? P.l.filter(function(x){ return x.repo && x.repo.need; }) : P.l, O = RP ? invRepoOrden(L) : null;
     let nm = (H.nom.length > 31 ? H.nom.replace(/\s*\(.*$/, '') : H.nom).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31).trim() || 'Hoja'; for(let k = 2; usados.has(nm.toLowerCase()); k++) nm = nm.slice(0, 27) + ' (' + k + ')'; usados.add(nm.toLowerCase());
-    const ws = wb.addWorksheet(nm, { views:[{ state:'frozen', xSplit:2, ySplit:3, showGridLines:false }] });
-    const cab = ['Código', 'Descripción'].concat(fam ? ['Familia'] : [], ['U.M', 'Stock Lurín', 'En tránsito', 'Consumo/mes', 'A pedir (' + meses + ' meses)', 'Último precio', 'Clase', 'Comprado ' + P.anios[P.anios.length - 1] + ' US$'],
-      [].concat.apply([], P.anios.map(function(y){ return [y + ' entró', y + ' salió']; })));
-    const hom = P.l.some(function(x){ return (x.r.codigos || []).length > 1; }); if(hom) cab.push('Otros códigos (homologados)');   // al final, solo si hay
-    const t = ws.getCell(1, 1); t.value = X.label + (X.por === 'grupo' || !X.sub ? '' : ' › ' + X.sub) + ' · datos al ' + corte; t.font = { bold:true, size:13, color:{ argb:NAVY } };
+    const ws = wb.addWorksheet(nm, { views:[{ state:'frozen', xSplit:RP ? 4 : 3, ySplit:3, showGridLines:false }] });
+    const cab = (RP ? ['Grupo'] : []).concat(['Clase', 'Código', 'Producto'], fam ? ['Familia'] : [], ['U.M'], [].concat.apply([], ys.map(function(y){ return [y + ' entró', y + ' salió']; })),
+      ['Consumo/mes', 'Consumo/año', 'Stock Lurín', 'ROP', 'Comprar', 'Meses', 'Proveedor', 'Costo compra US$', 'Último precio US$ c/u']);
+    const t = ws.getCell(1, 1); t.value = X.label + (X.por === 'grupo' || !X.sub ? '' : ' › ' + X.sub) + (RP ? ' · por reponer' : '') + ' · datos al ' + corte; t.font = { bold:true, size:13, color:{ argb:NAVY } };
     const hr = ws.getRow(3); hr.values = cab; hr.height = 30;
     hr.eachCell(function(c){ c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:NAVY } }; c.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } }; c.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; });
-    P.l.forEach(function(x, i){ const r = x.r, row = ws.getRow(4 + i), fk = fam ? String(X.keyOf.get(r) || '').split(' › ') : [];
-      const cm = +r.consumoMensual || 0, tr = +r.transito || 0, ul = appSkuHistorial(r.codigo).find(function(h){ return h.pu != null; });
-      const pide = cm > 0 ? Math.max(0, Math.ceil(cm * meses - (x.stock + tr))) : 0;   // solo el consumo de los meses (30.10.2026)
-      const r2 = function(v){ return Math.round((+v || 0) * 100) / 100; };
-      row.values = [r.codigo, r.descripcion || ''].concat(fam ? [fk[1] && fk[1] !== fk[0] ? fk[0] + ' › ' + fk[1] : (fk[0] || 'Otros')] : [],
-        [(r.unidad || '').trim(), r2(x.stock), r2(tr), r2(cm), pide, ul ? r2(ul.pu) : '', x.cls || '', Math.round((x.uy || {})[P.anios[P.anios.length - 1]] || 0)],
-        [].concat.apply([], P.anios.map(function(y){ return [r2(x.q[y]), r2(x.sal[y])]; })), hom ? [(r.codigos || []).slice(1).join(', ')] : []);
-      row.eachCell({ includeEmpty:true }, function(c, k){ const izq = k === 2 || (fam && k === 3);
-        c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:izq };
+    const r2 = function(v){ return Math.round((+v || 0) * 100) / 100; }, cP = cab.indexOf('Producto') + 1, cS = cab.indexOf('Stock Lurín') + 1, cC = cab.indexOf('Comprar') + 1, cV = cab.indexOf('Proveedor') + 1, cG = cab.indexOf('Costo compra US$') + 1;
+    L.forEach(function(x, i){ const r = x.r, rp = x.repo, al = rp && rp.need ? rp : null, row = ws.getRow(4 + i), fk = fam ? String(X.keyOf.get(r) || '').split(' › ') : [];
+      row.values = (RP ? [rp.org === 'importado' ? 'Importación · ' + provCorto(x.prov) : 'Nacional'] : []).concat([x.cls || '', r.codigo, r.descripcion || ''],
+        fam ? [fk[1] && fk[1] !== fk[0] ? fk[0] + ' › ' + fk[1] : (fk[0] || 'Otros')] : [], [(r.unidad || '').trim()],
+        [].concat.apply([], ys.map(function(y){ return [r2(x.q[y]), r2(x.sal[y])]; })),
+        [r2(r.consumoMensual), Math.round((+r.consumoMensual || 0) * 12), r2(x.stock), al ? Math.ceil(al.rop) : '', al ? Math.round(al.q) : '', rp && rp.F > 0 ? rp.R : '',
+         provCorto(x.prov), x.costo != null ? Math.round(x.costo) : '', x.pu != null ? r2(x.pu) : '']);
+      row.eachCell({ includeEmpty:true }, function(c, k){ const izq = k === cP || k === cV || (RP && k === 1) || (fam && k === cP + 1);
+        c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:k === cP };
         if(typeof c.value === 'number') c.numFmt = NUM; });
-      row.getCell(1).numFmt = '@'; row.getCell(4 + o).font = { bold:true, size:10 };
-      if(pide) row.getCell(7 + o).font = { bold:true, size:10, color:{ argb:'FF157A45' } };
-      row.getCell(8 + o).numFmt = ul && ul.mon === 'S/' ? '"S/ "#,##0.00' : '"US$ "#,##0.00';
-      row.getCell(10 + o).numFmt = '"US$ "#,##0;;""'; });
-    [14, 52].concat(fam ? [28] : [], [7, 11, 11, 12, 13, 13, 7, 14], P.anios.reduce(function(a){ return a.concat([10, 10]); }, []), hom ? [34] : []).forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
-    ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:3 + P.l.length, column:cab.length } };
+      row.getCell(cP - 1).numFmt = '@'; row.getCell(cP).font = { bold:true, size:10 }; row.getCell(cS).font = { bold:true, size:10 };
+      if(al){ row.getCell(cS).fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFFDF1C7' } }; row.getCell(cC).font = { bold:true, size:10, color:{ argb:'FF157A45' } }; }
+      row.getCell(cG).numFmt = '"US$ "#,##0;;""'; row.getCell(cG + 1).numFmt = '"US$ "#,##0.00;;""'; });
+    (RP ? [24] : []).concat([7, 14, 52], fam ? [28] : [], [7], ys.reduce(function(a){ return a.concat([9, 9]); }, []), [11, 11, 11, 9, 10, 8, 22, 14, 13]).forEach(function(w, i){ ws.getColumn(i + 1).width = w; });
+    ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:3 + L.length, column:cab.length } };
   });
   const nom = sinAcentos(X.label + (X.sub ? ' - ' + X.sub : '')).replace(/[\\/:*?"<>|›]+/g, '-').replace(/\s+/g, ' ').trim();
   const buf = await wb.xlsx.writeBuffer();
-  descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Inventario ' + nom + ' - ' + meses + ' meses - Grupo Friopacking.xlsx');
-  appToast('Excel listo ✔ · ' + hojas.length + ' hoja' + (hojas.length === 1 ? '' : 's'));
+  descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Inventario ' + nom + (INV_SOLO_REPO ? ' - por reponer' : '') + ' - Grupo Friopacking.xlsx');
+  appToast('Excel listo ✔');
 }
+// v1163: por reponer, importación primero agrupada por proveedor (de mayor a menor compra estimada); nacional en un solo grupo, en su orden.
+function invRepoOrden(LL){ const gk = function(x){ return x.repo.org === 'importado' ? x.repo.org + '|' + x.pg : 'nacional'; }, gq = {}, gn = {};   // v1153: por marca (x.pg), no por razón social
+  LL.forEach(function(x){ const k = gk(x); gn[k] = (gn[k] || 0) + 1; gq[k] = (gq[k] || 0) + (x.costo || 0); });
+  LL.sort(function(a, b){ const ia = a.repo.org === 'importado' ? 0 : 1, ib = b.repo.org === 'importado' ? 0 : 1; return ia - ib || (ia ? 0 : gq[gk(b)] - gq[gk(a)] || String(a.pg).localeCompare(String(b.pg))) || a.pos - b.pos; });
+  return { gk:gk, gq:gq, gn:gn }; }
 function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, TODOS los códigos y botón "Ver detalle" en cada fila
   // Subgrupos (26.10.2026, Piero: "la forma de ponerlo así en texto no es cómoda, deben estar también en viñetas como subgrupo"): una
   // familia con subgrupos abre primero sus tarjetas (por grupo, como las familias); al tocar una se ve su Pareto. "Ver todos" = la familia entera.
@@ -8521,9 +8515,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
     // será lo de importación lo que salga primero"): importación primero, luego nacional; dentro, proveedores de mayor a menor compra
     // estimada (cantidad × costo) y una fila de título por proveedor.
     // v1163 (Piero: "agrupa solo los que sean proveedores internacionales, el resto que no esté ordenado por proveedor"): nacional va en un solo grupo, en su orden.
-    const gk = function(x){ return x.repo.org === 'importado' ? x.repo.org + '|' + x.pg : 'nacional'; }, gq = {}, gn = {}, gv = {};   // v1153: por marca (x.pg), no por razón social
-    if(RP){ LL.forEach(function(x){ const k = gk(x); gn[k] = (gn[k] || 0) + 1; gq[k] = (gq[k] || 0) + (x.costo || 0); (gv[k] = gv[k] || new Set()).add(x.prov); });
-      LL.sort(function(a, b){ const ia = a.repo.org === 'importado' ? 0 : 1, ib = b.repo.org === 'importado' ? 0 : 1; return ia - ib || (ia ? 0 : gq[gk(b)] - gq[gk(a)] || String(a.pg).localeCompare(String(b.pg))) || a.pos - b.pos; }); }
+    const O = RP ? invRepoOrden(LL) : null, gk = O ? O.gk : null, gq = O ? O.gq : {}, gn = O ? O.gn : {};
     const filaG = !RP ? fila : function(x, i){ const k = gk(x);
       return (!i || gk(LL[i - 1]) !== k ? `<tr class="ivf-gp"><td colspan="${nc}">${x.repo.org === 'importado' ? `🌎 Importación · <b>${e(provCorto(x.prov))}</b>` : '🇵🇪 <b>Nacional</b>'}<small>${n(gn[k], 0)} ${gn[k] === 1 ? 'producto' : 'productos'}${gq[k] > 0 ? ' · ≈ ' + usdK(gq[k]) + ' a comprar' : ''}</small></td></tr>` : '') + fila(x, i); };
     return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
@@ -31654,7 +31646,7 @@ function appClickInicio(e){
   if(b.dataset.tdpdfx !== undefined){ APP_TIENDA.pdf = null; const f = document.getElementById('tdPdf'); if(f) f.value = ''; return tdPintar(); }
   if(b.dataset.parsub !== undefined && (b.closest('.par-box.app') || b.closest('#invLista'))){ invParetoSub = { fam:APP_INV.fam, sub:b.dataset.parsub }; appRenderInicio(); return window.scrollTo(0, 0); }
   if(b.dataset.invfam !== undefined){ invParetoSub = { fam:'', sub:'' }; APP_INV.fam = b.dataset.invfam; APP_INV.q = ''; APP_INV.sel = ''; APP_INV.kdx = ''; appRenderInicio(); return window.scrollTo(0, 0); }
-  if(b.dataset.invxls) return invExcelElegir();
+  if(b.dataset.invxls) return invExcel();   // v1166: directo, lo que se ve en pantalla
   if(b.dataset.ivfrep){ INV_SOLO_REPO = !INV_SOLO_REPO; return appRenderInicio(); }   // v1149: solo los que hay que reponer
   if(b.dataset.ivfhom){ const tr = b.closest('tr'), sg = tr && tr.nextElementSibling; if(sg && sg.classList.contains('ivf-homr')){ sg.hidden = !sg.hidden; b.classList.toggle('on', !sg.hidden); } return; }
   if(b.dataset.invkdx){ if(APP_INV.kdx !== b.dataset.invkdx){ kardexOrigen = null; kdxRango = null; } APP_INV.kdx = b.dataset.invkdx; APP_INV.kdxG = true; APP_INV.q = ''; appRenderInicio(); return window.scrollTo(0, 0); }
