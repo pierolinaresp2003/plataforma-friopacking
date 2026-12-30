@@ -15602,7 +15602,7 @@ function appConstruir(){
     <div class="app-bienv" id="appBienv"></div>
     <button type="button" class="asis-fab" id="asisFab" title="Pregúntale a Leo" aria-label="Pregúntale a Leo"><img class="i" src="${POLAR_AVATAR}" alt="">Pregúntale a Leo</button>
     <div class="asis" id="asis" role="dialog" aria-label="Asistente Leo">
-      <div class="asis-cab"><img class="av" src="${POLAR_AVATAR}" alt="Leo"><div class="tx"><b>Leo</b><span>Asistente de consultas · Friopacking</span></div>
+      <div class="asis-cab"><img class="av" src="${POLAR_AVATAR}" alt="Leo"><div class="tx"><b>Leo</b><span>Asistente de consultas · Grupo Friopacking</span></div>
         <button type="button" id="asisMenu" aria-label="Menú">☰</button>
         <button type="button" id="asisCerrar" aria-label="Cerrar">✕</button></div>
       <div class="asis-chat" id="asisChat"></div>
@@ -31904,9 +31904,7 @@ function polarAbrir(texto, suave){
     POLAR.saludo = true;
     const nom = polarMiNombre() ? polarMiNombre().split(' ')[0] : '';
     const hola = nom ? '¡Hola, ' + escapeHtml(nom.charAt(0) + nom.slice(1).toLowerCase()) + '!' : '¡Hola!';
-    const saludo = RQ_MOVIL.matches && APP.vista === 'supervisor'
-      ? `<p>${hola} Soy <b>Leo</b> 🐻‍❄️.</p><p>Pregúntame lo que quieras de tus <b>requerimientos</b> y <b>proyectos</b>: cómo van, qué falta, cuándo llega, dónde está un producto…</p><p>Por ejemplo: "mis requerimientos", "¿qué me falta del 23303?" o "¿dónde están los perfiles de Q Pack?".</p>`
-      : `<p>${hola} Soy <b>Leo</b> 🐻‍❄️, el asistente de la plataforma.</p><p>Escríbeme un <b>N° de requerimiento</b>, un <b>proyecto</b> (PRY…), un <b>código de producto</b> o una <b>OC</b> y te digo cómo va.</p>`;
+    const saludo = `<p>${hola} Soy <b>Leo</b>, ¿qué quieres consultar?</p>`;   // v1182 (Piero: "que no dé una presentación tan larga en el primer mensaje")
     polarBot('<p class="asis-pensando">Leo está llegando<span>.</span><span>.</span><span>.</span></p>');
     const chat = document.getElementById('asisChat'), burbuja = chat.lastElementChild;
     setTimeout(function(){ burbuja.innerHTML = saludo; burbuja.classList.add('asis-entra'); if(texto) polarEnviar(texto); }, 750);
