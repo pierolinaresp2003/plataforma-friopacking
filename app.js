@@ -15454,6 +15454,7 @@ function appEntrarAuto(correo){
   }).catch(function(er){ if(er && er.message && er.message !== 'Failed to fetch') appToast(er.message); if(er && er.status === 403) return appCerrarUsuario(); })
     .finally(function(){ if(!APP.usuario) return; updateGhStatus(); loadPublishedSnapshot(false); });
   setTimeout(function(){ appElegirVista('super'); appLanzador(); }, 420);
+  ltAuto();   // v1200
 }
 const APP_DOMINIOS = ['friopacking.pe', 'grupofriopacking.pe', 'frioteam.pe', 'friopacking.co'];   // v1196: frioteam.pe
 // Gerencia de Logística (15.10.2026, Piero): entran primero al módulo Gerencial; también tienen Compras, Almacén y Supervisor.
@@ -16098,7 +16099,7 @@ function appLanzador(forzar){
     el._desdeLogo = !!forzar; return; }
   el._filas = filas; el._correo = correo;
   el.innerHTML = `<div class="pz"><div class="pz-fondo" aria-hidden="true"><i class="pz-iso i1"></i><i class="pz-iso i2"></i><i class="pz-iso o i3"></i><i class="pz-iso i4"></i></div><header class="pz-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
-      <span class="pz-izq">${APP.usuario && APP.usuario.admin ? '<button type="button" class="pz-salir pz-carga" data-lzing="1" title="Ingresos al app: quién entró, fecha y hora" aria-label="Ingresos al app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.4-2-1.5-3.6-3-4.6"/></svg></button><button type="button" class="pz-salir pz-carga" data-lzcuentas="1" title="Usuarios y claves: quién ya creó su cuenta y restablecer claves" aria-label="Usuarios y claves"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></button>' : ''}</span>${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
+      <span class="pz-izq">${APP.usuario && APP.usuario.admin ? '<button type="button" class="pz-salir pz-carga" data-lzing="1" title="Ingresos al app: quién entró, fecha y hora" aria-label="Ingresos al app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.4-2-1.5-3.6-3-4.6"/></svg></button><button type="button" class="pz-salir pz-carga" data-lzcuentas="1" title="Usuarios y claves: quién ya creó su cuenta y restablecer claves" aria-label="Usuarios y claves"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></button>' : ''}</span>${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}${APP.usuario && String(APP.usuario.correo || '').toLowerCase() === 'plinares@friopacking.pe' ? '<button type="button" class="pz-salir pz-tour" data-lztour="1" title="Ver el recorrido con Leo" aria-label="Ver el recorrido con Leo">?</button>' : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
     <main class="pz-main"><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${hoy}</p>
       <div class="pz-mods">${filas}</div></main></div>`;
   el.classList.add('abierto'); el._desdeLogo = !!forzar;
@@ -16108,6 +16109,7 @@ document.addEventListener('click', function(e){
   if(e.target.closest('.app-top .app-logo, .app-side-logo img') && APP.usuario) appLanzador(true);
   if(e.target.closest('[data-lzdesc]')) return descAbrir();   // v1159: descargar Ingresos y Salidas (antes aquí estaba "Cargar archivos")
   // v1195 (Piero: "que salga la opción de ver quiénes han ingresado al app… y quiénes ya tienen cuenta"): solo el administrador
+  if(e.target.closest('[data-lztour]')) return ltIniciar();   // v1200: recorrido con Leo (solo Piero por ahora)
   if(e.target.closest('[data-lzing]')){ document.getElementById('appOC').classList.add('sobre-lz'); return appIngresosAbrir(); }
   if(e.target.closest('[data-lzcuentas]')){ document.getElementById('appOC').classList.add('sobre-lz'); return appUsuariosAbrir(); }
   if(e.target.closest('[data-lzcarga]')){ const f = document.getElementById('fileInput'); if(f) f.click(); }   // v978: cargar archivos desde el inicio   // también con un solo módulo: ahí está "Cambiar de usuario"
@@ -16326,6 +16328,7 @@ function appBienvenida(correoFijo){
       updateGhStatus();
       loadPublishedSnapshot(false);
       setTimeout(function(){ appElegirVista(appVistaInicial(tipo)); appLanzador(); }, 420);   // un respiro para que se vea que está entrando
+      ltAuto();   // v1200: la 1.ª vez, Leo hace el recorrido
     }catch(er){
       bt.disabled = false; bt.classList.remove('cargando');
       if(er.alta) return alta(c);
@@ -20230,6 +20233,283 @@ function tourPintar(){ const c = document.getElementById('tourCapa'); if(!c) ret
   const ph = pop.offsetHeight; let top = t + h + 12; if(top + ph > H - 8) top = t - ph - 12; if(top < 8) top = Math.max(8, Math.min(H - ph - 8, t + 12));
   pop.style.top = Math.round(top) + 'px'; pop.style.left = Math.round(Math.max(12, Math.min(W - pw - 12, l + w / 2 - pw / 2))) + 'px'; }
 document.addEventListener('click', function(ev){ const b = ev.target.closest && ev.target.closest('[data-tourabrir]'); if(b) tourIniciar(b.dataset.tourabrir || ''); });
+// ===================================================================================================
+// Recorrido de bienvenida con Leo (v1200, 30.12.2026, Piero: "la primera vez que alguien inicie sesión lo ayude Leo con ese diseño de foto a
+// navegar por todo el aplicativo como un video interactivo… que entre a cada cosa y explique el funcionamiento de todo a detalle… y que se vaya
+// moviendo de lado a lado, no que se quede estático; también debe explicar lo de preguntar a Leo"). Leo (fotos/leo-guia.webp) va sobre la app:
+// abre cada módulo y pestaña, resalta cada parte y la explica. Avanza solo como un video (⏸ pausa, ⏮ ⏭, flechas del teclado, Esc sale).
+// Sale una sola vez por usuario, la 1.ª vez que entra con su correo; Piero lo vuelve a ver con el ? de la pantalla de inicio.
+// ===================================================================================================
+// Voz y sonido (Piero: "que tenga sonido de movimiento y voz del personaje, una buena voz en español"): la voz es la mejor en español del
+// navegador (las «Natural»/«Online» de Edge y las de Google suenan casi humanas) y el sonido de vuelo se genera con Web Audio, sin archivos.
+const LT = { i:0, L:[], play:true, gen:0, dur:0, resto:0, ini:0, tm:null, ty:null, demo:null, voz:true, lado:1, el:null, r:null, ac:null, vz:null };
+try{ if(localStorage.getItem('fp-leo-voz') === '0') LT.voz = false; }catch(e){}
+if(!('speechSynthesis' in window)) LT.voz = false;
+const LT_IMG = 'fotos/leo-guia.webp';
+const LT_SVG = { a:'<path d="M6 5v14M19 5 9 12l10 7z"/>', s:'<path d="M18 5v14M5 5l10 7-10 7z"/>', p:'<path d="M8 5v14M16 5v14"/>', r:'<path d="M7 4.5v15L19.5 12z"/>',
+  von:'<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', voff:'<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>' };
+function ltIco(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + LT_SVG[k] + '</svg>'; }
+function ltClave(){ return 'fp-leo-tour1:' + String((APP.usuario && APP.usuario.correo) || '').toLowerCase(); }
+function ltVisto(){ try{ return !!localStorage.getItem(ltClave()); }catch(e){ return true; } }
+function ltMarcar(){ try{ localStorage.setItem(ltClave(), new Date().toISOString()); }catch(e){} }
+// La 1.ª vez que alguien entra (después de escribir su clave o del enlace del correo): espera a que lleguen los datos y arranca.
+function ltAuto(){ let n = 0; clearInterval(ltAuto._t);
+  ltAuto._t = setInterval(function(){ n++; if(n > 180){ clearInterval(ltAuto._t); return; }
+    if(!APP.usuario || ltVisto()){ if(APP.usuario) clearInterval(ltAuto._t); return; }
+    if(!appHayDatos() || document.getElementById('ltCapa')) return;
+    clearInterval(ltAuto._t); setTimeout(ltIniciar, 900); }, 500); }
+// ---------- navegar ----------
+function ltLimpiar(){ try{ appOCCerrar(); }catch(e){} try{ rsvCerrar(); }catch(e){} try{ tourCerrar(); }catch(e){}
+  const a = document.getElementById('asis'); if(a && a.classList.contains('abierto')) try{ polarCerrar(true); }catch(e){} }
+function ltLanz(){ ltLimpiar(); appLanzador(true); }
+function ltIr(v, p){ const lz = document.getElementById('appLanz'); if(lz) lz.classList.remove('abierto', 'fuera', 'pz-ya'); ltLimpiar();
+  if(APP.vista !== v) appElegirVista(v, p); else if(APP.pantalla !== p || !APP.enInicio) appInicio(p); }
+function ltGrupo(k){ const g = document.querySelector('#appLanz .pz-' + k + '[data-lzgrupo]'); if(g && !g.parentNode.classList.contains('on')) g.parentNode.classList.add('on'); }
+function ltClic(sel){ const b = document.querySelector(sel); if(b) b.click(); }
+function ltMapa(){ let m = null, a = 0; document.querySelectorAll('#section-inicio svg').forEach(function(s){ const r = s.getBoundingClientRect(), x = r.width * r.height; if(x > a){ a = x; m = s; } }); return m; }
+function ltTabNom(v, p){ const t = ((APP_VISTAS[v] || {}).tabs || []).find(function(x){ return x[0] === p; }); return t ? t[1] : ''; }
+// ---------- los pasos (según lo que puede ver cada persona) ----------
+function ltPasos(){
+  const vs = appVistasPermitidas(), mods = appModulosPortada(), sup = supEsSupervisor(), tiene = function(v){ return vs.indexOf(v) !== -1; };
+  const nom = String((APP.usuario && APP.usuario.nombre) || '').split(' ')[0], adm = !!(APP.usuario && APP.usuario.admin), L = [];
+  let cur = 'lz'; const P = function(o){ if(o.pos) cur = o.pos; o.pos = cur; L.push(o); };
+  P({ ir:ltLanz, pos:'lz', t:'¡Hola' + (nom ? ', ' + nom : '') + '! Soy Leo', d:'Soy tu asistente en la App de Logística de Grupo Friopacking. Te voy a llevar por toda la app y te explico cada parte. Avanzo solo, como un video: puedes pausar, volver, adelantar o salir cuando quieras.' });
+  P({ ir:ltLanz, s:'#appLanz .pz-mods', t:'Tus módulos', d:'Esta es la pantalla de inicio. Aquí están los módulos a los que tienes acceso. Toca «Abrir» para entrar a uno; los grupos se despliegan con la flecha.' });
+  if(mods.indexOf('gerencial') !== -1) P({ ir:function(){ ltLanz(); setTimeout(function(){ ltGrupo('gerencial'); }, 60); }, s:'#appLanz .lz-grupo.on', t:'Gerencial', d:'El Directorio de Gestión Logística con el resumen de cada mes y el Rewind de Compras, el año contado en historias.' });
+  P({ s:'#appLanz [data-lzusr]', t:'Cambiar de usuario', d:'Para cerrar tu sesión y entrar con otra cuenta.' });
+  if(adm){ P({ s:'#appLanz [data-lzing]', t:'Ingresos al app', d:'Solo para el administrador: un calendario con quién entró cada día, a qué hora y desde qué equipo.' });
+    P({ s:'#appLanz [data-lzcuentas]', t:'Usuarios y claves', d:'Quién ya tiene cuenta, cuándo usó la app por última vez y el botón para restablecer una clave olvidada.' });
+    P({ s:'#appLanz [data-lztour]', t:'Este recorrido', d:'Con este signo de interrogación vuelves a ver este recorrido cuando quieras.' }); }
+  // ---- Compras ----
+  if(tiene('compras') && !sup){
+    const ir = function(p){ cur = ['compras', p]; return function(){ ltIr('compras', p); }; };
+    P({ ir:ir('pendcompras'), pos:cur, s:'#appTopTabs, #appTabbar', t:'Módulo Compras', d:'Entramos a Compras. Arriba están sus pestañas: Compras (seguimiento de OC), Pendiente, Cotizaciones, Regularizaciones y Certificados.' });
+    P({ s:['#appAtrasBtn', '#appCasaBtn'], t:'Volver e inicio', d:'La flecha ‹ regresa a la pantalla anterior y la casita te lleva a la pantalla de módulos.' });
+    P({ s:'#pcBusca', t:'Buscar', d:'Escribe una OC, proveedor, producto o cliente y la lista se filtra al instante.' });
+    P({ s:'[data-ncper]', u:1, t:'Por comprador', d:'Toca la foto de un comprador para ver solo sus OC. El primer botón muestra las de todo el equipo.' });
+    P({ s:'[data-copvis], [data-copurg], [data-copopdnueva]', u:1, t:'Atajos', d:'A la derecha: la línea de tiempo de las compras atendidas a obra, el correo de OC urgente (para una OC recién emitida que aún no se aprueba) y la solicitud de Orden de Pago (OPD).' });
+    P({ s:'table.cop-ctb thead', t:'La tabla de OC', d:'Cada fila es una OC que todavía no llega completa: estado, urgente, cliente y PRY, responsable, número de OC, proveedor, forma de pago, monto, fechas, entrega, % atendido y acciones.' });
+    P({ s:'[data-copestf]', t:'Filtros en el encabezado', d:'Los filtros están en el encabezado de las columnas. Toca el embudo de «Estado» para elegir qué estados ver: vencidas, llegó parcial, en camino, por agencia…' });
+    P({ s:'table.cop-ctb tr.ctb-gh', t:'Agrupadas por estado', d:'Las OC salen separadas por estado, empezando por las vencidas. Al lado del nombre ves cuántas OC hay en cada grupo.' });
+    P({ s:'.cop-urgck', t:'Urgente', d:'Marca este cuadrito cuando una OC es urgente para su aprobación: sale primero, con su motivo, en las fotos de OC sin aprobar.' });
+    P({ s:'.cop-oc', t:'Número de OC', d:'Toca el número para abrir el detalle de la OC. Mira, te lo muestro.' });
+    P({ ir:function(){ ltClic('.cop-oc'); }, oc:1, s:'#appOC .ocx3-head, #appOC .oc-cuerpo', t:'Detalle de la OC', d:'Aquí ves el % recibido, el comprador, la forma de pago, el monto y la línea de tiempo: emitida, aprobada, entrega pactada y llegada a Lurín. Si está vencida, te dice cuántos días hábiles de atraso lleva.' });
+    P({ oc:1, s:'#appOC .ocx3-cab, #appOC .ocx2-it', t:'Cada producto', d:'Debajo está cada producto: qué se pidió, quién lo pidió, para qué cliente y proyecto, cuánto llegó, su estado y el precio.' });
+    P({ oc:1, s:'#appOC .oc-cab [data-occerrar]', t:'Regresar', d:'Con la flecha ‹ vuelves a la lista, justo donde estabas.' });
+    P({ ir:function(){ try{ appOCCerrar(); }catch(e){} }, s:'.cop-fe', t:'Fecha de entrega', d:'Si el proveedor movió la fecha, corrígela con el lápiz: queda como «corregida» o «reprogramada» y se recalculan los días que faltan o de atraso.' });
+    P({ s:'.cop-at', t:'% atendido', d:'Cuánto de la OC ya llegó al almacén.' });
+    P({ s:'.cen-b', t:'Envío de la OC', d:'Con esta flecha registras cómo llega la OC y cómo se paga.' + (copPuedeEnviar() ? ' Te muestro la encuesta.' : ' La usan los compradores.') });
+    if(copPuedeEnviar()) P({ ir:function(){ const b = document.querySelector('.cen-b[data-copenv]'); if(b) copEnvAbrir(b.dataset.copenv); }, s:'#cenW', t:'¿Cómo se envía esta OC?', d:'1) Cómo llega: entrega en Lurín, recojo por Friopacking, envío por agencia o recojo del supervisor. 2) Cómo se paga: a crédito sigue normal; al contado se arma la solicitud de pago con la factura y la OC. La app prepara el correo con tu firma, la cartilla SSOMA si es en Lurín y las copias a Almacén.' });
+    P({ ir:ir('pendiente'), pos:cur, s:'[data-pcmod]', u:1, t:'Pendiente', d:'Pedidos: los productos que ya tienen pedido pero todavía no tienen OC. Órdenes: las OC emitidas que esperan aprobación, con los días hábiles de espera.' });
+    P({ s:'.ctb-ghd', t:'Agrupado por familia', d:'Los productos salen juntos por familia (cables, válvulas, tuberías…), así cotizas varios del mismo tipo a la vez.' });
+    P({ s:'[data-skusel]', t:'Elegir para cotizar', d:'Marca uno o varios productos (o el cuadrito de la familia para todos) y aparece la barra «Cotizar con proveedores»: eliges los proveedores y la app arma el correo con la tabla y el Excel para cotizar.' });
+    P({ s:'.rcb-b', t:'Cambiar responsable', d:'Si una línea le toca a otro comprador, cámbiala aquí. Queda registrado quién la cambió.' });
+    P({ s:'.ctb-cod[data-skukdxg]', t:'Kardex del producto', d:'Toca el código para ver su kardex: ingresos, salidas y stock en cada sede.' });
+    P({ s:'[data-pclxls], [data-pcwa]', u:1, t:'Excel y fotos', d:'Descarga el listado para cotizar en Excel, o arma las fotos para WhatsApp con los pedidos sin OC de cada comprador.' });
+    P({ ir:ir('cotreg'), pos:cur, s:'#crLista, #section-inicio', t:'Cotizaciones', d:'Todas las solicitudes COT enviadas y las respuestas de los proveedores. Los precios se leen de los PDF de la carpeta Cotizaciones y se comparan, para que veas cuál conviene y cuánto se ahorra.' });
+    P({ ir:ir('almreg'), pos:cur, s:'[data-ragest]', u:1, t:'Regularizaciones', d:'Las OC que llegan por agencia: aquí se suben el voucher, la factura y la guía firmada. Completas pasan a «Listo para ingreso» y, con el ingreso en Nisira, a «Regularizados».' });
+    P({ ir:ir('certificados'), pos:cur, s:'#crtCli, #crtPry, #ct2Drop, #section-inicio', u:1, t:'Certificados', d:'Los certificados de calidad y fichas técnicas por proyecto: eliges el cliente o PRY, arrastras los PDF y se guardan en el Drive. También arma el correo para pedirle al proveedor lo que falta.' });
+  }
+  // ---- Comex ----
+  if(tiene('comex') && !sup){
+    P({ ir:function(){ ltIr('comex', 'pendlog'); }, pos:['comex', 'pendlog'], s:ltMapa, t:'Comex · Importaciones', d:'El mapa muestra cada importación: de qué país sale, el barco en camino y su llegada al Callao. Toca un país o un barco para ver sus OC, contenedores y fechas.' });
+    P({ s:'#plBusca', t:'Buscar una importación', d:'Busca por OC, proveedor, proyecto o producto.' });
+    P({ s:'.imx-top .imx-stl', u:1, t:'Status e historial', d:'«Status de importaciones» abre el resumen con naves y análisis; «Entregado en Lurín» muestra lo que ya llegó.' });
+    P({ ir:function(){ ltIr('comex', 'impnav'); }, pos:['comex', 'impnav'], s:'.nvks', t:'Naves', d:'Cuántas naves llevan carga, cuántas navegan, cuántas están en puerto y si la ETA coincide con el Excel de seguimiento.' });
+    P({ s:'.nvc', t:'Cada nave', d:'La naviera, dónde está ahora, la carga a bordo (OC, cliente y contenedor) y los botones para verla en vivo en MarineTraffic o rastrear el contenedor.' });
+  }
+  // ---- Almacén / Supervisor ----
+  const alm = tiene('almacen') && !sup ? 'almacen' : sup && tiene('super') ? 'super' : '';
+  if(sup && tiene('super')) P({ ir:function(){ ltIr('super', 'suppry'); }, pos:['super', 'suppry'], s:ltMapa, t:'Tus proyectos', d:'Tu acceso es para ver, sin cambiar datos. El mapa muestra los proyectos por región y el avance de cada zona (Norte, Centro y Sur): el % de ítems que ya están en obra.' });
+  if(alm){
+    const ir = function(p){ cur = [alm, p]; return function(){ ltIr(alm, p); }; }, preq = alm === 'super' ? 'supreq' : 'almseg';
+    if(tiene('almacen') && !sup){
+      P({ ir:ir('inventario'), pos:cur, s:'.iv-head', t:'Almacén · Inventario', d:'El valor del stock en Lurín y en las sedes, y cuántos códigos tienen stock.' });
+      P({ s:'.iv-descb', t:'Descargar Ingresos y Salidas', d:'Baja en Excel los ingresos y salidas del almacén desde 2023, tal cual vienen de Nisira.' });
+    } else P({ ir:ir('inventario'), pos:cur, s:'#invBusca', t:'Inventario', d:'El stock de Lurín, Ica y Trujillo.' });
+    P({ s:'#invBusca', t:'Buscar un producto', d:'Escribe un código o descripción para ver su stock en cada sede y su kardex.' });
+    P({ s:function(){ const r = document.querySelector('.ivp-r'); return r && (r.closest('table, .par-box') || r.parentNode); }, t:'Pareto por familia', d:'Las familias de mayor a menor valor del stock, con su % del total, el acumulado (clase A, B o C), los códigos con stock y cuántos hay por reponer. Toca una familia para ver sus productos.' });
+    P({ ir:ir(preq), pos:cur, s:['#supQ-cli', '#supQ-pry'], t:'Requerimientos', d:'Cómo va cada requerimiento. Filtra por cliente o por proyecto (PRY).' });
+    P({ s:'.pmx-k', u:1, t:'¿En qué paso están?', d:'Cuántos ítems están en revisión, en Compras, con OC en camino, en almacén, en camino a obra y en obra. Toca uno para ver solo esos.' });
+    P({ s:'[data-supsk]', u:1, t:'Atención', d:'Lo que necesita acción: con stock (dice en qué sede), con OC en camino, para Compras y observadas.' });
+    P({ s:'#supBusca', t:'Buscar un requerimiento', d:'Escribe el número de requerimiento o un producto. Si ya está finalizado, igual sale abajo.' });
+    P({ s:'.sup-card', t:'Cada requerimiento', d:'Toca una tarjeta para ver cada producto, en qué paso está, cuándo llega y cuánto salió a obra (con fecha, sede y guía). Desde ahí descargas su Excel.' });
+    P({ s:'[data-supfin], [data-suparea]', u:1, t:'Finalizados y por área', d:'Aquí están los requerimientos ya completos en obra (también los archivados y reservados) y el resumen por área de quien los pidió.' });
+    if(tiene('almacen') && !sup){
+      P({ ir:ir('almrsv'), pos:cur, s:'[data-rsvmver]', u:1, t:'Reservas', d:'Las reservas de stock para cada requerimiento: por asignar, asignadas a un operario, en camino y liberadas. Puedes filtrar por sede y revisar la validación de los operarios.' });
+      P({ ir:ir('almdesp'), pos:cur, s:'#section-inicio', t:'Despachos', d:'Las salidas a obra: qué se despachó, a qué proyecto, con qué guía y en qué viaje.' });
+      if(!tiene('compras')) P({ ir:ir('almreg'), pos:cur, s:'[data-ragest]', u:1, t:'Regularizaciones', d:'Las OC que llegan por agencia: voucher, factura y guía firmada, hasta que quedan regularizadas.' });
+    }
+  }
+  if(!alm && (tiene('frioteam') || tiene('operario'))){ const v = tiene('frioteam') ? 'frioteam' : 'operario';
+    const p0 = ((APP_VISTAS[v] || {}).tabs || [[]])[0][0]; P({ ir:function(){ ltIr(v, p0); }, pos:[v, p0], s:'#section-inicio', t:'Tu módulo', d:v === 'frioteam' ? 'El stock por sede y el kardex de cada producto.' : 'Aquí validas las reservas de stock que te asignan.' }); }
+  // ---- Comunes ----
+  P({ s:'#appTemaBtn', t:'Modo claro u oscuro', d:'Cambia los colores de la app. El modo oscuro descansa la vista.' });
+  P({ s:'#appTourBtn', t:'Ayuda de cada pantalla', d:'Este signo ? te explica, paso a paso, la pantalla en la que estás.' });
+  if(!(APP.vista === 'frioteam' || APP.vista === 'operario')){
+    P({ ir:function(){ const a = document.getElementById('asis'); if(a && a.classList.contains('abierto')) try{ polarCerrar(true); }catch(e){} }, s:'#asisFab, .polar-fab, [data-tab="polar"]', t:'Pregúntame a mí', d:'Yo vivo aquí abajo. Tócame y pregúntame lo que quieras, como si le escribieras a un compañero.' });
+    P({ ir:function(){ try{ polarAbrir(); }catch(e){} }, s:'#asis', t:'Cómo preguntarme', d:'Escríbeme en simple: «¿qué OC de Piero están vencidas?», «¿hay stock de cable NHX 2.5 mm?», «¿cómo va el requerimiento 24545?». Distingo requerimiento, pedido y OC, y te respondo con el detalle de cada producto.',
+      demo:'¿Hay stock de cable NHX-90 2.5 mm?' });
+    P({ asis:1, s:'#asisForm .asis-foto', t:'Fotos y documentos', d:'Pega una foto con Ctrl + V o arrastra un PDF o un Excel: leo los códigos y te digo el stock. Con Shift + Enter bajas de línea sin enviar.' });
+    P({ asis:1, s:'#asisChat', t:'Aprendo contigo', d:'Debajo de cada respuesta hay 👍 y 👎. Si algo no salió bien, dime qué esperabas y la próxima vez respondo mejor. Los montos no salen de la app.' });
+  }
+  P({ ir:ltLanz, pos:'lz', t:'¡Listo!', d:'Ya conoces la app. Si tienes una duda, toca el ? de cada pantalla o pregúntame a mí. ¡Éxitos!' });
+  return L;
+}
+// ---------- motor ----------
+function ltIniciar(){ if(document.getElementById('ltCapa')) return; if(!APP.usuario) return; ltLimpiar();
+  LT.L = ltPasos(); LT.i = 0; LT.play = true; LT.lado = 1; LT.gen++;
+  const c = document.createElement('div'); c.id = 'ltCapa'; c.className = 'lt-capa'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Recorrido con Leo');
+  c.innerHTML = `<div class="lt-velo"></div><div class="lt-hl"></div>
+    <div class="lt-leo"><div class="lt-leo-in"><img src="${LT_IMG}" alt="Leo"></div><i class="lt-sombra"></i></div>
+    <div class="lt-bur" aria-live="polite"><div class="lt-cab"><small class="lt-n"></small><button type="button" class="lt-x" data-lt="x">Saltar recorrido</button></div>
+      <b class="lt-t"></b><p class="lt-d"><span class="lt-ya"></span><span class="lt-falta"></span></p><div class="lt-barra"><i></i></div>
+      <div class="lt-ctl"><button type="button" data-lt="a" aria-label="Anterior" title="Anterior (←)">${ltIco('a')}</button><button type="button" data-lt="p" class="lt-pp" aria-label="Pausar" title="Pausar (espacio)">${ltIco('p')}</button><button type="button" data-lt="s" aria-label="Siguiente" title="Siguiente (→)">${ltIco('s')}</button>
+        <span class="lt-esp"></span><button type="button" data-lt="v" class="lt-vz${LT.voz ? ' on' : ''}" aria-label="Voz y sonido de Leo" title="Voz y sonido de Leo">${ltIco(LT.voz ? 'von' : 'voff')}</button></div></div>`;
+  c.addEventListener('click', function(ev){ const b = ev.target.closest('[data-lt]'); if(!b){ if(ev.target.closest('.lt-d')) ltTipeoFin(); return; } const k = b.dataset.lt;
+    if(k === 'x') return ltCerrar(); if(k === 'a') return ltPaso(LT.i - 1); if(k === 's') return LT.i >= LT.L.length - 1 ? ltCerrar() : ltPaso(LT.i + 1);
+    if(k === 'p') return LT.play ? ltPausa() : ltSeguir(); if(k === 'v') return ltVoz(!LT.voz); });
+  document.body.appendChild(c); document.documentElement.classList.add('lt-on');
+  document.addEventListener('keydown', ltTecla, true); window.addEventListener('resize', ltPintar); window.addEventListener('scroll', ltPintarSuave, true);
+  ltAudio(); ltVozElegir(); requestAnimationFrame(function(){ c.classList.add('ver'); ltPaso(0); }); }
+function ltCerrar(){ const c = document.getElementById('ltCapa'); LT.gen++; clearTimeout(LT.tm); clearInterval(LT.ty); clearInterval(LT.demo); ltDemoLimpiar();
+  try{ speechSynthesis.cancel(); }catch(e){} ltMarcar();
+  document.removeEventListener('keydown', ltTecla, true); window.removeEventListener('resize', ltPintar); window.removeEventListener('scroll', ltPintarSuave, true);
+  document.documentElement.classList.remove('lt-on');
+  if(c){ c.classList.remove('ver'); setTimeout(function(){ c.remove(); }, 260); } ltSonido('fin'); ltLanz(); }
+function ltTecla(ev){ if(!document.getElementById('ltCapa')) return; const k = ev.key;
+  if(k === 'Escape'){ ev.preventDefault(); ev.stopImmediatePropagation(); return ltCerrar(); }
+  if(k === 'ArrowRight'){ ev.preventDefault(); ev.stopImmediatePropagation(); return LT.i < LT.L.length - 1 ? ltPaso(LT.i + 1) : ltCerrar(); }
+  if(k === 'ArrowLeft'){ ev.preventDefault(); ev.stopImmediatePropagation(); return ltPaso(LT.i - 1); }
+  if(k === ' ' || k === 'Spacebar'){ ev.preventDefault(); ev.stopImmediatePropagation(); return LT.play ? ltPausa() : ltSeguir(); }
+  if(/^(Tab|Enter)$/.test(k) && !(ev.target && ev.target.closest && ev.target.closest('#ltCapa'))){ ev.preventDefault(); ev.stopImmediatePropagation(); } }
+// Busca la parte de la pantalla: visible y no tapada por otra capa (la capa de Leo se oculta un instante para mirar debajo).
+function ltBuscar(s){ if(!s) return null; const c = document.getElementById('ltCapa'); if(c) c.style.visibility = 'hidden';
+  let r = null;
+  try{ if(typeof s === 'function'){ const el = s(); r = el && tourVisible(el, false) ? [el] : null; }
+    else { const L = Array.isArray(s) ? s : [s], out = [];
+      L.forEach(function(q){ let M = []; try{ M = [...document.querySelectorAll(q)]; }catch(e){} M.forEach(function(el){ if(out.length < 14 && tourVisible(el, out.length === 0)) out.push(el); }); });
+      r = out.length ? out : null; } }
+  finally{ if(c) c.style.visibility = ''; }
+  return r; }
+function ltRect(els, union){ const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; let t = 1e9, l = 1e9, b = -1e9, rr = -1e9;
+  (union ? els : els.slice(0, 1)).forEach(function(el){ const r = el.getBoundingClientRect(); if(r.width < 2 || r.height < 2) return; t = Math.min(t, r.top); l = Math.min(l, r.left); b = Math.max(b, r.bottom); rr = Math.max(rr, r.right); });
+  if(t > 1e8) return null; return { top:t / z, left:l / z, width:(rr - l) / z, height:(b - t) / z }; }
+async function ltPaso(i){ if(i < 0 || i >= LT.L.length) return; const g = ++LT.gen, c = document.getElementById('ltCapa'); if(!c) return;
+  clearTimeout(LT.tm); clearInterval(LT.ty); clearInterval(LT.demo); ltDemoLimpiar(); try{ speechSynthesis.cancel(); }catch(e){}
+  LT.i = i; const x = LT.L[i]; c.classList.add('cambia'); LT.lado = -LT.lado; ltSonido('paso');
+  try{ ltUbicar(x); if(x.ir) x.ir(); }catch(e){}
+  const espera = function(ms){ return new Promise(function(ok){ setTimeout(ok, ms); }); };
+  await espera(x.ir ? 380 : 120);
+  let els = null; if(x.s){ for(let k = 0; k < 22 && g === LT.gen; k++){ els = ltBuscar(x.s); if(els) break; await espera(140); } }
+  if(g !== LT.gen) return;
+  if(els){ const r0 = els[0].getBoundingClientRect(); if(r0.top < 70 || r0.bottom > innerHeight - 60){ els[0].scrollIntoView({ block:'center', inline:'nearest' }); await espera(260); if(g !== LT.gen) return; } }
+  LT.el = els; LT.u = !!x.u || Array.isArray(x.s);
+  c.querySelector('.lt-n').textContent = (i + 1) + ' de ' + LT.L.length;
+  c.querySelector('.lt-t').textContent = x.t;
+  const ya = c.querySelector('.lt-ya'), falta = c.querySelector('.lt-falta'); ya.textContent = ''; falta.textContent = x.d;
+  c.querySelector('[data-lt="a"]').disabled = i === 0;
+  const bar = c.querySelector('.lt-barra i'); bar.style.transition = 'none'; bar.style.width = '0%';
+  ltPintar(); c.classList.remove('cambia');
+  // texto que se va escribiendo (tocarlo lo completa)
+  let n = 0; const txt = x.d; LT.ty = setInterval(function(){ if(g !== LT.gen){ clearInterval(LT.ty); return; } n = Math.min(txt.length, n + 2); ya.textContent = txt.slice(0, n); falta.textContent = txt.slice(n);
+    if(n >= txt.length){ clearInterval(LT.ty); ltArranca(g); } }, 16);
+  if(x.demo) setTimeout(function(){ if(g === LT.gen) ltDemo(x.demo); }, 700);
+  if(LT.voz) ltHabla(x.t + '. ' + x.d, g); }
+// Si se salta con ⏮ / ⏭, primero se va a la pantalla del paso (y abre la OC o el chat de Leo cuando el paso los necesita).
+function ltUbicar(x){ const lz = document.getElementById('appLanz'), enLz = !!(lz && lz.classList.contains('abierto'));
+  if(x.pos === 'lz'){ if(!enLz && !x.ir) ltLanz(); return; }
+  if(Array.isArray(x.pos) && (enLz || APP.vista !== x.pos[0] || APP.pantalla !== x.pos[1])) ltIr(x.pos[0], x.pos[1]);
+  const oc = document.getElementById('appOC'), ocAb = !!(oc && oc.classList.contains('abierto'));
+  if(x.oc && !ocAb && !x.ir) ltClic('.cop-oc'); else if(!x.oc && ocAb && !(x.ir && /cop-oc/.test(String(x.ir)))) try{ appOCCerrar(); }catch(e){}
+  if(!/cenW/.test(String(x.s || ''))) try{ rsvCerrar(); }catch(e){}
+  const a = document.getElementById('asis'); if(x.asis && a && !a.classList.contains('abierto')) try{ polarAbrir(); }catch(e){} }
+function ltTipeoFin(){ const c = document.getElementById('ltCapa'), x = LT.L[LT.i]; if(!c || !x) return; if(c.querySelector('.lt-falta').textContent){ clearInterval(LT.ty); c.querySelector('.lt-ya').textContent = x.d; c.querySelector('.lt-falta').textContent = ''; ltArranca(LT.gen); } }
+// reloj de cada paso: el tiempo de lectura (o lo que dura la voz)
+function ltArranca(g){ if(g !== LT.gen) return; const x = LT.L[LT.i]; LT.dur = Math.max(5200, x.d.length * 55 + 1600); LT.resto = LT.dur; if(LT.play) ltCorre(); }
+function ltCorre(){ const c = document.getElementById('ltCapa'); if(!c) return; const bar = c.querySelector('.lt-barra i'), hecho = 1 - LT.resto / LT.dur;
+  bar.style.transition = 'none'; bar.style.width = (hecho * 100).toFixed(2) + '%'; void bar.offsetWidth;
+  bar.style.transition = 'width ' + LT.resto + 'ms linear'; bar.style.width = '100%'; LT.ini = Date.now(); clearTimeout(LT.tm);
+  const g = LT.gen; LT.tm = setTimeout(function(){ if(g !== LT.gen) return; if(LT.voz && LT.hablando) return; LT.i < LT.L.length - 1 ? ltPaso(LT.i + 1) : ltCerrar(); }, LT.resto); }
+function ltPausa(){ LT.play = false; const c = document.getElementById('ltCapa'); if(!c) return; clearTimeout(LT.tm);
+  if(LT.dur && LT.ini){ LT.resto = Math.max(0, LT.resto - (Date.now() - LT.ini)); LT.ini = 0; const bar = c.querySelector('.lt-barra i'); bar.style.transition = 'none'; bar.style.width = ((1 - LT.resto / LT.dur) * 100).toFixed(2) + '%'; }
+  try{ speechSynthesis.pause(); }catch(e){} c.classList.add('pausa'); const b = c.querySelector('.lt-pp'); b.innerHTML = ltIco('r'); b.setAttribute('aria-label', 'Continuar'); b.title = 'Continuar (espacio)'; }
+function ltSeguir(){ LT.play = true; const c = document.getElementById('ltCapa'); if(!c) return; c.classList.remove('pausa'); const b = c.querySelector('.lt-pp'); b.innerHTML = ltIco('p'); b.setAttribute('aria-label', 'Pausar'); b.title = 'Pausar (espacio)';
+  try{ speechSynthesis.resume(); }catch(e){} if(LT.dur && !c.querySelector('.lt-falta').textContent) ltCorre(); }
+// ---------- voz y sonido ----------
+function ltVozElegir(){ if(!('speechSynthesis' in window)) return null; const vs = speechSynthesis.getVoices();
+  if(!vs.length){ if(!ltVozElegir._esc){ ltVozElegir._esc = true; speechSynthesis.addEventListener('voiceschanged', function(){ LT.vz = null; ltVozElegir(); }); } return null; }
+  if(LT.vz) return LT.vz;
+  const nota = function(v){ const n = v.name || '', l = String(v.lang || '').replace('_', '-'); if(!/^es\b|^es-/i.test(l)) return -1;
+    return (/natural/i.test(n) ? 40 : 0) + (/online|neural|premium|enhanced/i.test(n) ? 20 : 0) + (/google/i.test(n) ? 14 : 0)
+      + (/es-(PE|419|MX|US|CO|AR|CL)/i.test(l) ? 6 : /es-ES/i.test(l) ? 3 : 0) + (/dalia|jorge|camila|alex|elena|paloma|salome|gonzalo|alvaro|elvira/i.test(n) ? 4 : 0) + (v.localService ? 0 : 2); };
+  LT.vz = vs.map(function(v){ return [nota(v), v]; }).filter(function(x){ return x[0] >= 0; }).sort(function(a, b){ return b[0] - a[0]; }).map(function(x){ return x[1]; })[0] || null;
+  return LT.vz; }
+function ltVoz(on){ LT.voz = on; try{ localStorage.setItem('fp-leo-voz', on ? '1' : '0'); }catch(e){} const b = document.querySelector('#ltCapa [data-lt="v"]'); if(b){ b.innerHTML = ltIco(on ? 'von' : 'voff'); b.classList.toggle('on', on); }
+  try{ speechSynthesis.cancel(); }catch(e){} LT.hablando = false; if(on){ ltAudio(); const x = LT.L[LT.i]; if(x) ltHabla(x.t + '. ' + x.d, LT.gen); } }
+// Se lee por frases (Chrome corta las frases muy largas) y al terminar avanza.
+function ltHabla(t, g){ if(!LT.voz || !('speechSynthesis' in window)) return; try{ speechSynthesis.cancel(); }catch(e){}
+  const txt = t.replace(/[«»]/g, '').replace(/👍/g, 'pulgar arriba').replace(/👎/g, 'pulgar abajo').replace(/\bOC\b/g, 'O C').replace(/\bPRY\b/g, 'P R Y').replace(/\bCOT\b/g, 'cot').replace(/\bSSOMA\b/g, 'SOMA').replace(/\bOPD\b/g, 'O P D').replace(/\bETA\b/g, 'E T A').replace(/\bPDF\b/g, 'P D F').replace(/(\d)\.(\d)\s*mm/g, '$1 punto $2 milímetros');
+  const fr = txt.match(/[^.!?…]+[.!?…]*/g) || [txt], v = ltVozElegir(); let n = 0; LT.hablando = true;
+  fr.forEach(function(f, k){ const u = new SpeechSynthesisUtterance(f.trim()); u.lang = v ? v.lang : 'es-419'; if(v) u.voice = v; u.rate = 1.03; u.pitch = 1.12; u.volume = 1;
+    u.onend = u.onerror = function(){ if(++n < fr.length) return; LT.hablando = false; if(g !== LT.gen || !LT.play) return;
+      if(LT.ini && Date.now() - LT.ini >= LT.resto - 50) setTimeout(function(){ if(g === LT.gen && LT.play && !LT.hablando) LT.i < LT.L.length - 1 ? ltPaso(LT.i + 1) : ltCerrar(); }, 650); };
+    speechSynthesis.speak(u); });
+  clearTimeout(LT.vzT); LT.vzT = setTimeout(function(){ if(g === LT.gen) LT.hablando = false; }, 45000); }   // por si el navegador nunca avisa que terminó
+// Efectos con Web Audio: vuelo (ruido filtrado que barre), paso (un «blip») y final (dos notas).
+function ltAudio(){ try{ if(!LT.ac) LT.ac = new (window.AudioContext || window.webkitAudioContext)(); if(LT.ac.state === 'suspended') LT.ac.resume(); }catch(e){ LT.ac = null; } return LT.ac; }
+function ltSonido(k){ if(!LT.voz) return; const ac = ltAudio(); if(!ac) return; const t = ac.currentTime, out = ac.createGain(); out.gain.value = .9; out.connect(ac.destination);
+  try{
+    if(k === 'mov'){ const d = .62, buf = ac.createBuffer(1, Math.floor(ac.sampleRate * d), ac.sampleRate), x = buf.getChannelData(0); for(let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.4;
+      f.frequency.setValueAtTime(380, t); f.frequency.exponentialRampToValueAtTime(2200, t + d * .55); f.frequency.exponentialRampToValueAtTime(700, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .16); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      src.connect(f); f.connect(g); g.connect(out); src.start(t); src.stop(t + d); }
+    else { const notas = k === 'fin' ? [[660, 0], [990, .13]] : [[740, 0], [1110, .06]];
+      notas.forEach(function(nn){ const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(nn[0], t + nn[1]);
+        g.gain.setValueAtTime(0.0001, t + nn[1]); g.gain.exponentialRampToValueAtTime(k === 'fin' ? .12 : .06, t + nn[1] + .015); g.gain.exponentialRampToValueAtTime(0.0001, t + nn[1] + (k === 'fin' ? .45 : .16));
+        o.connect(g); g.connect(out); o.start(t + nn[1]); o.stop(t + nn[1] + .5); }); }
+  }catch(e){} }
+// Leo escribe una pregunta de ejemplo en su cajita (no la envía)
+function ltDemo(t){ const i = document.getElementById('asisInput'); if(!i) return; let n = 0; i.value = ''; i.classList.add('lt-demo');
+  LT.demo = setInterval(function(){ n++; i.value = t.slice(0, n); if(n >= t.length) clearInterval(LT.demo); }, 55); }
+function ltDemoLimpiar(){ const i = document.getElementById('asisInput'); if(i && i.classList.contains('lt-demo')){ i.value = ''; i.classList.remove('lt-demo'); } }
+// ---------- dibujar: el resaltado, la burbuja y Leo (que se mueve de un lado al otro) ----------
+function ltPintarSuave(){ clearTimeout(ltPintarSuave._t); ltPintarSuave._t = setTimeout(ltPintar, 60); }
+function ltPintar(){ const c = document.getElementById('ltCapa'); if(!c) return;
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, W = innerWidth / z, H = innerHeight / z, mob = W < 760;
+  const hl = c.querySelector('.lt-hl'), bur = c.querySelector('.lt-bur'), leo = c.querySelector('.lt-leo');
+  const r = LT.el ? ltRect(LT.el.filter(function(e){ return e.isConnected; }), LT.u) : null, m = 8;
+  let T = null; if(r){ T = { top:Math.max(4, r.top - m), left:Math.max(4, r.left - m) }; T.width = Math.min(W - T.left - 4, r.width + 2 * m); T.height = Math.min(H - T.top - 4, r.height + 2 * m); }
+  if(T) hl.style.cssText = 'top:' + T.top + 'px;left:' + T.left + 'px;width:' + T.width + 'px;height:' + T.height + 'px;';
+  else hl.style.cssText = 'top:' + (H / 2) + 'px;left:' + (W / 2) + 'px;width:0;height:0;';
+  c.classList.toggle('sin', !T);
+  const lw = mob ? 82 : 150, lh = Math.round(lw * 1.52), bw = mob ? W - 20 : Math.min(410, W - lw - 60); bur.style.width = bw + 'px';
+  const bh = bur.offsetHeight; let bx, by, lx, ly;
+  if(mob){ const abajo = !T || T.top + T.height / 2 < H * .55; by = abajo ? H - bh - 12 : 12; bx = 10;
+    lx = LT.lado > 0 ? W - lw - 14 : 14; ly = abajo ? by - lh + 22 : by + bh - 18; }
+  else if(!T){ bx = Math.round((W - bw + lw) / 2); by = Math.round(H / 2 - bh / 2); lx = bx - lw - 6; ly = by + bh - lh + 8; }
+  else {
+    const g = 18, ancho = bw + lw + 8, cx = T.left + T.width / 2, cy = T.top + T.height / 2, opc = [];
+    const ponX = function(){ return Math.max(12, Math.min(W - ancho - 12, cx - ancho / 2)); };
+    if(H - (T.top + T.height) >= bh + g + 10) opc.push(['abajo', ponX(), T.top + T.height + g]);
+    if(T.top >= bh + g + 10) opc.push(['arriba', ponX(), T.top - g - bh]);
+    if(W - (T.left + T.width) >= ancho + g + 10) opc.push(['der', T.left + T.width + g, Math.max(12, Math.min(H - Math.max(bh, lh) - 12, cy - bh / 2))]);
+    if(T.left >= ancho + g + 10) opc.push(['izq', T.left - g - ancho, Math.max(12, Math.min(H - Math.max(bh, lh) - 12, cy - bh / 2))]);
+    const o = (T.height > H * .55 ? opc.find(function(q){ return q[0] === 'der' || q[0] === 'izq'; }) : null) || opc[0] || ['dentro', W - ancho - 24, H - bh - 24];
+    let gx = o[1], gy = o[2];
+    // Leo a un lado de la burbuja, alternando en cada paso (en «der»/«izq» va por fuera)
+    const leoDer = o[0] === 'der' ? true : o[0] === 'izq' ? false : LT.lado > 0;
+    if(leoDer){ bx = gx; lx = gx + bw + 8; } else { lx = gx; bx = gx + lw + 8; }
+    by = gy; ly = Math.max(6, Math.min(H - lh - 6, gy + bh - lh + 10));
+  }
+  bur.style.left = Math.round(bx) + 'px'; bur.style.top = Math.round(by) + 'px';
+  // mira hacia lo que explica y se inclina al moverse
+  const viejo = parseFloat(leo.style.left) || lx, tx = T ? T.left + T.width / 2 : W / 2;
+  leo.style.width = lw + 'px'; leo.style.left = Math.round(lx) + 'px'; leo.style.top = Math.round(ly) + 'px';
+  leo.classList.toggle('mira-der', tx > lx + lw / 2);
+  if(Math.abs(viejo - lx) > 4){ if(Math.abs(viejo - lx) > 40) ltSonido('mov'); leo.classList.remove('vuela-izq', 'vuela-der'); void leo.offsetWidth; leo.classList.add(lx > viejo ? 'vuela-der' : 'vuela-izq'); clearTimeout(leo._t); leo._t = setTimeout(function(){ leo.classList.remove('vuela-izq', 'vuela-der'); }, 950); }
+}
 document.addEventListener('change', function(ev){ if(!ev.target || !ev.target.dataset || !ev.target.dataset.regagzsel) return; REG_AG.zona = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });
 // v919 (Piero: "registrar correctamente las OC por agencia: en qué agencia, cuánto costó el envío y cuánto pesó; sale del voucher. Para el ingreso
 // Almacén necesita guía firmada, factura y voucher"): datos del envío en fp_oc_agencia (envio_costo, envio_moneda, envio_peso, envio_bultos).

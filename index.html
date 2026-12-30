@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1199" as="script">
+<link rel="preload" href="app.min.js?v=1200" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -3706,6 +3706,45 @@ html[data-theme="dark"] .cq-mat tbody tr:hover td, html[data-theme="dark"] .cq-m
 .iv-head{display:grid;grid-template-columns:minmax(260px,auto) minmax(0,1fr);gap:20px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:18px 22px;}
     .iv-descb{justify-self:end;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--ink);font:700 13px Inter,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s;}   /* v1198 */
     .iv-descb svg{width:17px;height:17px;} .iv-descb:hover{background:#12304a;border-color:#12304a;color:#fff;} html[data-theme="dark"] .iv-descb:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);}
+    /* v1200: recorrido de bienvenida con Leo */
+    .lt-capa{position:fixed;inset:0;z-index:2147480000;opacity:0;transition:opacity .25s ease;font-family:Inter,-apple-system,Segoe UI,sans-serif;}
+    .lt-capa.ver{opacity:1;} .lt-velo{position:absolute;inset:0;}
+    .lt-hl{position:absolute;border-radius:14px;box-shadow:0 0 0 200vmax rgba(6,12,28,.6),0 0 0 2px rgba(255,255,255,.92),0 0 28px 4px rgba(111,180,255,.5);transition:top .7s cubic-bezier(.65,0,.25,1),left .7s cubic-bezier(.65,0,.25,1),width .7s cubic-bezier(.65,0,.25,1),height .7s cubic-bezier(.65,0,.25,1);pointer-events:none;}
+    .lt-hl::after{content:'';position:absolute;inset:-6px;border-radius:18px;border:2px solid rgba(111,180,255,.65);animation:ltPulso 1.8s ease-out infinite;}
+    .lt-capa.sin .lt-hl{box-shadow:0 0 0 200vmax rgba(6,12,28,.68);} .lt-capa.sin .lt-hl::after{display:none;}
+    @keyframes ltPulso{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
+    .lt-bur{position:absolute;box-sizing:border-box;background:#fff;color:#12304a;border-radius:18px;padding:14px 16px 12px;box-shadow:0 24px 60px -18px rgba(0,0,0,.55);transition:left .7s cubic-bezier(.65,0,.25,1),top .7s cubic-bezier(.65,0,.25,1),opacity .2s;}
+    .lt-capa.cambia .lt-bur{opacity:.6;}
+    .lt-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;}
+    .lt-n{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b7a8c;}
+    .lt-x{border:0;background:none;color:#6b7a8c;font:700 12px Inter,sans-serif;cursor:pointer;padding:5px 8px;border-radius:8px;} .lt-x:hover{background:#eef2f7;color:#12304a;}
+    .lt-t{display:block;font-size:18px;font-weight:900;letter-spacing:-.01em;line-height:1.25;margin-bottom:6px;}
+    .lt-d{margin:0;font-size:14.5px;line-height:1.55;color:#2c3e55;} .lt-falta{opacity:0;}
+    .lt-barra{height:4px;border-radius:99px;background:#e6ebf2;margin:12px 0 10px;overflow:hidden;} .lt-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f4f8f,#14a88c);border-radius:99px;}
+    .lt-ctl{display:flex;align-items:center;gap:6px;}
+    .lt-ctl button{width:36px;height:36px;border-radius:50%;border:1px solid #dfe5ee;background:#fff;color:#12304a;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s,color .15s;}
+    .lt-ctl button:hover:not(:disabled){background:#12304a;color:#fff;border-color:#12304a;} .lt-ctl button:disabled{opacity:.35;cursor:default;}
+    .lt-ctl button.lt-pp{width:42px;height:42px;background:#12304a;color:#fff;border-color:#12304a;}
+    .lt-ctl svg{width:17px;height:17px;} .lt-ctl .lt-pp svg{width:19px;height:19px;} .lt-esp{flex:1;} .lt-ctl button.lt-vz.on{background:#eaf6f3;color:#0f8a74;border-color:#bfe6dc;}
+    .lt-leo{position:absolute;pointer-events:none;transition:left 1s cubic-bezier(.55,0,.2,1),top 1s cubic-bezier(.55,0,.2,1);filter:drop-shadow(0 18px 20px rgba(0,0,0,.35));}
+    .lt-leo-in{animation:ltFlota 3.2s ease-in-out infinite;transform-origin:50% 80%;}
+    .lt-leo img{display:block;width:100%;height:auto;transition:transform .45s ease;} .lt-leo.mira-der img{transform:scaleX(-1);}
+    .lt-leo.vuela-der .lt-leo-in{animation:ltVuelaDer .95s ease-in-out,ltFlota 3.2s ease-in-out .95s infinite;}
+    .lt-leo.vuela-izq .lt-leo-in{animation:ltVuelaIzq .95s ease-in-out,ltFlota 3.2s ease-in-out .95s infinite;}
+    .lt-sombra{display:block;width:56%;height:10px;margin:0 auto;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),transparent);animation:ltSombra 3.2s ease-in-out infinite;}
+    @keyframes ltFlota{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-12px) rotate(2deg)}}
+    @keyframes ltSombra{0%,100%{transform:scaleX(1);opacity:.8}50%{transform:scaleX(.78);opacity:.45}}
+    @keyframes ltVuelaDer{0%{transform:translateY(0) rotate(0)}35%{transform:translateY(-24px) rotate(11deg)}100%{transform:translateY(0) rotate(0)}}
+    @keyframes ltVuelaIzq{0%{transform:translateY(0) rotate(0)}35%{transform:translateY(-24px) rotate(-11deg)}100%{transform:translateY(0) rotate(0)}}
+    .lt-capa.pausa .lt-leo-in, .lt-capa.pausa .lt-sombra, .lt-capa.pausa .lt-hl::after{animation-play-state:paused;}
+    html[data-theme="dark"] .lt-bur{background:#1f2148;color:#eef0f7;box-shadow:0 24px 60px -18px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.07);}
+    html[data-theme="dark"] .lt-d{color:#c9cde3;} html[data-theme="dark"] .lt-n, html[data-theme="dark"] .lt-x{color:#a3a8cf;} html[data-theme="dark"] .lt-x:hover{background:rgba(255,255,255,.08);color:#fff;}
+    html[data-theme="dark"] .lt-barra{background:rgba(255,255,255,.1);} html[data-theme="dark"] .lt-ctl button{background:transparent;border-color:rgba(255,255,255,.16);color:#e6e8f2;}
+    html[data-theme="dark"] .lt-ctl button.lt-pp, html[data-theme="dark"] .lt-ctl button:hover:not(:disabled){background:#e6ebf5;color:#12304a;border-color:#e6ebf5;}
+    @media(max-width:759px){ .lt-bur{padding:12px 14px 10px;border-radius:16px;} .lt-t{font-size:16px;} .lt-d{font-size:13.5px;line-height:1.5;} .lt-barra{margin:9px 0 8px;} }
+    @media (prefers-reduced-motion:reduce){ .lt-leo-in, .lt-sombra, .lt-hl::after{animation:none !important;} }
+    #appLanz .pz-tour{width:38px;min-width:38px;height:38px;padding:0;display:inline-grid;place-items:center;border-radius:999px;font-weight:900;font-size:16px;}
+    @media(max-width:759px){ #appLanz .pz-logos{top:calc(74px + env(safe-area-inset-top)) !important;} #appLanz .pz-main{padding-top:calc(128px + env(safe-area-inset-top)) !important;} }   /* v1200: en el celular los logos van debajo de los botones de arriba */
 .iv-tot small{display:block;font-size:12.5px;font-weight:700;color:var(--ink-soft);} .iv-tot > b{display:block;font-size:40px;font-weight:800;letter-spacing:-.04em;color:var(--ink);line-height:1.05;margin:4px 0;} .iv-tot span{font-size:13px;color:var(--ink-soft);} .iv-tot span b{color:var(--ink);}
 .iv-ks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;} .iv-k{background:var(--surface-2);border-radius:14px;padding:12px 14px;} .iv-k b{display:block;font-size:24px;font-weight:800;color:var(--ink);} .iv-k small{font-size:12px;color:var(--ink-soft);}
 .iv-k.rep b{color:#b26a00;} .iv-k.mov b{color:#5a6878;}
@@ -7103,7 +7142,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1199" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1200" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
