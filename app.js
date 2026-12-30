@@ -31990,8 +31990,13 @@ function polarHtmlTexto(html){ const d = document.createElement('div');
   return d.textContent.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); }
 async function polarGemPost(t, body){ const ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 30000);
   try{ const r = await fetch(SB_URL + '/functions/v1/fp-leo', { method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json' }, body:JSON.stringify(body), signal:ctl.signal });
-    const j = await r.json().catch(function(){ return {}; }); if(!r.ok) throw new Error(j.error || r.status); return j; }
+    const j = await r.json().catch(function(){ return {}; }); if(!r.ok){ const e = new Error(j.error || r.status); e.info = j; e.status = r.status; throw e; } return j; }
   finally{ clearTimeout(to); } }
+// v1184 (Piero: "que se ponga en el lugar de quien lo pregunte"): Gemini sabe quién pregunta y de qué área es, para "mis OC", "lo mío", etc.
+function polarQuien(){ const u = APP.usuario || {}, usr = u.correo ? appUsuarioDe(u.correo) : '', v = APP.vista || '';
+  const area = polarSinPrecios() ? 'supervisor de obra' : COP_FIRMA_P.indexOf(String(usr).toUpperCase()) !== -1 ? 'Compras (comprador)'
+    : ({ compras:'Compras', almacen:'Almacén', comex:'Comercio exterior', gerencia:'Gerencia' })[v] || 'Logística';
+  return { nombre:polarMiNombre() || u.nombre || '', usuario:usr, area:area }; }
 function polarGemHerr(nombre, a, mk, ver){
   if(nombre === 'leo'){ const q = String(a.consulta || '').trim(); if(!q) return { error:'Falta la consulta' };
     const h = polarResponder(q); if(POLAR.resultado === 'ok') ver(h);
@@ -32004,7 +32009,7 @@ async function polarGemAgente(texto){ const t = await sbToken(); if(!t) throw ne
   const mk = polarIaMascara(), cat = polarCatalogo(); let detalle = '';
   const contents = POLAR.gHist.concat([{ role:'user', parts:[{ text:texto }] }]);
   for(let v = 0; v < 5; v++){
-    const j = await polarGemPost(t, { accion:'agente', contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat });
+    const j = await polarGemPost(t, { accion:'agente', contents:contents, vista:polarRol(), ger:!!gerAbierto, sinPrecios:polarSinPrecios(), hoy:fmtDate(new Date()), catalogo:cat, quien:polarQuien() });
     const parts = (j.content && j.content.parts) || []; contents.push({ role:'model', parts:parts });
     const llam = parts.filter(function(p){ return p.functionCall; });
     if(!llam.length){ const txt = parts.filter(function(p){ return p.text && !p.thought; }).map(function(p){ return p.text; }).join('').trim();
@@ -32017,10 +32022,26 @@ async function polarGemAgente(texto){ const t = await sbToken(); if(!t) throw ne
       return { functionResponse:{ id:f.id, name:f.name, response:{ resultado:r } } }; }) });
   }
   throw new Error('La consulta necesitó demasiados pasos.'); }
+// v1184 (Piero: "si se queda sin consultas por el límite que indique eso y cuándo podrá volver a responder"): con el cupo de Gemini agotado,
+// Leo lo dice y da la hora en que vuelve (por día: medianoche del Pacífico = 3:00 a. m. de Lima; por minuto: en segundos). La respuesta básica
+// de las reglas queda plegada debajo. Mientras dure el límite no se vuelve a llamar a Gemini.
+function polarLimiteAviso(){ const seg = Math.max(1, Math.round((POLAR.gemHasta - Date.now()) / 1000));
+  if(POLAR.gemLim !== 'dia') return '<p><b>Estoy recibiendo muchas consultas al mismo tiempo.</b></p><p>Vuelvo a responderte en ' + (seg < 60 ? seg + ' segundos' : Math.ceil(seg / 60) + ' minuto' + (Math.ceil(seg / 60) === 1 ? '' : 's')) + '.</p>';
+  const h = new Date(POLAR.gemHasta), f = function(d, o){ return d.toLocaleString('es-PE', Object.assign({ timeZone:'America/Lima' }, o)); };
+  const dia = f(h, { year:'numeric', month:'2-digit', day:'2-digit' }) === f(new Date(), { year:'numeric', month:'2-digit', day:'2-digit' }) ? 'hoy' : 'mañana';
+  return '<p><b>Por hoy se acabaron mis consultas con IA.</b> El plan gratis tiene un límite diario.</p><p>Vuelvo a responderte ' + dia + ' desde las <b>' + f(h, { hour:'numeric', minute:'2-digit' }) + '</b> (hora de Lima).</p>'; }
+function polarEnviarLimite(texto, porVoz, burbuja){ let r = ''; try{ r = polarResponder(texto); }catch(err){ r = ''; } POLAR.entendido = 'límite IA';
+  polarEnviarFin(texto, porVoz, burbuja, polarLimiteAviso() + (r ? '<details class="asis-gdet"><summary>Ver respuesta básica</summary>' + r + '</details>' : '')); }
 function polarEnviarRespuesta(texto, porVoz, burbuja){
-  if(sbSesion()) return polarGemAgente(texto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
+  if(sbSesion()){
+    if(POLAR.gemHasta && Date.now() < POLAR.gemHasta) return polarEnviarLimite(texto, porVoz, burbuja);
+    return polarGemAgente(texto).then(function(o){ POLAR.resultado = 'ok'; POLAR.entendido = 'Gemini';
       polarEnviarFin(texto, porVoz, burbuja, o.html + (o.detalle ? '<details class="asis-gdet"><summary>Ver detalle</summary>' + o.detalle + '</details>' : '')); })
-    .catch(function(){ polarEnviarReglas(texto, porVoz, burbuja); });
+    .catch(function(err){ const i = err && err.info;
+      if(err && err.status === 429 && i && i.limite){ POLAR.gemLim = i.limite;
+        POLAR.gemHasta = i.limite === 'dia' && i.hasta ? Date.parse(i.hasta) : Date.now() + Math.max(10, +i.reintentar_seg || 60) * 1000;
+        return polarEnviarLimite(texto, porVoz, burbuja); }
+      polarEnviarReglas(texto, porVoz, burbuja); }); }
   polarEnviarReglas(texto, porVoz, burbuja); }
 function polarEnviarReglas(texto, porVoz, burbuja){
   let r;
