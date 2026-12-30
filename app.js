@@ -19437,13 +19437,13 @@ async function descAbrir(){ const e = escapeHtml, adm = !!(APP.usuario && APP.us
     <div class="desc-l"><button type="button" class="rsv-b ok" data-desc="Ingresos">⬇ Ingresos (Excel)</button><button type="button" class="rsv-b ok" data-desc="Salidas">⬇ Salidas (Excel)</button></div>
     ${adm ? '<footer><button type="button" class="rsv-b" data-desccarga="1">📂 Cargar archivos a mano</button></footer>' : ''}`);
   let fecha = '';
-  try{ const r = await sbFetch(DESC_RUTA + 'info.json'); if(r.ok){ const j = await r.json(); fecha = j.actualizado || ''; const p = f.querySelector('#descInfo');
+  try{ const r = await sbFetch(DESC_RUTA + 'info.json', { cache:'no-store' }); if(r.ok){ const j = await r.json(); fecha = j.actualizado || ''; const p = f.querySelector('#descInfo');
     if(p && fecha) p.textContent = 'Ingresos (' + appN(j.Ingresos || 0) + ' filas) y salidas (' + appN(j.Salidas || 0) + ' filas) de almacén, solo valores · actualizado ' + rqFecha(new Date(fecha.replace(' ', 'T'))) + ' ' + fecha.slice(11, 16); } }catch(err){}
   f.querySelectorAll('[data-desc]').forEach(function(b){ b.addEventListener('click', function(){ descBajar(b.dataset.desc, b, fecha); }); });
   const c = f.querySelector('[data-desccarga]'); if(c) c.addEventListener('click', function(){ rsvCerrar(); const i = document.getElementById('fileInput'); if(i) i.click(); });
   void e; }
 async function descBajar(n, b, fecha){ if(b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = 'Descargando…';
-  try{ const r = await sbFetch(DESC_RUTA + n + '.xlsx'); if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
+  try{ const r = await sbFetch(DESC_RUTA + n + '.xlsx', { cache:'no-store' }); if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
     const bl = await r.blob(), a = document.createElement('a'), u = URL.createObjectURL(bl);
     a.href = u; a.download = n + ' desde 2023' + (fecha ? ' (al ' + fecha.slice(8, 10) + '-' + fecha.slice(5, 7) + '-' + fecha.slice(0, 4) + ')' : '') + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 30000); }
@@ -22978,7 +22978,8 @@ function appOCPresuHtml(cod){
 }
 function appOCHtml(d){
   const hoy = new Date(), cod = d.cod, corto = cod.replace(/^000\d-0*/, ''), fin = ocFinalizada(cod);
-  const n = d.items.length, rec = n - d.pend, pct = n ? Math.round(rec / n * 100) : 0;
+  // v1165 (Piero: "el % que también considere la cantidad que está por ítem, no solo la cantidad de ítems que se atendieron"): promedio de lo recibido de cada ítem.
+  const n = d.items.length, rec = n - d.pend, pct = n ? Math.round(d.items.reduce(function(a, i){ return a + (!i.abierta ? 1 : i.q > 0 ? Math.min(1, i.x / i.q) : 0); }, 0) / n * 100) : 0;
   const imp = d.imp;
   // v1071 (Piero: "si edito la fecha para que llegue tal día y solo falta un ítem, ¿esa fecha se guarda solo para ese?"): la fecha corregida en Compras
   // (fp_oc_meta.fent_manual, una por OC) vale para lo que falta llegar; lo recibido conserva su fecha. Antes esta vista seguía mostrando la de Nisira.
@@ -25433,9 +25434,9 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
     getReqRows().concat((PEDIDO_SIN_REQ_ROWS || []).filter(function(r){ return !psrRepetida(r); })).forEach(function(r){ if(!r.codOrden) return; const x = m.get(r.codOrden) || m.set(r.codOrden, { c:'', it:new Map() }).get(r.codOrden);
       if(!x.c && r.condiciones) x.c = String(r.condiciones).trim(); if(r.fPedido && (!x.fp || r.fPedido < x.fp)) x.fp = r.fPedido; if(r.codPedido){ x.pd = x.pd || new Map(); if(r.fOrden && (!x.fo || r.fOrden < x.fo)) x.fo = r.fOrden; const z = x.pd.get(r.codPedido) || x.pd.set(r.codPedido, { ped:r.codPedido, f:r.fPedido || null, reqs:new Set(), fr:null, pry:'', cl:'', resp:'', n:0 }).get(r.codPedido); if(r.fReq && (!z.fr || r.fReq < z.fr)) z.fr = r.fReq; if(r.fPedido && (!z.f || r.fPedido < z.f)) z.f = r.fPedido; if(r.codRequerimiento) z.reqs.add(r.codRequerimiento); if(!z.pry && r.idProyecto && !/^SIN PROYECTO/i.test(r.idProyecto)){ z.pry = r.idProyecto; z.cl = r.proyecto || ''; } if(!z.resp) z.resp = String(r.codRequerimiento ? (r.responsableReq || r.responsable || '') : '').trim(); z.n++; } const k = (r.idProducto || '') + '|' + (r.codRequerimiento || ''), y = x.it.get(k) || x.it.set(k, { q:0, x:0 }).get(k); y.q += qDe(r) > 0 ? qDe(r) : 0; y.x += xDe(r); });
     polarLineasOC().forEach(function(r){ const x = r.codOrden && m.get(r.codOrden); if(x && !x.c && r.condiciones) x.c = String(r.condiciones).trim(); });   // v906: la forma de pago como en v903 (las filas sueltas no siempre la traen)
-    m.forEach(function(x){ let n = 0, rc = 0; x.it.forEach(function(y){ if(!(y.q > 0)) return; n++; if(y.x >= y.q - 1e-6) rc++; }); x.n = n; x.rc = rc; x.it = null; x.peds = x.pd ? [...x.pd.values()].sort(function(a, b){ return (a.f || 0) - (b.f || 0); }).map(function(z){ return Object.assign(z, { reqs:[...z.reqs] }); }) : []; x.pd = null; }); COP_PEDS = m; return m; });
+    m.forEach(function(x){ let n = 0, rc = 0, fr = 0; x.it.forEach(function(y){ if(!(y.q > 0)) return; n++; fr += Math.min(1, y.x / y.q); if(y.x >= y.q - 1e-6) rc++; }); x.n = n; x.rc = rc; x.fr = fr; /* v1165: fr = suma de lo recibido de cada ítem (0 a 1) */ x.it = null; x.peds = x.pd ? [...x.pd.values()].sort(function(a, b){ return (a.f || 0) - (b.f || 0); }).map(function(z){ return Object.assign(z, { reqs:[...z.reqs] }); }) : []; x.pd = null; }); COP_PEDS = m; return m; });
   const fpTxt = function(oc){ const x = fpa.get(oc), t = (x && x.c) || (typeof formaPagoForDocumento === 'function' ? formaPagoForDocumento(oc) || '' : ''); return t ? titleCase(String(t)) : '—'; };
-  const atPct = function(oc, ent){ const x = fpa.get(oc); if(ent) return 100; return x && x.n > 0 ? Math.round(x.rc / x.n * 100) : null; };
+  const atPct = function(oc, ent){ const x = fpa.get(oc); if(ent) return 100; return x && x.n > 0 ? Math.round(x.fr / x.n * 100) : null; };   // v1165: por cantidad de cada ítem
   const AVC = ['#b54708', '#4338ca', '#b42318', '#0e7490', '#7c3aed', '#047857', '#be185d'];
   const avR = function(n){ const p = n.split(/\s+/), ini = (p[0].charAt(0) + (p[1] ? p[1].charAt(0) : '')).toUpperCase(); let h = 0; for(let k = 0; k < n.length; k++) h = (h * 31 + n.charCodeAt(k)) >>> 0; return `<i class="ctb-av" style="background:${AVC[h % AVC.length]}">${e(ini)}</i>`; };
   const fila = function(x){ const o = x.o, s = x.s, oc = o.oc, me = APP_COP.meta[oc] || {}, p = pry.get(oc), ent = x.st === 'ent';
