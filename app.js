@@ -7842,13 +7842,18 @@ function invComprasPorCodigo(){
     ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){
       if(!r.codigo || !(r.anio >= 2023)) return;
       const usd = (r.moneda === 'US$' || r.moneda === 'USD') ? (+r.montoNativo || 0) : (+r.montoPEN || 0) / tc;
-      const x = m.get(r.codigo) || { usd:0, q:{}, org:{}, pv:{}, uy:{}, pvo:{} }; x.usd += usd; x.q[r.anio] = (x.q[r.anio] || 0) + (+r.cantidad || 0); x.uy[r.anio] = (x.uy[r.anio] || 0) + usd;   // uy: US$ por año (v1138)
+      const x = m.get(r.codigo) || { usd:0, q:{}, org:{}, pv:{}, uy:{}, pvo:{}, oi:new Set() }; x.usd += usd; x.q[r.anio] = (x.q[r.anio] || 0) + (+r.cantidad || 0); x.uy[r.anio] = (x.uy[r.anio] || 0) + usd;   // uy: US$ por año (v1138)
       x.org[r.origen || 'nacional'] = (x.org[r.origen || 'nacional'] || 0) + usd; x.pv[r.proveedor || '—'] = (x.pv[r.proveedor || '—'] || 0) + usd;
       const ko = (r.origen || 'nacional') + '|' + (r.proveedor || '—'); x.pvo[ko] = (x.pvo[ko] || 0) + usd; m.set(r.codigo, x);   // v1151: proveedor por origen
+      if(r.oc && (r.origen === 'importado' || /^0002-/.test(r.oc))) x.oi.add(r.oc);   // v1154: OC de importación (ver invImpVeces)
     });
     return m;
   });
 }
+// v1154 (30.12.2026, Piero: "hay casos en los que se ha importado varias veces y por ende para una compra estratégica debe considerarse el
+// LT de importación"): cuántas OC de importación distintas tuvo el producto desde 2023 (todos sus códigos). Con 2 o más, la reposición y el
+// kardex lo tratan como importado aunque la última OC haya sido nacional (una compra local de urgencia no cambia cómo se abastece).
+function invImpVeces(cods){ const C = invComprasPorCodigo(), u = new Set(); (cods || []).forEach(function(c){ const g = C.get(c); if(g && g.oi) g.oi.forEach(function(o){ u.add(o); }); }); return u.size; }
 function invDanfossCods(){
   return appMemo('invDanfoss', function(){ const c = new Set(); ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(r.codigo && /danfoss/i.test(r.proveedor || '')) c.add(r.codigo); });
     ((ALMACEN_DATA && (ALMACEN_DATA.danfoss || ALMACEN_DATA.dnf)) || []).forEach(function(x){ c.add(x); }); return c; });   // + marca DANFOSS del almacén
@@ -8118,7 +8123,7 @@ function invRepoCalc(x){
   const d12 = d.slice(-12), m12 = d12.reduce(function(s, v){ return s + v; }, 0) / 12;
   const sig = er.length >= 6 ? Math.sqrt(er.reduce(function(s, v){ return s + v * v; }, 0) / er.length) : Math.sqrt(d12.reduce(function(s, v){ return s + (v - m12) * (v - m12); }, 0) / 11);
   const p12 = d.slice(-24, -12).reduce(function(s, v){ return s + v; }, 0), tend = p12 > 0 ? m12 * 12 / p12 - 1 : null;
-  const cp = comprasDeProducto(cods), org = cp.origen === 'importado' || (!cp.origen && x.origen === 'importado') ? 'importado' : 'nacional';
+  const cp = comprasDeProducto(cods), org = invImpVeces(cods) >= 2 || cp.origen === 'importado' || (!cp.origen && x.origen === 'importado') ? 'importado' : 'nacional';   // v1154
   const LT = invRepoLT(cods, org, r), Lm = LT.d / 30.4;
   let C = +r.costoUnit > 0 ? +r.costoUnit : 0; if(!C){ const Cm = invComprasPorCodigo(); let u = 0, qq = 0; cods.forEach(function(c){ const g = Cm.get(c); if(!g) return; [cy - 1, cy].forEach(function(y){ u += g.uy[y] || 0; qq += g.q[y] || 0; }); }); C = qq > 0 ? u / qq : 0; }
   const lim = INV_REPO.R[org]; let R = org === 'importado' ? 4 : 2;
@@ -8148,9 +8153,23 @@ const PROV_GEN = new Set(('CORPORACION MULTISERVICIOS REFRIGERACION INDUSTRIAS I
   + 'YUYAO CIXI HONG KONG INDUSTRIALES COMERCIO INGENIEROS').split(' '));
 const PROV_SALTA = new Set('DE DEL Y E LA EL LOS LAS EN AND OF DO DA SAC SRL EIRL SAS SPA LTD LTDA LIMITADA LIMITED INC LLC GMBH CORP SOCIEDAD ANONIMA CERRADA INDIVIDUAL RESPONSABILIDAD'.split(' '));
 function provGrupoK(nom){ const t = sinAcentos(String(nom || '')).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim(); if(!t) return '';
-  const w = t.split(' '), jur = /\b(S ?A ?C?|S ?R ?L|E ?I ?R ?L|SAC|EIRL|SRL|SAS|SPA|LTDA?|LIMITADA|LIMITED|INC|LLC|GMBH|CO|CORP|SOCIEDAD|AG|AB|BV|SL)\b/.test(t);
+  const w = t.split(' '), jur = /\b(S ?A ?C?|S ?R ?L|E ?I ?R ?L|S ?P ?A|S ?L|SAC|EIRL|SRL|SAS|SPA|LTDA?|LIMITADA|LIMITED|INC|LLC|GMBH|CO|CORP|SOCIEDAD|AG|AB|BV|SL)\b/.test(t);
   if(!jur && w.length >= 3) return t; if(w[0].length >= 4 && !PROV_GEN.has(w[0])) return w[0];
   const d = w.slice(1).find(function(x){ return x.length >= 3 && !PROV_GEN.has(x) && !PROV_SALTA.has(x); }); return d ? w[0] + ' ' + d : t; }
+// v1154 (30.12.2026, Piero: "uniformiza el nombre de proveedores · solo si el nombre pasa de 1 línea usas el comercial, por ejemplo
+// refrigeración nacional perú es CNR"): en la tabla sale la razón social sin S.A.C./LTDA…, en mayúsculas; si no entra en una línea, el
+// nombre comercial (Nombres de proveedores.xlsx vía dirProvSimple, o PROV_COM_FIJO). Una marca con varias razones sociales lleva un
+// solo nombre para todas (DANFOSS. S.A y DANFOSS INDUSTRIAS LIMITADA → DANFOSS): el comercial más corto de sus razones (BITZER, no BITZER ANDINA).
+const PROV_COM_FIJO = [[/^REFRIGERACION NACIONAL\b/, 'CNR']], PROV_1LINEA = 22;
+function provGrupos(){ return appMemo('provGrupos', function(){ const c = new Map(), G = new Map();
+  ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){ if(r.proveedor) c.set(r.proveedor, (c.get(r.proveedor) || 0) + 1); });
+  c.forEach(function(n, p){ const k = provGrupoK(p); (G.get(k) || G.set(k, []).get(k)).push(p); });
+  G.forEach(function(l){ l.sort(function(a, b){ return c.get(b) - c.get(a); }); }); return G; }); }
+function provComercial(raw){ const t = sinAcentos(raw).toUpperCase(), f = PROV_COM_FIJO.find(function(x){ return x[0].test(t); });
+  return f ? f[1] : String(dirProvSimple(raw) || raw).toUpperCase(); }
+function provCorto(nom){ const raw = String(nom || '').trim(); if(!raw) return '—';
+  const l = provGrupos().get(provGrupoK(raw)); if(l && l.length > 1) return l.map(provComercial).sort(function(a, b){ return a.length - b.length; })[0];
+  const b = appImpNombre(raw.split(' - ')[0]).toUpperCase().replace(/\s+/g, ' ').trim(); return b.length > PROV_1LINEA ? provComercial(raw) : b; }
 function invParetoFilas(g){
   const C = invComprasPorCodigo(), yF = appIndCorte().getUTCFullYear(), anios = []; for(let y = 2023; y <= yF; y++) anios.push(y);
   const l = g.rows.map(function(r){
@@ -8485,7 +8504,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
         ${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
           return `<td class="c ivf-y${ys.indexOf(y) % 2 ? ' alt' : ''}"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}"` : ''}>${c ? n(c) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}"` : ''}>${sl ? n(sl) : '·'}</b></td>`; }).join('')}
         <td class="c ivf-k">${n(r.consumoMensual)}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st${al ? ' rep' : ''}"${rt ? ` title="${e(rt)}"` : ''}><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP ${n(Math.ceil(al.rop), 0)}</small>` : ''}</td>
-        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td><td class="ivf-pv">${e(x.prov || '—')}</td><td class="c ivf-cc"${x.pu != null ? ` title="Último precio de compra: US$ ${n(x.pu, 2)} por ${e(um)}"` : ''}>${x.costo != null ? `<b>${usd(x.costo)}</b><small>US$ ${n(x.pu, 2)} c/u</small>` : al ? '<small>sin precio</small>' : '—'}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, nc)}`; };
+        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td><td class="ivf-pv" title="${e(x.prov || '')}">${e(provCorto(x.prov))}</td><td class="c ivf-cc"${x.pu != null ? ` title="Último precio de compra: US$ ${n(x.pu, 2)} por ${e(um)}"` : ''}>${x.costo != null ? `<b>${usd(x.costo)}</b><small>US$ ${n(x.pu, 2)} c/u</small>` : al ? '<small>sin precio</small>' : '—'}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, nc)}`; };
     const nRep = P.l.filter(function(x){ return x.repo && x.repo.need; }).length, LL = RP ? P.l.filter(function(x){ return x.repo && x.repo.need; }) : P.l;
     // v1151 (29.12.2026, Piero: "cuando se agrupe por reponer, que se agrupe por proveedor… ordenado por tipo de proveedor… casi siempre
     // será lo de importación lo que salga primero"): importación primero, luego nacional; dentro, proveedores de mayor a menor compra
@@ -8494,7 +8513,7 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
     if(RP){ LL.forEach(function(x){ const k = gk(x); gn[k] = (gn[k] || 0) + 1; gq[k] = (gq[k] || 0) + (x.costo || 0); (gv[k] = gv[k] || new Set()).add(x.prov); });
       LL.sort(function(a, b){ return (a.repo.org === 'importado' ? 0 : 1) - (b.repo.org === 'importado' ? 0 : 1) || gq[gk(b)] - gq[gk(a)] || String(a.pg).localeCompare(String(b.pg)) || a.pos - b.pos; }); }
     const filaG = !RP ? fila : function(x, i){ const k = gk(x);
-      return (!i || gk(LL[i - 1]) !== k ? `<tr class="ivf-gp"><td colspan="${nc}">${x.repo.org === 'importado' ? '🌎 Importación' : '🇵🇪 Nacional'} · <b>${e(gv[k].size > 1 ? x.pg : x.prov)}</b><small>${n(gn[k], 0)} ${gn[k] === 1 ? 'producto' : 'productos'}${gq[k] > 0 ? ' · ≈ ' + usdK(gq[k]) + ' a comprar' : ''}</small></td></tr>` : '') + fila(x, i); };
+      return (!i || gk(LL[i - 1]) !== k ? `<tr class="ivf-gp"><td colspan="${nc}">${x.repo.org === 'importado' ? '🌎 Importación' : '🇵🇪 Nacional'} · <b>${e(provCorto(x.prov))}</b><small>${n(gn[k], 0)} ${gn[k] === 1 ? 'producto' : 'productos'}${gq[k] > 0 ? ' · ≈ ' + usdK(gq[k]) + ' a comprar' : ''}</small></td></tr>` : '') + fila(x, i); };
     return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
     <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-k"><col class="k-k"><col class="k-st"><col class="k-cp"><col class="k-ms"><col class="k-pv"><col class="k-cc"><col class="k-ir"></colgroup>
       <thead><tr><th class="c">Clase</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín <span class="rqx-skf-w ct2-thf ivf-rf"><button type="button" class="rqx-skf-b${INV_SOLO_REPO ? ' on' : ''}" data-ivfrep="1" title="${INV_SOLO_REPO ? 'Mostrando solo los que hay que reponer · toca para ver todos' : 'Ver solo los que hay que reponer (casilla amarilla)'}">Reponer ${n(nRep, 0)} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th><th class="c">Comprar</th><th class="c">Meses</th><th>Proveedor</th><th class="c">Costo compra<small>último precio</small></th><th></th></tr></thead>
@@ -8548,7 +8567,7 @@ function drawKardexSimple(p, cont){   // cont: contenedor de la app (Inventario 
   // Origen nacional / importación (22.10.2026, Piero: "olvidaste la opción de ver si es importación o nacional porque ahí cambia el
   // ROP y el SS"): por defecto lo que dice la última OC (mismo criterio que ropEfectivo); el botón lo fuerza (kardexOrigen).
   const ltN = p.leadTime > 0 ? p.leadTime : null, ltI = p.leadTimeImp > 0 ? p.leadTimeImp : null, compO = comprasDeProducto(p.codigos || [p.codigo]);
-  const impAuto = compO.origen != null ? compO.origen === 'importado' : (ltN == null && ltI != null);
+  const nImpK = invImpVeces(p.codigos || [p.codigo]), impAuto = nImpK >= 2 || (compO.origen != null ? compO.origen === 'importado' : (ltN == null && ltI != null));   // v1154
   const esImp = kardexOrigen != null ? kardexOrigen === 'importado' : impAuto;
   const rop = ropRedondo(esImp && p.ropImp > 0 ? p.ropImp : p.rop), ss = esImp && p.stockSeguridadImp > 0 ? p.stockSeguridadImp : p.stockSeguridad;
   { const tt = cont ? cont.querySelector('.kx-title') : document.getElementById('kardexTitle'), sb = cont ? null : document.getElementById('kardexSub');   // código y nombre juntos, sin "Kardex —"
@@ -8597,7 +8616,7 @@ function drawKardexSimple(p, cont){   // cont: contenedor de la app (Inventario 
       <div class="kx-kv"><span>Punto de reorden</span><b>${n(rop)}</b></div><div class="kx-kv"><span>Stock de seguridad</span><b>${n(ss)}</b></div>
       <div class="kx-kv"><span>Tiempo de entrega</span><b>${lt ? n(lt, 0) + ' días' : '—'}</b></div>
       <div class="kx-kv ped${aPedir ? ' si' : ''}"><span>¿Pedir? (${n(meses)} ${meses === 1 ? 'mes' : 'meses'})</span><b>${aPedir ? n(aPedir, 0) + ' ' + um : 'No'}</b></div>
-      <small class="kx-nota">Según la última OC es ${orgAuto.toLowerCase()}.</small></div></div>`;
+      <small class="kx-nota">${nImpK >= 2 ? 'Se importó ' + nImpK + ' veces desde 2023: se usa importación.' : 'Según la última OC es ' + orgAuto.toLowerCase() + '.'}</small></div></div>`;
   const bar = `<div class="ks-bar"><span class="lbl">Período</span><span class="kx-seg">${['todo'].concat(anios).map(function(y){ return `<button type="button" data-kanio="${y}" class="${anioSel === y ? 'on' : ''}">${y === 'todo' ? 'Todos' : y}</button>`; }).join('')}</span>
     <span class="ks-hint">Arrastra sobre el gráfico para acercar · doble clic para ver todo</span></div>`;
   // Escalas
