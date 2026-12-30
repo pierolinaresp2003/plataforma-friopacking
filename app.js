@@ -16093,7 +16093,7 @@ function appLanzador(forzar){
     el._desdeLogo = !!forzar; return; }
   el._filas = filas; el._correo = correo;
   el.innerHTML = `<div class="pz"><div class="pz-fondo" aria-hidden="true"><i class="pz-iso i1"></i><i class="pz-iso i2"></i><i class="pz-iso o i3"></i><i class="pz-iso i4"></i></div><header class="pz-top"><span class="pz-logos"><img class="pz-logo" src="${LOGO_AREA_B64}" alt="Logística y Almacén"><i class="pz-div"></i><img class="pz-logo emp" src="fotos/logo-friopacking.png" alt="Grupo Friopacking" onerror="this.onerror=null;this.src='${LOGO_GRUPOFRIOPACKING_WHITEBG_B64}'"></span><span class="pz-sp"></span>
-      ${!supEsSupervisor() && vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzdesc="1" title="Descargar data (Ingresos y Salidas)" aria-label="Descargar data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></button>' : ''}${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
+      <span class="pz-izq">${!supEsSupervisor() && vs.some(function(k){ return k === 'compras' || k === 'almacen'; }) ? '<button type="button" class="pz-salir pz-carga" data-lzdesc="1" title="Descargar data (Ingresos y Salidas)" aria-label="Descargar data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></button>' : ''}${APP.usuario && APP.usuario.admin ? '<button type="button" class="pz-salir pz-carga" data-lzing="1" title="Ingresos al app: quién entró, fecha y hora" aria-label="Ingresos al app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M17 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.4-2-1.5-3.6-3-4.6"/></svg></button><button type="button" class="pz-salir pz-carga" data-lzcuentas="1" title="Usuarios y claves: quién ya creó su cuenta y restablecer claves" aria-label="Usuarios y claves"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg></button>' : ''}</span>${correo ? `<span class="pz-usr">${escapeHtml(correo)}</span>` : ''}<button type="button" class="pz-salir" data-lzusr="1">Cambiar de usuario</button></header>
     <main class="pz-main"><p class="pz-fecha">${escapeHtml(fecha)}</p><h1 class="pz-hola">${sal[0]}${sal[1] ? ', <b>' + sal[1] + '</b>' : ''}</h1><p class="pz-sub">${hoy}</p>
       <div class="pz-mods">${filas}</div></main></div>`;
   el.classList.add('abierto'); el._desdeLogo = !!forzar;
@@ -16102,6 +16102,9 @@ document.addEventListener('click', function(e){
   if(e.target.closest('[data-lado]')){ e.stopPropagation(); return appMenuFlotante(); }
   if(e.target.closest('.app-top .app-logo, .app-side-logo img') && APP.usuario) appLanzador(true);
   if(e.target.closest('[data-lzdesc]')) return descAbrir();   // v1159: descargar Ingresos y Salidas (antes aquí estaba "Cargar archivos")
+  // v1195 (Piero: "que salga la opción de ver quiénes han ingresado al app… y quiénes ya tienen cuenta"): solo el administrador
+  if(e.target.closest('[data-lzing]')){ document.getElementById('appOC').classList.add('sobre-lz'); return appIngresosAbrir(); }
+  if(e.target.closest('[data-lzcuentas]')){ document.getElementById('appOC').classList.add('sobre-lz'); return appUsuariosAbrir(); }
   if(e.target.closest('[data-lzcarga]')){ const f = document.getElementById('fileInput'); if(f) f.click(); }   // v978: cargar archivos desde el inicio   // también con un solo módulo: ahí está "Cambiar de usuario"
   // Volver en la barra de arriba, a la izquierda del título (14.10.2026, Piero: "el botón para retroceder debe estar
   // en la barra de arriba ... ya no coloques ahí el logo"). Sin nada atrás, abre la pantalla de módulos.
@@ -18834,7 +18837,7 @@ function appSupMas(){
   if(APP_SUP.paso){ const L = supSkuItems(supConPaso(supFiltrados())), box = c.querySelector('.rqm-lista'), n = box ? box.querySelectorAll('.rqx-it').length : 0;
     if(box && n < L.length) box.insertAdjacentHTML('beforeend', supSkuFilas(L, n, 40)); if(!box || n + 40 >= L.length){ m.remove(); return; }
     requestAnimationFrame(function(){ const r = m.getBoundingClientRect(); if(m.isConnected && r.top < window.innerHeight + 900) appSupMas(); }); return; }
-  const l = supCardsDe(supConPaso(supFiltrados())), n = c.querySelectorAll('.sup-card').length;
+  const l = supCardsDe(supConPaso(supFiltrados())), n = c.querySelectorAll(':scope > .sup-card').length;   // v1195: sin contar los finalizados de la búsqueda
   if(n < l.length) m.insertAdjacentHTML('beforebegin', l.slice(n, n + 30).map(supCard).join(''));
   if(n + 30 >= l.length){ m.remove(); return; }
   // Si el final sigue a la vista (pantalla grande), se agrega otra tanda en el siguiente cuadro.
@@ -21513,7 +21516,11 @@ function appSupReqHtml(){
     <div class="m-buscar pc-buscar-gen"><input type="search" id="supBusca" placeholder="🔍 N° de req. o producto" value="${e(APP_SUP.q)}">${1 ? '<button type="button" class="pc-img-btn sup-famb" data-supfam="1" title="Resumen por familia (PDF o Excel)" aria-label="Resumen por familia"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="#12304a"/><path d="M7.5 16.5v-4M12 16.5V7.5M16.5 16.5v-6.5" stroke="#6ff2d6" stroke-width="2.3" stroke-linecap="round"/></svg></button>' : ''}<span class="sup-xlsw">${1 ? '' : INV_XLS_BTN.replace('data-invxls="1"', 'data-supxls="1"').replace('Exportar a Excel lo que se muestra', 'Descargar en Excel el estado de los productos de lo filtrado')}${supPryTl()}</span></div>
     ${appVeAlmRq() ? supSkChips(l) : ''}
     <div id="supLista">${APP_SUP.paso ? (function(){ const L = supSkuItems(l); return `<div class="rqm rqm-lista sup-sku">${rqCabFilas()}${supSkuFilas(L, 0, 40)}</div>${L.length > 40 ? '<div class="sup-mas" id="supMas"></div>' : ''}`; })()
-      : (function(){ const lc = supCardsDe(l); return lc.slice(0, n0).map(supCard).join('') + (lc.length > n0 ? '<div class="sup-mas" id="supMas"></div>' : '') + (lc.length ? '' : `<div class="ini-card"><div class="ini-vacio">${supSoloMios() && !G.l.length ? 'No encontré requerimientos a tu nombre.' : APP_SUP.fin ? 'No hay requerimientos ' + SUP_FIN_TXT[APP_SUP.fin] + ' con ese filtro.' : 'No hay requerimientos pendientes con ese filtro.'}</div></div>`); })()}</div></div>`;
+      : (function(){ const lc = supCardsDe(l);
+        // v1195 (Piero: "cuando busco un req puntual, si ya está finalizado igual debe salir abajo"): con una búsqueda, los finalizados o archivados que coinciden van debajo
+        const fx = APP_SUP.q && !APP_SUP.fin && !supSkTarj() && appVeAlmRq() ? l.filter(function(g){ const s = supEstReq(g); return s === 'fin' || s === 'arch'; }) : [];
+        const fh = fx.length ? `<div class="sup-finq"><p class="sup-finq-t">Finalizados o archivados que coinciden con «${e(APP_SUP.q)}» · ${fx.length}</p>${fx.slice(0, 20).map(supCard).join('')}${fx.length > 20 ? '<p class="sup-finq-t">… y ' + (fx.length - 20) + ' más: afina la búsqueda.</p>' : ''}</div>` : '';
+        return lc.slice(0, n0).map(supCard).join('') + (lc.length > n0 ? '<div class="sup-mas" id="supMas"></div>' : '') + fh + (lc.length || fx.length ? '' : `<div class="ini-card"><div class="ini-vacio">${supSoloMios() && !G.l.length ? 'No encontré requerimientos a tu nombre.' : APP_SUP.fin ? 'No hay requerimientos ' + SUP_FIN_TXT[APP_SUP.fin] + ' con ese filtro.' : 'No hay requerimientos pendientes con ese filtro.'}</div></div>`); })()}</div></div>`;
 }
 // Excel del Supervisor con el mismo formato que el status de Compras pendientes (03.11.2026, Piero): hoja 1 con el resumen
 // (KPIs, dónde están los ítems y una fila por req. con su avance), hoja 2 con cada producto, su estado en color y cómo va.
@@ -23277,6 +23284,7 @@ function appPanelCerrarYa(){ const el = document.getElementById('appOC'); if(!el
 function appOCCerrar(){
   const el = document.getElementById('appOC');
   if(!el || !el.classList.contains('abierto')) return false;
+  el.classList.remove('sobre-lz');   // v1195
   el.classList.add('cerrando'); clearTimeout(el._cierre);
   el._cierre = setTimeout(function(){ el.classList.remove('abierto', 'cerrando', 'ancho'); }, 200);
   return true;
