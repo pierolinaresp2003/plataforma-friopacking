@@ -8097,6 +8097,17 @@ function invEsDanfoss(r){ const c = invDanfossCods(), d = sinAcentos(String(r.de
 //    para stock (se compra contra pedido).
 const INV_REPO = { n:24, z:{ A:1.65, B:1.28, C:1.04 }, S:{ nacional:30, importado:250 }, i:0.25, R:{ nacional:[1, 6], importado:[3, 12] }, LT:{ nacional:15, importado:90 } };
 let INV_SOLO_REPO = false;
+// v1156 (30.12.2026, Piero: "quiero que use tu ROP con SS en base al consumo, tú decide esos números basándote en cálculos"): el panel de
+// Reposición del kardex usa el mismo invRepoCalc de la tabla. La clase A/B/C (nivel de servicio) sale de la última tabla vista
+// (INV_CLS) o, si no se abrió, del Pareto de consumo de toda su familia (invClsDe).
+const INV_CLS = new Map();
+function invClsDe(p){ if(INV_CLS.has(p.codigo)) return INV_CLS.get(p.codigo);
+  const it = appInvIndice().items, me = it.find(function(y){ return y.r === p || y.r.codigo === p.codigo; }); if(!me) return '';
+  const M = appMemo('invClsFam:' + me.famU, function(){ const L = it.filter(function(y){ return y.famU === me.famU; }).map(function(y){ let q = 0;
+      (y.r.kardexMovs || []).forEach(function(m){ if(m.f && (m.s || 'lima') === 'lima' && m.q < 0 && +m.f.slice(0, 4) >= 2023) q -= m.q; }); return [y.r.codigo, q]; }).sort(function(a, b){ return b[1] - a[1]; });
+    const T = L.reduce(function(a, z){ return a + z[1]; }, 0) || 1, m = new Map(); let ac = 0;
+    L.forEach(function(z){ const a0 = ac / T; ac += z[1]; m.set(z[0], !z[1] ? '' : a0 < 0.8 ? 'A' : a0 < 0.95 ? 'B' : 'C'); }); return m; });
+  return M.get(p.codigo) || ''; }
 function invRepoLT(cods, org, r){
   const idx = indiceOcPorProducto(), L = [], DIA = 864e5;
   cods.forEach(function(c){ const g = idx.get(String(c).trim()); if(!g) return;
@@ -8123,14 +8134,14 @@ function invRepoCalc(x){
   const d12 = d.slice(-12), m12 = d12.reduce(function(s, v){ return s + v; }, 0) / 12;
   const sig = er.length >= 6 ? Math.sqrt(er.reduce(function(s, v){ return s + v * v; }, 0) / er.length) : Math.sqrt(d12.reduce(function(s, v){ return s + (v - m12) * (v - m12); }, 0) / 11);
   const p12 = d.slice(-24, -12).reduce(function(s, v){ return s + v; }, 0), tend = p12 > 0 ? m12 * 12 / p12 - 1 : null;
-  const cp = comprasDeProducto(cods), org = invImpVeces(cods) >= 2 || cp.origen === 'importado' || (!cp.origen && x.origen === 'importado') ? 'importado' : 'nacional';   // v1154
+  const cp = comprasDeProducto(cods), org = x.orgF || (invImpVeces(cods) >= 2 || cp.origen === 'importado' || (!cp.origen && x.origen === 'importado') ? 'importado' : 'nacional');   // v1154 · v1156: orgF = el que se elige en el kardex
   const LT = invRepoLT(cods, org, r), Lm = LT.d / 30.4;
   let C = +r.costoUnit > 0 ? +r.costoUnit : 0; if(!C){ const Cm = invComprasPorCodigo(); let u = 0, qq = 0; cods.forEach(function(c){ const g = Cm.get(c); if(!g) return; [cy - 1, cy].forEach(function(y){ u += g.uy[y] || 0; qq += g.q[y] || 0; }); }); C = qq > 0 ? u / qq : 0; }
   const lim = INV_REPO.R[org]; let R = org === 'importado' ? 4 : 2;
   if(C > 0 && F > 0) R = Math.min(lim[1], Math.max(lim[0], Math.round(12 * Math.sqrt(2 * INV_REPO.S[org] / (INV_REPO.i * C * F * 12)))));
   const z = INV_REPO.z[x.cls] || 1.04, rop = F * Lm + z * sig * Math.sqrt(Lm), S = F * (Lm + R) + z * sig * Math.sqrt(Lm + R);
   const tr = transitoDisponible(r), ip = (+r.lima || 0) + tr, need = ip <= rop && S - ip > 0;
-  return { F:F, sig:sig, met:met, L:LT.d, Lf:LT.f, R:R, z:z, rop:rop, S:S, ip:ip, tr:tr, need:need, q:need ? Math.ceil(S - ip) : 0, org:org, C:C, N:N, tend:tend }; }
+  return { F:F, sig:sig, met:met, L:LT.d, Lf:LT.f, R:R, z:z, rop:rop, S:S, ip:ip, tr:tr, need:need, q:need ? Math.ceil(S - ip) : 0, org:org, C:C, N:N, tend:tend, ss:z * sig * Math.sqrt(Lm) }; }
 function invRepoTxt(rp, um){ const k = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:1 }); };
   if(!rp || !(rp.F > 0)) return (rp && rp.nota) || '';
   return (rp.need ? 'Reponer: posición ' + k(rp.ip) + ' (Lurín + ' + k(rp.tr) + ' en tránsito libre) ≤ ROP ' + k(rp.rop) + '. Comprar ' + Math.ceil(rp.S - rp.ip) + ' ' + um + ' para llegar a ' + k(rp.S) + '.'
@@ -8196,7 +8207,7 @@ function invParetoFilas(g){
   }).sort(function(a, b){ return b.met - a.met || (b.r.consumoMensual || 0) - (a.r.consumoMensual || 0) || b.usd - a.usd; });
   const tot = l.reduce(function(a, x){ return a + x.usd; }, 0), totC = l.reduce(function(a, x){ return a + x.met; }, 0); let ac = 0;
   l.forEach(function(x){ const antes = ac; ac += x.met; x.acum = totC ? ac / totC : 0; x.cls = !x.met ? '' : (antes / (totC || 1) < 0.8 ? 'A' : (antes / (totC || 1) < 0.95 ? 'B' : 'C')); });
-  l.forEach(function(x, i){ x.pos = i; try{ x.repo = invRepoCalc(x); }catch(err){ x.repo = null; } });   // v1149: reposición pronosticada
+  l.forEach(function(x, i){ x.pos = i; INV_CLS.set(x.r.codigo, x.cls); try{ x.repo = invRepoCalc(x); }catch(err){ x.repo = null; } });   // v1149: reposición pronosticada
   // v1151: a quién se le compra lo que hay que reponer — el proveedor con más US$ comprados en el mismo origen (importación / nacional).
   l.forEach(function(x){ const t = {}, o = x.repo && x.repo.F > 0 ? x.repo.org : (x.origen === 'importado' || x.origen === 'nacional' ? x.origen : '');   // v1153: para todos
     ((x.r.codigos && x.r.codigos.length) ? x.r.codigos : [x.r.codigo]).forEach(function(c){ const gC = C.get(c); if(!gC || !gC.pvo) return;
@@ -8562,14 +8573,15 @@ function drawKardexSimple(p, cont){   // cont: contenedor de la app (Inventario 
   const box = cont ? cont.querySelector('.kx-chart') : document.getElementById('kardexChart'), e = escapeHtml, um = e((p.unidad || '').trim());
   const n = function(v, d){ return v == null || isNaN(v) ? '—' : Number(v).toLocaleString('es-PE', { maximumFractionDigits:d == null ? 2 : d }); };
   const suc = kardexSucursal || 'lima', meses = Math.max(0, Number((document.getElementById('mesesAbastecer') || {}).value) || 3);
-  let pr = null; try{ pr = pedirRowsFor(meses, 'todos').rows.find(function(x){ return x.codigo === p.codigo; }); }catch(err){}
-  const aPedir = pr && pr.hayQuePedir !== false && pr.aPedir > 0 ? Math.round(pr.aPedir) : 0, cons = +p.consumoMensual || 0;
+  const cons = +p.consumoMensual || 0;
   // Origen nacional / importación (22.10.2026, Piero: "olvidaste la opción de ver si es importación o nacional porque ahí cambia el
   // ROP y el SS"): por defecto lo que dice la última OC (mismo criterio que ropEfectivo); el botón lo fuerza (kardexOrigen).
   const ltN = p.leadTime > 0 ? p.leadTime : null, ltI = p.leadTimeImp > 0 ? p.leadTimeImp : null, compO = comprasDeProducto(p.codigos || [p.codigo]);
   const nImpK = invImpVeces(p.codigos || [p.codigo]), impAuto = nImpK >= 2 || (compO.origen != null ? compO.origen === 'importado' : (ltN == null && ltI != null));   // v1154
   const esImp = kardexOrigen != null ? kardexOrigen === 'importado' : impAuto;
-  const rop = ropRedondo(esImp && p.ropImp > 0 ? p.ropImp : p.rop), ss = esImp && p.stockSeguridadImp > 0 ? p.stockSeguridadImp : p.stockSeguridad;
+  // v1156: ROP, stock de seguridad, lead time y compra con invRepoCalc (pronóstico, σ del error, lead time real), ya no los del Excel.
+  let rp = null; try{ const o = esImp ? 'importado' : 'nacional'; rp = invRepoCalc({ r:p, cls:invClsDe(p), origen:o, orgF:o }); }catch(err){}
+  const hayR = !!(rp && rp.F > 0), rop = hayR ? Math.ceil(rp.rop) : 0, ss = hayR ? Math.ceil(rp.ss) : null;
   { const tt = cont ? cont.querySelector('.kx-title') : document.getElementById('kardexTitle'), sb = cont ? null : document.getElementById('kardexSub');   // código y nombre juntos, sin "Kardex —"
     if(tt) tt.textContent = p.codigo + ' — ' + (p.descripcion || '').trim() + (p.nCodigos > 1 ? ' (' + p.nCodigos + ' códigos homologados)' : '');
     if(sb && sb.firstChild && sb.firstChild.nodeType === 3) sb.firstChild.textContent = ''; }
@@ -8613,10 +8625,10 @@ function drawKardexSimple(p, cont){   // cont: contenedor de la app (Inventario 
     ${kxPorAnioHtml(p, yC)}<div class="kx-c"><h4>Consumo</h4>
       <div class="kx-kv"><span>Por mes</span><b>${n(cons)} ${um}</b></div><div class="kx-kv"><span>Por año</span><b>${n(cons * 12, 0)} ${um}</b></div></div>
     <div class="kx-c"><h4>Reposición <span class="kx-seg">${[['nacional', 'Nacional'], ['importado', 'Importación']].map(function(o){ return `<button type="button" data-korg="${o[0]}" class="${(o[0] === 'importado') === esImp ? 'on' : ''}">${o[1]}</button>`; }).join('')}</span></h4>
-      <div class="kx-kv"><span>Punto de reorden</span><b>${n(rop)}</b></div><div class="kx-kv"><span>Stock de seguridad</span><b>${n(ss)}</b></div>
-      <div class="kx-kv"><span>Tiempo de entrega</span><b>${lt ? n(lt, 0) + ' días' : '—'}</b></div>
-      <div class="kx-kv ped${aPedir ? ' si' : ''}"><span>¿Pedir? (${n(meses)} ${meses === 1 ? 'mes' : 'meses'})</span><b>${aPedir ? n(aPedir, 0) + ' ' + um : 'No'}</b></div>
-      <small class="kx-nota">${nImpK >= 2 ? 'Se importó ' + nImpK + ' veces desde 2023: se usa importación.' : 'Según la última OC es ' + orgAuto.toLowerCase() + '.'}</small></div></div>`;
+      <div class="kx-kv"><span>Punto de reorden</span><b>${hayR ? n(rop, 0) : '—'}</b></div><div class="kx-kv"><span>Stock de seguridad</span><b>${hayR ? n(ss, 0) : '—'}</b></div>
+      <div class="kx-kv"><span>Tiempo de entrega</span><b>${hayR ? n(rp.L, 0) + ' días' : '—'}</b></div>
+      <div class="kx-kv ped${rp && rp.need ? ' si' : ''}"><span>¿Pedir?${hayR ? ' (cubre ' + rp.R + (rp.R === 1 ? ' mes)' : ' meses)') : ''}</span><b${hayR ? ` title="${e(invRepoTxt(rp, (p.unidad || '').trim()))}"` : ''}>${rp && rp.need ? n(rp.q, 0) + ' ' + um : 'No'}</b></div>
+      <small class="kx-nota">${nImpK >= 2 ? 'Se importó ' + nImpK + ' veces desde 2023: se usa importación.' : 'Según la última OC es ' + orgAuto.toLowerCase() + '.'}${hayR ? ' Pronóstico ' + n(rp.F, 1) + ' ' + um + '/mes · servicio ' + (rp.z >= 1.6 ? '95' : rp.z >= 1.2 ? '90' : '85') + ' % · lead time ' + rp.Lf + '.' : rp && rp.nota ? ' ' + e(rp.nota) + '.' : ''}</small></div></div>`;
   const bar = `<div class="ks-bar"><span class="lbl">Período</span><span class="kx-seg">${['todo'].concat(anios).map(function(y){ return `<button type="button" data-kanio="${y}" class="${anioSel === y ? 'on' : ''}">${y === 'todo' ? 'Todos' : y}</button>`; }).join('')}</span>
     <span class="ks-hint">Arrastra sobre el gráfico para acercar · doble clic para ver todo</span></div>`;
   // Escalas
