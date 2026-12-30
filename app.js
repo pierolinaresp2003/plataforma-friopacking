@@ -1390,8 +1390,8 @@ function buildSnapshot(){
           c: r.codigo, cs: (r.nCodigos>1 ? r.codigos : undefined), d: r.descripcion, u: r.unidad,
           // Desglose por código de un producto homologado: [código, ica, lima, trujillo, tránsito].
           // Solo cuando hay más de un código — si no, el producto ya es el código.
-          ms: (r.nCodigos>1 && r.miembros) ? r.miembros.map(m=>[m.codigo, n(m.ica), n(m.lima), n(m.trujillo), n(m.transito)]) : undefined,
-          i: n(r.ica), l: n(r.lima), t: n(r.trujillo), tr: n(r.transito),
+          ms: (r.nCodigos>1 && r.miembros) ? r.miembros.map(m=>[m.codigo, n(m.ica), n(m.lima), n(m.trujillo), n(m._trX != null ? m._trX : m.transito)]) : undefined,
+          i: n(r.ica), l: n(r.lima), t: n(r.trujillo), tr: n(r._trX != null ? r._trX : r.transito),   // v1151: el del Excel (lo vigente se recalcula)
           rv: n(r.reserva), pk: n(r.picking), rp: n(r.rop), eq: n(r.eoq),
           cm: n(r.consumoMensual), cb: n(r.cobertura), sg: n(r.stockSeguridad),
           cu: (r.costoUnit==null ? undefined : Math.round(r.costoUnit*10000)/10000),
@@ -3388,6 +3388,7 @@ function loadFromSnapshot(snap){
       disponible: (r.l||0) + (r.tr||0) - (r.rv||0) - (r.pk||0),
     })),
   }) : null;
+  trDefinir(ALMACEN_DATA && ALMACEN_DATA.rows);   // v1151
   populateGastoAnios();
   populateProcesoFilters();
   setStatus("Viendo datos publicados de " + (snap.filename || "un archivo") + ".", "ok");
@@ -4269,7 +4270,7 @@ const ALMACEN_UM_SIN_TRASLADO = ['MTS'];
 function transitoDisponible(r){
   if(!(r.transito > 0)) return 0;
   const compras = comprasDeProducto(r.codigos || [r.codigo]);
-  const comprometido = compras.pendientes.reduce((a,o)=> a + (o.cantReq || 0), 0);
+  const V = trVencidasIdx(), comprometido = compras.pendientes.reduce((a,o)=> a + (V.oc.has(o.oc) ? 0 : (o.cantReq || 0)), 0);   // v1151: sin OC vencidas
   return Math.max(0, r.transito - comprometido);
 }
 function stockParaReposicion(r){
@@ -5409,6 +5410,7 @@ async function processAlmacen(wb, filename){
         const mv = ((kardexIng && kardexIng.movs[o[0]]) || []).concat(((kardexMov && kardexMov.movs[o[0]]) || []).map(function(m){ return Object.assign({}, m, { q:-m.q }); }));
         return mv.length ? o.concat([almInvMeses(mv)]) : o; }); })(),
   };
+  trDefinir(productos);   // v1151: tránsito sin OC vencidas
   const nRepo = productos.filter(r=>r.estado==='reposicion').length;
   const extraHom = ALMACEN_DATA.nGruposHomologados
     ? ' Homologué ' + ALMACEN_DATA.nHomologados + ' códigos que significan lo mismo en ' + ALMACEN_DATA.nGruposHomologados + ' productos.'
@@ -7840,8 +7842,9 @@ function invComprasPorCodigo(){
     ((GASTO_DATA && GASTO_DATA.rows) || []).forEach(function(r){
       if(!r.codigo || !(r.anio >= 2023)) return;
       const usd = (r.moneda === 'US$' || r.moneda === 'USD') ? (+r.montoNativo || 0) : (+r.montoPEN || 0) / tc;
-      const x = m.get(r.codigo) || { usd:0, q:{}, org:{}, pv:{}, uy:{} }; x.usd += usd; x.q[r.anio] = (x.q[r.anio] || 0) + (+r.cantidad || 0); x.uy[r.anio] = (x.uy[r.anio] || 0) + usd;   // uy: US$ por año (v1138)
-      x.org[r.origen || 'nacional'] = (x.org[r.origen || 'nacional'] || 0) + usd; x.pv[r.proveedor || '—'] = (x.pv[r.proveedor || '—'] || 0) + usd; m.set(r.codigo, x);
+      const x = m.get(r.codigo) || { usd:0, q:{}, org:{}, pv:{}, uy:{}, pvo:{} }; x.usd += usd; x.q[r.anio] = (x.q[r.anio] || 0) + (+r.cantidad || 0); x.uy[r.anio] = (x.uy[r.anio] || 0) + usd;   // uy: US$ por año (v1138)
+      x.org[r.origen || 'nacional'] = (x.org[r.origen || 'nacional'] || 0) + usd; x.pv[r.proveedor || '—'] = (x.pv[r.proveedor || '—'] || 0) + usd;
+      const ko = (r.origen || 'nacional') + '|' + (r.proveedor || '—'); x.pvo[ko] = (x.pvo[ko] || 0) + usd; m.set(r.codigo, x);   // v1151: proveedor por origen
     });
     return m;
   });
@@ -8098,18 +8101,23 @@ function invRepoLT(cods, org, r){
   const x = org === 'importado' ? r.leadTimeImp : r.leadTime; if(x > 0 && x <= 365) return { d:x, f:'Excel' };
   return { d:INV_REPO.LT[org], f:'referencia' }; }
 function invRepoCalc(x){
-  const r = x.r, cods = (r.codigos && r.codigos.length) ? r.codigos : [r.codigo], cut = appIndCorte(), cy = cut.getUTCFullYear(), cm = cut.getUTCMonth(), N = INV_REPO.n, pos = new Map(), d = [];
+  const r = x.r, cods = (r.codigos && r.codigos.length) ? r.codigos : [r.codigo], cut = appIndCorte(), cy = cut.getUTCFullYear(), cm = cut.getUTCMonth(), N = Math.max(INV_REPO.n, (cy - 2023) * 12 + cm), pos = new Map(), d = [];
+  // v1151 (29.12.2026, Piero: "¿estás considerando … de 2023 a este año? … la desviación estándar? … un pronóstico"): toda la historia
+  // mensual de salidas de Lurín desde ene-2023 (sin el mes en curso); σ = desviación estándar del error del pronóstico a 1 mes en los
+  // últimos 24 meses (lo que de verdad se equivoca el pronóstico, base del stock de seguridad); tendencia 12 vs 12 meses anteriores.
   for(let k = N; k >= 1; k--){ const t = new Date(Date.UTC(cy, cm - k, 1)); pos.set(t.getUTCFullYear() * 100 + t.getUTCMonth() + 1, N - k); d.push(0); }
   (r.kardexMovs || []).forEach(function(m){ if(!m.f || !(m.q < 0) || (m.s || 'lima') !== 'lima' || (m.mo && !ALM_CONSUMO.test(m.mo))) return;
     const i = pos.get(+m.f.slice(0, 4) * 100 + +m.f.slice(5, 7)); if(i != null) d[i] -= m.q; });
-  const nz = d.filter(function(v){ return v > 0; }).length, rec = d.slice(-12).some(function(v){ return v > 0; });
+  const nz = d.slice(-24).filter(function(v){ return v > 0; }).length, rec = d.slice(-12).some(function(v){ return v > 0; });
   if(nz < 3 || !rec) return { F:0, need:false, nota:nz ? 'Pocas salidas en 24 meses: se compra contra pedido, no para stock' : 'Sin salidas de Lurín en 24 meses' };
-  let F, met;
-  if(N / nz < 1.32){ met = 'suavizamiento exponencial'; const a = 0.2; let lv = d.slice(0, 6).reduce(function(s, v){ return s + v; }, 0) / 6;
-    for(let t = 6; t < N; t++) lv += a * (d[t] - lv); F = lv; }
+  let F, met; const er = [], ok = function(t, f){ if(t >= N - 24) er.push(d[t] - f); };
+  if(24 / nz < 1.32){ met = 'suavizamiento exponencial'; const a = 0.2; let lv = d.slice(0, 6).reduce(function(s, v){ return s + v; }, 0) / 6;
+    for(let t = 6; t < N; t++){ ok(t, lv); lv += a * (d[t] - lv); } F = lv; }
   else { met = 'Croston (demanda intermitente)'; const a = 0.15, t0 = d.findIndex(function(v){ return v > 0; }); let z = d[t0], p = t0 + 1, q = 1;
-    for(let t = t0 + 1; t < N; t++){ if(d[t] > 0){ z += a * (d[t] - z); p += a * (q - p); q = 1; } else q++; } F = (1 - a / 2) * z / p; }
-  const d12 = d.slice(-12), m12 = d12.reduce(function(s, v){ return s + v; }, 0) / 12, sig = Math.sqrt(d12.reduce(function(s, v){ return s + (v - m12) * (v - m12); }, 0) / 11);
+    for(let t = t0 + 1; t < N; t++){ ok(t, (1 - a / 2) * z / p); if(d[t] > 0){ z += a * (d[t] - z); p += a * (q - p); q = 1; } else q++; } F = (1 - a / 2) * z / p; }
+  const d12 = d.slice(-12), m12 = d12.reduce(function(s, v){ return s + v; }, 0) / 12;
+  const sig = er.length >= 6 ? Math.sqrt(er.reduce(function(s, v){ return s + v * v; }, 0) / er.length) : Math.sqrt(d12.reduce(function(s, v){ return s + (v - m12) * (v - m12); }, 0) / 11);
+  const p12 = d.slice(-24, -12).reduce(function(s, v){ return s + v; }, 0), tend = p12 > 0 ? m12 * 12 / p12 - 1 : null;
   const cp = comprasDeProducto(cods), org = cp.origen === 'importado' || (!cp.origen && x.origen === 'importado') ? 'importado' : 'nacional';
   const LT = invRepoLT(cods, org, r), Lm = LT.d / 30.4;
   let C = +r.costoUnit > 0 ? +r.costoUnit : 0; if(!C){ const Cm = invComprasPorCodigo(); let u = 0, qq = 0; cods.forEach(function(c){ const g = Cm.get(c); if(!g) return; [cy - 1, cy].forEach(function(y){ u += g.uy[y] || 0; qq += g.q[y] || 0; }); }); C = qq > 0 ? u / qq : 0; }
@@ -8117,11 +8125,13 @@ function invRepoCalc(x){
   if(C > 0 && F > 0) R = Math.min(lim[1], Math.max(lim[0], Math.round(12 * Math.sqrt(2 * INV_REPO.S[org] / (INV_REPO.i * C * F * 12)))));
   const z = INV_REPO.z[x.cls] || 1.04, rop = F * Lm + z * sig * Math.sqrt(Lm), S = F * (Lm + R) + z * sig * Math.sqrt(Lm + R);
   const tr = transitoDisponible(r), ip = (+r.lima || 0) + tr, need = ip <= rop && S - ip > 0;
-  return { F:F, sig:sig, met:met, L:LT.d, Lf:LT.f, R:R, z:z, rop:rop, S:S, ip:ip, tr:tr, need:need, q:need ? Math.ceil(S - ip) : 0, org:org, C:C }; }
+  return { F:F, sig:sig, met:met, L:LT.d, Lf:LT.f, R:R, z:z, rop:rop, S:S, ip:ip, tr:tr, need:need, q:need ? Math.ceil(S - ip) : 0, org:org, C:C, N:N, tend:tend }; }
 function invRepoTxt(rp, um){ const k = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:1 }); };
   if(!rp || !(rp.F > 0)) return (rp && rp.nota) || '';
   return (rp.need ? 'Reponer: posición ' + k(rp.ip) + ' (Lurín + ' + k(rp.tr) + ' en tránsito libre) ≤ ROP ' + k(rp.rop) + '. Comprar ' + Math.ceil(rp.S - rp.ip) + ' ' + um + ' para llegar a ' + k(rp.S) + '.'
-    : 'No hace falta reponer: posición ' + k(rp.ip) + ' > ROP ' + k(rp.rop) + '.') + '\nPronóstico ' + k(rp.F) + ' ' + um + '/mes (' + rp.met + ') · σ ' + k(rp.sig) + ' · lead time ' + Math.round(rp.L) + ' días (' + rp.Lf + ', ' + rp.org + ')'
+    : 'No hace falta reponer: posición ' + k(rp.ip) + ' > ROP ' + k(rp.rop) + '.') + '\nPronóstico ' + k(rp.F) + ' ' + um + '/mes (' + rp.met + ', ' + rp.N + ' meses de salidas de Lurín desde ene-2023) · σ del error ' + k(rp.sig)
+    + (rp.tend != null ? ' · tendencia ' + (rp.tend >= 0 ? '+' : '') + Math.round(rp.tend * 100) + ' % vs 12 meses anteriores' : '')
+    + '\nPróximos 3 meses ≈ ' + k(rp.F * 3) + ' ' + um + ' (rango 95 %: ' + k(Math.max(0, rp.F * 3 - 1.96 * rp.sig * Math.sqrt(3))) + '–' + k(rp.F * 3 + 1.96 * rp.sig * Math.sqrt(3)) + ')\nLead time ' + Math.round(rp.L) + ' días (' + rp.Lf + ', ' + rp.org + ')'
     + ' · cubre ' + rp.R + (rp.R === 1 ? ' mes' : ' meses') + ' · servicio ' + (rp.z >= 1.6 ? '95' : rp.z >= 1.2 ? '90' : '85') + ' %'; }
 function invParetoFilas(g){
   const C = invComprasPorCodigo(), yF = appIndCorte().getUTCFullYear(), anios = []; for(let y = 2023; y <= yF; y++) anios.push(y);
@@ -8150,6 +8160,11 @@ function invParetoFilas(g){
   const tot = l.reduce(function(a, x){ return a + x.usd; }, 0), totC = l.reduce(function(a, x){ return a + x.met; }, 0); let ac = 0;
   l.forEach(function(x){ const antes = ac; ac += x.met; x.acum = totC ? ac / totC : 0; x.cls = !x.met ? '' : (antes / (totC || 1) < 0.8 ? 'A' : (antes / (totC || 1) < 0.95 ? 'B' : 'C')); });
   l.forEach(function(x, i){ x.pos = i; try{ x.repo = invRepoCalc(x); }catch(err){ x.repo = null; } });   // v1149: reposición pronosticada
+  // v1151: a quién se le compra lo que hay que reponer — el proveedor con más US$ comprados en el mismo origen (importación / nacional).
+  l.forEach(function(x){ if(!(x.repo && x.repo.need)) return; const t = {}, o = x.repo.org;
+    ((x.r.codigos && x.r.codigos.length) ? x.r.codigos : [x.r.codigo]).forEach(function(c){ const gC = C.get(c); if(!gC || !gC.pvo) return;
+      Object.keys(gC.pvo).forEach(function(k){ const j = k.indexOf('|'); if(k.slice(0, j) === o) t[k.slice(j + 1)] = (t[k.slice(j + 1)] || 0) + gC.pvo[k]; }); });
+    x.prov = Object.keys(t).sort(function(a, b){ return t[b] - t[a]; })[0] || x.pv || 'Sin compras registradas'; });
   const cods = new Set(); g.rows.forEach(function(r){ ((r.codigos && r.codigos.length) ? r.codigos : [r.codigo]).forEach(function(c){ cods.add(c); }); });
   return { l:l, tot:tot, totC:totC, anios:anios, cods:cods };
 }
@@ -8230,8 +8245,11 @@ function kxDetalleTransito(cod){
   const r = kxProducto(cod); if(!r) return;
   const e = escapeHtml, um = (r.unidad || '').trim(), n = function(v){ return Number(v || 0).toLocaleString('es-PE', { maximumFractionDigits:2 }); };
   const fd = function(d){ return d ? fmtDate(d) : '—'; }, hoy = new Date();
-  let l = []; try{ l = trTransitoDe(r.codigo, r.codigos) || []; }catch(err){}
+  let l = [], lv = []; try{ l = trTransitoDe(r.codigo, r.codigos) || []; lv = trTransitoDe(r.codigo, r.codigos, 'venc') || []; }catch(err){}
   const tot = l.reduce(function(a, o){ return a + (o.cant || 0); }, 0);
+  // v1151: las OC vencidas no cuentan; se nombran abajo para que se sepa qué se quitó.
+  const venc = lv.length ? `<small class="kx-nota" style="display:block;margin-top:10px">No cuentan como en tránsito (${lv.length === 1 ? 'OC vencida' : lv.length + ' OC vencidas'}: ya llegaron o no llegarán): ${lv.map(function(o){ const f = o.fCompromiso || o.fEntregaRef;
+    return e(o.oc) + ' · ' + n(o.cant) + ' ' + e(o.unidad || um) + (f ? ' · debió llegar el ' + fd(f) : o.fOrden ? ' · OC del ' + fd(o.fOrden) : ''); }).join(' · ')}</small>` : '';
   // Importaciones con lo mismo que se ve en Compras (22.10.2026, Piero: "considera en el en tránsito la misma información que se tiene
   // de compras para importaciones: el ETD, el zarpe, el ETA…"): estado del embarque, zarpe (ETD), llegada (ETA), agencia, BL y avance
   // del seguimiento de contenedores (ocImportInfo / embDe); en nacional, la fecha comprometida y si ya está vencida.
@@ -8248,8 +8266,8 @@ function kxDetalleTransito(cod){
       <td>${est}</td><td class="f">${esImp ? fd(etd) : '—'}</td><td class="f">${esImp ? fd(eta) : '—'}</td><td class="f">${fd(o.fCompromiso || o.fEntregaRef)}</td><td>${extra}</td></tr>`; };
   kxModal(`${cod} — En tránsito: ${n(r.transito)} ${um}`, l.length ? `<div class="ks-kdx"><div class="ks-kdx-w"><table><thead><tr><th>OC</th><th>Proveedor</th><th>Origen</th><th class="num">Cantidad</th><th>Fecha OC</th><th>Estado</th><th>Zarpe (ETD)</th><th>Llegada (ETA)</th><th>Entrega comprometida</th><th>Agencia / BL / notas</th></tr></thead><tbody>
     ${l.map(fila).join('')}
-    </tbody><tfoot><tr><td colspan="3">Total en OC pendientes</td><td class="num">${n(tot)}</td><td colspan="6"></td></tr></tfoot></table></div></div>`
-    : `<div class="ini-vacio">No se encontraron OC pendientes de llegar para este código${+r.transito > 0 ? ' (el tránsito sale del Reporte Almacén; carga Reporte Maestro / PedidoSinReq para ver las OC)' : ''}.</div>`);
+    </tbody><tfoot><tr><td colspan="3">Total en OC pendientes</td><td class="num">${n(tot)}</td><td colspan="6"></td></tr></tfoot></table></div></div>${venc}`
+    : `<div class="ini-vacio">No se encontraron OC pendientes de llegar para este código${+r.transito > 0 ? ' (el tránsito sale del Reporte Almacén; carga Reporte Maestro / PedidoSinReq para ver las OC)' : ''}.</div>${venc}`);
 }
 document.addEventListener('click', function(ev){
   const o = ev.target.closest('[data-kxoc]');
@@ -8295,16 +8313,25 @@ let INV_XLS = null;
 // v1148 (29.12.2026, Piero: "se laguea mucho cuando veo lo de inventario"): la tabla de la familia tenía TODOS sus productos a la vez (Eléctrico:
 // 1,609 filas, ~38 mil elementos y 82 mil px de alto). Ahora pinta los primeros INV_LOTE_N y agrega el resto por tandas al bajar (no se quita nada:
 // todos los productos siguen en la lista y en el Excel). Los clics ya van por delegación (data-invkdx, data-kxmov, data-ivfhom), así que sirven igual.
-const INV_LOTE_N = 60, INV_LOTE_MAS = 120; let INV_LOTE = null;
-function invLoteIni(l, fila, cols){ const id = Date.now() + '' + Math.random().toString(36).slice(2, 6);
-  INV_LOTE = l.length > INV_LOTE_N ? { id:id, l:l, fila:fila, n:INV_LOTE_N } : null; if(!INV_LOTE) return '';
-  requestAnimationFrame(invLoteChk); return `<tr class="ivf-mas" data-ivfmas="${id}"><td colspan="${cols}">Mostrando ${appN(INV_LOTE_N)} de ${appN(l.length)} · baja para ver más</td></tr>`; }
-function invLoteChk(){ const L = INV_LOTE; if(!L) return; const s = document.querySelector('tr.ivf-mas[data-ivfmas="' + L.id + '"]'); if(!s){ if(!document.querySelector('tr.ivf-mas')) INV_LOTE = null; return; }
-  if(s.getBoundingClientRect().top > innerHeight + 1200) return;
-  const fin = Math.min(L.l.length, L.n + INV_LOTE_MAS); let h = ''; for(let i = L.n; i < fin; i++) h += L.fila(L.l[i], i); L.n = fin;
+// v1151 (29.12.2026, Piero: "existe un lag constante al scrollear"): cada tanda de 120 filas se metía en medio del scroll (~100 ms
+// trabado, una y otra vez) y el scroll medía la posición en cada evento. Ahora un IntersectionObserver avisa con 2,500 px de
+// anticipación y se agregan tandas de 25 cuando el navegador está libre (requestIdleCallback), antes de llegar a ellas.
+// La pantalla guarda su HTML (appPantallaHtml): al volver se pinta otra vez con solo las primeras filas, así que lo que ya se cargó se
+// cuenta en la propia marca (data-n), no en una variable — antes, al volver, se saltaba filas o no cargaba más.
+const INV_LOTE_N = 60, INV_LOTE_MAS = 25, INV_LOTES = new Map(); let INV_LOTE_IO = null;
+function invLoteIni(l, fila, cols){ if(l.length <= INV_LOTE_N) return ''; const id = Date.now() + '' + Math.random().toString(36).slice(2, 6);
+  INV_LOTES.set(id, { l:l, fila:fila }); if(INV_LOTES.size > 20) INV_LOTES.delete(INV_LOTES.keys().next().value);
+  requestAnimationFrame(invLoteObs); return `<tr class="ivf-mas" data-ivfmas="${id}" data-n="${INV_LOTE_N}"><td colspan="${cols}">Mostrando ${appN(INV_LOTE_N)} de ${appN(l.length)} · baja para ver más</td></tr>`; }
+function invLoteObs(){ const s = document.querySelector('tr.ivf-mas[data-ivfmas]'); if(INV_LOTE_IO) INV_LOTE_IO.disconnect(); if(!s || !INV_LOTES.has(s.dataset.ivfmas)) return;
+  if(!INV_LOTE_IO) INV_LOTE_IO = new IntersectionObserver(function(en){ en.forEach(function(x){ if(x.isIntersecting) invLoteSig(x.target); }); }, { rootMargin:'0px 0px 2500px 0px' });
+  INV_LOTE_IO.observe(s); }   // observar de nuevo da un aviso inmediato: si la marca sigue cerca, sigue la siguiente tanda
+function invLoteSig(s){ if(s.dataset.pend) return; s.dataset.pend = '1';
+  (window.requestIdleCallback || function(f){ return setTimeout(f, 16); })(function(){ delete s.dataset.pend; invLoteChk(s); }, { timeout:250 }); }
+function invLoteChk(s){ const L = s && s.isConnected && INV_LOTES.get(s.dataset.ivfmas); if(!L) return;
+  const n0 = +s.dataset.n || INV_LOTE_N, fin = Math.min(L.l.length, n0 + INV_LOTE_MAS); let h = ''; for(let i = n0; i < fin; i++) h += L.fila(L.l[i], i); s.dataset.n = fin;
   s.insertAdjacentHTML('beforebegin', h);
-  if(fin >= L.l.length){ s.remove(); INV_LOTE = null; } else { s.firstElementChild.textContent = 'Mostrando ' + appN(fin) + ' de ' + appN(L.l.length) + ' · baja para ver más'; requestAnimationFrame(invLoteChk); } }
-document.addEventListener('scroll', function(){ if(INV_LOTE) invLoteChk(); }, { capture:true, passive:true });
+  if(fin >= L.l.length){ s.remove(); if(INV_LOTE_IO) INV_LOTE_IO.disconnect(); }
+  else { s.firstElementChild.textContent = 'Mostrando ' + appN(fin) + ' de ' + appN(L.l.length) + ' · baja para ver más'; invLoteObs(); } }
 const INV_XLS_BTN = '<button type="button" class="pc-img-btn inv-xls" data-invxls="1" title="Exportar a Excel lo que se muestra" aria-label="Exportar a Excel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="#1d7a45"/><path d="M8.2 7.5l7.6 9M15.8 7.5l-7.6 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
 // Excel amigable (27.10.2026, Piero: "¿no puedes crear hojas por cada familia? … más amigable y simple, tal cual se muestra, con esas
 // columnas principales"): una hoja por familia (o por subgrupo si estás dentro de una), con las columnas de la fila de la app:
@@ -8428,18 +8455,26 @@ function invParetoHtml(g, app){   // app = Inventario de la app: Pareto arriba, 
   // v1137 (Piero: "tiene demasiado texto y está disperso… hazlo bien sin dejar espacios en blanco y sin quitar información; quita cosas como
   // «62 productos · … bajo el punto de reorden»"): en la app la familia es una tabla compacta como la de búsqueda. Los rótulos (años, consumo,
   // stock) van una sola vez en la cabecera, sin el resumen de texto, y la fila entera abre el detalle.
-  if(app){ const ys = P.anios, yU = ys[ys.length - 1];
+  if(app){ const ys = P.anios, yU = ys[ys.length - 1], RP = INV_SOLO_REPO, nc = ys.length + 11 + (RP ? 1 : 0);   // v1151: + Proveedor al reponer
     const fila = function(x, i){ const r = x.r, rp = x.repo, al = rp && rp.need ? rp : null, um = (r.unidad || '').trim(), rt = invRepoTxt(rp, um);   // v1149
       return `<tr class="ivf-f" data-clic="1" data-invkdx="${e(r.codigo)}"><td class="c ivf-pos">${(x.pos != null ? x.pos : i) + 1}${x.cls ? '<span class="par-cls ' + x.cls + '" title="Clase ' + x.cls + ' por consumo ' + ys[0] + '–' + yU + '">' + x.cls + '</span>' : ''}</td><td class="c ivf-cod"><span class="mono">${e(r.codigo)}</span>${invHomBtn(r)}</td><td class="ivf-p"><b>${e(r.descripcion || '—')}</b></td><td class="c ivf-um">${e((r.unidad || '').trim())}</td>
         ${ys.map(function(y){ const c = x.q[y] || 0, sl = x.sal[y] || 0;
           return `<td class="c ivf-y${ys.indexOf(y) % 2 ? ' alt' : ''}"><b class="c${c ? ' clic' : ' cero'}"${c ? ` data-kxmov="${e(r.codigo)}|${y}|in" title="Ver qué entró en ${y}"` : ''}>${c ? n(c) : '·'}</b><b class="s${sl ? ' clic' : ' cero'}"${sl ? ` data-kxmov="${e(r.codigo)}|${y}|out" title="Ver qué salió en ${y}"` : ''}>${sl ? n(sl) : '·'}</b></td>`; }).join('')}<td class="c ivf-usd">${usdK((x.uy || {})[yU])}</td>
         <td class="c ivf-k">${n(r.consumoMensual)}${al ? `<small class="ivf-pr" title="Pronóstico de salidas de Lurín por mes con el que se calcula la compra">pronóstico ${n(al.F, 1)}</small>` : ''}</td><td class="c ivf-k">${n((+r.consumoMensual || 0) * 12, 0)}</td><td class="c ivf-st${al ? ' rep' : ''}"${rt ? ` title="${e(rt)}"` : ''}><b>${n(x.stock)}</b>${al ? `<small>⚠ ROP ${n(Math.ceil(al.rop), 0)}</small>` : ''}</td>
-        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td><td class="c ivb-ir">›</td></tr>${invHomFila(r, ys.length + 11)}`; };
-    const nRep = P.l.filter(function(x){ return x.repo && x.repo.need; }).length, LL = INV_SOLO_REPO ? P.l.filter(function(x){ return x.repo && x.repo.need; }) : P.l;
+        <td class="c ivf-cp"${rt ? ` title="${e(rt)}"` : ''}>${al ? `<b>${n(al.q, 0)}</b><small>${e(um)}</small>` : '—'}</td><td class="c ivf-ms${al ? '' : ' mu'}"${rt ? ` title="${e(rt)}"` : ''}>${rp && rp.F > 0 ? `<b>${rp.R}</b><small>${rp.R === 1 ? 'mes' : 'meses'}</small>` : '—'}</td>${RP ? `<td class="ivf-pv">${e(x.prov || '—')}</td>` : ''}<td class="c ivb-ir">›</td></tr>${invHomFila(r, nc)}`; };
+    const nRep = P.l.filter(function(x){ return x.repo && x.repo.need; }).length, LL = RP ? P.l.filter(function(x){ return x.repo && x.repo.need; }) : P.l;
+    // v1151 (29.12.2026, Piero: "cuando se agrupe por reponer, que se agrupe por proveedor… ordenado por tipo de proveedor… casi siempre
+    // será lo de importación lo que salga primero"): importación primero, luego nacional; dentro, proveedores de mayor a menor compra
+    // estimada (cantidad × costo) y una fila de título por proveedor.
+    const gk = function(x){ return x.repo.org + '|' + x.prov; }, gq = {}, gn = {};
+    if(RP){ LL.forEach(function(x){ const k = gk(x); gn[k] = (gn[k] || 0) + 1; gq[k] = (gq[k] || 0) + x.repo.q * (x.repo.C || 0); });
+      LL.sort(function(a, b){ return (a.repo.org === 'importado' ? 0 : 1) - (b.repo.org === 'importado' ? 0 : 1) || gq[gk(b)] - gq[gk(a)] || String(a.prov).localeCompare(String(b.prov)) || a.pos - b.pos; }); }
+    const filaG = !RP ? fila : function(x, i){ const k = gk(x);
+      return (!i || gk(LL[i - 1]) !== k ? `<tr class="ivf-gp"><td colspan="${nc}">${x.repo.org === 'importado' ? '🌎 Importación' : '🇵🇪 Nacional'} · <b>${e(x.prov)}</b><small>${n(gn[k], 0)} ${gn[k] === 1 ? 'producto' : 'productos'}${gq[k] > 0 ? ' · ≈ ' + usdK(gq[k]) + ' a comprar' : ''}</small></td></tr>` : '') + fila(x, i); };
     return `<div class="par-box app ivf"><div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')}</h3>${INV_XLS_BTN}</div>${svg}
-    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-usd"><col class="k-k"><col class="k-k"><col class="k-st"><col class="k-cp"><col class="k-ms"><col class="k-ir"></colgroup>
-      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Comprado ${yU}<small>US$</small></th><th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín <span class="rqx-skf-w ct2-thf ivf-rf"><button type="button" class="rqx-skf-b${INV_SOLO_REPO ? ' on' : ''}" data-ivfrep="1" title="${INV_SOLO_REPO ? 'Mostrando solo los que hay que reponer · toca para ver todos' : 'Ver solo los que hay que reponer (casilla amarilla)'}">Reponer ${n(nRep, 0)} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th><th class="c">Comprar</th><th class="c">Meses</th><th></th></tr></thead>
-      <tbody>${LL.slice(0, INV_LOTE_N).map(fila).join('') || `<tr><td colspan="${ys.length + 11}" class="c">${INV_SOLO_REPO ? 'Ningún producto de esta vista necesita reponerse.' : 'Nada en esta vista.'}</td></tr>`}${invLoteIni(LL, fila, ys.length + 11)}</tbody></table></div></div></div></div>`; }
+    <div class="skt ctb-w"><div class="skt-blk ctb-blk"><div class="ctb-scroll"><table class="ctb ivf-t"><colgroup><col class="k-pos"><col class="k-cod"><col class="k-pro"><col class="k-um">${ys.map(function(){ return '<col class="k-y">'; }).join('')}<col class="k-usd"><col class="k-k"><col class="k-k"><col class="k-st"><col class="k-cp"><col class="k-ms">${RP ? '<col class="k-pv">' : ''}<col class="k-ir"></colgroup>
+      <thead><tr><th class="c">#</th><th class="c">Código</th><th>Producto</th><th class="c">U.M</th>${ys.map(function(y){ return `<th class="c ivf-yh">${y}<small><i class="c">▲ entró</i> <i class="s">▼ salió</i></small></th>`; }).join('')}<th class="c">Comprado ${yU}<small>US$</small></th><th class="c">Consumo/mes</th><th class="c">Consumo/año</th><th class="c sd">Stock Lurín <span class="rqx-skf-w ct2-thf ivf-rf"><button type="button" class="rqx-skf-b${INV_SOLO_REPO ? ' on' : ''}" data-ivfrep="1" title="${INV_SOLO_REPO ? 'Mostrando solo los que hay que reponer · toca para ver todos' : 'Ver solo los que hay que reponer (casilla amarilla)'}">Reponer ${n(nRep, 0)} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span></th><th class="c">Comprar</th><th class="c">Meses</th>${RP ? '<th>Proveedor</th>' : ''}<th></th></tr></thead>
+      <tbody>${LL.slice(0, INV_LOTE_N).map(filaG).join('') || `<tr><td colspan="${nc}" class="c">${RP ? 'Ningún producto de esta vista necesita reponerse.' : 'Nada en esta vista.'}</td></tr>`}${invLoteIni(LL, filaG, nc)}</tbody></table></div></div></div></div>`; }
   return `${app ? '' : '<div class="pedir-volver" id="pedirVolver">← Volver a las categorías</div>'}
   <div class="par-box${app ? ' app' : ''}"${app ? '' : ' id="pedirParetoFoto"'}>
     <div class="par-head"><h3>${iconForFamilia(sinAcentos(g.label))} ${e(g.label)}${app && INV_SUBFAM[g.label] ? ` <span class="rqx-skf-w ct2-thf par-subf"><button type="button" class="rqx-skf-b${INV_SUBF.s ? ' on' : ''}" data-ct2thf="s" data-thfs="invsub" title="Elegir subfamilia">${INV_SUBF.s ? e(INV_SUBF.s) : 'Todas las subfamilias'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg></button></span>` : (g.subLbl ? ' · ' + e(g.subLbl) : '')} <small>${n(P.l.length, 0)} productos · ${n(P.totC, 0)} unid. salieron de Lurín ${P.anios[0]}–${P.anios[P.anios.length - 1]} · ${n(A.length, 0)} son clase A (80 % del consumo) · ${usd(P.tot)} comprados${P.l.some(function(x){ return x.alerta; }) ? ` · <b class="par-al">⚠ ${n(P.l.filter(function(x){ return x.alerta; }).length, 0)} bajo el punto de reorden</b>` : ''}</small></h3>${app ? INV_XLS_BTN : ''}
@@ -13848,7 +13883,7 @@ document.getElementById('rqLimpiar').addEventListener('click', function(){
 //   NACIONAL   OC emitida → aprobada → fecha pactada de entrega → llegada a Lurín
 //   IMPORTADO  OC emitida → aprobada → entrega del proveedor → zarpe (ETD) → ETA → llegada a Lurín
 // Se agrupa por OC porque una misma OC puede traer el producto en varias líneas de requerimiento.
-function trTransitoDe(codigo, codigos){
+function trTransitoDe(codigo, codigos, modo){
   const todos = (codigos && codigos.length) ? codigos : [codigo];
   // Se suman los "pedidos directos" de PedidoSinReq.xlsx: son OC reales que Reporte Maestro nunca trae,
   // así que sin ellas el panel decía "no hay ninguna OC pendiente" para material que sí venía en camino
@@ -13870,11 +13905,41 @@ function trTransitoDe(codigo, codigos){
       y.cant += (r.cantidadOrden || 0);
     }
   });
-  return Array.from(porOC.values()).sort(function(a,b){
+  // v1151: sin las OC vencidas (trVencida) — modo 'venc' devuelve solo esas.
+  const hoy = Date.now();
+  return Array.from(porOC.values()).filter(function(o){ return trVencida(o, hoy) === (modo === 'venc'); }).sort(function(a,b){
     const fa = a.fCompromiso || a.fOrden, fb = b.fCompromiso || b.fOrden;
     return (fa ? +fa : 0) - (fb ? +fb : 0);
   });
 }
+// v1151 (29.12.2026, Piero: "hay algunas oc que supuestamente van a llegar pero si revisas la fecha … ya fueron" · "si es nacional
+// … desde mayo … simplemente ya no llegarán"): el tránsito del Reporte Almacén (Nisira) suma OC que siguen abiertas pero ya no
+// vienen. No cuentan como en tránsito: importación con llegada (ETA del seguimiento o entrega comprometida) pasada hace más de
+// 60 días, nacional con entrega vencida hace más de 30, y sin fecha: OC de más de 240 días (importación) o 60 (nacional).
+// r.transito pasa a ser lo vigente (getter, ver trDefinir); el número del Excel queda en r._trX (es lo que se publica).
+const TR_TOL = { importado:60, nacional:30 };
+function trVencida(o, hoy){ let imp = null; try{ imp = ocImportInfo(o.oc); }catch(err){}
+  const esImp = o.origen === 'importado' || !!imp || /^0002-/.test(o.oc || ''), f = (esImp && imp && imp.eta) || o.fCompromiso || o.fEntregaRef, d = function(x){ return (hoy - x) / 864e5; };
+  return f ? d(f) > TR_TOL[esImp ? 'importado' : 'nacional'] : !!o.fOrden && d(o.fOrden) > (esImp ? 240 : 60); }
+let TR_VENC = null, TR_VENC_K = null;
+function trVencidasIdx(){ const i = indiceOcPorProducto(), e = EMB_DATA && EMB_DATA.rows; if(TR_VENC && TR_VENC_K[0] === i && TR_VENC_K[1] === e) return TR_VENC;
+  const porOC = new Map(), hoy = Date.now(), V = new Map(); V.oc = new Set(); V.ok = new Map(); TR_VENC = V; TR_VENC_K = [i, e];
+  ((DATA && DATA.procesoRows) || []).concat(PEDIDO_SIN_REQ_ROWS || []).forEach(function(r){
+    if(!r.codOrden || r.fRecep || (r.cantRecepcion != null && r.cantRecepcion > 0) || /^(atendido completo|anulad)/.test(String(r.estadoOrden || '').trim().toLowerCase())) return;
+    let o = porOC.get(r.codOrden); if(!o){ o = { oc:r.codOrden, origen:r.origen, fOrden:r.fOrden, fCompromiso:r.fCompromiso, fEntregaRef:r.fEntregaRef, q:new Map() }; porOC.set(r.codOrden, o); }
+    const k = String(r.idProducto == null ? '' : r.idProducto).trim(); o.q.set(k, (o.q.get(k) || 0) + (+r.cantidadOrden || 0)); });
+  porOC.forEach(function(o){ const vc = trVencida(o, hoy), M = vc ? V : V.ok; if(vc) V.oc.add(o.oc); o.q.forEach(function(q, k){ M.set(k, (M.get(k) || 0) + q); }); });
+  return V; }
+function trDefinir(rows){ (rows || []).forEach(function(r){ [r].concat(r.miembros || []).forEach(function(x){
+  const dsc = Object.getOwnPropertyDescriptor(x, 'transito'); if(dsc && dsc.get) return;
+  const cods = x === r && r.codigos && r.codigos.length ? r.codigos : [x.codigo]; let k = null, v = 0;
+  Object.defineProperty(x, '_trX', { value:+x.transito || 0, writable:true, enumerable:false, configurable:true });
+  Object.defineProperty(x, 'transito', { enumerable:true, configurable:true, set:function(n){ this._trX = +n || 0; k = null; },
+    // Excel 13 = OC 2023 de 10 (vencida) + OC vigente de 3 → 3: lo que traen las OC vigentes, sin pasar del Excel; si el Excel
+    // trae algo que no está en ninguna OC, se respeta (Excel − vencidas).
+    get:function(){ if(!(this._trX > 0)) return this._trX; const V = trVencidasIdx(); if(k !== V){ k = V; let s = 0, ok = 0; cods.forEach(function(c){ c = String(c).trim(); s += V.get(c) || 0; ok += V.ok.get(c) || 0; });
+      v = s > 0 ? Math.min(this._trX, Math.max(ok, this._trX - s)) : this._trX; } return v; } }); });
+  conEstadoRepo(r); }); }
 
 // ---------- Stock en camino NO comprometido (05.10.2026, Piero) ----------
 // Regla: una compra o importación en camino está DISPONIBLE solo si no tiene requerimiento relacionado
@@ -17692,6 +17757,7 @@ function appRenderFondo(){ clearTimeout(appRenderFondo._t); appRenderFondo._t = 
 function appPonerInicio(cont, html){ if(APP._fondo && cont._h === html && cont.firstChild) return false; cont.innerHTML = html; cont._h = html; return true; }
 function appRenderInicio(){
   const cont = document.getElementById('section-inicio');
+  requestAnimationFrame(invLoteObs);   // v1151: retoma la carga por tandas del inventario cuando la pantalla vino guardada (sale antes por varios return)
   const v = APP.vista || 'supervisor';
   const ph = { supervisor:'N° de requerimiento, proyecto o pregunta…', logistica:'Código, producto, OC o pregunta…', compras:'OC, pedido, proveedor o pregunta…', almacen:'Código, producto o pregunta…', gerencia:'Pregunta por un indicador o el gasto…' }[v];
   const hay = appHayDatos();
@@ -19300,7 +19366,9 @@ function resProdInfo(codigos){
 function resProd(cod, sede){ sede = sede || 'Lurín'; return appMemo('resP' + RES.v + '|' + (RQ.filas || []).length, function(){ const M = new Map(); RES.l.forEach(function(z){ if(!resPend(resFila(z))) return; const k = resSede(z) + '|' + z.producto; M.set(k, (M.get(k) || 0) + (+z.cantidad || 0)); }); return M; }).get(sede + '|' + cod) || 0; }
 // Ventana simple (reserva, foto y alternativas)
 function rsvModal(html){ rsvCerrar(); document.body.insertAdjacentHTML('beforeend', `<div class="rsv-fondo" id="rsvFondo"><div class="rsv-box" role="dialog" aria-modal="true">${html}</div></div>`);
-  const f = document.getElementById('rsvFondo'); f.addEventListener('click', function(ev){ if(ev.target === f || ev.target.closest('[data-rsvx]')) rsvCerrar(); }); return f; }
+  const f = document.getElementById('rsvFondo'); f.addEventListener('click', function(ev){ if(ev.target === f || ev.target.closest('[data-rsvx]')) rsvCerrar(); });
+  // v1151: clase en vez de .rsv-box:has(.rv-l) en el CSS — ese :has() hacía recalcular estilos de toda la página en cada fila agregada.
+  if(f.querySelector('.rv-l')){ f.classList.add('rvl'); f.firstElementChild.classList.add('rvl'); } return f; }
 function rsvCerrar(){ const f = document.getElementById('rsvFondo'); if(f) f.remove(); }
 // Reserva de stock por requerimiento (13.11.2026, Piero: "una herramienta completa para registrar las reservas"): solo salen los ítems con
 // stock libre en Lurín, Trujillo o Ica; en cada uno se reparte cuánto se separa de cada almacén (pueden ser varios a la vez). Lo que no se
