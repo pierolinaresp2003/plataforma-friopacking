@@ -923,7 +923,7 @@ const TOKEN_KEY = "fp_platform_gh_token";
 const SB_URL = 'https://hdzrypdsznenkmvywniq.supabase.co', SB_KEY = 'sb_publishable_VeThO1Rjv-j8-I2c6mVlFA_erZWRXMS', SB_SES = 'fp-sb';
 function sbSesion(){ try{ return JSON.parse(localStorage.getItem(SB_SES) || 'null'); }catch(e){ return null; } }
 function sbGuardar(x){ try{ if(x) localStorage.setItem(SB_SES, JSON.stringify(x)); else localStorage.removeItem(SB_SES); }catch(e){} }
-function sbError(j, st){ const e = new Error(j.error || j.error_description || j.msg || j.message || ('Error ' + st)); e.status = st; e.code = j.error_code || j.code || ''; e.alta = !!j.alta; return e; }
+function sbError(j, st){ const e = new Error(j.error || j.error_description || j.msg || j.message || ('Error ' + st)); e.status = st; e.code = j.error_code || j.code || ''; e.alta = !!j.alta; e.pideNombre = !!j.pideNombre; return e; }
 async function sbAuth(grant, body){
   const r = await fetch(SB_URL + '/auth/v1/token?grant_type=' + grant, { method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' }, body:JSON.stringify(body) });
   const j = await r.json().catch(function(){ return {}; });
@@ -934,7 +934,7 @@ async function sbEntrar(correo, clave){ const x = await sbAuth('password', { ema
 // Entrar solo con el correo (19.11.2026, Piero: "los usuarios nuevos que no tengan cuenta pueden solo colocar su correo y que les des una
 // opción para que entren con un autenticador de Supabase en el correo... solo van a tener acceso a vista supervisor"). Supabase manda un
 // código de 6 dígitos al correo (OTP); al verificarlo queda la sesión. Solo correos @friopacking.pe / @grupofriopacking.pe (Piero, 19.11).
-function sbCorreoEmpresa(c){ return /@(friopacking|grupofriopacking)\.pe$/.test(String(c || '').trim().toLowerCase()); }
+function sbCorreoEmpresa(c){ return /@(friopacking|grupofriopacking|frioteam)\.pe$/.test(String(c || '').trim().toLowerCase()); }
 async function sbOtpPedir(correo){
   const volver = location.origin + location.pathname;   // que el enlace del correo vuelva a la app, no al Site URL por defecto
   const r = await fetch(SB_URL + '/auth/v1/otp?redirect_to=' + encodeURIComponent(volver), { method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' }, body:JSON.stringify({ email:String(correo).trim().toLowerCase(), create_user:true, options:{ email_redirect_to:volver } }) });
@@ -965,7 +965,7 @@ async function sbFetch(ruta, opts){
 }
 // Registro (1.ª vez, con el código que da Logística) y restablecer clave (administrador): función fp-cuenta.
 async function sbCuenta(body){
-  const t = body.accion === 'restablecer' ? await sbToken() : null;
+  const t = body.accion === 'restablecer' || body.accion === 'auto' ? await sbToken() : null;
   const r = await fetch(SB_URL + '/functions/v1/fp-cuenta', { method:'POST', headers:Object.assign({ apikey:SB_KEY, 'Content-Type':'application/json' }, t ? { Authorization:'Bearer ' + t } : {}), body:JSON.stringify(body) });
   const j = await r.json().catch(function(){ return {}; });
   if(!r.ok) throw sbError(j, r.status);
@@ -1038,11 +1038,11 @@ async function sbDescargarDatos(){
 async function sbSincronizarUsuarios(acc){
   if(!acc || !Object.keys(acc).length) return 0;
   const filas = Object.keys(acc).map(function(u){ const a = acc[u] || {};
-    return { usuario:u, correo:String(a.c || (u.indexOf('@') !== -1 ? u : u + '@friopacking.pe')).trim().toLowerCase(), nombre:a.n || '', tipo:APP_GERENCIAL_USR.indexOf(u) !== -1 ? 'gerencia' : (a.t || 'supervisor'), activo:true, actualizado:new Date().toISOString() }; });   // los gerenciales quedan como Gerencia aunque DB Supervisores diga otra cosa (16.11.2026)
+    return { usuario:u, correo:String(a.c || (u.indexOf('@') !== -1 ? u : u + '@friopacking.pe')).trim().toLowerCase(), nombre:a.n || '', tipo:APP_GERENCIAL_USR.indexOf(u) !== -1 ? 'gerencia' : (a.t || 'supervisor'), activo:true, auto:false, actualizado:new Date().toISOString() }; });   // los gerenciales quedan como Gerencia aunque DB Supervisores diga otra cosa (16.11.2026)
   const r = await sbFetch('/rest/v1/fp_usuarios?on_conflict=usuario', { method:'POST', headers:{ 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' }, body:JSON.stringify(filas) });
   if(!r.ok) throw sbError(await r.json().catch(function(){ return {}; }), r.status);
   const lista = filas.map(function(f){ return '"' + f.usuario.replace(/"/g, '') + '"'; }).join(',');
-  await sbFetch('/rest/v1/fp_usuarios?admin=eq.false&usuario=not.in.(' + encodeURIComponent(lista) + ')', { method:'PATCH', headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify({ activo:false }) });
+  await sbFetch('/rest/v1/fp_usuarios?admin=eq.false&auto=is.false&usuario=not.in.(' + encodeURIComponent(lista) + ')', { method:'PATCH', headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' }, body:JSON.stringify({ activo:false }) });
   return filas.length;
 }
 
@@ -15447,10 +15447,15 @@ function appEntrarAuto(correo){
   APP.usuario = { correo:c, nombre:nom, tipo:'supervisor', auto:true, recordar:true, creado:new Date().toISOString().slice(0, 10) };
   try{ localStorage.setItem('fp-usuario', JSON.stringify(APP.usuario)); sessionStorage.setItem(APP_SESION, '1'); }catch(er){}
   gerAbierto = false; try{ sessionStorage.removeItem(GER_SESION); }catch(er){}
-  updateGhStatus(); loadPublishedSnapshot(false);
+  // v1196: si no está en la base se le da de alta como supervisor (fp-cuenta «auto») y se renueva el token para que ya pueda leer los datos
+  sbCuenta({ accion:'auto' }).then(function(j){
+    if(j && j.nombre && APP.usuario && APP.usuario.correo === c){ APP.usuario.nombre = titleCase(j.nombre); try{ localStorage.setItem('fp-usuario', JSON.stringify(APP.usuario)); }catch(er){} }
+    const x = sbSesion(); if(x){ x.exp = 0; sbGuardar(x); } return sbToken();
+  }).catch(function(er){ if(er && er.message && er.message !== 'Failed to fetch') appToast(er.message); if(er && er.status === 403) return appCerrarUsuario(); })
+    .finally(function(){ if(!APP.usuario) return; updateGhStatus(); loadPublishedSnapshot(false); });
   setTimeout(function(){ appElegirVista('super'); appLanzador(); }, 420);
 }
-const APP_DOMINIOS = ['friopacking.pe', 'grupofriopacking.pe', 'friopacking.co'];
+const APP_DOMINIOS = ['friopacking.pe', 'grupofriopacking.pe', 'frioteam.pe', 'friopacking.co'];   // v1196: frioteam.pe
 // Gerencia de Logística (15.10.2026, Piero): entran primero al módulo Gerencial; también tienen Compras, Almacén y Supervisor.
 const APP_GERENCIAL_USR = ['kalegria', 'mlujan', 'apl', 'rcarlos', 'jascama', 'cmora'];   // cmora = Camila Mora, cmora@grupofriopacking.pe (11.12.2026, Piero: "dale acceso gerencial a camila mora")
 // Usuarios que, además de su acceso normal, pueden entrar a la vista Supervisor para revisar cómo se ve (19.11.2026, Piero: "para PLINARES añade la vista supervisor")
@@ -16179,7 +16184,8 @@ function appBienvenida(correoFijo){
       <div class="bv-acceso" id="bvAcceso" hidden></div>
       <div class="bv-clave" id="bvClave">
         <div id="bvReg" hidden><label class="bv-lbl" for="bvCod">Código de registro</label>
-          <input type="text" id="bvCod" class="bv-inp" placeholder="Te lo da Logística" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <input type="text" id="bvCod" class="bv-inp" placeholder="Te lo da Logística" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div id="bvNomW" hidden><label class="bv-lbl" for="bvNom">Tu nombre y apellido</label><input type="text" id="bvNom" class="bv-inp" placeholder="Ej.: Juan Pérez" autocomplete="name" autocapitalize="words"></div></div>
         <label class="bv-lbl" for="bvPass" id="bvPassLbl">Tu clave</label>
         <input type="password" id="bvPass" class="bv-inp" placeholder="Clave" autocomplete="current-password" enterkeyhint="go">
         <div id="bvPass2W" hidden><label class="bv-lbl" for="bvPass2">Repite tu clave</label>
@@ -16196,7 +16202,7 @@ function appBienvenida(correoFijo){
     <div class="bv-tarjeta bv-otp-card" id="bvOtpPanel" hidden>
       <button type="button" class="bv-otp-volver" id="bvOtpVolver">‹ Volver</button>
       <h3 class="bv-otp-h">Entra con tu correo</h3>
-      <p class="bv-otp-txt">Pon tu correo <b>@friopacking.pe</b> o <b>@grupofriopacking.pe</b>, te enviamos un enlace y con él entras a la vista Supervisor.</p>
+      <p class="bv-otp-txt">Pon tu correo <b>@friopacking.pe</b>, <b>@grupofriopacking.pe</b> o <b>@frioteam.pe</b>, te enviamos un enlace y con él entras a la vista Supervisor.</p>
       <label class="bv-lbl" for="bvOtpCorreo">Correo corporativo</label>
       <input type="email" id="bvOtpCorreo" class="bv-inp" placeholder="usuario@friopacking.pe" inputmode="email" autocapitalize="off" autocomplete="email" enterkeyhint="go">
       <button type="button" class="bv-entrar bv-otp-btn" id="bvOtpPedir">Enviarme el enlace</button>
@@ -16233,7 +16239,7 @@ function appBienvenida(correoFijo){
   }
   // Entrar / crear mi clave (20.10.2026): la 1.ª vez con el código de registro, después solo correo y clave.
   const modo = function(reg){
-    document.getElementById('bvReg').hidden = !reg; document.getElementById('bvPass2W').hidden = !reg;
+    document.getElementById('bvReg').hidden = !reg; document.getElementById('bvPass2W').hidden = !reg; if(!reg) document.getElementById('bvNomW').hidden = true;
     document.getElementById('bvPassLbl').textContent = reg ? 'Crea tu clave (mínimo 6 caracteres)' : 'Tu clave';
     document.getElementById('bvPass').autocomplete = reg ? 'new-password' : 'current-password';
     document.getElementById('bvModo').textContent = reg ? '‹ Ya tengo mi clave' : '¿Primera vez? Crea tu clave';
@@ -16257,12 +16263,12 @@ function appBienvenida(correoFijo){
       errO = document.getElementById('bvOtpErr'), txt = panel.querySelector('.bv-otp-txt');
     const eo = function(t){ errO.textContent = t || ''; errO.hidden = !t; };
     const reset = function(){ codW.hidden = true; pedir.hidden = false; pedir.disabled = false; pedir.classList.remove('cargando');
-      inp.value = ''; eo(''); if(txt) txt.innerHTML = 'Pon tu correo <b>@friopacking.pe</b> o <b>@grupofriopacking.pe</b>, te enviamos un enlace y con él entras a la vista Supervisor.'; };
+      inp.value = ''; eo(''); if(txt) txt.innerHTML = 'Pon tu correo <b>@friopacking.pe</b>, <b>@grupofriopacking.pe</b> o <b>@frioteam.pe</b>, te enviamos un enlace y con él entras a la vista Supervisor.'; };
     abrir.onclick = function(){ reset(); bienv.classList.add('bv-otp-on'); correoO.value = correo.value.trim(); setTimeout(function(){ correoO.focus(); }, 30); };
     volver.onclick = function(){ bienv.classList.remove('bv-otp-on'); };
     const correoOk = function(){ const c = correoO.value.trim().toLowerCase();
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)){ eo('Escribe tu correo corporativo.'); correoO.focus(); return null; }
-      if(!sbCorreoEmpresa(c)){ eo('Solo correos @friopacking.pe o @grupofriopacking.pe.'); return null; } return c; };
+      if(!sbCorreoEmpresa(c)){ eo('Solo correos @friopacking.pe, @grupofriopacking.pe o @frioteam.pe.'); return null; } return c; };
     const pedirCod = async function(bt){ const c = correoOk(); if(!c) return; bt.disabled = true; bt.classList.add('cargando'); eo('');
       try{ await sbOtpPedir(c); codW.hidden = false; pedir.hidden = true; eo(''); setTimeout(function(){ inp.focus(); }, 30);
         if(txt) txt.innerHTML = 'Te enviamos un enlace a <b>' + escapeHtml(c) + '</b>. Abre ese correo y toca «Sign in»: la plataforma se abre y entras solo.'; }
@@ -16290,9 +16296,11 @@ function appBienvenida(correoFijo){
   document.getElementById('bvForm').onsubmit = async function(e){
     e.preventDefault();
     const c = correo.value.trim().toLowerCase(), reg = !document.getElementById('bvReg').hidden, pass = document.getElementById('bvPass');
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return err('Escribe tu correo corporativo (@friopacking.pe o @grupofriopacking.pe).');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return err('Escribe tu correo corporativo (@friopacking.pe, @grupofriopacking.pe o @frioteam.pe).');
     // Solo correos de la empresa (20.10.2026, Piero: "que los correos solo sean friopacking.pe y grupofriopacking.pe").
-    if(!/@(friopacking|grupofriopacking)\.pe$/.test(c)) return err('Solo se puede entrar con correo @friopacking.pe o @grupofriopacking.pe.');
+    // v1196 (30.12.2026, Piero: "que no se limite solo a una lista… todos los @friopacking.pe, @grupofriopacking.pe y @frioteam.pe"):
+    // quien no está en la base crea su cuenta con su nombre y el código de supervisores, y entra como supervisor.
+    if(!sbCorreoEmpresa(c)) return err('Solo se puede entrar con correo @friopacking.pe, @grupofriopacking.pe o @frioteam.pe.');
     if(!tipoDe(c) && !appCorreoValido(c)) return alta(c);
     if(pass.value.length < 6) return err(reg ? 'Tu clave debe tener al menos 6 caracteres.' : 'Escribe tu clave.');
     if(reg && pass.value !== document.getElementById('bvPass2').value) return err('Las dos claves no coinciden.');
@@ -16302,7 +16310,7 @@ function appBienvenida(correoFijo){
       // El correo con el que se creó la cuenta (hay gente con los dos dominios): el de la base de accesos.
       const a = appAccesos()[appUsuarioDe(c)];
       let cs = String((a && a.c) || c).toLowerCase();
-      if(reg) cs = (await sbCuenta({ accion:'registro', correo:c, codigo:document.getElementById('bvCod').value.trim(), clave:pass.value })).correo || cs;
+      if(reg) cs = (await sbCuenta({ accion:'registro', correo:c, codigo:document.getElementById('bvCod').value.trim(), clave:pass.value, nombre:document.getElementById('bvNom').value.trim() })).correo || cs;
       try{ await sbEntrar(cs, pass.value); }
       catch(er){ if(cs !== c && er.code === 'invalid_credentials') await sbEntrar(c, pass.value); else throw er; }
       const yo = await sbYo();
@@ -16321,6 +16329,7 @@ function appBienvenida(correoFijo){
     }catch(er){
       bt.disabled = false; bt.classList.remove('cargando');
       if(er.alta) return alta(c);
+      if(er.pideNombre){ document.getElementById('bvNomW').hidden = false; document.getElementById('bvNom').focus(); return err(er.message); }   // v1196: no está en la lista
       if(er.code === 'invalid_credentials') return err(reg ? 'No se pudo entrar con la clave nueva. Inténtalo otra vez.' : 'Correo o clave incorrectos. Si es tu primera vez, toca «Crea tu clave».');
       if(er.status === 409) modo(false);
       err(er.message && er.message !== 'Failed to fetch' ? er.message : 'No hay conexión. Revisa tu internet e inténtalo de nuevo.');
@@ -23178,28 +23187,59 @@ function appOCAbrir(cod, desdeLista){
 // Panel de pantalla completa (el mismo de la OC) para cualquier detalle: casos de un indicador, OC de un
 // proveedor, lo de un día del calendario… (30.09.2026, Piero: "que se pueda ver todo"). Desde una lista se
 // entra a una OC y "‹" vuelve a la lista.
-// ---------- Usuarios y claves (administrador, 20.10.2026) ----------
-// Quién ya creó su clave, cuándo entró por última vez y, si alguien la olvidó, una clave temporal para mandarle.
+// ---------- Usuarios y claves (administrador, 20.10.2026; rediseño 30.12.2026, Piero: "que esté hecho de mejor forma") ----------
+// Quién ya creó su cuenta, cuándo usó la app por última vez (registro de ingresos) y, si alguien olvidó su clave, una temporal para mandarle.
+// Las claves no se pueden ver: Supabase las guarda cifradas de una sola vía.
+const USR = { l:null, g:'', e:'', pop:'' };
+const USR_GR = [['gerencia', 'Equipo'], ['supervisor', 'Supervisores'], ['operario', 'Operarios'], ['frioteam', 'Frioteam']];
+function usrGrupo(t){ const g = USR_GR.find(function(x){ return x[0] === t; }); return g ? g[1] : titleCase(t || '—'); }
+function usrLima(iso){ const d = iso ? new Date(iso) : null; if(!d || isNaN(d)) return null;
+  return { f:d.toLocaleDateString('en-CA', { timeZone:'America/Lima' }), h:d.toLocaleTimeString('es-PE', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:'America/Lima' }) }; }
+function usrUltimos(){ const M = new Map(); (APP_ING.l || []).forEach(function(x){ const k = String(x.c || '').toLowerCase(), t = x.f + ' ' + String(ingMin(x.h)).padStart(4, '0'), o = M.get(k); if(!o || t > o.t) M.set(k, { t:t, f:x.f, h:x.h }); }); return M; }
+function usrHeroHtml(){ const act = (USR.l || []).filter(function(x){ return x.activo; }), reg = act.filter(function(x){ return x.registrado; }).length, pct = act.length ? Math.round(reg / act.length * 100) : 0;
+  return `<div class="usr-hero"><div class="usr-ring" style="--p:${pct}"><b>${pct}%</b></div>
+    <div class="usr-ht"><b>${reg} de ${act.length} ya tienen cuenta</b><small>${act.length - reg} todavía no la crean. Cualquiera con correo @friopacking.pe, @grupofriopacking.pe o @frioteam.pe puede entrar: con «Crea tu clave» y el código de registro, o solo con su correo; si no está en la lista, entra como supervisor.
+      Las claves no se pueden ver (se guardan cifradas): si alguien la olvida, restablécela aquí.</small></div>
+    <div class="usr-gk">${USR_GR.map(function(g){ const a = act.filter(function(x){ return x.tipo === g[0]; }); if(!a.length) return ''; const r = a.filter(function(x){ return x.registrado; }).length;
+      return `<span><b>${r}<small> / ${a.length}</small></b><em>${g[1]}</em><i><i style="width:${Math.round(r / a.length * 100)}%"></i></i></span>`; }).join('')}</div></div>`; }
+function usrFiltroHtml(k, t, ops){ const v = USR[k];
+  return `<span class="usr-hf"><button type="button" class="usr-fb${v ? ' on' : ''}" data-usrfb="${k}">${t}${v ? ': ' + (ops.find(function(o){ return o[0] === v; }) || ['', v])[1] : ''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8L4 5z"/></svg></button>${USR.pop === k ? `<span class="usr-pop">${ops.map(function(o){ return `<button type="button" class="${v === o[0] ? 'on' : ''}" data-usrop="${k}|${o[0]}">${o[1]}</button>`; }).join('')}</span>` : ''}</span>`; }
+function usrTablaHtml(){
+  const e = escapeHtml, U = usrUltimos(), L = USR.l || [];
+  const l = L.filter(function(x){ return (!USR.g || x.tipo === USR.g) && (!USR.e || (USR.e === 'off' ? !x.activo : x.activo && (USR.e === 'si') === !!x.registrado)); });
+  const uso = function(x){ return U.get(String(x.correo || '').toLowerCase()); };
+  const fila = function(x){ const u = uso(x), c = usrLima(x.ultimo_ingreso);
+    return `<div class="usr-r${x.registrado ? ' si' : ' no'}${x.activo ? '' : ' off'}" data-q="${e(polarNorm(x.nombre + ' ' + x.correo + ' ' + usrGrupo(x.tipo)))}">
+      <span class="usr-p">${ingAv(x.correo, x.nombre, 'usr-av')}<span class="usr-t"><b>${e(titleCase(x.nombre || x.usuario))}${x.admin ? '<i class="usr-adm">Admin</i>' : ''}</b><small>${e(x.correo)}</small></span></span>
+      <span class="usr-g">${e(usrGrupo(x.tipo))}</span>
+      <span class="usr-e"><i class="usr-pill ${x.activo ? (x.registrado ? 'si' : 'no') : 'off'}">${!x.activo ? 'Desactivado' : x.registrado ? 'Con cuenta' : 'Sin cuenta'}</i></span>
+      <span class="usr-u">${u ? `<b>${e(ingCuando(u.f, u.h))}</b>` : `<b class="usr-sin">${x.registrado ? 'Sin uso registrado' : '—'}</b>`}${c ? `<small>Escribió su clave: ${e(ingCuando(c.f, c.h))}</small>` : ''}</span>
+      <span class="usr-a">${x.registrado && x.activo ? `<button type="button" class="usr-rb" data-usrreset="${e(x.correo)}">Restablecer clave</button>` : ''}</span></div>`; };
+  const nom = function(a, b){ return String(a.nombre).localeCompare(String(b.nombre)); };
+  const orden = function(a, b){ const ua = uso(a), ub = uso(b), ta = ua ? ua.t : '', tb = ub ? ub.t : ''; return ta < tb ? 1 : ta > tb ? -1 : nom(a, b); };
+  const sec = function(t, a){ return a.length ? `<div class="usr-sec">${t} · ${a.length}</div>` + a.map(fila).join('') : ''; };
+  const gr = USR_GR.filter(function(g){ return L.some(function(x){ return x.tipo === g[0]; }); });
+  return `<div class="usr-tb"><div class="usr-h"><span>Persona</span>${usrFiltroHtml('g', 'Tipo', [['', 'Todos']].concat(gr))}${usrFiltroHtml('e', 'Cuenta', [['', 'Todas'], ['si', 'Con cuenta'], ['no', 'Sin cuenta'], ['off', 'Desactivados']])}<span>Último uso de la app</span><span></span></div>
+    <div id="usrLista">${(sec('Con cuenta', l.filter(function(x){ return x.activo && x.registrado; }).sort(orden)) + sec('Sin cuenta todavía', l.filter(function(x){ return x.activo && !x.registrado; }).sort(nom))
+      + sec('Desactivados', l.filter(function(x){ return !x.activo; }).sort(nom))) || '<div class="usr-vacio">Nadie con ese filtro.</div>'}</div></div>`;
+}
 async function appUsuariosAbrir(){
-  appListaAbrir('🔐 Usuarios y claves', 'Base de accesos · Supabase', '<div class="ini-card"><div class="ini-vacio">⏳ Cargando usuarios…</div></div>');
+  appListaAbrir('🔑 Usuarios y claves', 'Quién ya tiene cuenta en la app · Supabase', '<div class="ini-card"><div class="ini-vacio">⏳ Cargando usuarios…</div></div>');
   let l = [];
   try{ const r = await sbFetch('/rest/v1/rpc/fp_usuarios_admin', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:'{}' }); if(!r.ok) throw new Error('Supabase respondió ' + r.status); l = await r.json(); }
   catch(e){ const c = document.querySelector('#appOC .oc-cuerpo'); if(c) c.innerHTML = '<div class="ini-card"><div class="ini-vacio">No se pudo leer la lista: ' + escapeHtml(e.message) + '</div></div>'; return; }
-  const e = escapeHtml, act = l.filter(function(x){ return x.activo; }), reg = act.filter(function(x){ return x.registrado; });
-  const f = function(d){ return d ? new Date(d).toLocaleString('es-PE', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : ''; };
-  const fila = function(x){ return `<div class="m-fila usr-f${x.activo ? '' : ' off'}" data-q="${e((x.nombre + ' ' + x.correo + ' ' + x.tipo).toLowerCase())}"><span class="t"><b>${e(x.nombre || x.usuario)}${x.admin ? ' · 🛡️' : ''}</b>
-      <small>${e(x.correo)} · ${e(x.tipo)}${x.activo ? '' : ' · inactivo'}</small><small>${x.registrado ? '✅ Creó su clave' + (x.ultimo_ingreso ? ' · último ingreso ' + f(x.ultimo_ingreso) : '') : '⏳ Todavía no crea su clave'}</small></span>
-      ${x.registrado && x.activo ? `<button type="button" class="ix-btn usr-reset" data-usrreset="${e(x.correo)}">Restablecer clave</button>` : ''}</div>`; };
-  const c = document.querySelector('#appOC .oc-cuerpo'); if(!c) return;
-  c.innerHTML = `<div class="oc-hero"><div class="oc-num"><b>${reg.length}</b> de ${act.length} ya crearon su clave</div>
-      <small>Para entrar la 1.ª vez, cada persona toca «Crea tu clave» con su correo y el código de registro (uno para el equipo y otro para supervisores; se cambian en Supabase → Edge Functions → Secrets).
-      Si alguien olvida su clave, restablécela aquí y mándale la temporal.</small></div>
-    <div class="m-buscar"><input type="search" id="usrBusca" placeholder="🔍 Nombre, correo o tipo"></div>
-    <div id="usrRes"></div>
-    <div class="ini-card m-lista" id="usrLista">${l.map(fila).join('')}</div>`;
-  document.getElementById('usrBusca').oninput = function(){ const q = this.value.trim().toLowerCase();
-    c.querySelectorAll('.usr-f').forEach(function(r){ r.style.display = !q || r.dataset.q.indexOf(q) !== -1 ? '' : 'none'; }); };
-  document.getElementById('usrLista').onclick = async function(ev){
+  const e = escapeHtml, c = document.querySelector('#appOC .oc-cuerpo'); if(!c) return;
+  USR.l = l; USR.g = ''; USR.e = ''; USR.pop = '';
+  c.innerHTML = `<div class="usr-w">${usrHeroHtml()}<div class="m-buscar usr-bus"><input type="search" id="usrBusca" placeholder="🔍 Buscar por nombre, correo o tipo"></div><div id="usrRes"></div><div id="usrTabla">${usrTablaHtml()}</div></div>`;
+  const buscar = function(){ const i = document.getElementById('usrBusca'), q = i ? polarNorm(i.value).trim() : '';
+    c.querySelectorAll('.usr-r').forEach(function(r){ r.style.display = !q || q.split(' ').every(function(w){ return r.dataset.q.indexOf(w) !== -1; }) ? '' : 'none'; }); };
+  const tabla = function(){ const t = document.getElementById('usrTabla'); if(t){ t.innerHTML = usrTablaHtml(); buscar(); } };
+  c.oninput = function(ev){ if(ev.target.id === 'usrBusca') buscar(); };
+  c.onclick = async function(ev){
+    const fb = ev.target.closest('[data-usrfb]'), op = ev.target.closest('[data-usrop]');
+    if(fb){ USR.pop = USR.pop === fb.dataset.usrfb ? '' : fb.dataset.usrfb; return tabla(); }
+    if(op){ const p = op.dataset.usrop.split('|'); USR[p[0]] = p[1]; USR.pop = ''; return tabla(); }
+    if(USR.pop){ USR.pop = ''; return tabla(); }
     const b = ev.target.closest('[data-usrreset]'); if(!b) return;
     if(!confirm('¿Restablecer la clave de ' + b.dataset.usrreset + '? Su clave actual dejará de funcionar.')) return;
     b.disabled = true; b.textContent = 'Restableciendo…';
@@ -23210,6 +23250,7 @@ async function appUsuariosAbrir(){
       b.textContent = 'Restablecida'; window.scrollTo(0, 0); document.getElementById('appOC').scrollTop = 0;
     }catch(er){ b.disabled = false; b.textContent = 'Restablecer clave'; appToast('No se pudo: ' + er.message); }
   };
+  if(!APP_ING.l) ingCargar().then(tabla).catch(function(){});
 }
 function appListaAbrir(titulo, sub, cuerpo){
   const el = document.getElementById('appOC'); el._pila = null;
@@ -31501,32 +31542,86 @@ function appRegistrarIngreso(){
     body:JSON.stringify({ tipo:'ingreso', correo:APP.usuario.correo, nombre:nombre, acceso:APP.usuario.tipo || '', vista:APP.vista || '', dispositivo:appIngresoDispositivo() }) })
     .catch(function(){ try{ sessionStorage.removeItem('fp_ingreso'); }catch(err){} });
 }
-const APP_ING = { dias:30, l:null };
+// Ingresos al app como calendario (30.12.2026, Piero: "que se vea como un calendario en grande, en toda la pantalla, que se pueda
+// navegar de izquierda a derecha cada mes y que esté por color cuando hay más ingresos"). Un día abre el detalle a la derecha.
+const APP_ING = { dias:30, l:null, mes:'', dia:'' };
+const ING_MOD = { gerencial:'Gerencial', compras:'Compras', almacen:'Almacén', super:'Supervisor', frioteam:'Frioteam', operario:'Revisión' };
+function ingHora(h){ const p = String(h || '').split(':'); return p.length > 1 ? p[0] + ':' + p[1].slice(0, 2) : p[0]; }
+function ingMin(h){ const p = String(h || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+function ingColor(cod){ let s = 0; for(let i = 0; i < cod.length; i++) s += cod.charCodeAt(i); return APP_DAILY_COLORES[s % APP_DAILY_COLORES.length]; }
+function ingAv(c, n, cls){ const cod = String(c || '').split('@')[0].toUpperCase();
+  return PD_PERSONAS[cod] || dciFotoOrig(cod) ? dciFoto(cod, cls) : `<span class="${cls} dci-ini" style="background:${ingColor(cod)}">${escapeHtml(dciIni(titleCase(n || c)))}</span>`; }
+function ingCorto(n){ const w = titleCase(n || '').split(' ').filter(Boolean); return w.length >= 4 ? w[0] + ' ' + w[2] : w.slice(0, 2).join(' '); }
+function ingDiaTxt(f){ const t = new Date(f + 'T12:00:00Z').toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long', timeZone:'UTC' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+function ingCuando(f, h){ const hoy = dciHoy(), d = new Date(hoy + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); const ay = d.toISOString().slice(0, 10);
+  const fd = f === hoy ? 'Hoy' : f === ay ? 'Ayer' : new Date(f + 'T12:00:00Z').toLocaleDateString('es-PE', { day:'numeric', month:'short', year:f.slice(0, 4) === hoy.slice(0, 4) ? undefined : 'numeric', timeZone:'UTC' }).replace('.', '');
+  return fd + (h ? ', ' + ingHora(h) : ''); }
+function ingPersonas(a){ const M = new Map(); a.forEach(function(x){ const k = String(x.c || '').toLowerCase(), o = M.get(k) || M.set(k, { c:x.c, n:x.n, k:0, h:'' }).get(k); o.k++; if(!o.h || ingMin(x.h) > ingMin(o.h)) o.h = x.h; });
+  return [...M.values()].sort(function(a, b){ return b.k - a.k || ingMin(b.h) - ingMin(a.h); }); }
+function ingFilaHtml(x){ const e = escapeHtml;
+  return `<div class="ing-r"><b class="ing-h">${e(ingHora(x.h))}</b>${ingAv(x.c, x.n, 'ing-av')}
+    <span class="ing-t"><b>${e(titleCase(x.n) || '—')}</b><small>${e(x.c)}</small></span><span class="ing-m"><b>${e(ING_MOD[x.v] || x.v || '—')}</b><small>${e(x.d || '')}</small></span></div>`; }
+function ingDiaHtml(f, a){ const e = escapeHtml, P = ingPersonas(a), L = a.slice().sort(function(x, y){ return ingMin(y.h) - ingMin(x.h); });
+  return `<div class="ing-dw-f" data-ingcerrar="1"></div><aside class="ing-dw" role="dialog" aria-label="${e(ingDiaTxt(f))}">
+    <div class="ing-dw-cab"><span><b>${e(ingDiaTxt(f))}</b><small>${P.length} persona${P.length === 1 ? '' : 's'} · ${a.length} ingreso${a.length === 1 ? '' : 's'}</small></span><button type="button" class="ing-x" data-ingcerrar="1" aria-label="Cerrar">×</button></div>
+    <div class="ing-dw-p">${P.map(function(p){ return `<span class="ing-pc">${ingAv(p.c, p.n, 'ing-mav')}<b>${e(ingCorto(p.n || p.c))}</b><small>×${p.k}</small></span>`; }).join('')}</div>
+    <div class="ing-l">${L.map(ingFilaHtml).join('')}</div></aside>`; }
 function appIngresosHtml(l){
-  const e = escapeHtml, hoy = dciHoy(), d7 = new Date(hoy + 'T12:00:00Z'); d7.setUTCDate(d7.getUTCDate() - 6); const s7 = d7.toISOString().slice(0, 10);
-  const uniq = function(a){ return new Set(a.map(function(x){ return x.c; })).size; };
-  const hoyL = l.filter(function(x){ return x.f === hoy; }), semL = l.filter(function(x){ return x.f >= s7; });
+  const e = escapeHtml, hoy = dciHoy(), mHoy = hoy.slice(0, 7);
   const dias = new Map(); l.forEach(function(x){ (dias.get(x.f) || dias.set(x.f, []).get(x.f)).push(x); });
-  const MOD = { gerencial:'Gerencial', compras:'Compras', almacen:'Almacén', super:'Supervisor', frioteam:'Frioteam', operario:'Revisión' };
-  const fila = function(x){ const cod = String(x.c || '').split('@')[0].toUpperCase();
-    return `<div class="ing-r"><b class="ing-h">${e(String(x.h || '').slice(0, 5))}</b>${PD_PERSONAS[cod] ? dciFoto(cod, 'ing-av') : `<span class="ing-av dci-ini" style="background:var(--brand-mid)">${e(dciIni(x.n || x.c))}</span>`}
-      <span class="ing-t"><b>${e(x.n || '—')}</b><small>${e(x.c)}</small></span><span class="ing-m"><b>${e(MOD[x.v] || x.v || '—')}</b><small>${e(x.d || '')}</small></span></div>`; };
-  const diaTxt = function(f){ const d = new Date(f + 'T12:00:00Z'); const t = d.toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long', timeZone:'UTC' }); return t.charAt(0).toUpperCase() + t.slice(1); };
-  return `<div class="ge-k k3 ing-k"><span><b>${uniq(hoyL)}</b><small>Personas hoy</small></span><span><b>${uniq(semL)}</b><small>Personas en 7 días</small></span><span><b>${appN(l.length)}</b><small>Ingresos en ${APP_ING.dias} días</small></span></div>
-    ${[...dias.entries()].map(function(g){ return `<div class="ge-sec"><b>📅 ${e(diaTxt(g[0]))}</b><small>${uniq(g[1])} persona${uniq(g[1]) === 1 ? '' : 's'} · ${g[1].length} ingreso${g[1].length === 1 ? '' : 's'}</small></div><div class="ini-card ing-l">${g[1].map(fila).join('')}</div>`; }).join('')
-      || '<div class="ini-card"><div class="ini-vacio">Todavía no hay ingresos registrados.</div></div>'}
-    <div class="av-nota">Se anota una vez cada vez que alguien abre la app, con la hora de Lima. Todo queda en la hoja de Leo (Drive), pestaña <b>Ingresos al app</b>.</div>`;
+  const m0 = l.reduce(function(m, x){ const k = String(x.f || '').slice(0, 7); return k && k < m ? k : m; }, mHoy);
+  if(!APP_ING.mes || APP_ING.mes > mHoy) APP_ING.mes = mHoy; if(APP_ING.mes < m0) APP_ING.mes = m0;
+  const mes = APP_ING.mes, y = +mes.slice(0, 4), mo = +mes.slice(5, 7);
+  const nd = new Date(Date.UTC(y, mo, 0)).getUTCDate(), dow0 = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7;
+  let max = 1; dias.forEach(function(a){ if(a.length > max) max = a.length; });
+  const lvl = function(n){ return n ? Math.max(1, Math.min(5, Math.ceil(Math.sqrt(n / max) * 5))) : 0; };   // misma escala para todos los meses
+  const mesL = l.filter(function(x){ return String(x.f).slice(0, 7) === mes; }), pMes = ingPersonas(mesL);
+  let top = null; dias.forEach(function(a, f){ if(f.slice(0, 7) === mes && (!top || a.length > top[1])) top = [f, a.length]; });
+  const s = function(n, w){ return appN(n) + ' ' + w + (n === 1 ? '' : 's'); };
+  const mt = new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('es-PE', { month:'long', year:'numeric', timeZone:'UTC' });
+  const cel = []; for(let i = 0; i < dow0; i++) cel.push('<span class="ing-c fuera"></span>');
+  for(let d = 1; d <= nd; d++){ const f = mes + '-' + String(d).padStart(2, '0'), a = dias.get(f) || [], n = a.length, P = n ? ingPersonas(a) : [], fin = (dow0 + d - 1) % 7 > 4;
+    cel.push(`<button type="button" class="ing-c l${lvl(n)}${f === hoy ? ' hoy' : ''}${f > hoy ? ' fut' : ''}${fin ? ' fin' : ''}${f === APP_ING.dia ? ' sel' : ''}"${n ? ` data-ingdia="${f}"` : ' disabled'} title="${e(ingDiaTxt(f))}${n ? ' · ' + s(n, 'ingreso') + ' · ' + s(P.length, 'persona') : f > hoy ? '' : ' · sin ingresos'}">
+      <span class="ing-cn">${d}${f === hoy ? '<i>Hoy</i>' : ''}</span>${n ? `<span class="ing-cv"><b>${appN(n)}</b><small>ingreso${n === 1 ? '' : 's'}</small></span><span class="ing-cp">${s(P.length, 'persona')}</span>
+      <span class="ing-ca">${P.slice(0, 5).map(function(p){ return ingAv(p.c, p.n, 'ing-mav'); }).join('')}${P.length > 5 ? `<i class="ing-mav ing-mas">+${P.length - 5}</i>` : ''}</span>` : ''}</button>`); }
+  while(cel.length % 7) cel.push('<span class="ing-c fuera"></span>');
+  const dsel = APP_ING.dia && dias.get(APP_ING.dia);
+  return `<div class="ing-w">
+    <div class="ing-top"><div class="ing-nav"><button type="button" class="ing-fl" data-ingmes="-1"${mes <= m0 ? ' disabled' : ''} aria-label="Mes anterior">‹</button>
+      <b class="ing-mes">${e(mt.charAt(0).toUpperCase() + mt.slice(1))}</b><button type="button" class="ing-fl" data-ingmes="1"${mes >= mHoy ? ' disabled' : ''} aria-label="Mes siguiente">›</button>${mes !== mHoy ? '<button type="button" class="ing-hoyb" data-ingmes="0">Ir a hoy</button>' : ''}</div>
+      <div class="ing-kp"><span><b>${appN(ingPersonas(dias.get(hoy) || []).length)}</b><small>Personas hoy</small></span><span><b>${appN(pMes.length)}</b><small>Personas en el mes</small></span><span><b>${appN(mesL.length)}</b><small>Ingresos en el mes</small></span>${top ? `<span><b>${appN(top[1])}</b><small>Día con más · ${+top[0].slice(8)} ${e(mt.slice(0, 3))}</small></span>` : ''}</div></div>
+    <div class="ing-sem">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(function(x){ return '<span>' + x + '</span>'; }).join('')}</div>
+    <div class="ing-cal" style="--sem:${cel.length / 7}">${cel.join('')}</div>
+    <div class="ing-pie"><span class="ing-ley">Menos<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>Más ingresos</span><span>Toca un día para ver quién entró y a qué hora · ‹ › o las flechas del teclado cambian de mes · Se anota cada vez que alguien abre la app (hora de Lima).</span></div>
+  </div>${dsel ? ingDiaHtml(APP_ING.dia, dsel) : ''}`;
 }
+function ingPintar(){ const c = document.getElementById('ingCuerpo'); if(c && APP_ING.l) c.innerHTML = appIngresosHtml(APP_ING.l); }
+function ingMes(dx){ if(!APP_ING.l) return; const hoy = dciHoy().slice(0, 7); let m = APP_ING.mes || hoy;
+  m = !dx ? hoy : new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + dx, 1)).toISOString().slice(0, 7);
+  APP_ING.mes = m; APP_ING.dia = ''; ingPintar(); }
+// Todo el registro desde octubre 2026 (cuando empezó), para poder ir de mes en mes; también lo usa "Usuarios y claves"
+function ingCargar(){ if(ingCargar._p) return ingCargar._p; if(!POLAR_APRENDE_URL) return Promise.reject(new Error('sin registro'));
+  APP_ING.dias = Math.max(30, Math.ceil((Date.now() - Date.UTC(2026, 9, 1)) / 864e5) + 2);
+  ingCargar._p = fetch(POLAR_APRENDE_URL + '?accion=ingresos&dias=' + APP_ING.dias + '&_=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
+    if(!d || !d.ok || !Array.isArray(d.ingresos)) throw new Error('sin ingresos'); APP_ING.l = d.ingresos; return APP_ING.l; })
+    .finally(function(){ ingCargar._p = null; });
+  return ingCargar._p; }
 function appIngresosAbrir(){
-  appListaAbrir('🔐 Ingresos al app', 'Quién entró, con su correo, fecha y hora · últimos ' + APP_ING.dias + ' días',
-    `<div id="ingCuerpo">${APP_ING.l ? appIngresosHtml(APP_ING.l) : '<div class="ini-card"><div class="ini-vacio">⏳ Leyendo el registro…</div></div>'}</div>`);
-  if(!POLAR_APRENDE_URL) return;
-  fetch(POLAR_APRENDE_URL + '?accion=ingresos&dias=' + APP_ING.dias + '&_=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
-    if(!d || !d.ok || !Array.isArray(d.ingresos)) throw new Error('sin ingresos');
-    APP_ING.l = d.ingresos; const c = document.getElementById('ingCuerpo'); if(c) c.innerHTML = appIngresosHtml(APP_ING.l);
-  }).catch(function(){ const c = document.getElementById('ingCuerpo');
-    if(c && !APP_ING.l) c.innerHTML = '<div class="ini-card"><div class="ini-vacio">⚠️ No pude leer el registro. Falta actualizar el Apps Script de la hoja de Leo (polar-aprende.gs v8).</div></div>'; });
+  APP_ING.mes = ''; APP_ING.dia = '';
+  appListaAbrir('🔐 Ingresos al app', 'Calendario de quién entró a la app · toca un día para ver el detalle',
+    `<div id="ingCuerpo" class="ing-cuerpo">${APP_ING.l ? appIngresosHtml(APP_ING.l) : '<div class="ini-card"><div class="ini-vacio">⏳ Leyendo el registro…</div></div>'}</div>`);
+  const c = document.getElementById('ingCuerpo');
+  if(c) c.onclick = function(ev){ const t = ev.target.closest('[data-ingmes],[data-ingdia],[data-ingcerrar]'); if(!t) return; ev.stopPropagation();
+    if(t.dataset.ingmes !== undefined) return ingMes(+t.dataset.ingmes);
+    APP_ING.dia = t.dataset.ingdia || ''; ingPintar(); };
+  ingCargar().then(ingPintar).catch(function(){ const c = document.getElementById('ingCuerpo');
+    if(c && !APP_ING.l) c.innerHTML = '<div class="ini-card"><div class="ini-vacio">⚠️ No pude leer el registro de ingresos (hoja de Leo en el Drive). Prueba de nuevo en un momento.</div></div>'; });
 }
+document.addEventListener('keydown', function(ev){ const oc = document.getElementById('appOC'); if(!APP_ING.l || !document.getElementById('ingCuerpo') || !oc || !oc.classList.contains('abierto')) return;
+  if(ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+  if(ev.key === 'Escape' && APP_ING.dia){ APP_ING.dia = ''; ingPintar(); ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+  if(ev.key === 'ArrowLeft' || ev.key === 'ArrowRight'){ const dx = ev.key === 'ArrowLeft' ? -1 : 1, b = document.querySelector('#ingCuerpo [data-ingmes="' + dx + '"]'); if(b && !b.disabled){ ev.preventDefault(); ingMes(dx); } }
+}, true);
 
 // ---------- Inicio: Supervisor ----------
 function appInicioSupervisor(){
