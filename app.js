@@ -22971,7 +22971,7 @@ function appOCPresuHtml(cod){
 function appOCHtml(d){
   const hoy = new Date(), cod = d.cod, corto = cod.replace(/^000\d-0*/, ''), fin = ocFinalizada(cod);
   // v1165 (Piero: "el % que también considere la cantidad que está por ítem, no solo la cantidad de ítems que se atendieron"): promedio de lo recibido de cada ítem.
-  const n = d.items.length, rec = n - d.pend, pct = n ? Math.round(d.items.reduce(function(a, i){ return a + (!i.abierta ? 1 : i.q > 0 ? Math.min(1, i.x / i.q) : 0); }, 0) / n * 100) : 0;
+  const n = d.items.length, rec = n - d.pend, pct = n ? Math.round(d.items.reduce(function(a, i){ return a + (!i.abierta && !ocFinalizada(d.cod) ? 1 : i.q > 0 ? Math.min(1, i.x / i.q) : 0); }, 0) / n * 100) : 0;   // v1168: finalizada = lo que llegó
   const imp = d.imp;
   // v1071 (Piero: "si edito la fecha para que llegue tal día y solo falta un ítem, ¿esa fecha se guarda solo para ese?"): la fecha corregida en Compras
   // (fp_oc_meta.fent_manual, una por OC) vale para lo que falta llegar; lo recibido conserva su fecha. Antes esta vista seguía mostrando la de Nisira.
@@ -23011,7 +23011,7 @@ function appOCHtml(d){
   // Vista de la OC con el diseño de las tarjetas de Compras (17.11.2026, Piero: "rediseña la pestaña de la OC, quítale lo del presupuesto";
   // minimalista, pocas letras): número grande, proveedor y cliente, cuatro datos, el recorrido con el marcador en su etapa y los ítems.
   const e = escapeHtml, N = pasos.length, iAct = pasos.findIndex(function(x){ return !x[3]; }), dm = function(f){ return f ? appDDMM(f) : ''; };
-  const pctV = fin ? 100 : pct, eta = imp ? ocFechaVale(cod, d.fComp) : null;
+  const pctV = pct, eta = imp ? ocFechaVale(cod, d.fComp) : null;
   let p = 0, ico = OC2_ICO.check, tono = 'cam';
   if(iAct === -1){ p = N - 1; tono = 'ok'; }
   else if(iAct <= 1){ p = Math.max(0, iAct); ico = OC2_ICO.firma; tono = 'prox'; }
@@ -23051,8 +23051,8 @@ function appOCHtml(d){
     // v1069 (Piero: "separa en la tabla una columna para quién lo pidió y otra para el cliente - proyecto")
     return `<div class="ocx2-it-r">${n ? `<span class="ocx2-it-rq" title="Responsable del requerimiento">${av(n)}<b>${e(titleCase(n))}</b></span>` : '<small>—</small>'}</div>
       <div class="ocx2-it-cp">${cli || pry ? `<b title="${e(cli)}">${e(cli || '—')}</b>${pry ? `<small title="${e([pry, pn].filter(Boolean).join(' · '))}"><em>${e(pry)}</em>${pn ? ' · ' + e(titleCase(pn)) : ''}</small>` : ''}` : '<small>Stock / sin proyecto</small>'}</div>`; };
-  const it = function(i, ix){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
-    const st = !abierta ? ['ok', 'Llegó'] : i.x > 0 ? ['cam', 'En parte'] : atraso > 0 ? ['mal', 'Falta'] : ['neu', 'Falta'];
+  const it = function(i, ix){ const r = i.r, um = e(r.unidad || ''), abierta = i.abierta && !fin, q = abierta || fin ? i.x : i.q, pc = i.q ? Math.min(100, Math.round(q / i.q * 100)) : 100;
+    const st = fin && i.x < i.q - 1e-6 ? (i.x > 0 ? ['cam', 'Llegó una parte · no llegará el resto'] : ['neu', 'No llegará']) : !abierta ? ['ok', 'Llegó'] : i.x > 0 ? ['cam', 'En parte'] : atraso > 0 ? ['mal', 'Falta'] : ['neu', 'Falta'];   // v1168
     return `<div class="ocx2-it st-${st[0]}">
       <div class="ocx2-it-t"><b>${rqTxt(r.producto || r.idProducto)}</b><span>${r.idProducto ? `<button type="button" class="ocv-it-c" data-sku="${e(r.idProducto)}" title="Ver la ficha del producto">${e(r.idProducto)}</button>` : ''}${r.codRequerimiento ? `<button type="button" class="ocv-req" data-ocreq="${e(r.codRequerimiento)}">Req. ${e(r.codRequerimiento.replace(/^000\d-0*/, ''))}</button>` : '<small>Directo</small>'}</span></div>
       <div class="ocx2-it-ob">${r.obs ? `${r.codRequerimiento ? '' : '<small>Obs. del pedido</small>'}${e(r.obs)}` : ''}</div>
@@ -23076,7 +23076,7 @@ function appOCHtml(d){
           <h2>${e(d.f0.proveedor || 'Sin proveedor')}</h2><p>${e(clis.slice(0, 3).join(' · '))}</p>
           <dl>${dd('Comprador', (persona ? dciFoto(persona, 'ocx-foto') : '') + e(String(comp).split(' ').slice(0, 2).join(' ')), 'ocx3-comp')}${polarSinPrecios() ? '' : dd('Pago', e(String(pago || '').charAt(0).toUpperCase() + String(pago || '').slice(1).toLowerCase())) + dd('Monto', e(d.montos || '')) + ocAhoDato(AH)}</dl></div>
         <div class="rqx-der"><div class="rqx-exp ocx2-acc" data-oc="${e(cod)}">${cots.length ? cotBtn(cots) : ''}${polarSinPrecios() ? '' : ico2(`data-occotsub="${e(cod)}"`, 'Subir cotización (PDF)', '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>')}${polarSinPrecios() || imp || fin || !d.pend ? '' : ico2(`data-ocfent="${e(cod)}"`, 'Cambiar la fecha de entrega de lo que falta llegar', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 14v4M10 16h4"/>')}</div></div>
-        <div class="ocx3-via ocx3-t t-${tono}">${appOcViaje({ n:pasos.map(function(x, i){ const nt = !imp && i === 3 ? (d.fRecep ? (d.pend && !fin ? 'llegó una parte' : 'completa') : '') : x[4] || '';
+        <div class="ocx3-via ocx3-t t-${tono}">${appOcViaje({ n:pasos.map(function(x, i){ const nt = !imp && i === 3 ? (d.fRecep ? (d.pend && !fin ? 'llegó una parte' : pct < 100 ? 'llegó una parte · cerrada' : 'completa') : '') : x[4] || '';
           return [nombres[i], x[2] ? rqFecha(x[2]) : '—', nt, /vencida|atrasad|falta aprobar|reprogramada/i.test(nt), !imp && i === 2 && fHistTit ? 'Cambios de la fecha:\n' + fHistTit : '']; }), p:p, ico:ico })}</div>
       </section>
       <div class="ocv-grid${lado ? '' : ' solo'}">
