@@ -31923,11 +31923,15 @@ function ingPersonas(a){ const M = new Map(); a.forEach(function(x){ const k = S
 function ingFilaHtml(x){ const e = escapeHtml;
   return `<div class="ing-r"><b class="ing-h">${e(ingHora(x.h))}</b>${ingAv(x.c, x.n, 'ing-av')}
     <span class="ing-t"><b>${e(titleCase(x.n) || '—')}</b><small>${e(x.c)}</small></span><span class="ing-m"><b>${e(ING_MOD[x.v] || x.v || '—')}</b><small>${e(x.d || '')}</small></span></div>`; }
-function ingDiaHtml(f, a){ const e = escapeHtml, P = ingPersonas(a), L = a.slice().sort(function(x, y){ return ingMin(y.h) - ingMin(x.h); });
+// v1205 (Piero: "si es la misma persona a distinta hora agrúpalo y dentro especifica eso para que no salga tanto repetido"): una tarjeta por
+// persona (la que entró más tarde primero) y adentro sus horas con el módulo y el equipo de cada ingreso.
+function ingDiaHtml(f, a){ const e = escapeHtml, P = ingPersonas(a).sort(function(x, y){ return ingMin(y.h) - ingMin(x.h) || y.k - x.k; });
+  const de = function(c){ const k = String(c || '').toLowerCase(); return a.filter(function(x){ return String(x.c || '').toLowerCase() === k; }).sort(function(x, y){ return ingMin(y.h) - ingMin(x.h); }); };
   return `<div class="ing-dw-f" data-ingcerrar="1"></div><aside class="ing-dw" role="dialog" aria-label="${e(ingDiaTxt(f))}">
     <div class="ing-dw-cab"><span><b>${e(ingDiaTxt(f))}</b><small>${P.length} persona${P.length === 1 ? '' : 's'} · ${a.length} ingreso${a.length === 1 ? '' : 's'}</small></span><button type="button" class="ing-x" data-ingcerrar="1" aria-label="Cerrar">×</button></div>
-    <div class="ing-dw-p">${P.map(function(p){ return `<span class="ing-pc">${ingAv(p.c, p.n, 'ing-mav')}<b>${e(ingCorto(p.n || p.c))}</b><small>×${p.k}</small></span>`; }).join('')}</div>
-    <div class="ing-l">${L.map(ingFilaHtml).join('')}</div></aside>`; }
+    <div class="ing-l ing-gl">${P.map(function(p){ const L = de(p.c);
+      return `<div class="ing-g"><div class="ing-gc">${ingAv(p.c, p.n, 'ing-av')}<span class="ing-t"><b>${e(titleCase(p.n) || '—')}</b><small>${e(p.c)}</small></span><span class="ing-n"><b>${p.k}</b><small>ingreso${p.k === 1 ? '' : 's'}</small></span></div>
+        <div class="ing-hs">${L.map(function(x){ return `<div class="ing-hr"><b>${e(ingHora(x.h))}</b><span>${e(ING_MOD[x.v] || x.v || '—')}</span><small>${e(x.d || '')}</small></div>`; }).join('')}</div></div>`; }).join('')}</div></aside>`; }
 function appIngresosHtml(l){
   const e = escapeHtml, hoy = dciHoy(), mHoy = hoy.slice(0, 7);
   const dias = new Map(); l.forEach(function(x){ (dias.get(x.f) || dias.set(x.f, []).get(x.f)).push(x); });
