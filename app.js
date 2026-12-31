@@ -15866,6 +15866,27 @@ function appAtrasPreparar(){
 // Se reusan TAL CUAL las reglas del celular (las de @media max-width 760px) y encima se acomodan para
 // pantalla ancha: contenido centrado, barra de abajo flotante, Leo como panel a la derecha (o al centro,
 // para el supervisor) y el menú ☰ centrado. Nada del celular cambia.
+// ---------- v1202: verlo bien desde el celular (Piero: "adapta las cosas para que también sea viable verlo desde el celular … hazlo bien") ----------
+// En el celular la barra de abajo usa nombres cortos (así no se juntan) y cada fila de las tablas (.ctb) se ve como una tarjeta:
+// cada dato con el título de su columna chiquito arriba y sin los datos vacíos. Aquí solo se copia el título de la cabecera a cada
+// celda (data-l) y se marcan las vacías (m-vac); el diseño de la tarjeta está en el CSS (@media max-width:759px, "v1202").
+const APP_TAB_CORTO = { Regularizaciones:'Regularizar', Cotizaciones:'Cotizar', Requerimientos:'Reqs.' };
+const MOV_MQ = window.matchMedia('(max-width:759px)');
+function movEtq(th){ if(th.classList.contains('ivf-yh')) return String((th.firstChild || {}).textContent || '').trim();   // el año (entró en verde, salió en azul)
+  const c = th.cloneNode(true); c.querySelectorAll('.rqx-skf-pop').forEach(function(x){ x.remove(); }); c.querySelectorAll('br').forEach(function(x){ x.replaceWith(' '); });
+  const w = c.querySelector('.rqx-skf-w'); if(w && c.textContent.replace(w.textContent, '').trim()) w.remove();   // el filtro ya sale arriba como botón
+  return String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s·.*$/, '').trim(); }
+function movTablas(){ if(!MOV_MQ.matches) return;
+  document.querySelectorAll('table.ctb').forEach(function(t){ const fs = t.querySelectorAll(':scope > tbody > tr.skt-f:not([data-ml]), :scope > tbody > tr.ivf-f:not([data-ml])'); if(!fs.length) return;
+    t.classList.add('m-tarj');
+    const hs = [], h = t.tHead && t.tHead.rows[0]; if(h) [...h.cells].forEach(function(th){ const l = movEtq(th); for(let k = 0; k < (th.colSpan || 1); k++) hs.push(l); });
+    fs.forEach(function(r){ let i = 0;
+      [...r.cells].forEach(function(td){ const l = hs[i]; i += td.colSpan || 1; if(l && !td.hasAttribute('data-l')) td.setAttribute('data-l', l);
+        if(!td.querySelector('button, img, input, select, svg, .skt-x, [data-clic]') && /^[\s—–-]*$/.test(td.textContent)) td.classList.add('m-vac'); });
+      r.setAttribute('data-ml', '1'); }); }); }
+(function(){ let pend = 0; const ver = function(){ if(pend || !MOV_MQ.matches) return; pend = requestAnimationFrame(function(){ pend = 0; movTablas(); }); };
+  if(document.body) new MutationObserver(ver).observe(document.body, { childList:true, subtree:true });
+  if(MOV_MQ.addEventListener) MOV_MQ.addEventListener('change', ver); })();
 const APP_PC_CSS = `
   body.app-pc .app-top{padding-left:32px;padding-right:32px;}
   body.app-pc .content{max-width:none;margin:0;width:100%;box-sizing:border-box;padding:22px 32px 110px;}
@@ -16391,7 +16412,7 @@ function appPintarBarra(activa){
   Object.keys(APP_VISTAS).forEach(function(k){ document.body.classList.toggle('vista-' + k, k === (APP.vista || 'supervisor')); });
   barra.innerHTML = (APP_EN_PC ? `<div class="app-side-logo"><button type="button" class="app-lado-in" data-lado="1" aria-label="Ocultar el menú" title="Ocultar el menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><img src="${appLogo()}" alt="Logística y Almacén"></div><div class="app-side-tit">${escapeHtml(v.nombre)}</div>` : '') + tabs.map(function(t){
     if(t[0] === 'polar') return '<button type="button" class="polar" data-tab="polar"><span class="i"><img src="' + POLAR_AVATAR + '" alt=""></span>Leo</button>';
-    return `<button type="button" data-tab="${t[0]}" class="${t[0] === activa ? 'on' : ''}"><span class="i">${appTabIc(t)}</span>${t[2]}</button>`;
+    return `<button type="button" data-tab="${t[0]}" class="${t[0] === activa ? 'on' : ''}"><span class="i">${appTabIc(t)}</span><span class="tl">${APP_EN_PC ? t[2] : (APP_TAB_CORTO[t[2]] || t[2])}</span></button>`;
   }).join('');
   document.getElementById('appVistaBtn').innerHTML = `${v.nombre} <span>▾</span>`;
   // En la PC las pestañas van a lo largo de la barra azul de arriba (14.10.2026, Piero: "como son pocas opciones, colocar
@@ -20300,7 +20321,7 @@ function ltPasos(){
     P({ s:'#pcBusca', t:'Buscar', d:sup ? 'Escribe tu proyecto (PRY), el cliente, un producto o el número de OC y la lista se filtra al instante.' : 'Escribe una OC, proveedor, producto o cliente y la lista se filtra al instante.' });
     if(!sup) P({ s:'[data-ncper]', u:1, t:'Por comprador', d:'Toca la foto de un comprador para ver solo sus OC. El primer botón muestra las de todo el equipo.' });
     if(comp) P({ s:'[data-copvis], [data-copurg], [data-copopdnueva]', u:1, t:'Atajos', d:'A la derecha: la línea de tiempo de las compras atendidas a obra, el correo de OC urgente (para una OC recién emitida que aún no se aprueba) y la solicitud de Orden de Pago (OPD).' });
-    P({ s:'table.cop-ctb thead', t:'La tabla de OC', d:sup ? 'Cada fila es una OC que todavía no llega completa: para qué cliente y PRY es, el proveedor, cuándo se pidió, la fecha de entrega y cuánto ya llegó.' : 'Cada fila es una OC que todavía no llega completa: estado, urgente, cliente y PRY, responsable, número de OC, proveedor, forma de pago, monto, fechas, entrega, % atendido y acciones.' });
+    P({ s:MOV_MQ.matches ? 'table.cop-ctb tr.cop-f' : 'table.cop-ctb thead', t:'La tabla de OC', d:sup ? 'Cada fila es una OC que todavía no llega completa: para qué cliente y PRY es, el proveedor, cuándo se pidió, la fecha de entrega y cuánto ya llegó.' : 'Cada fila es una OC que todavía no llega completa: estado, urgente, cliente y PRY, responsable, número de OC, proveedor, forma de pago, monto, fechas, entrega, % atendido y acciones.' });
     P({ s:'[data-copestf]', t:'Filtros en el encabezado', d:'Los filtros están en el encabezado de las columnas. Toca el embudo de «Estado» para elegir qué estados ver: vencidas, llegó parcial, en camino, por agencia…' });
     P({ s:'table.cop-ctb tr.ctb-gh', t:'Agrupadas por estado', d:'Las OC salen separadas por estado, empezando por las vencidas. Al lado del nombre ves cuántas OC hay en cada grupo.' });
     if(comp) P({ s:'.cop-urgck', t:'Urgente', d:'Marca este cuadrito cuando una OC es urgente para su aprobación: sale primero, con su motivo, en las fotos de OC sin aprobar.' });
