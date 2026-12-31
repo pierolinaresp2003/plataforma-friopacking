@@ -20369,7 +20369,7 @@ function ltPasos(){
     P({ s:['#appAtrasBtn', '#appCasaBtn'], t:'Volver e inicio', d:'La flecha ‹ regresa a la pantalla anterior y la casita te lleva a la pantalla de módulos.' });
     P({ s:'#pcBusca', t:'Buscar', d:sup ? 'Escribe tu proyecto (PRY), el cliente, un producto o el número de OC y la lista se filtra al instante.' : 'Escribe una OC, proveedor, producto o cliente y la lista se filtra al instante.' });
     if(!sup) P({ s:'[data-ncper]', u:1, t:'Por comprador', d:'Toca la foto de un comprador para ver solo sus OC. El primer botón muestra las de todo el equipo.' });
-    if(comp) P({ s:'[data-copvis], [data-copurg], [data-copopdnueva]', u:1, t:'Atajos', d:'A la derecha: la línea de tiempo de las compras atendidas a obra, el correo de OC urgente (para una OC recién emitida que aún no se aprueba) y la solicitud de Orden de Pago (OPD).' });
+    if(comp) P({ s:'[data-copxls], [data-copurg], [data-copopdnueva]', u:1, t:'Atajos', d:'A la derecha: el Excel de las OC que se ven en la tabla, el correo de OC urgente (para una OC recién emitida que aún no se aprueba) y la solicitud de Orden de Pago (OPD).' });
     P({ s:MOV_MQ.matches ? 'table.cop-ctb tr.cop-f' : 'table.cop-ctb thead', t:'La tabla de OC', d:sup ? 'Cada fila es una OC que todavía no llega completa: para qué cliente y PRY es, el proveedor, cuándo se pidió, la fecha de entrega y cuánto ya llegó.' : 'Cada fila es una OC que todavía no llega completa: estado, urgente, cliente y PRY, responsable, número de OC, proveedor, forma de pago, monto, fechas, entrega, % atendido y acciones.' });
     P({ s:'[data-copestf]', t:'Filtros en el encabezado', d:'Los filtros están en el encabezado de las columnas. Toca el embudo de «Estado» para elegir qué estados ver: vencidas, llegó parcial, en camino, por agencia…' });
     P({ s:'table.cop-ctb tr.ctb-gh', t:'Agrupadas por estado', d:'Las OC salen separadas por estado, empezando por las vencidas. Al lado del nombre ves cuántas OC hay en cada grupo.' });
@@ -25937,7 +25937,7 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
   const cnt = {}; L.forEach(function(x){ const s = x.s[0]; cnt[s] = (cnt[s] || 0) + 1; }); APP_COP.estCnt = cnt; APP_COP.estTot = L.length;
   // Varios a la vez, como en Excel (v591, Piero: "¿qué pasa si quiero filtrar todas menos entregadas?"): se desmarca lo que no se quiere ver.
   const off = copEstOff().filter(function(k){ return cnt[k]; }), fk = off.length, nk = Object.keys(cnt).length; if(fk) L = L.filter(function(x){ return off.indexOf(x.s[0]) === -1; });
-  const tope = APP_COP.tope || 150, total = L.length; L = L.slice(0, tope);
+  const tope = APP_COP.xls ? Infinity : APP_COP.tope || 150, total = L.length; L = L.slice(0, tope);
   // Monto de cada OC (sin IGV, en su moneda) y Comprador solo cuando se ve a todos (v590, 27.11.2026, Piero: "no coloques al comprador cuando se está filtrando su cara").
   const monto = copMontos();
   const conComp = !APP_NC.per;
@@ -25964,10 +25964,12 @@ function copListaHtml(D){ const e = escapeHtml, I = ncItems(D, true), q = APP_PC
     const chip = s[0] === 'ag' || s[0] === 'agr' ? `<button type="button" class="cop-est k-${s[0]}" data-ocag="${e(oc)}" title="Ver o editar el envío por agencia">${s[1]}</button>`
       : s[0] === 'prc' ? `<button type="button" class="cop-est k-${s[0]}" data-ocrec="${e(oc)}" title="Ver la ficha de recojo">${s[1]}</button>` : `<i class="cop-est k-${s[0]}">${s[1]}</i>`;
     const l = resp.get(oc) || [];
+    const dt = copDetDe(oc), np = dt ? dt.prys.length : 0, mas = np > 1 ? np - 1 : 0, multi = dt && (np > 1 || dt.resp.length > 1 || (dt.dir && np));   // v907: principal + «+N» y detalle al tocar
+    const c1 = ent ? cli : (dt && dt.prys[0] ? appImpNombre(dt.prys[0].cl || '') : cli), p1 = dt && dt.prys[0] ? dt.prys[0].id : (p ? p[0] : '');
+    if(APP_COP.xls) copXlsFila(x, { me:me, ent:ent, c1:c1, dt:dt, np:np, p1:p1, l:l, mt:mt, fe:fe, apr:apr, fp:fpTxt(oc), at:atPct(oc, ent && !o.anul), x:fpa.get(oc), conComp:conComp });
     return `<tr class="skt-f cop-f k-${s[0]}"><td class="est">${chip}</td>
       <td class="c urg">${ent ? '' : `<button type="button" class="cop-urgck${me.urgente ? ' on' : ''}" data-copurgm="${e(oc)}" role="checkbox" aria-checked="${!!me.urgente}" title="${e(me.urgente ? 'Urgente para aprobar' + (me.urgente_motivo ? ': ' + me.urgente_motivo : '') + ' · toca para quitar' : 'Marcar como urgente para su aprobación (sale primero, con su motivo, en las fotos de OC sin aprobar)')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></button>`}</td>
-      <td class="pyn">${(function(){ const dt = copDetDe(oc), np = dt ? dt.prys.length : 0, mas = np > 1 ? np - 1 : 0, multi = dt && (np > 1 || dt.resp.length > 1 || (dt.dir && np));   // v907: principal + «+N» y detalle al tocar
-        const c1 = ent ? cli : (dt && dt.prys[0] ? appImpNombre(dt.prys[0].cl || '') : cli), p1 = dt && dt.prys[0] ? dt.prys[0].id : (p ? p[0] : '');
+      <td class="pyn">${(function(){
         const txt = `<span title="${e(c1 || '')}">${e(c1 || (dt && dt.dir && !np ? 'Pedido directo' : 'Stock / sin proyecto'))}</span>${p1 ? `<small class="pry">${e(p1)}${mas ? ` <em class="cop-mas">+${mas}</em>` : ''}</small>` : (dt && dt.dir && np ? '<small class="pry">+ pedido directo</small>' : '')}`;
         return multi ? `<button type="button" class="cop-det" data-copdet="${e(oc)}" title="Ver proyectos, responsables y pedidos de la OC">${txt}</button>` : txt; })()}</td>
       <td>${l.length ? `<span class="ctb-sol" data-clic="1" ${l.length > 1 ? `data-copdet="${e(oc)}"` : `data-supinfo="${e(l[0])}"`} title="${e((l.length > 1 ? 'Ver los responsables: ' : 'Ver los datos de ') + l.map(titleCase).join(' · '))}">${avR(l[0])}<span>${e(ctbNomCorto(l[0]))}${l.length > 1 ? ` <em class="cop-mas">+${l.length - 1}</em>` : ''}</span></span>` : '—'}</td>
@@ -25999,9 +26001,50 @@ function ncPerCaras(){ const e = escapeHtml, per = APP_NC.per || '', n = new Map
   const b = function(k, av, tx, c){ return `<button type="button" data-ncper="${e(k)}" class="${per === k ? 'on' : ''}" title="${e(tx)} · ${appN(c)} OC" aria-label="${e(tx)}">${av}</button>`; };
   return `<div class="ncs-fil"><div class="ncs-per">${b('', '<span class="skt-av sin">👥</span>', 'Todo el equipo', tot)}${ks.map(function(k){ return b(k, ncAv(k), nom(k), n.get(k)); }).join('')}</div></div>`; }   // sin OPD (v971, Piero: "quita eso de opd")
 function copOps(corto){ return `<button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copurg="1" title="OC urgente: correo de una OC recién emitida en Nisira que aún no está en el Reporte Maestro">⚡${corto ? '' : ' OC urgente'}</button><button type="button" class="imx-ib cop-tb${corto ? ' corto' : ''}" data-copopdnueva="1" title="Solicitar una Orden de Pago (OPD)">📝${corto ? '' : ' Solicitar OPD'}</button>`; }
+// v1208 (Piero: "habilita una opción para descargar en Excel… simple, tal cual están los datos con el detalle… no pongas columnas de más y
+// dale buen formato"): las OC que se ven en la tabla (con el filtro de estado, el comprador y la búsqueda; todas, no solo las primeras 150),
+// con las mismas columnas que la tabla (Cliente y PRY por separado). Reemplaza al botón de «Compras atendidas a obra».
+function copXlsFila(x, v){ const o = x.o, oc = o.oc, fe = function(d){ if(!d) return null; d = d instanceof Date ? d : new Date(String(d).length === 10 ? d + 'T12:00:00Z' : d); return isNaN(d) ? null : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); };
+  const prys = v.dt ? v.dt.prys : [], clis = [...new Set(prys.map(function(y){ return appImpNombre(y.cl || ''); }).filter(Boolean))];
+  APP_COP.xls.push({ est:String(x.s[1] || '').replace(/<[^>]+>/g, '').trim(), urg:!v.ent && !!v.me.urgente,
+    cli:(clis.length ? clis.join(' · ') : v.c1) || (v.dt && v.dt.dir && !v.np ? 'Pedido directo' : 'Stock / sin proyecto'), pry:prys.length ? prys.map(function(y){ return y.id; }).join(', ') : (v.p1 || ''),
+    resp:v.l.map(titleCase).join(', '), oc:String(oc || '').replace(/^000\d-0*/, ''), prov:appImpNombre(o.prov || ''), fp:v.fp === '—' ? '' : v.fp, mt:v.mt || null,
+    comp:v.conComp ? String(PD_PERSONAS[o.persona] || o.persona || '') : null, ped:fe(v.x && v.x.fp), emi:fe(o.fo), apr:o.fb ? fe(o.fb) : (v.apr === '—' ? '' : v.apr), ent:fe(v.fe), at:v.at == null ? null : v.at / 100 }); }
+async function copExcel(){
+  let L = []; APP_COP.xls = []; try{ copListaHtml(appPendComprasHtml('datos', true)); L = APP_COP.xls; }catch(err){ console.error(err); } finally{ APP_COP.xls = null; }
+  if(!L.length){ appToast('No hay OC en esta vista.'); return; }
+  let EJ; try{ EJ = await appCargarExcelJs(); }catch(err){ appToast('No se pudo preparar el Excel: revisa tu conexión.'); return; }
+  appToast('Preparando el Excel…');
+  const comp = L.some(function(r){ return r.comp != null; }), NAVY = 'FF0F2A4A', borde = { style:'thin', color:{ argb:'FFD9DEE5' } };
+  const C = [['Estado', 14], ['Urgente', 9], ['Cliente', 34], ['PRY', 18], ['Responsable', 26], ['OC', 9], ['Proveedor', 34], ['Forma de pago', 22], ['Monto s/IGV', 15]]
+    .concat(comp ? [['Comprador', 20]] : [], [['Pedido', 12], ['Emitida', 12], ['Aprobada', 12], ['Entrega', 12], ['Atendido', 10]]);
+  const per = APP_NC.per ? String(PD_PERSONAS[APP_NC.per] || APP_NC.per) : '';
+  const wb = new EJ.Workbook(), ws = wb.addWorksheet('Compras', { views:[{ state:'frozen', xSplit:0, ySplit:3, showGridLines:false }] });
+  const t = ws.getCell(1, 1); t.value = 'Compras · seguimiento de OC' + (per ? ' · ' + per : '') + (APP_PC.q ? ' · búsqueda «' + APP_PC.q + '»' : '') + ' · datos al ' + rqFecha(appIndCorte()) + ' · ' + appN(L.length) + ' OC'; t.font = { bold:true, size:13, color:{ argb:NAVY } };
+  const hr = ws.getRow(3); hr.values = C.map(function(c){ return c[0]; }); hr.height = 24;
+  hr.eachCell(function(c){ c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:NAVY } }; c.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } }; c.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; });
+  const EST = { vencida:'FFB42318', 'sin aprobar':'FFB54708', 'llegó parcial':'FF1F4FD1', entregada:'FF157A45' };
+  L.forEach(function(r, i){ const row = ws.getRow(4 + i);
+    row.values = [r.est, r.urg ? 'Sí' : '', r.cli, r.pry, r.resp, r.oc, r.prov, r.fp, r.mt ? Math.round(r.mt.v * 100) / 100 : ''].concat(comp ? [r.comp || ''] : [], [r.ped || '', r.emi || '', r.apr || '', r.ent || '', r.at == null ? '' : r.at]);
+    row.eachCell({ includeEmpty:true }, function(c, k){ const h = C[k - 1][0], izq = h === 'Cliente' || h === 'Proveedor' || h === 'Responsable' || h === 'Forma de pago' || h === 'PRY' || h === 'Comprador';
+      c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:h === 'Cliente' || h === 'PRY' || h === 'Responsable' };
+      if(i % 2) c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFF6F8FB' } };
+      if(c.value instanceof Date) c.numFmt = 'dd/mm/yyyy'; });
+    const cE = row.getCell(1), ce = EST[r.est.toLowerCase()]; cE.font = { bold:true, size:10, color:{ argb:ce || 'FF344054' } };
+    row.getCell(6).font = { bold:true, size:10 }; row.getCell(7).font = { bold:true, size:10 }; row.getCell(6).numFmt = '@';
+    if(r.urg) row.getCell(2).font = { bold:true, size:10, color:{ argb:'FFB42318' } };
+    if(r.mt) row.getCell(9).numFmt = (r.mt.m === 'US$' ? '"US$ "' : '"S/ "') + '#,##0.00';
+    const cA = row.getCell(C.length); if(r.at != null){ cA.numFmt = '0%'; cA.font = { bold:true, size:10, color:{ argb:r.at >= 1 ? 'FF157A45' : r.at > 0 ? 'FFB54708' : 'FF667085' } }; } });
+  C.forEach(function(c, i){ ws.getColumn(i + 1).width = c[1]; });
+  ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:3 + L.length, column:C.length } };
+  ws.pageSetup = { orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'3:3' };
+  const buf = await wb.xlsx.writeBuffer();
+  descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Compras - seguimiento de OC' + (per ? ' - ' + sinAcentos(per) : '') + ' - Grupo Friopacking.xlsx');
+  appToast('Excel listo ✔'); }
+document.addEventListener('click', function(ev){ if(ev.target.closest && ev.target.closest('[data-copxls]')) copExcel(); });
 function copVista(D){ const e = escapeHtml, I = ncItems(D); copCargar(false);
   return `<div class="cop"><div class="cmp-top ncm-bar"><div class="ncm-izq">${ncModulo(D)}${APP_NC.vista === 'res' ? cresPerFiltro() : ''}${APP_NC.vista === 'obra' ? '<button type="button" class="imx-ib cop-tb" data-copvis="lista" title="Volver a Compras">‹ Compras</button>' : ''}${APP_NC.vista === 'res' ? cresFechas() : `<label class="pmm-q ncs-q cop-q">${ncSvg(NC_ICO.lupa)}<input type="search" id="pcBusca" placeholder="${APP_NC.vista === 'opd' ? 'Buscar OPD, proveedor, proyecto o responsable' : APP_NC.vista === 'obra' ? 'Buscar OC, producto, proveedor o proyecto' : 'Buscar OC, proveedor, producto o cliente'}" value="${e(APP_PC.q || '')}" autocomplete="off"></label>`}
-      <span class="cop-ico">${APP_NC.vista === 'res' ? PCW_BTN.replace('data-pcwa="1"', 'data-cresimg="1"').replace('Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'Descargar imágenes del resumen').replace('Fotos de pedidos sin OC por comprador', 'Descargar imágenes del resumen') : ''}${APP_NC.vista === 'lista' ? `<button type="button" class="imx-ib" data-copvis="obra" title="Compras atendidas a obra: la línea de tiempo de cada compra" aria-label="Compras atendidas a obra">${ncSvg('<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.8 12h2.9M14.3 12h2.9"/><path d="M12 4.5v5M19.5 16v3.5M4.5 16v3.5"/>')}</button>` : ''}${copOps(true)}</span></div></div>${APP_NC.vista === 'lista' ? ncPerCaras() : ''}
+      <span class="cop-ico">${APP_NC.vista === 'res' ? PCW_BTN.replace('data-pcwa="1"', 'data-cresimg="1"').replace('Fotos para WhatsApp: los pedidos sin OC de cada comprador, una foto por persona con su descripción', 'Descargar imágenes del resumen').replace('Fotos de pedidos sin OC por comprador', 'Descargar imágenes del resumen') : ''}${APP_NC.vista === 'lista' ? `<button type="button" class="imx-ib cop-xls" data-copxls="1" title="Descargar en Excel las OC que se ven en la tabla" aria-label="Descargar en Excel"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="#1d7a45"/><path d="M8.2 7.5l7.6 9M15.8 7.5l-7.6 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>` : ''}${copOps(true)}</span></div></div>${APP_NC.vista === 'lista' ? ncPerCaras() : ''}
     <div id="copTabla">${APP_NC.vista === 'opd' ? copOpdHtml() : APP_NC.vista === 'res' ? cresHtml() : APP_NC.vista === 'obra' ? cobHtml() : copListaHtml(D)}</div></div>`; }
 // v1164 (30.12.2026, Piero: "un nuevo módulo como un icono en compras, en lugar de las fotos… te dirige a una pestaña que indique por cada
 // compra que hizo la persona si eso ya se atendió a la obra, como si fuera una línea de tiempo"): cada línea de OC (con requerimiento de un
