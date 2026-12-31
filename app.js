@@ -15882,7 +15882,7 @@ function movEtq(th){ if(th.classList.contains('ivf-yh')) return String((th.first
 function movClase(l){ return 'm-' + String(l).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function movTablas(){ if(!MOV_MQ.matches) return;
   document.querySelectorAll('table.ctb').forEach(function(t){ const fs = t.querySelectorAll(':scope > tbody > tr.skt-f:not([data-ml]), :scope > tbody > tr.ivf-f:not([data-ml])'); if(!fs.length) return;
-    if(!t.classList.contains('m-tarj')){ t.classList.add('m-tarj'); if(t.parentElement) t.parentElement.classList.add('m-sc'); const bk = t.closest('.ctb-blk'); if(bk) bk.classList.add('m-blk'); }
+    if(!t.classList.contains('m-tarj')){ t.classList.add('m-tarj'); if(t.parentElement) t.parentElement.classList.add('m-sc'); const bk = t.closest('.ctb-blk'); if(bk) bk.classList.add('m-blk'); const cw = t.closest('.ctb-w'); if(cw) cw.classList.add('m-w'); }
     const hs = [], h = t.tHead && t.tHead.rows[0];
     if(h) [...h.cells].forEach(function(th){ const l = movEtq(th); for(let k = 0; k < (th.colSpan || 1); k++) hs.push(l);
       if(th.querySelector('.rqx-skf-w') || (th.classList.contains('ck') && th.querySelector('.skt-x'))) th.classList.add('m-thf'); });
