@@ -26017,7 +26017,7 @@ async function copExcel(){
   appToast('Preparando el Excel…');
   const comp = L.some(function(r){ return r.comp != null; }), NAVY = 'FF0F2A4A', borde = { style:'thin', color:{ argb:'FFD9DEE5' } };
   const C = [['Estado', 14], ['Urgente', 9], ['Cliente', 34], ['PRY', 18], ['Responsable', 26], ['OC', 9], ['Proveedor', 34], ['Forma de pago', 22], ['Monto s/IGV', 15]]
-    .concat(comp ? [['Comprador', 20]] : [], [['Pedido', 12], ['Emitida', 12], ['Aprobada', 12], ['Entrega', 12], ['Atendido', 10]]);
+    .concat(comp ? [['Comprador', 20]] : [], [['Pedido', 12], ['Emitida', 12], ['Aprobada', 12], ['Entrega', 12], ['Atendido', 10], ['Notas', 42]]);   // v1209 (Piero: "hazle una columna adicional de notas"): vacía, para escribir
   const per = APP_NC.per ? String(PD_PERSONAS[APP_NC.per] || APP_NC.per) : '';
   const wb = new EJ.Workbook(), ws = wb.addWorksheet('Compras', { views:[{ state:'frozen', xSplit:0, ySplit:3, showGridLines:false }] });
   const t = ws.getCell(1, 1); t.value = 'Compras · seguimiento de OC' + (per ? ' · ' + per : '') + (APP_PC.q ? ' · búsqueda «' + APP_PC.q + '»' : '') + ' · datos al ' + rqFecha(appIndCorte()) + ' · ' + appN(L.length) + ' OC'; t.font = { bold:true, size:13, color:{ argb:NAVY } };
@@ -26025,7 +26025,7 @@ async function copExcel(){
   hr.eachCell(function(c){ c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:NAVY } }; c.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } }; c.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; });
   const EST = { vencida:'FFB42318', 'sin aprobar':'FFB54708', 'llegó parcial':'FF1F4FD1', entregada:'FF157A45' };
   L.forEach(function(r, i){ const row = ws.getRow(4 + i);
-    row.values = [r.est, r.urg ? 'Sí' : '', r.cli, r.pry, r.resp, r.oc, r.prov, r.fp, r.mt ? Math.round(r.mt.v * 100) / 100 : ''].concat(comp ? [r.comp || ''] : [], [r.ped || '', r.emi || '', r.apr || '', r.ent || '', r.at == null ? '' : r.at]);
+    row.values = [r.est, r.urg ? 'Sí' : '', r.cli, r.pry, r.resp, r.oc, r.prov, r.fp, r.mt ? Math.round(r.mt.v * 100) / 100 : ''].concat(comp ? [r.comp || ''] : [], [r.ped || '', r.emi || '', r.apr || '', r.ent || '', r.at == null ? '' : r.at, '']);
     row.eachCell({ includeEmpty:true }, function(c, k){ const h = C[k - 1][0], izq = h === 'Cliente' || h === 'Proveedor' || h === 'Responsable' || h === 'Forma de pago' || h === 'PRY' || h === 'Comprador';
       c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:h === 'Cliente' || h === 'PRY' || h === 'Responsable' };
       if(i % 2) c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFF6F8FB' } };
@@ -26034,7 +26034,8 @@ async function copExcel(){
     row.getCell(6).font = { bold:true, size:10 }; row.getCell(7).font = { bold:true, size:10 }; row.getCell(6).numFmt = '@';
     if(r.urg) row.getCell(2).font = { bold:true, size:10, color:{ argb:'FFB42318' } };
     if(r.mt) row.getCell(9).numFmt = (r.mt.m === 'US$' ? '"US$ "' : '"S/ "') + '#,##0.00';
-    const cA = row.getCell(C.length); if(r.at != null){ cA.numFmt = '0%'; cA.font = { bold:true, size:10, color:{ argb:r.at >= 1 ? 'FF157A45' : r.at > 0 ? 'FFB54708' : 'FF667085' } }; } });
+    const cN = row.getCell(C.length); cN.alignment = { vertical:'middle', horizontal:'left', wrapText:true }; cN.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFFFFBEB' } }; cN.border = { bottom:borde, left:borde };
+    const cA = row.getCell(C.length - 1); if(r.at != null){ cA.numFmt = '0%'; cA.font = { bold:true, size:10, color:{ argb:r.at >= 1 ? 'FF157A45' : r.at > 0 ? 'FFB54708' : 'FF667085' } }; } });
   C.forEach(function(c, i){ ws.getColumn(i + 1).width = c[1]; });
   ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:3 + L.length, column:C.length } };
   ws.pageSetup = { orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'3:3' };
