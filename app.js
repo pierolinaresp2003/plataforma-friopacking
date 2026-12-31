@@ -26008,8 +26008,49 @@ function copXlsFila(x, v){ const o = x.o, oc = o.oc, fe = function(d){ if(!d) re
   const prys = v.dt ? v.dt.prys : [], clis = [...new Set(prys.map(function(y){ return appImpNombre(y.cl || ''); }).filter(Boolean))];
   APP_COP.xls.push({ est:String(x.s[1] || '').replace(/<[^>]+>/g, '').trim(), urg:!v.ent && !!v.me.urgente,
     cli:(clis.length ? clis.join(' · ') : v.c1) || (v.dt && v.dt.dir && !v.np ? 'Pedido directo' : 'Stock / sin proyecto'), pry:prys.length ? prys.map(function(y){ return y.id; }).join(', ') : (v.p1 || ''),
-    resp:v.l.map(titleCase).join(', '), oc:String(oc || '').replace(/^000\d-0*/, ''), prov:appImpNombre(o.prov || ''), fp:v.fp === '—' ? '' : v.fp, mt:v.mt || null,
+    resp:v.l.map(titleCase).join(', '), ocx:oc, oc:String(oc || '').replace(/^000\d-0*/, ''), prov:appImpNombre(o.prov || ''), fp:v.fp === '—' ? '' : v.fp, mt:v.mt || null,
     comp:v.conComp ? String(PD_PERSONAS[o.persona] || o.persona || '') : null, ped:fe(v.x && v.x.fp), emi:fe(o.fo), apr:o.fb ? fe(o.fb) : (v.apr === '—' ? '' : v.apr), ent:fe(v.fe), at:v.at == null ? null : v.at / 100 }); }
+// v1210 (Piero: "que al hacer clic en la fila se despliegue el detalle de los ítems con los tiempos correspondientes, si parte de req o pedido"):
+// debajo de cada OC, sus ítems agrupados (cerrados; se abren con el + de Excel). Cada ítem: producto, PRY, requerimiento (o pedido directo),
+// cantidad y lo que llegó, pedido, monto, sus fechas (pedido, OC, aprobada, entrega pactada), % recibido y los tiempos en días hábiles:
+// req → pedido → OC → aprobada → llegó (o cuánto va si todavía no llega).
+function copXlsItems(ws, rn, r, C, comp, borde){ const D = appOCDatos(r.ocx); if(!D || !D.items.length) return rn;
+  const toD = function(d){ if(!d) return null; d = d instanceof Date ? d : new Date(String(d).length === 10 ? d + 'T12:00:00Z' : d); return isNaN(d) ? null : d; };
+  const xd = function(d){ d = toD(d); return d ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) : ''; };
+  const dh = function(a, b){ a = toD(a); b = toD(b); if(!a || !b) return null; const n = busdayCount(a, b); return n == null ? null : Math.max(0, n); };
+  const ff = function(d){ d = toD(d); return d ? copF(d) : ''; }, hoy = new Date(), F = C.length, gris = { size:9, color:{ argb:'FF667085' } };
+  const pos = function(h){ return C.findIndex(function(c){ return c[0] === h; }) + 1; };
+  const put = function(row, h, v){ const k = pos(h); if(k > 0) row.getCell(k).value = v; };
+  const cab = ws.getRow(rn++); cab.outlineLevel = 1; cab.hidden = true;
+  [['Urgente', 'Ítem'], ['Cliente', 'Producto'], ['PRY', 'PRY'], ['Responsable', 'Requerimiento'], ['Proveedor', 'Cantidad · llegó'], ['Forma de pago', 'Pedido'], ['Monto s/IGV', 'Monto ítem'],
+   ['Pedido', 'Fecha pedido'], ['Emitida', 'OC emitida'], ['Aprobada', 'Aprobada'], ['Entrega', 'Entrega pactada'], ['Atendido', 'Recibido'], ['Notas', 'Tiempos (días hábiles)']].forEach(function(p){ put(cab, p[0], p[1]); });
+  put(cab, 'Estado', r.est); put(cab, 'OC', r.oc);
+  for(let k = 1; k <= F; k++){ const c = cab.getCell(k); c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFE4E9F2' } }; c.font = { bold:true, size:9, color:{ argb:'FF344054' } }; c.alignment = { vertical:'middle', horizontal:'center', wrapText:true }; c.border = { bottom:borde }; }
+  pos('Estado') && (cab.getCell(pos('Estado')).font = gris); pos('OC') && (cab.getCell(pos('OC')).font = gris);
+  D.items.forEach(function(y, i){ const x = y.r, row = ws.getRow(rn++), q = +y.q || 0, rec = +y.x || 0, um = String(x.unidad || '').trim(), req = x.codRequerimiento || '', fRec = y.fRec || null;
+    row.outlineLevel = 1; row.hidden = true;
+    const pu = +x.precioUnit || 0, mon = r.mt ? r.mt.m : (x.moneda === 'US$' ? 'US$' : 'S/');
+    put(row, 'Estado', r.est); put(row, 'Urgente', 'Ítem ' + (i + 1)); put(row, 'Cliente', (x.idProducto ? x.idProducto + ' · ' : '') + (x.producto || ''));
+    put(row, 'PRY', x.idProyecto && !/^SIN PROYECTO/i.test(x.idProyecto) ? x.idProyecto : ''); put(row, 'Responsable', req ? 'Req. ' + req.replace(/^0001-0*/, '') + (x.fReq ? ' · ' + ff(x.fReq) : '') : 'Pedido directo (sin req.)');
+    put(row, 'OC', r.oc); put(row, 'Proveedor', (q ? appN(q, 2) + ' ' + um : '') + (rec ? ' · llegó ' + appN(rec, 2) : ' · no llega aún')); put(row, 'Forma de pago', x.codPedido ? 'Ped. ' + String(x.codPedido).replace(/^0001-0*/, '') : '');
+    put(row, 'Monto s/IGV', pu && q ? Math.round(pu * q * 100) / 100 : ''); put(row, 'Pedido', xd(x.fPedido)); put(row, 'Emitida', xd(x.fOrden)); put(row, 'Aprobada', xd(x.fAprob)); put(row, 'Entrega', xd(x.fCompromiso));
+    put(row, 'Atendido', q > 0 ? Math.min(1, rec / q) : '');
+    const T = []; if(req) T.push('Req→Pedido ' + (dh(x.fReq, x.fPedido) != null ? dh(x.fReq, x.fPedido) : '—')); else T.push('Pedido directo');
+    if(x.fPedido && x.fOrden) T.push('Pedido→OC ' + dh(x.fPedido, x.fOrden)); if(x.fOrden && x.fAprob) T.push('OC→Aprob. ' + dh(x.fOrden, x.fAprob));
+    const ini = toD(req ? x.fReq : x.fPedido), desde = x.fAprob || x.fOrden;
+    if(fRec){ if(desde) T.push((x.fAprob ? 'Aprob.' : 'OC') + '→Llegó ' + dh(desde, fRec)); if(ini) T.push('Total ' + dh(ini, fRec) + ' d.h. (llegó ' + ff(fRec) + ')'); }
+    else if(rec >= q && q > 0){ if(ini) T.push('Llegó (sin fecha)'); }
+    else { if(ini) T.push('Va ' + dh(ini, hoy) + ' d.h. sin llegar' + (x.fCompromiso ? ' (pactada ' + ff(x.fCompromiso) + ')' : '')); }
+    put(row, 'Notas', T.join(' · '));
+    for(let k = 1; k <= F; k++){ const c = row.getCell(k); c.font = { size:9, color:{ argb:'FF344054' } }; c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFF8FAFD' } }; c.border = { bottom:{ style:'hair', color:{ argb:'FFD9DEE5' } } };
+      c.alignment = { vertical:'middle', horizontal:'center', wrapText:true }; if(c.value instanceof Date) c.numFmt = 'dd/mm/yyyy'; }
+    ['Cliente', 'Responsable', 'Proveedor', 'Notas'].forEach(function(h){ const k = pos(h); if(k) row.getCell(k).alignment = { vertical:'middle', horizontal:'left', wrapText:true }; });
+    [pos('Estado'), pos('OC')].forEach(function(k){ if(k) row.getCell(k).font = gris; });
+    const kM = pos('Monto s/IGV'); if(kM && row.getCell(kM).value !== '') row.getCell(kM).numFmt = (mon === 'US$' ? '"US$ "' : '"S/ "') + '#,##0.00';
+    const kA = pos('Atendido'); if(kA && row.getCell(kA).value !== ''){ row.getCell(kA).numFmt = '0%'; const v = row.getCell(kA).value; row.getCell(kA).font = { bold:true, size:9, color:{ argb:v >= 1 ? 'FF157A45' : v > 0 ? 'FFB54708' : 'FF667085' } }; }
+    if(!fRec && !(rec >= q && q > 0) && x.fCompromiso && toD(x.fCompromiso) < hoy){ const kE = pos('Entrega'); if(kE) row.getCell(kE).font = { bold:true, size:9, color:{ argb:'FFB42318' } }; }
+  });
+  return rn; }
 async function copExcel(){
   let L = []; APP_COP.xls = []; try{ copListaHtml(appPendComprasHtml('datos', true)); L = APP_COP.xls; }catch(err){ console.error(err); } finally{ APP_COP.xls = null; }
   if(!L.length){ appToast('No hay OC en esta vista.'); return; }
@@ -26019,12 +26060,14 @@ async function copExcel(){
   const C = [['Estado', 14], ['Urgente', 9], ['Cliente', 34], ['PRY', 18], ['Responsable', 26], ['OC', 9], ['Proveedor', 34], ['Forma de pago', 22], ['Monto s/IGV', 15]]
     .concat(comp ? [['Comprador', 20]] : [], [['Pedido', 12], ['Emitida', 12], ['Aprobada', 12], ['Entrega', 12], ['Atendido', 10], ['Notas', 42]]);   // v1209 (Piero: "hazle una columna adicional de notas"): vacía, para escribir
   const per = APP_NC.per ? String(PD_PERSONAS[APP_NC.per] || APP_NC.per) : '';
-  const wb = new EJ.Workbook(), ws = wb.addWorksheet('Compras', { views:[{ state:'frozen', xSplit:0, ySplit:3, showGridLines:false }] });
+  const wb = new EJ.Workbook(), ws = wb.addWorksheet('Compras', { views:[{ state:'frozen', xSplit:0, ySplit:3, showGridLines:false }], properties:{ outlineLevelRow:1, outlineProperties:{ summaryBelow:false, summaryRight:false } } });
   const t = ws.getCell(1, 1); t.value = 'Compras · seguimiento de OC' + (per ? ' · ' + per : '') + (APP_PC.q ? ' · búsqueda «' + APP_PC.q + '»' : '') + ' · datos al ' + rqFecha(appIndCorte()) + ' · ' + appN(L.length) + ' OC'; t.font = { bold:true, size:13, color:{ argb:NAVY } };
   const hr = ws.getRow(3); hr.values = C.map(function(c){ return c[0]; }); hr.height = 24;
   hr.eachCell(function(c){ c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:NAVY } }; c.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } }; c.alignment = { horizontal:'center', vertical:'middle', wrapText:true }; });
   const EST = { vencida:'FFB42318', 'sin aprobar':'FFB54708', 'llegó parcial':'FF1F4FD1', entregada:'FF157A45' };
-  L.forEach(function(r, i){ const row = ws.getRow(4 + i);
+  const h2 = ws.getCell(2, 1); h2.value = 'Toca el + a la izquierda de cada OC para ver sus ítems con sus fechas y tiempos (los botones 1 y 2 de arriba a la izquierda cierran o abren todas).'; h2.font = { italic:true, size:9, color:{ argb:'FF667085' } };
+  let rn = 4;
+  L.forEach(function(r, i){ const row = ws.getRow(rn++);
     row.values = [r.est, r.urg ? 'Sí' : '', r.cli, r.pry, r.resp, r.oc, r.prov, r.fp, r.mt ? Math.round(r.mt.v * 100) / 100 : ''].concat(comp ? [r.comp || ''] : [], [r.ped || '', r.emi || '', r.apr || '', r.ent || '', r.at == null ? '' : r.at, '']);
     row.eachCell({ includeEmpty:true }, function(c, k){ const h = C[k - 1][0], izq = h === 'Cliente' || h === 'Proveedor' || h === 'Responsable' || h === 'Forma de pago' || h === 'PRY' || h === 'Comprador';
       c.border = { bottom:borde }; c.font = { size:10 }; c.alignment = { vertical:'middle', horizontal:izq ? 'left' : 'center', wrapText:h === 'Cliente' || h === 'PRY' || h === 'Responsable' };
@@ -26035,9 +26078,10 @@ async function copExcel(){
     if(r.urg) row.getCell(2).font = { bold:true, size:10, color:{ argb:'FFB42318' } };
     if(r.mt) row.getCell(9).numFmt = (r.mt.m === 'US$' ? '"US$ "' : '"S/ "') + '#,##0.00';
     const cN = row.getCell(C.length); cN.alignment = { vertical:'middle', horizontal:'left', wrapText:true }; cN.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFFFFBEB' } }; cN.border = { bottom:borde, left:borde };
-    const cA = row.getCell(C.length - 1); if(r.at != null){ cA.numFmt = '0%'; cA.font = { bold:true, size:10, color:{ argb:r.at >= 1 ? 'FF157A45' : r.at > 0 ? 'FFB54708' : 'FF667085' } }; } });
+    const cA = row.getCell(C.length - 1); if(r.at != null){ cA.numFmt = '0%'; cA.font = { bold:true, size:10, color:{ argb:r.at >= 1 ? 'FF157A45' : r.at > 0 ? 'FFB54708' : 'FF667085' } }; }
+    rn = copXlsItems(ws, rn, r, C, comp, borde); });
   C.forEach(function(c, i){ ws.getColumn(i + 1).width = c[1]; });
-  ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:3 + L.length, column:C.length } };
+  ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:rn - 1, column:C.length } };
   ws.pageSetup = { orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'3:3' };
   const buf = await wb.xlsx.writeBuffer();
   descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Compras - seguimiento de OC' + (per ? ' - ' + sinAcentos(per) : '') + ' - Grupo Friopacking.xlsx');
