@@ -31940,26 +31940,28 @@ function appIngresosHtml(l){
   if(!APP_ING.mes || APP_ING.mes > mHoy) APP_ING.mes = mHoy; if(APP_ING.mes < m0) APP_ING.mes = m0;
   const mes = APP_ING.mes, y = +mes.slice(0, 4), mo = +mes.slice(5, 7);
   const nd = new Date(Date.UTC(y, mo, 0)).getUTCDate(), dow0 = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7;
-  let max = 1; dias.forEach(function(a){ if(a.length > max) max = a.length; });
-  const lvl = function(n){ return n ? Math.max(1, Math.min(5, Math.ceil(Math.sqrt(n / max) * 5))) : 0; };   // misma escala para todos los meses
+  // v1207 (Piero: "que la medición de color sea por persona y no por ingreso… que primero se vea las personas y luego los ingresos")
+  const nP = function(a){ return new Set(a.map(function(x){ return String(x.c || '').toLowerCase(); })).size; };
+  let max = 1; dias.forEach(function(a){ const k = nP(a); if(k > max) max = k; });
+  const lvl = function(n){ return n ? Math.max(1, Math.min(5, Math.ceil(n / max * 5))) : 0; };   // misma escala para todos los meses (por personas: lineal)
   const mesL = l.filter(function(x){ return String(x.f).slice(0, 7) === mes; }), pMes = ingPersonas(mesL);
-  let top = null; dias.forEach(function(a, f){ if(f.slice(0, 7) === mes && (!top || a.length > top[1])) top = [f, a.length]; });
+  let top = null; dias.forEach(function(a, f){ const k = nP(a); if(f.slice(0, 7) === mes && (!top || k > top[1])) top = [f, k]; });
   const s = function(n, w){ return appN(n) + ' ' + w + (n === 1 ? '' : 's'); };
   const mt = new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString('es-PE', { month:'long', year:'numeric', timeZone:'UTC' });
   const cel = []; for(let i = 0; i < dow0; i++) cel.push('<span class="ing-c fuera"></span>');
   for(let d = 1; d <= nd; d++){ const f = mes + '-' + String(d).padStart(2, '0'), a = dias.get(f) || [], n = a.length, P = n ? ingPersonas(a) : [], fin = (dow0 + d - 1) % 7 > 4;
-    cel.push(`<button type="button" class="ing-c l${lvl(n)}${f === hoy ? ' hoy' : ''}${f > hoy ? ' fut' : ''}${fin ? ' fin' : ''}${f === APP_ING.dia ? ' sel' : ''}"${n ? ` data-ingdia="${f}"` : ' disabled'} title="${e(ingDiaTxt(f))}${n ? ' · ' + s(n, 'ingreso') + ' · ' + s(P.length, 'persona') : f > hoy ? '' : ' · sin ingresos'}">
-      <span class="ing-cn">${d}${f === hoy ? '<i>Hoy</i>' : ''}</span>${n ? `<span class="ing-cv"><b>${appN(n)}</b><small>ingreso${n === 1 ? '' : 's'}</small></span><span class="ing-cp">${s(P.length, 'persona')}</span>
+    cel.push(`<button type="button" class="ing-c l${lvl(P.length)}${f === hoy ? ' hoy' : ''}${f > hoy ? ' fut' : ''}${fin ? ' fin' : ''}${f === APP_ING.dia ? ' sel' : ''}"${n ? ` data-ingdia="${f}"` : ' disabled'} title="${e(ingDiaTxt(f))}${n ? ' · ' + s(P.length, 'persona') + ' · ' + s(n, 'ingreso') : f > hoy ? '' : ' · sin ingresos'}">
+      <span class="ing-cn">${d}${f === hoy ? '<i>Hoy</i>' : ''}</span>${n ? `<span class="ing-cv"><b>${appN(P.length)}</b><small>persona${P.length === 1 ? '' : 's'}</small></span><span class="ing-cp">${s(n, 'ingreso')}</span>
       <span class="ing-ca">${P.slice(0, 5).map(function(p){ return ingAv(p.c, p.n, 'ing-mav'); }).join('')}${P.length > 5 ? `<i class="ing-mav ing-mas">+${P.length - 5}</i>` : ''}</span>` : ''}</button>`); }
   while(cel.length % 7) cel.push('<span class="ing-c fuera"></span>');
   const dsel = APP_ING.dia && dias.get(APP_ING.dia);
   return `<div class="ing-w">
     <div class="ing-top"><div class="ing-nav"><button type="button" class="ing-fl" data-ingmes="-1"${mes <= m0 ? ' disabled' : ''} aria-label="Mes anterior">‹</button>
       <b class="ing-mes">${e(mt.charAt(0).toUpperCase() + mt.slice(1))}</b><button type="button" class="ing-fl" data-ingmes="1"${mes >= mHoy ? ' disabled' : ''} aria-label="Mes siguiente">›</button>${mes !== mHoy ? '<button type="button" class="ing-hoyb" data-ingmes="0">Ir a hoy</button>' : ''}</div>
-      <div class="ing-kp"><span><b>${appN(ingPersonas(dias.get(hoy) || []).length)}</b><small>Personas hoy</small></span><span><b>${appN(pMes.length)}</b><small>Personas en el mes</small></span><span><b>${appN(mesL.length)}</b><small>Ingresos en el mes</small></span>${top ? `<span><b>${appN(top[1])}</b><small>Día con más · ${+top[0].slice(8)} ${e(mt.slice(0, 3))}</small></span>` : ''}</div></div>
+      <div class="ing-kp"><span><b>${appN(ingPersonas(dias.get(hoy) || []).length)}</b><small>Personas hoy</small></span><span><b>${appN(pMes.length)}</b><small>Personas en el mes</small></span><span><b>${appN(mesL.length)}</b><small>Ingresos en el mes</small></span>${top ? `<span><b>${appN(top[1])}</b><small>Día con más personas · ${+top[0].slice(8)} ${e(mt.slice(0, 3))}</small></span>` : ''}</div></div>
     <div class="ing-sem">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(function(x){ return '<span>' + x + '</span>'; }).join('')}</div>
     <div class="ing-cal" style="--sem:${cel.length / 7}">${cel.join('')}</div>
-    <div class="ing-pie"><span class="ing-ley">Menos<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>Más ingresos</span><span>Toca un día para ver quién entró y a qué hora · ‹ › o las flechas del teclado cambian de mes · Se anota cada vez que alguien abre la app (hora de Lima).</span></div>
+    <div class="ing-pie"><span class="ing-ley">Menos<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>Más personas</span><span>Toca un día para ver quién entró y a qué hora · ‹ › o las flechas del teclado cambian de mes · Se anota cada vez que alguien abre la app (hora de Lima).</span></div>
   </div>${dsel ? ingDiaHtml(APP_ING.dia, dsel) : ''}`;
 }
 function ingPintar(){ const c = document.getElementById('ingCuerpo'); if(c && APP_ING.l) c.innerHTML = appIngresosHtml(APP_ING.l); }
