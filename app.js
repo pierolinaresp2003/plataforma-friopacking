@@ -20245,7 +20245,12 @@ document.addEventListener('click', function(ev){ const b = ev.target.closest && 
 const LT = { i:0, L:[], play:true, gen:0, dur:0, resto:0, ini:0, tm:null, ty:null, demo:null, voz:true, lado:1, el:null, r:null, ac:null, vz:null };
 try{ if(localStorage.getItem('fp-leo-voz') === '0') LT.voz = false; }catch(e){}
 if(!('speechSynthesis' in window)) LT.voz = false;
-const LT_IMG = 'fotos/leo-guia.webp';
+// v1201 (Piero: "que se desplace y señale las cosas… mejor en 2D, nada más que vaya cambiando de poses"): Leo está armado en capas sacadas de su
+// foto (cuerpo, brazo que saluda, otro brazo, ojos y boca). El brazo gira desde el hombro para señalar, saluda, parpadea y mueve la boca al hablar;
+// se voltea para señalar a uno u otro lado.
+const LT_RIG = { piv:[33.52, 57.83], ang0:-166.4 };
+function ltRigHtml(){ const f = function(n, c){ return '<img class="lt-c ' + c + '" src="fotos/leo-' + n + '.webp" alt="" draggable="false">'; };
+  return '<div class="lt-rig">' + f('brazo-d', 'bd') + f('cuerpo', 'cu') + f('ojo-i', 'oi') + f('ojo-d', 'od') + f('boca', 'bo') + f('brazo-i', 'bi') + '</div>'; }
 const LT_SVG = { a:'<path d="M6 5v14M19 5 9 12l10 7z"/>', s:'<path d="M18 5v14M5 5l10 7-10 7z"/>', p:'<path d="M8 5v14M16 5v14"/>', r:'<path d="M7 4.5v15L19.5 12z"/>',
   von:'<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>', voff:'<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>' };
 function ltIco(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + LT_SVG[k] + '</svg>'; }
@@ -20262,98 +20267,99 @@ function ltAuto(){ let n = 0; clearInterval(ltAuto._t);
 function ltLimpiar(){ try{ appOCCerrar(); }catch(e){} try{ rsvCerrar(); }catch(e){} try{ tourCerrar(); }catch(e){}
   const a = document.getElementById('asis'); if(a && a.classList.contains('abierto')) try{ polarCerrar(true); }catch(e){} }
 function ltLanz(){ ltLimpiar(); appLanzador(true); }
+function ltTab(){ const b = document.querySelector('#appTabbar button.on[data-tab]'); return b ? b.dataset.tab : ''; }
 function ltIr(v, p){ const lz = document.getElementById('appLanz'); if(lz) lz.classList.remove('abierto', 'fuera', 'pz-ya'); ltLimpiar();
-  if(APP.vista !== v) appElegirVista(v, p); else if(APP.pantalla !== p || !APP.enInicio) appInicio(p); }
+  if(APP.vista !== v) appElegirVista(v, p);
+  const b = document.querySelector('#appTabbar button[data-tab="' + p + '"]');   // v1201: con la pestaña de verdad (así también abre Certificados)
+  if(b){ if(ltTab() !== p || !b.classList.contains('on')) b.click(); } else if(APP.pantalla !== p || !APP.enInicio) appInicio(p); }
 function ltGrupo(k){ const g = document.querySelector('#appLanz .pz-' + k + '[data-lzgrupo]'); if(g && !g.parentNode.classList.contains('on')) g.parentNode.classList.add('on'); }
 function ltClic(sel){ const b = document.querySelector(sel); if(b) b.click(); }
 function ltMapa(){ let m = null, a = 0; document.querySelectorAll('#section-inicio svg').forEach(function(s){ const r = s.getBoundingClientRect(), x = r.width * r.height; if(x > a){ a = x; m = s; } }); return m; }
 function ltTabNom(v, p){ const t = ((APP_VISTAS[v] || {}).tabs || []).find(function(x){ return x[0] === p; }); return t ? t[1] : ''; }
-// ---------- los pasos (según lo que puede ver cada persona) ----------
+// ---------- los pasos (según lo que puede ver y hacer cada persona) ----------
+// v1201 (Piero: "¿Leo sabe que el tutorial es distinto dependiendo del usuario? para los supervisores hay explicaciones de procesos de compra
+// que no son relevantes"): el recorrido se arma con el acceso de cada uno. Supervisor (solo ver): seguimiento de sus OC y requerimientos, stock,
+// importaciones y certificados, sin cotizar, enviar OC ni regularizar. Lo de cotizar y enviar OC sale solo a los compradores. Un paso cuya parte no
+// está en la pantalla de esa persona se salta solo.
 function ltPasos(){
-  const vs = appVistasPermitidas(), mods = appModulosPortada(), sup = supEsSupervisor(), tiene = function(v){ return vs.indexOf(v) !== -1; };
+  const vs = appVistasPermitidas(), mods = appModulosPortada(), sup = supEsSupervisor(), comp = !sup && copPuedeEnviar(), tiene = function(v){ return vs.indexOf(v) !== -1; };
   const nom = String((APP.usuario && APP.usuario.nombre) || '').split(' ')[0], adm = !!(APP.usuario && APP.usuario.admin), L = [];
   let cur = 'lz'; const P = function(o){ if(o.pos) cur = o.pos; o.pos = cur; L.push(o); };
-  P({ ir:ltLanz, pos:'lz', t:'¡Hola' + (nom ? ', ' + nom : '') + '! Soy Leo', d:'Soy tu asistente en la App de Logística de Grupo Friopacking. Te voy a llevar por toda la app y te explico cada parte. Avanzo solo, como un video: puedes pausar, volver, adelantar o salir cuando quieras.' });
-  P({ ir:ltLanz, s:'#appLanz .pz-mods', t:'Tus módulos', d:'Esta es la pantalla de inicio. Aquí están los módulos a los que tienes acceso. Toca «Abrir» para entrar a uno; los grupos se despliegan con la flecha.' });
+  const en = function(v, p){ cur = [v, p]; return function(){ ltIr(v, p); }; };
+  P({ ir:ltLanz, pos:'lz', fijo:1, t:'¡Hola' + (nom ? ', ' + nom : '') + '! Soy Leo', d:'Soy tu asistente en la App de Logística de Grupo Friopacking. Te voy a llevar por la app y te explico cada parte' + (sup ? ' que vas a usar. Tu acceso es para ver: nada de lo que toques cambia los datos.' : '.') + ' Avanzo solo, como un video: puedes pausar, volver, adelantar o salir cuando quieras.' });
+  P({ ir:ltLanz, pos:'lz', s:'#appLanz .pz-mods', t:'Tus módulos', d:'Esta es la pantalla de inicio. Aquí están los módulos a los que tienes acceso. Toca «Abrir» para entrar a uno; los grupos se despliegan con la flecha.' });
   if(mods.indexOf('gerencial') !== -1) P({ ir:function(){ ltLanz(); setTimeout(function(){ ltGrupo('gerencial'); }, 60); }, s:'#appLanz .lz-grupo.on', t:'Gerencial', d:'El Directorio de Gestión Logística con el resumen de cada mes y el Rewind de Compras, el año contado en historias.' });
   P({ s:'#appLanz [data-lzusr]', t:'Cambiar de usuario', d:'Para cerrar tu sesión y entrar con otra cuenta.' });
   if(adm){ P({ s:'#appLanz [data-lzing]', t:'Ingresos al app', d:'Solo para el administrador: un calendario con quién entró cada día, a qué hora y desde qué equipo.' });
     P({ s:'#appLanz [data-lzcuentas]', t:'Usuarios y claves', d:'Quién ya tiene cuenta, cuándo usó la app por última vez y el botón para restablecer una clave olvidada.' });
     P({ s:'#appLanz [data-lztour]', t:'Este recorrido', d:'Con este signo de interrogación vuelves a ver este recorrido cuando quieras.' }); }
   // ---- Compras ----
-  if(tiene('compras') && !sup){
-    const ir = function(p){ cur = ['compras', p]; return function(){ ltIr('compras', p); }; };
-    P({ ir:ir('pendcompras'), pos:cur, s:'#appTopTabs, #appTabbar', t:'Módulo Compras', d:'Entramos a Compras. Arriba están sus pestañas: Compras (seguimiento de OC), Pendiente, Cotizaciones, Regularizaciones y Certificados.' });
+  if(tiene('compras')){
+    P({ ir:en('compras', 'pendcompras'), pos:cur, s:'#appTopTabs, #appTabbar', t:'Módulo Compras', d:sup ? 'En Compras ves cómo van las órdenes de compra (OC) de tus requerimientos: cuándo llegan y cuánto falta. Arriba están sus pestañas.' : 'Entramos a Compras. Arriba están sus pestañas: Compras (seguimiento de OC), Pendiente, Cotizaciones, Regularizaciones y Certificados.' });
     P({ s:['#appAtrasBtn', '#appCasaBtn'], t:'Volver e inicio', d:'La flecha ‹ regresa a la pantalla anterior y la casita te lleva a la pantalla de módulos.' });
-    P({ s:'#pcBusca', t:'Buscar', d:'Escribe una OC, proveedor, producto o cliente y la lista se filtra al instante.' });
-    P({ s:'[data-ncper]', u:1, t:'Por comprador', d:'Toca la foto de un comprador para ver solo sus OC. El primer botón muestra las de todo el equipo.' });
-    P({ s:'[data-copvis], [data-copurg], [data-copopdnueva]', u:1, t:'Atajos', d:'A la derecha: la línea de tiempo de las compras atendidas a obra, el correo de OC urgente (para una OC recién emitida que aún no se aprueba) y la solicitud de Orden de Pago (OPD).' });
-    P({ s:'table.cop-ctb thead', t:'La tabla de OC', d:'Cada fila es una OC que todavía no llega completa: estado, urgente, cliente y PRY, responsable, número de OC, proveedor, forma de pago, monto, fechas, entrega, % atendido y acciones.' });
+    P({ s:'#pcBusca', t:'Buscar', d:sup ? 'Escribe tu proyecto (PRY), el cliente, un producto o el número de OC y la lista se filtra al instante.' : 'Escribe una OC, proveedor, producto o cliente y la lista se filtra al instante.' });
+    if(!sup) P({ s:'[data-ncper]', u:1, t:'Por comprador', d:'Toca la foto de un comprador para ver solo sus OC. El primer botón muestra las de todo el equipo.' });
+    if(comp) P({ s:'[data-copvis], [data-copurg], [data-copopdnueva]', u:1, t:'Atajos', d:'A la derecha: la línea de tiempo de las compras atendidas a obra, el correo de OC urgente (para una OC recién emitida que aún no se aprueba) y la solicitud de Orden de Pago (OPD).' });
+    P({ s:'table.cop-ctb thead', t:'La tabla de OC', d:sup ? 'Cada fila es una OC que todavía no llega completa: para qué cliente y PRY es, el proveedor, cuándo se pidió, la fecha de entrega y cuánto ya llegó.' : 'Cada fila es una OC que todavía no llega completa: estado, urgente, cliente y PRY, responsable, número de OC, proveedor, forma de pago, monto, fechas, entrega, % atendido y acciones.' });
     P({ s:'[data-copestf]', t:'Filtros en el encabezado', d:'Los filtros están en el encabezado de las columnas. Toca el embudo de «Estado» para elegir qué estados ver: vencidas, llegó parcial, en camino, por agencia…' });
     P({ s:'table.cop-ctb tr.ctb-gh', t:'Agrupadas por estado', d:'Las OC salen separadas por estado, empezando por las vencidas. Al lado del nombre ves cuántas OC hay en cada grupo.' });
-    P({ s:'.cop-urgck', t:'Urgente', d:'Marca este cuadrito cuando una OC es urgente para su aprobación: sale primero, con su motivo, en las fotos de OC sin aprobar.' });
+    if(comp) P({ s:'.cop-urgck', t:'Urgente', d:'Marca este cuadrito cuando una OC es urgente para su aprobación: sale primero, con su motivo, en las fotos de OC sin aprobar.' });
     P({ s:'.cop-oc', t:'Número de OC', d:'Toca el número para abrir el detalle de la OC. Mira, te lo muestro.' });
     P({ ir:function(){ ltClic('.cop-oc'); }, oc:1, s:'#appOC .ocx3-head, #appOC .oc-cuerpo', t:'Detalle de la OC', d:'Aquí ves el % recibido, el comprador, la forma de pago, el monto y la línea de tiempo: emitida, aprobada, entrega pactada y llegada a Lurín. Si está vencida, te dice cuántos días hábiles de atraso lleva.' });
-    P({ oc:1, s:'#appOC .ocx3-cab, #appOC .ocx2-it', t:'Cada producto', d:'Debajo está cada producto: qué se pidió, quién lo pidió, para qué cliente y proyecto, cuánto llegó, su estado y el precio.' });
+    P({ oc:1, s:'#appOC .ocx3-cab, #appOC .ocx2-it', t:'Cada producto', d:'Debajo está cada producto: qué se pidió, quién lo pidió, para qué cliente y proyecto, cuánto llegó y su estado.' });
     P({ oc:1, s:'#appOC .oc-cab [data-occerrar]', t:'Regresar', d:'Con la flecha ‹ vuelves a la lista, justo donde estabas.' });
-    P({ ir:function(){ try{ appOCCerrar(); }catch(e){} }, s:'.cop-fe', t:'Fecha de entrega', d:'Si el proveedor movió la fecha, corrígela con el lápiz: queda como «corregida» o «reprogramada» y se recalculan los días que faltan o de atraso.' });
+    P({ ir:function(){ try{ appOCCerrar(); }catch(e){} }, s:'.cop-fe, td.ent', t:'Fecha de entrega', d:comp ? 'Si el proveedor movió la fecha, corrígela con el lápiz: queda como «corregida» o «reprogramada» y se recalculan los días que faltan o de atraso.' : 'La fecha en que debe llegar la OC y cuántos días hábiles faltan o de atraso lleva. Si el proveedor la cambió, sale como «corregida» o «reprogramada».' });
     P({ s:'.cop-at', t:'% atendido', d:'Cuánto de la OC ya llegó al almacén.' });
-    P({ s:'.cen-b', t:'Envío de la OC', d:'Con esta flecha registras cómo llega la OC y cómo se paga.' + (copPuedeEnviar() ? ' Te muestro la encuesta.' : ' La usan los compradores.') });
-    if(copPuedeEnviar()) P({ ir:function(){ const b = document.querySelector('.cen-b[data-copenv]'); if(b) copEnvAbrir(b.dataset.copenv); }, s:'#cenW', t:'¿Cómo se envía esta OC?', d:'1) Cómo llega: entrega en Lurín, recojo por Friopacking, envío por agencia o recojo del supervisor. 2) Cómo se paga: a crédito sigue normal; al contado se arma la solicitud de pago con la factura y la OC. La app prepara el correo con tu firma, la cartilla SSOMA si es en Lurín y las copias a Almacén.' });
-    P({ ir:ir('pendiente'), pos:cur, s:'[data-pcmod]', u:1, t:'Pendiente', d:'Pedidos: los productos que ya tienen pedido pero todavía no tienen OC. Órdenes: las OC emitidas que esperan aprobación, con los días hábiles de espera.' });
-    P({ s:'.ctb-ghd', t:'Agrupado por familia', d:'Los productos salen juntos por familia (cables, válvulas, tuberías…), así cotizas varios del mismo tipo a la vez.' });
-    P({ s:'[data-skusel]', t:'Elegir para cotizar', d:'Marca uno o varios productos (o el cuadrito de la familia para todos) y aparece la barra «Cotizar con proveedores»: eliges los proveedores y la app arma el correo con la tabla y el Excel para cotizar.' });
-    P({ s:'.rcb-b', t:'Cambiar responsable', d:'Si una línea le toca a otro comprador, cámbiala aquí. Queda registrado quién la cambió.' });
+    if(comp){ P({ s:'.cen-b', t:'Envío de la OC', d:'Con esta flecha registras cómo llega la OC y cómo se paga. Te muestro la encuesta.' });
+      P({ ir:function(){ const b = document.querySelector('.cen-b[data-copenv]'); if(b) copEnvAbrir(b.dataset.copenv); }, s:'#cenW', t:'¿Cómo se envía esta OC?', d:'1) Cómo llega: entrega en Lurín, recojo por Friopacking, envío por agencia o recojo del supervisor. 2) Cómo se paga: a crédito sigue normal; al contado se arma la solicitud de pago con la factura y la OC. La app prepara el correo con tu firma, la cartilla SSOMA si es en Lurín y las copias a Almacén.' }); }
+    P({ ir:en('compras', 'pendiente'), pos:cur, s:'[data-pcmod]', u:1, t:'Pendiente', d:'Pedidos: los productos que ya tienen pedido pero todavía no tienen OC. Órdenes: las OC emitidas que esperan aprobación, con los días hábiles de espera.' });
+    P({ s:'.ctb-ghd', t:'Agrupado por familia', d:comp ? 'Los productos salen juntos por familia (cables, válvulas, tuberías…), así cotizas varios del mismo tipo a la vez.' : 'Los productos salen juntos por familia: cables, válvulas, tuberías…' });
+    if(comp){ P({ s:'[data-skusel]', t:'Elegir para cotizar', d:'Marca uno o varios productos (o el cuadrito de la familia para todos) y aparece la barra «Cotizar con proveedores»: eliges los proveedores y la app arma el correo con la tabla y el Excel para cotizar.' });
+      P({ s:'.rcb-b', t:'Cambiar responsable', d:'Si una línea le toca a otro comprador, cámbiala aquí. Queda registrado quién la cambió.' }); }
     P({ s:'.ctb-cod[data-skukdxg]', t:'Kardex del producto', d:'Toca el código para ver su kardex: ingresos, salidas y stock en cada sede.' });
-    P({ s:'[data-pclxls], [data-pcwa]', u:1, t:'Excel y fotos', d:'Descarga el listado para cotizar en Excel, o arma las fotos para WhatsApp con los pedidos sin OC de cada comprador.' });
-    P({ ir:ir('cotreg'), pos:cur, s:'#crLista, #section-inicio', t:'Cotizaciones', d:'Todas las solicitudes COT enviadas y las respuestas de los proveedores. Los precios se leen de los PDF de la carpeta Cotizaciones y se comparan, para que veas cuál conviene y cuánto se ahorra.' });
-    P({ ir:ir('almreg'), pos:cur, s:'[data-ragest]', u:1, t:'Regularizaciones', d:'Las OC que llegan por agencia: aquí se suben el voucher, la factura y la guía firmada. Completas pasan a «Listo para ingreso» y, con el ingreso en Nisira, a «Regularizados».' });
-    P({ ir:ir('certificados'), pos:cur, s:'#crtCli, #crtPry, #ct2Drop, #section-inicio', u:1, t:'Certificados', d:'Los certificados de calidad y fichas técnicas por proyecto: eliges el cliente o PRY, arrastras los PDF y se guardan en el Drive. También arma el correo para pedirle al proveedor lo que falta.' });
+    if(comp) P({ s:'[data-pclxls], [data-pcwa]', u:1, t:'Excel y fotos', d:'Descarga el listado para cotizar en Excel, o arma las fotos para WhatsApp con los pedidos sin OC de cada comprador.' });
+    if(!sup) P({ ir:en('compras', 'cotreg'), pos:cur, s:'#crLista, #section-inicio', t:'Cotizaciones', d:'Todas las solicitudes COT enviadas y las respuestas de los proveedores. Los precios se leen de los PDF de la carpeta Cotizaciones y se comparan, para ver cuál conviene y cuánto se ahorra.' });
+    if(!sup) P({ ir:en('compras', 'almreg'), pos:cur, s:'[data-ragest]', u:1, t:'Regularizaciones', d:'Las OC que llegan por agencia: aquí se suben el voucher, la factura y la guía firmada. Completas pasan a «Listo para ingreso» y, con el ingreso en Nisira, a «Regularizados».' });
+    P({ ir:en('compras', 'certificados'), pos:cur, s:'#crtCli, #crtPry, #ct2Drop', u:1, t:'Certificados', d:sup ? 'Los certificados de calidad y fichas técnicas de tus proyectos: escribe el cliente o el PRY y descarga los que necesites.' : 'Los certificados de calidad y fichas técnicas por proyecto: eliges el cliente o PRY, arrastras los PDF y se guardan en el Drive. También arma el correo para pedirle al proveedor lo que falta.' });
   }
   // ---- Comex ----
-  if(tiene('comex') && !sup){
-    P({ ir:function(){ ltIr('comex', 'pendlog'); }, pos:['comex', 'pendlog'], s:ltMapa, t:'Comex · Importaciones', d:'El mapa muestra cada importación: de qué país sale, el barco en camino y su llegada al Callao. Toca un país o un barco para ver sus OC, contenedores y fechas.' });
+  if(tiene('comex')){
+    P({ ir:en('comex', 'pendlog'), pos:cur, s:ltMapa, t:'Comex · Importaciones', d:'El mapa muestra cada importación: de qué país sale, el barco en camino y su llegada al Callao. Toca un país o un barco para ver sus OC, contenedores y fechas.' });
     P({ s:'#plBusca', t:'Buscar una importación', d:'Busca por OC, proveedor, proyecto o producto.' });
-    P({ s:'.imx-top .imx-stl', u:1, t:'Status e historial', d:'«Status de importaciones» abre el resumen con naves y análisis; «Entregado en Lurín» muestra lo que ya llegó.' });
-    P({ ir:function(){ ltIr('comex', 'impnav'); }, pos:['comex', 'impnav'], s:'.nvks', t:'Naves', d:'Cuántas naves llevan carga, cuántas navegan, cuántas están en puerto y si la ETA coincide con el Excel de seguimiento.' });
+    if(!sup) P({ s:'.imx-top .imx-stl', u:1, t:'Status e historial', d:'«Status de importaciones» abre el resumen con naves y análisis; «Entregado en Lurín» muestra lo que ya llegó.' });
+    P({ ir:en('comex', 'impnav'), pos:cur, s:'.nvks', t:'Naves', d:'Cuántas naves llevan carga, cuántas navegan y cuántas están en puerto.' });
     P({ s:'.nvc', t:'Cada nave', d:'La naviera, dónde está ahora, la carga a bordo (OC, cliente y contenedor) y los botones para verla en vivo en MarineTraffic o rastrear el contenedor.' });
   }
-  // ---- Almacén / Supervisor ----
-  const alm = tiene('almacen') && !sup ? 'almacen' : sup && tiene('super') ? 'super' : '';
-  if(sup && tiene('super')) P({ ir:function(){ ltIr('super', 'suppry'); }, pos:['super', 'suppry'], s:ltMapa, t:'Tus proyectos', d:'Tu acceso es para ver, sin cambiar datos. El mapa muestra los proyectos por región y el avance de cada zona (Norte, Centro y Sur): el % de ítems que ya están en obra.' });
-  if(alm){
-    const ir = function(p){ cur = [alm, p]; return function(){ ltIr(alm, p); }; }, preq = alm === 'super' ? 'supreq' : 'almseg';
-    if(tiene('almacen') && !sup){
-      P({ ir:ir('inventario'), pos:cur, s:'.iv-head', t:'Almacén · Inventario', d:'El valor del stock en Lurín y en las sedes, y cuántos códigos tienen stock.' });
-      P({ s:'.iv-descb', t:'Descargar Ingresos y Salidas', d:'Baja en Excel los ingresos y salidas del almacén desde 2023, tal cual vienen de Nisira.' });
-    } else P({ ir:ir('inventario'), pos:cur, s:'#invBusca', t:'Inventario', d:'El stock de Lurín, Ica y Trujillo.' });
-    P({ s:'#invBusca', t:'Buscar un producto', d:'Escribe un código o descripción para ver su stock en cada sede y su kardex.' });
-    P({ s:function(){ const r = document.querySelector('.ivp-r'); return r && (r.closest('table, .par-box') || r.parentNode); }, t:'Pareto por familia', d:'Las familias de mayor a menor valor del stock, con su % del total, el acumulado (clase A, B o C), los códigos con stock y cuántos hay por reponer. Toca una familia para ver sus productos.' });
-    P({ ir:ir(preq), pos:cur, s:['#supQ-cli', '#supQ-pry'], t:'Requerimientos', d:'Cómo va cada requerimiento. Filtra por cliente o por proyecto (PRY).' });
+  // ---- Almacén ----
+  if(tiene('almacen')){
+    P({ ir:en('almacen', 'almseg'), pos:cur, s:['#supQ-cli', '#supQ-pry'], t:sup ? 'Tus requerimientos' : 'Almacén · Requerimientos', d:sup ? 'Lo más importante para ti: cómo va cada requerimiento. Filtra por cliente o por tu proyecto (PRY).' : 'Cómo va cada requerimiento. Filtra por cliente o por proyecto (PRY).' });
     P({ s:'.pmx-k', u:1, t:'¿En qué paso están?', d:'Cuántos ítems están en revisión, en Compras, con OC en camino, en almacén, en camino a obra y en obra. Toca uno para ver solo esos.' });
-    P({ s:'[data-supsk]', u:1, t:'Atención', d:'Lo que necesita acción: con stock (dice en qué sede), con OC en camino, para Compras y observadas.' });
+    P({ s:'[data-supsk]', u:1, t:'Atención', d:sup ? 'Lo que está en movimiento: con stock (dice en qué sede), con OC en camino, en Compras y observadas.' : 'Lo que necesita acción: con stock (dice en qué sede), con OC en camino, para Compras y observadas.' });
     P({ s:'#supBusca', t:'Buscar un requerimiento', d:'Escribe el número de requerimiento o un producto. Si ya está finalizado, igual sale abajo.' });
     P({ s:'.sup-card', t:'Cada requerimiento', d:'Toca una tarjeta para ver cada producto, en qué paso está, cuándo llega y cuánto salió a obra (con fecha, sede y guía). Desde ahí descargas su Excel.' });
     P({ s:'[data-supfin], [data-suparea]', u:1, t:'Finalizados y por área', d:'Aquí están los requerimientos ya completos en obra (también los archivados y reservados) y el resumen por área de quien los pidió.' });
-    if(tiene('almacen') && !sup){
-      P({ ir:ir('almrsv'), pos:cur, s:'[data-rsvmver]', u:1, t:'Reservas', d:'Las reservas de stock para cada requerimiento: por asignar, asignadas a un operario, en camino y liberadas. Puedes filtrar por sede y revisar la validación de los operarios.' });
-      P({ ir:ir('almdesp'), pos:cur, s:'#section-inicio', t:'Despachos', d:'Las salidas a obra: qué se despachó, a qué proyecto, con qué guía y en qué viaje.' });
-      if(!tiene('compras')) P({ ir:ir('almreg'), pos:cur, s:'[data-ragest]', u:1, t:'Regularizaciones', d:'Las OC que llegan por agencia: voucher, factura y guía firmada, hasta que quedan regularizadas.' });
-    }
+    P({ ir:en('almacen', 'inventario'), pos:cur, s:'.iv-head', t:'Inventario', d:sup ? 'Cuántos códigos tienen stock en Lurín, Ica y Trujillo.' : 'El valor del stock en Lurín y en las sedes, y cuántos códigos tienen stock.' });
+    if(!sup) P({ s:'.iv-descb', t:'Descargar Ingresos y Salidas', d:'Baja en Excel los ingresos y salidas del almacén desde 2023, tal cual vienen de Nisira.' });
+    P({ s:'#invBusca', t:'Buscar un producto', d:'Escribe un código o descripción para ver su stock en cada sede y su kardex.' });
+    P({ s:function(){ const r = document.querySelector('.ivp-r'); return r && (r.closest('table, .par-box') || r.parentNode); }, t:'Por familia', d:sup ? 'Las familias con sus códigos con stock. Toca una para ver sus productos.' : 'Las familias de mayor a menor valor del stock, con su % del total, el acumulado (clase A, B o C), los códigos con stock y cuántos hay por reponer. Toca una familia para ver sus productos.' });
+    P({ ir:en('almacen', 'almrsv'), pos:cur, s:'[data-rsvmver]', u:1, t:'Reservas', d:sup ? 'El stock separado para cada requerimiento y en qué va: por asignar, asignado, en camino o liberado.' : 'Las reservas de stock para cada requerimiento: por asignar, asignadas a un operario, en camino y liberadas. Puedes filtrar por sede y revisar la validación de los operarios.' });
+    P({ ir:en('almacen', 'almdesp'), pos:cur, s:'#section-inicio', t:'Despachos', d:'Las salidas a obra: qué se despachó, a qué proyecto, con qué guía y en qué viaje.' });
+    if(!sup && !tiene('compras')) P({ ir:en('almacen', 'almreg'), pos:cur, s:'[data-ragest]', u:1, t:'Regularizaciones', d:'Las OC que llegan por agencia: voucher, factura y guía firmada, hasta que quedan regularizadas.' });
   }
-  if(!alm && (tiene('frioteam') || tiene('operario'))){ const v = tiene('frioteam') ? 'frioteam' : 'operario';
-    const p0 = ((APP_VISTAS[v] || {}).tabs || [[]])[0][0]; P({ ir:function(){ ltIr(v, p0); }, pos:[v, p0], s:'#section-inicio', t:'Tu módulo', d:v === 'frioteam' ? 'El stock por sede y el kardex de cada producto.' : 'Aquí validas las reservas de stock que te asignan.' }); }
+  if(tiene('super') && !tiene('almacen')) P({ ir:en('super', 'suppry'), pos:cur, s:ltMapa, t:'Tus proyectos', d:'El mapa muestra los proyectos por región y el avance de cada zona: el % de ítems que ya están en obra.' });
+  if(!tiene('compras') && !tiene('almacen') && (tiene('frioteam') || tiene('operario'))){ const v = tiene('frioteam') ? 'frioteam' : 'operario', p0 = ((APP_VISTAS[v] || {}).tabs || [[]])[0][0];
+    P({ ir:en(v, p0), pos:cur, s:'#section-inicio', t:'Tu módulo', d:v === 'frioteam' ? 'El stock por sede y el kardex de cada producto.' : 'Aquí validas las reservas de stock que te asignan.' }); }
   // ---- Comunes ----
   P({ s:'#appTemaBtn', t:'Modo claro u oscuro', d:'Cambia los colores de la app. El modo oscuro descansa la vista.' });
   P({ s:'#appTourBtn', t:'Ayuda de cada pantalla', d:'Este signo ? te explica, paso a paso, la pantalla en la que estás.' });
   if(!(APP.vista === 'frioteam' || APP.vista === 'operario')){
     P({ ir:function(){ const a = document.getElementById('asis'); if(a && a.classList.contains('abierto')) try{ polarCerrar(true); }catch(e){} }, s:'#asisFab, .polar-fab, [data-tab="polar"]', t:'Pregúntame a mí', d:'Yo vivo aquí abajo. Tócame y pregúntame lo que quieras, como si le escribieras a un compañero.' });
-    P({ ir:function(){ try{ polarAbrir(); }catch(e){} }, s:'#asis', t:'Cómo preguntarme', d:'Escríbeme en simple: «¿qué OC de Piero están vencidas?», «¿hay stock de cable NHX 2.5 mm?», «¿cómo va el requerimiento 24545?». Distingo requerimiento, pedido y OC, y te respondo con el detalle de cada producto.',
-      demo:'¿Hay stock de cable NHX-90 2.5 mm?' });
+    P({ ir:function(){ try{ polarAbrir(); }catch(e){} }, s:'#asis', t:'Cómo preguntarme', d:sup ? 'Escríbeme en simple: «¿cómo va mi requerimiento 24545?», «¿cuándo llega la OC 12683?», «¿hay stock de cable NHX 2.5 mm?». Te respondo con el detalle de cada producto.' : 'Escríbeme en simple: «¿qué OC de Piero están vencidas?», «¿hay stock de cable NHX 2.5 mm?», «¿cómo va el requerimiento 24545?». Distingo requerimiento, pedido y OC, y te respondo con el detalle de cada producto.',
+      demo:sup ? '¿Cómo va mi requerimiento 24545?' : '¿Hay stock de cable NHX-90 2.5 mm?' });
     P({ asis:1, s:'#asisForm .asis-foto', t:'Fotos y documentos', d:'Pega una foto con Ctrl + V o arrastra un PDF o un Excel: leo los códigos y te digo el stock. Con Shift + Enter bajas de línea sin enviar.' });
     P({ asis:1, s:'#asisChat', t:'Aprendo contigo', d:'Debajo de cada respuesta hay 👍 y 👎. Si algo no salió bien, dime qué esperabas y la próxima vez respondo mejor. Los montos no salen de la app.' });
   }
-  P({ ir:ltLanz, pos:'lz', t:'¡Listo!', d:'Ya conoces la app. Si tienes una duda, toca el ? de cada pantalla o pregúntame a mí. ¡Éxitos!' });
+  P({ ir:ltLanz, pos:'lz', fijo:1, t:'¡Listo!', d:'Ya conoces la app. Si tienes una duda, toca el ? de cada pantalla o pregúntame a mí. ¡Éxitos!' });
   return L;
 }
 // ---------- motor ----------
@@ -20361,7 +20367,7 @@ function ltIniciar(){ if(document.getElementById('ltCapa')) return; if(!APP.usua
   LT.L = ltPasos(); LT.i = 0; LT.play = true; LT.lado = 1; LT.gen++;
   const c = document.createElement('div'); c.id = 'ltCapa'; c.className = 'lt-capa'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Recorrido con Leo');
   c.innerHTML = `<div class="lt-velo"></div><div class="lt-hl"></div>
-    <div class="lt-leo"><div class="lt-leo-in"><img src="${LT_IMG}" alt="Leo"></div><i class="lt-sombra"></i></div>
+    <div class="lt-leo saluda"><div class="lt-leo-in">${ltRigHtml()}</div><i class="lt-sombra"></i></div>
     <div class="lt-bur" aria-live="polite"><div class="lt-cab"><small class="lt-n"></small><button type="button" class="lt-x" data-lt="x">Saltar recorrido</button></div>
       <b class="lt-t"></b><p class="lt-d"><span class="lt-ya"></span><span class="lt-falta"></span></p><div class="lt-barra"><i></i></div>
       <div class="lt-ctl"><button type="button" data-lt="a" aria-label="Anterior" title="Anterior (←)">${ltIco('a')}</button><button type="button" data-lt="p" class="lt-pp" aria-label="Pausar" title="Pausar (espacio)">${ltIco('p')}</button><button type="button" data-lt="s" aria-label="Siguiente" title="Siguiente (→)">${ltIco('s')}</button>
@@ -20397,12 +20403,13 @@ function ltRect(els, union){ const z = parseFloat(getComputedStyle(document.docu
   if(t > 1e8) return null; return { top:t / z, left:l / z, width:(rr - l) / z, height:(b - t) / z }; }
 async function ltPaso(i){ if(i < 0 || i >= LT.L.length) return; const g = ++LT.gen, c = document.getElementById('ltCapa'); if(!c) return;
   clearTimeout(LT.tm); clearInterval(LT.ty); clearInterval(LT.demo); ltDemoLimpiar(); try{ speechSynthesis.cancel(); }catch(e){}
-  LT.i = i; const x = LT.L[i]; c.classList.add('cambia'); LT.lado = -LT.lado; ltSonido('paso');
+  LT.dir = i >= LT.i ? 1 : -1; LT.i = i; const x = LT.L[i]; c.classList.add('cambia'); LT.lado = -LT.lado; ltSonido('paso');
   try{ ltUbicar(x); if(x.ir) x.ir(); }catch(e){}
   const espera = function(ms){ return new Promise(function(ok){ setTimeout(ok, ms); }); };
   await espera(x.ir ? 380 : 120);
   let els = null; if(x.s){ for(let k = 0; k < 22 && g === LT.gen; k++){ els = ltBuscar(x.s); if(els) break; await espera(140); } }
   if(g !== LT.gen) return;
+  if(x.s && !els && !x.fijo){ const j = i + (LT.dir || 1); if(j >= 0 && j < LT.L.length) return ltPaso(j); }   // v1201: esa parte no está en su pantalla → se salta
   if(els){ const r0 = els[0].getBoundingClientRect(); if(r0.top < 70 || r0.bottom > innerHeight - 60){ els[0].scrollIntoView({ block:'center', inline:'nearest' }); await espera(260); if(g !== LT.gen) return; } }
   LT.el = els; LT.u = !!x.u || Array.isArray(x.s);
   c.querySelector('.lt-n').textContent = (i + 1) + ' de ' + LT.L.length;
@@ -20412,19 +20419,20 @@ async function ltPaso(i){ if(i < 0 || i >= LT.L.length) return; const g = ++LT.g
   const bar = c.querySelector('.lt-barra i'); bar.style.transition = 'none'; bar.style.width = '0%';
   ltPintar(); c.classList.remove('cambia');
   // texto que se va escribiendo (tocarlo lo completa)
-  let n = 0; const txt = x.d; LT.ty = setInterval(function(){ if(g !== LT.gen){ clearInterval(LT.ty); return; } n = Math.min(txt.length, n + 2); ya.textContent = txt.slice(0, n); falta.textContent = txt.slice(n);
-    if(n >= txt.length){ clearInterval(LT.ty); ltArranca(g); } }, 16);
+  let n = 0; const txt = x.d; LT.tip = true; ltBoca(); LT.ty = setInterval(function(){ if(g !== LT.gen){ clearInterval(LT.ty); return; } n = Math.min(txt.length, n + 1); ya.textContent = txt.slice(0, n); falta.textContent = txt.slice(n);
+    if(n >= txt.length){ clearInterval(LT.ty); LT.tip = false; ltBoca(); ltArranca(g); } }, 24);
   if(x.demo) setTimeout(function(){ if(g === LT.gen) ltDemo(x.demo); }, 700);
   if(LT.voz) ltHabla(x.t + '. ' + x.d, g); }
 // Si se salta con ⏮ / ⏭, primero se va a la pantalla del paso (y abre la OC o el chat de Leo cuando el paso los necesita).
 function ltUbicar(x){ const lz = document.getElementById('appLanz'), enLz = !!(lz && lz.classList.contains('abierto'));
   if(x.pos === 'lz'){ if(!enLz && !x.ir) ltLanz(); return; }
-  if(Array.isArray(x.pos) && (enLz || APP.vista !== x.pos[0] || APP.pantalla !== x.pos[1])) ltIr(x.pos[0], x.pos[1]);
+  if(Array.isArray(x.pos) && (enLz || APP.vista !== x.pos[0] || ltTab() !== x.pos[1])) ltIr(x.pos[0], x.pos[1]);
   const oc = document.getElementById('appOC'), ocAb = !!(oc && oc.classList.contains('abierto'));
   if(x.oc && !ocAb && !x.ir) ltClic('.cop-oc'); else if(!x.oc && ocAb && !(x.ir && /cop-oc/.test(String(x.ir)))) try{ appOCCerrar(); }catch(e){}
   if(!/cenW/.test(String(x.s || ''))) try{ rsvCerrar(); }catch(e){}
   const a = document.getElementById('asis'); if(x.asis && a && !a.classList.contains('abierto')) try{ polarAbrir(); }catch(e){} }
-function ltTipeoFin(){ const c = document.getElementById('ltCapa'), x = LT.L[LT.i]; if(!c || !x) return; if(c.querySelector('.lt-falta').textContent){ clearInterval(LT.ty); c.querySelector('.lt-ya').textContent = x.d; c.querySelector('.lt-falta').textContent = ''; ltArranca(LT.gen); } }
+function ltBoca(){ const l = document.querySelector('#ltCapa .lt-leo'); if(l) l.classList.toggle('habla', !!(LT.play && (LT.tip || (LT.voz && LT.hablando)))); }
+function ltTipeoFin(){ const c = document.getElementById('ltCapa'), x = LT.L[LT.i]; if(!c || !x) return; if(c.querySelector('.lt-falta').textContent){ clearInterval(LT.ty); LT.tip = false; ltBoca(); c.querySelector('.lt-ya').textContent = x.d; c.querySelector('.lt-falta').textContent = ''; ltArranca(LT.gen); } }
 // reloj de cada paso: el tiempo de lectura (o lo que dura la voz)
 function ltArranca(g){ if(g !== LT.gen) return; const x = LT.L[LT.i]; LT.dur = Math.max(5200, x.d.length * 55 + 1600); LT.resto = LT.dur; if(LT.play) ltCorre(); }
 function ltCorre(){ const c = document.getElementById('ltCapa'); if(!c) return; const bar = c.querySelector('.lt-barra i'), hecho = 1 - LT.resto / LT.dur;
@@ -20433,9 +20441,9 @@ function ltCorre(){ const c = document.getElementById('ltCapa'); if(!c) return; 
   const g = LT.gen; LT.tm = setTimeout(function(){ if(g !== LT.gen) return; if(LT.voz && LT.hablando) return; LT.i < LT.L.length - 1 ? ltPaso(LT.i + 1) : ltCerrar(); }, LT.resto); }
 function ltPausa(){ LT.play = false; const c = document.getElementById('ltCapa'); if(!c) return; clearTimeout(LT.tm);
   if(LT.dur && LT.ini){ LT.resto = Math.max(0, LT.resto - (Date.now() - LT.ini)); LT.ini = 0; const bar = c.querySelector('.lt-barra i'); bar.style.transition = 'none'; bar.style.width = ((1 - LT.resto / LT.dur) * 100).toFixed(2) + '%'; }
-  try{ speechSynthesis.pause(); }catch(e){} c.classList.add('pausa'); const b = c.querySelector('.lt-pp'); b.innerHTML = ltIco('r'); b.setAttribute('aria-label', 'Continuar'); b.title = 'Continuar (espacio)'; }
+  try{ speechSynthesis.pause(); }catch(e){} c.classList.add('pausa'); ltBoca(); const b = c.querySelector('.lt-pp'); b.innerHTML = ltIco('r'); b.setAttribute('aria-label', 'Continuar'); b.title = 'Continuar (espacio)'; }
 function ltSeguir(){ LT.play = true; const c = document.getElementById('ltCapa'); if(!c) return; c.classList.remove('pausa'); const b = c.querySelector('.lt-pp'); b.innerHTML = ltIco('p'); b.setAttribute('aria-label', 'Pausar'); b.title = 'Pausar (espacio)';
-  try{ speechSynthesis.resume(); }catch(e){} if(LT.dur && !c.querySelector('.lt-falta').textContent) ltCorre(); }
+  try{ speechSynthesis.resume(); }catch(e){} ltBoca(); if(LT.dur && !c.querySelector('.lt-falta').textContent) ltCorre(); }
 // ---------- voz y sonido ----------
 function ltVozElegir(){ if(!('speechSynthesis' in window)) return null; const vs = speechSynthesis.getVoices();
   if(!vs.length){ if(!ltVozElegir._esc){ ltVozElegir._esc = true; speechSynthesis.addEventListener('voiceschanged', function(){ LT.vz = null; ltVozElegir(); }); } return null; }
@@ -20450,9 +20458,9 @@ function ltVoz(on){ LT.voz = on; try{ localStorage.setItem('fp-leo-voz', on ? '1
 // Se lee por frases (Chrome corta las frases muy largas) y al terminar avanza.
 function ltHabla(t, g){ if(!LT.voz || !('speechSynthesis' in window)) return; try{ speechSynthesis.cancel(); }catch(e){}
   const txt = t.replace(/[«»]/g, '').replace(/👍/g, 'pulgar arriba').replace(/👎/g, 'pulgar abajo').replace(/\bOC\b/g, 'O C').replace(/\bPRY\b/g, 'P R Y').replace(/\bCOT\b/g, 'cot').replace(/\bSSOMA\b/g, 'SOMA').replace(/\bOPD\b/g, 'O P D').replace(/\bETA\b/g, 'E T A').replace(/\bPDF\b/g, 'P D F').replace(/(\d)\.(\d)\s*mm/g, '$1 punto $2 milímetros');
-  const fr = txt.match(/[^.!?…]+[.!?…]*/g) || [txt], v = ltVozElegir(); let n = 0; LT.hablando = true;
+  const fr = txt.match(/[^.!?…]+[.!?…]*/g) || [txt], v = ltVozElegir(); let n = 0; LT.hablando = true; ltBoca();
   fr.forEach(function(f, k){ const u = new SpeechSynthesisUtterance(f.trim()); u.lang = v ? v.lang : 'es-419'; if(v) u.voice = v; u.rate = 1.03; u.pitch = 1.12; u.volume = 1;
-    u.onend = u.onerror = function(){ if(++n < fr.length) return; LT.hablando = false; if(g !== LT.gen || !LT.play) return;
+    u.onend = u.onerror = function(){ if(++n < fr.length) return; LT.hablando = false; ltBoca(); if(g !== LT.gen || !LT.play) return;
       if(LT.ini && Date.now() - LT.ini >= LT.resto - 50) setTimeout(function(){ if(g === LT.gen && LT.play && !LT.hablando) LT.i < LT.L.length - 1 ? ltPaso(LT.i + 1) : ltCerrar(); }, 650); };
     speechSynthesis.speak(u); });
   clearTimeout(LT.vzT); LT.vzT = setTimeout(function(){ if(g === LT.gen) LT.hablando = false; }, 45000); }   // por si el navegador nunca avisa que terminó
@@ -20504,10 +20512,14 @@ function ltPintar(){ const c = document.getElementById('ltCapa'); if(!c) return;
     by = gy; ly = Math.max(6, Math.min(H - lh - 6, gy + bh - lh + 10));
   }
   bur.style.left = Math.round(bx) + 'px'; bur.style.top = Math.round(by) + 'px';
-  // mira hacia lo que explica y se inclina al moverse
-  const viejo = parseFloat(leo.style.left) || lx, tx = T ? T.left + T.width / 2 : W / 2;
+  // pose: señala lo que explica con el brazo (se voltea si está a su derecha); sin nada que señalar, saluda
+  const viejo = parseFloat(leo.style.left) || lx, tx = T ? T.left + T.width / 2 : W / 2, ty = T ? T.top + T.height / 2 : H / 2;
   leo.style.width = lw + 'px'; leo.style.left = Math.round(lx) + 'px'; leo.style.top = Math.round(ly) + 'px';
-  leo.classList.toggle('mira-der', tx > lx + lw / 2);
+  const rig = leo.querySelector('.lt-rig'), lh2 = lw * 460 / 303, ult = LT.i === LT.L.length - 1;
+  if(T){ const voltea = tx > lx + lw / 2, px = lx + (voltea ? 1 - LT_RIG.piv[0] / 100 : LT_RIG.piv[0] / 100) * lw, py = ly + LT_RIG.piv[1] / 100 * lh2;
+    let a = Math.atan2(ty - py, voltea ? px - tx : tx - px) * 180 / Math.PI - LT_RIG.ang0; a = ((a + 540) % 360) - 180; a = Math.max(-38, Math.min(80, a));
+    rig.style.setProperty('--ri', a.toFixed(1) + 'deg'); rig.classList.toggle('flip', voltea); leo.classList.add('apunta'); leo.classList.remove('saluda', 'celebra'); }
+  else { rig.style.setProperty('--ri', '0deg'); rig.classList.remove('flip'); leo.classList.remove('apunta'); leo.classList.toggle('saluda', !ult); leo.classList.toggle('celebra', ult); }
   if(Math.abs(viejo - lx) > 4){ if(Math.abs(viejo - lx) > 40) ltSonido('mov'); leo.classList.remove('vuela-izq', 'vuela-der'); void leo.offsetWidth; leo.classList.add(lx > viejo ? 'vuela-der' : 'vuela-izq'); clearTimeout(leo._t); leo._t = setTimeout(function(){ leo.classList.remove('vuela-izq', 'vuela-der'); }, 950); }
 }
 document.addEventListener('change', function(ev){ if(!ev.target || !ev.target.dataset || !ev.target.dataset.regagzsel) return; REG_AG.zona = ev.target.value; const t = document.getElementById('ragTabla'); if(t) t.innerHTML = regAgTabla(); });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1200" as="script">
+<link rel="preload" href="app.min.js?v=1201" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -3728,7 +3728,25 @@ html[data-theme="dark"] .cq-mat tbody tr:hover td, html[data-theme="dark"] .cq-m
     .lt-ctl svg{width:17px;height:17px;} .lt-ctl .lt-pp svg{width:19px;height:19px;} .lt-esp{flex:1;} .lt-ctl button.lt-vz.on{background:#eaf6f3;color:#0f8a74;border-color:#bfe6dc;}
     .lt-leo{position:absolute;pointer-events:none;transition:left 1s cubic-bezier(.55,0,.2,1),top 1s cubic-bezier(.55,0,.2,1);filter:drop-shadow(0 18px 20px rgba(0,0,0,.35));}
     .lt-leo-in{animation:ltFlota 3.2s ease-in-out infinite;transform-origin:50% 80%;}
-    .lt-leo img{display:block;width:100%;height:auto;transition:transform .45s ease;} .lt-leo.mira-der img{transform:scaleX(-1);}
+    /* v1201: Leo en capas (2D) que cambia de pose */
+    .lt-rig{position:relative;width:100%;aspect-ratio:303/460;transition:transform .45s cubic-bezier(.4,1.3,.5,1);} .lt-rig.flip{transform:scaleX(-1);}
+    .lt-c{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none;}
+    .lt-c.bi{transform-origin:33.52% 57.83%;rotate:var(--ri,0deg);transition:rotate .6s cubic-bezier(.35,1.45,.5,1);}
+    .lt-c.bd{transform-origin:78.74% 63.76%;animation:ltBrazoD 2.8s ease-in-out infinite;}
+    .lt-c.oi{transform-origin:49.41% 30.53%;animation:ltParpa 4.6s ease-in-out infinite;} .lt-c.od{transform-origin:81.38% 36.34%;animation:ltParpa 4.6s ease-in-out infinite;}
+    .lt-c.bo{transform-origin:62.92% 41.51%;transition:transform .15s;}
+    .lt-leo.habla .lt-c.bo{animation:ltBoca .2s ease-in-out infinite alternate;}
+    .lt-leo.saluda .lt-c.bi, .lt-leo.celebra .lt-c.bi{animation:ltSaluda .55s ease-in-out infinite alternate;}
+    .lt-leo.apunta .lt-c.bi{animation:ltSenala 1.1s ease-in-out infinite;}
+    .lt-leo.celebra .lt-c.bd{animation:ltCelebraD .55s ease-in-out infinite alternate;} .lt-leo.celebra .lt-leo-in{animation:ltSalta .55s ease-in-out infinite alternate;}
+    .lt-leo.vuela-der .lt-c.bi, .lt-leo.vuela-izq .lt-c.bi{rotate:-28deg;}
+    @keyframes ltBrazoD{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+    @keyframes ltParpa{0%,93%,100%{transform:scaleY(1)}95.5%{transform:scaleY(.08)}}
+    @keyframes ltBoca{from{transform:scale(1,.7)}to{transform:scale(1.06,1.6)}}
+    @keyframes ltSaluda{from{transform:rotate(12deg)}to{transform:rotate(46deg)}}
+    @keyframes ltSenala{0%,100%{transform:rotate(0) translateX(0)}50%{transform:rotate(-4deg) translateX(-2%)}}
+    @keyframes ltCelebraD{from{transform:rotate(0)}to{transform:rotate(-14deg)}}
+    @keyframes ltSalta{from{transform:translateY(0)}to{transform:translateY(-14px)}}
     .lt-leo.vuela-der .lt-leo-in{animation:ltVuelaDer .95s ease-in-out,ltFlota 3.2s ease-in-out .95s infinite;}
     .lt-leo.vuela-izq .lt-leo-in{animation:ltVuelaIzq .95s ease-in-out,ltFlota 3.2s ease-in-out .95s infinite;}
     .lt-sombra{display:block;width:56%;height:10px;margin:0 auto;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),transparent);animation:ltSombra 3.2s ease-in-out infinite;}
@@ -7142,7 +7160,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1200" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1201" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
