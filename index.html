@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1205" as="script">
+<link rel="preload" href="app.min.js?v=1206" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6842,7 +6842,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
   html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > :is(td.m-certificado, td.m-ficha-tecnica){padding-top:9px !important;border-top:1px solid var(--border) !important;}
 
   /* ===== Inventario · familia y búsqueda ===== */
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f{grid-template-areas:"cls prod prod prod prod prod prod prod prod prod prod prod" "cls cod cod cod cod cod um um pv pv pv pv" "st st st st cp cp cp cp ms ms ms ms" "km km km km ka ka ka ka cc cc cc cc" "cap cap cap cap cap cap cap cap cap cap cap cap" "y1 y1 y1 y2 y2 y2 y3 y3 y3 y4 y4 y4";cursor:pointer;row-gap:8px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f{grid-template-areas:"cls prod prod prod prod prod prod prod prod prod prod prod" "cls cod cod cod cod cod um um pv pv pv pv" "st st st st cp cp cp cp ms ms ms ms" "km km km km ka ka ka ka cc cc cc cc" "ca ca ca ca ca ca cb cb cb cb cb cb" "y1 y1 y1 y2 y2 y2 y3 y3 y3 y4 y4 y4";cursor:pointer;row-gap:8px;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-pos{grid-area:cls;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-p{grid-area:prod;font-size:14.5px;font-weight:800;line-height:1.3;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cod{grid-area:cod;font-size:12px;color:var(--ink-soft);margin-top:-5px;}
@@ -6860,7 +6860,28 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.m-consumo-por-ano{grid-area:ka;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cc{grid-area:cc;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cc small{display:block;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::after{content:'Entró ▲ y salió ▼ cada año';grid-area:cap;font:600 10.5px Inter,sans-serif;color:var(--ink-soft);border-top:1px solid var(--border);padding-top:8px;margin-bottom:-6px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::before, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::after{font:800 11px Inter,sans-serif;border-top:1px solid var(--border);padding-top:8px;margin-bottom:-6px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::before{content:'▲ Entró por año';grid-area:ca;color:#157a45;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::after{content:'▼ Salió por año';grid-area:cb;color:#c2410c;text-align:right;}
+  html[data-theme="dark"] html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::before{color:#4ade80;}
+  html[data-theme="dark"] html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::after{color:#fb923c;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y b.c::before{content:'▲ ';font-size:9px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y b.s::before{content:'▼ ';font-size:9px;}
+  /* supervisores (v1206): sin Comprar ni Meses; el stock de Lurín, Trujillo, Ica y lo que está en camino en una fila */
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup{grid-template-areas:"cls prod prod prod prod prod prod prod prod prod prod prod" "cls cod cod cod cod cod um um pv pv pv pv" "st st st tr tr tr ic ic ic cm cm cm" "km km km km km km ka ka ka ka ka ka" "ca ca ca ca ca ca cb cb cb cb cb cb" "y1 y1 y1 y2 y2 y2 y3 y3 y3 y4 y4 y4";}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-tru{grid-area:tr;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-ica{grid-area:ic;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cam{grid-area:cm;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-sd{background:var(--surface-2) !important;border-radius:10px;padding:7px 8px !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cam{background:color-mix(in srgb,#1f4fd1 10%,var(--card)) !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > :is(td.ivf-st, td.ivf-sd) b{font-size:15px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > :is(td.ivf-st, td.ivf-sd){align-self:stretch;padding:7px 6px !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > :is(td.ivf-st, td.ivf-sd)::before{white-space:nowrap;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > td.ivf-st::before{content:'Lurín';}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > td.ivf-tru::before{content:'Trujillo';}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > td.ivf-ica::before{content:'Ica';}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f.ivf-sup > td.ivf-st small{font-size:10px;white-space:nowrap;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > :is(td.ivf-st, td.ivf-cp, td.ivf-ms, td.ivf-sd).m-vac{display:block !important;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(5){grid-area:y1;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(6){grid-area:y2;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(7){grid-area:y3;}
@@ -6905,6 +6926,12 @@ html[data-theme="dark"] .act-av{background:#1c1c3a;box-shadow:inset 0 0 0 1px #3
 .ing-hr + .ing-hr{border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent);}
 .ing-hr b{font-weight:800;color:#1F5FA8;} .ing-hr span{font-weight:700;} .ing-hr small{font-size:11.5px;color:var(--ink-soft);text-align:right;}
 html[data-theme="dark"] .ing-n b, html[data-theme="dark"] .ing-hr b{color:#8fb4ea;}
+/* v1206 (Piero: "en entradas y salidas ponle el color según corresponda para que se entienda"): lo que entró en verde y lo que salió en rojo */
+.ivf-t td.ivf-y b.s{color:#c2410c;}
+.ivf-t td.ivf-y b.s.clic{background:color-mix(in srgb,#dc2626 12%,transparent);color:#c2410c;}
+html[data-theme="dark"] .ivf-t td.ivf-y b.s, html[data-theme="dark"] .ivf-t td.ivf-y b.s.clic{color:#fb923c;}
+.ivf-t th.ivf-yh small i.s{background:rgba(251,146,60,.24);}
+.ivf-ley-y b.s, .par-yr b.s{color:#c2410c;}
 </style>
 </head>
 <body>
@@ -7378,7 +7405,7 @@ html[data-theme="dark"] .ing-n b, html[data-theme="dark"] .ing-hr b{color:#8fb4e
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1205" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1206" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
