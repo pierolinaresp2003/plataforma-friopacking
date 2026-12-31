@@ -26082,7 +26082,9 @@ async function copExcel(){
     rn = copXlsItems(ws, rn, r, C, comp, borde); });
   C.forEach(function(c, i){ ws.getColumn(i + 1).width = c[1]; });
   ws.autoFilter = { from:{ row:3, column:1 }, to:{ row:rn - 1, column:C.length } };
-  ws.pageSetup = { orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'3:3' };
+  // v1211: sin fitToPage: ExcelJS lo escribe antes que la agrupación y Excel dice que el archivo tiene un problema. La escala se calcula para que entre a lo ancho
+  const anchoPx = C.reduce(function(s, c){ return s + c[1] * 7 + 5; }, 0);
+  ws.pageSetup = { orientation:'landscape', paperSize:9, scale:Math.max(10, Math.min(100, Math.floor(988 / anchoPx * 100))), printTitlesRow:'3:3' };
   const buf = await wb.xlsx.writeBuffer();
   descargarBlob(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Compras - seguimiento de OC' + (per ? ' - ' + sinAcentos(per) : '') + ' - Grupo Friopacking.xlsx');
   appToast('Excel listo ✔'); }
