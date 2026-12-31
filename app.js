@@ -15874,19 +15874,67 @@ const APP_TAB_CORTO = { Regularizaciones:'Regularizar', Cotizaciones:'Cotizar', 
 const MOV_MQ = window.matchMedia('(max-width:759px)');
 function movEtq(th){ if(th.classList.contains('ivf-yh')) return String((th.firstChild || {}).textContent || '').trim();   // el año (entró en verde, salió en azul)
   const c = th.cloneNode(true); c.querySelectorAll('.rqx-skf-pop').forEach(function(x){ x.remove(); }); c.querySelectorAll('br').forEach(function(x){ x.replaceWith(' '); });
+  c.querySelectorAll('*').forEach(function(x){ x.before(' '); });   // "Consumo<small>por mes</small>" → "Consumo por mes"
   const w = c.querySelector('.rqx-skf-w'); if(w && c.textContent.replace(w.textContent, '').trim()) w.remove();   // el filtro ya sale arriba como botón
   return String(c.textContent || '').replace(/\s+/g, ' ').replace(/\s·.*$/, '').trim(); }
+// v1203: cada celda lleva también una clase con el nombre de su columna (m-entrega, m-proveedor…): con eso el CSS arma cada tarjeta ordenada
+// (qué va de título, qué en una fila de números, qué en chico abajo) sin tocar cómo se arma cada tabla.
+function movClase(l){ return 'm-' + String(l).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 function movTablas(){ if(!MOV_MQ.matches) return;
   document.querySelectorAll('table.ctb').forEach(function(t){ const fs = t.querySelectorAll(':scope > tbody > tr.skt-f:not([data-ml]), :scope > tbody > tr.ivf-f:not([data-ml])'); if(!fs.length) return;
-    t.classList.add('m-tarj');
-    const hs = [], h = t.tHead && t.tHead.rows[0]; if(h) [...h.cells].forEach(function(th){ const l = movEtq(th); for(let k = 0; k < (th.colSpan || 1); k++) hs.push(l); });
+    if(!t.classList.contains('m-tarj')){ t.classList.add('m-tarj'); if(t.parentElement) t.parentElement.classList.add('m-sc'); const bk = t.closest('.ctb-blk'); if(bk) bk.classList.add('m-blk'); }
+    const hs = [], h = t.tHead && t.tHead.rows[0];
+    if(h) [...h.cells].forEach(function(th){ const l = movEtq(th); for(let k = 0; k < (th.colSpan || 1); k++) hs.push(l);
+      if(th.querySelector('.rqx-skf-w') || (th.classList.contains('ck') && th.querySelector('.skt-x'))) th.classList.add('m-thf'); });
     fs.forEach(function(r){ let i = 0;
-      [...r.cells].forEach(function(td){ const l = hs[i]; i += td.colSpan || 1; if(l && !td.hasAttribute('data-l')) td.setAttribute('data-l', l);
+      [...r.cells].forEach(function(td){ const l = hs[i]; i += td.colSpan || 1; if(l && !td.hasAttribute('data-l')){ td.setAttribute('data-l', l); td.classList.add(movClase(l)); }
         if(!td.querySelector('button, img, input, select, svg, .skt-x, [data-clic]') && /^[\s—–-]*$/.test(td.textContent)) td.classList.add('m-vac'); });
-      r.setAttribute('data-ml', '1'); }); }); }
+      r.classList.add('m-f'); if(r.querySelector(':scope > td.ck')) r.classList.add('m-ck'); r.setAttribute('data-ml', '1'); }); }); }
 (function(){ let pend = 0; const ver = function(){ if(pend || !MOV_MQ.matches) return; pend = requestAnimationFrame(function(){ pend = 0; movTablas(); }); };
   if(document.body) new MutationObserver(ver).observe(document.body, { childList:true, subtree:true });
   if(MOV_MQ.addEventListener) MOV_MQ.addEventListener('change', ver); })();
+// ---------- v1203: la app se actualiza sola (Piero: "¿no es posible que el cambio se aplique sin que la persona recargue el app?") ----------
+// El código nuevo solo entra recargando la página, así que la app lo hace sola: cada pocos minutos (y al volver a ella) mira version.json;
+// si hay una versión más nueva: si la app está en segundo plano o nadie la toca hace 1 min, se recarga sola (vuelve al mismo módulo y
+// pestaña); si la están usando, sale un aviso chico «Hay una versión nueva · Actualizar» y se aplica sola apenas la dejen.
+// Nunca recarga si hay algo escrito en un formulario. version.json se actualiza con cada versión (junto con app.min.js?v=).
+const APP_VER = (function(){ try{ const sc = document.querySelector('script[src*="app.min.js"]'), m = sc && /[?&]v=(\d+)/.exec(sc.getAttribute('src') || ''); return m ? +m[1] : 0; }catch(e){ return 0; } })();
+const APP_ACT = { ult:0, nueva:0, t0:Date.now(), vis:0 };
+function appActEscrito(){ return [...document.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="tel"]')]
+  .some(function(x){ return x.offsetParent && !x.closest('.lt-capa, #ltCapa') && x.type !== 'search' && !/buscar|busca/i.test(x.placeholder || '') && String(x.value || '').trim() && !x.readOnly && !x.disabled && x.defaultValue !== x.value; }); }
+async function appActRevisar(forzar){ if(!APP_VER || (!forzar && Date.now() - APP_ACT.ult < 90000)) return; APP_ACT.ult = Date.now();
+  try{ const r = await fetch('version.json?_=' + Date.now(), { cache:'no-store' }); if(!r.ok) return; const v = +((await r.json()) || {}).v || 0;
+    if(v > APP_VER){ APP_ACT.nueva = v; appActAplicar(); } }catch(e){} }
+function appActAplicar(){ const v = APP_ACT.nueva; if(!v) return;
+  let k = {}; try{ k = JSON.parse(sessionStorage.getItem('fp-act') || '{}'); }catch(e){}
+  if(k.v === v && Date.now() - (k.t || 0) < 10 * 60000) return appActAviso();   // ya se recargó hace poco y todavía llegó la anterior (GitHub tarda unos minutos)
+  if(appActEscrito() || document.getElementById('ltCapa')) return appActAviso();
+  const quieto = Date.now() - Math.max(APP_TOQUE, APP_ACT.t0) > 60000, recien = Date.now() - APP_ACT.vis < 8000 && APP_TOQUE < APP_ACT.vis;   // recién vuelve a abrirla y no tocó nada
+  if(document.hidden || quieto || recien) return appActRecargar(v);
+  appActAviso(); }
+function appActRecargar(v){ v = v || APP_ACT.nueva; if(!v) return;
+  try{ sessionStorage.setItem('fp-act', JSON.stringify({ v:v, t:Date.now() }));
+    if(APP.usuario && APP.vista && !(document.getElementById('appLanz') || {}).classList?.contains('abierto')) sessionStorage.setItem('fp-act-vuelta', JSON.stringify({ v:APP.vista, p:ltTab() })); }catch(e){}
+  const q = new URLSearchParams(location.search); q.set('_v', v); location.replace(location.pathname + '?' + q.toString() + location.hash); }
+function appActAviso(){ if(document.getElementById('appActAv') || !document.body) return;
+  document.body.insertAdjacentHTML('beforeend', '<div id="appActAv" class="act-av" role="status"><span>Hay una versión nueva de la app</span><button type="button" data-actya="1">Actualizar</button><button type="button" class="act-x" data-actx="1" aria-label="Después" title="Después (se actualiza sola al volver a abrirla)">×</button></div>'); }
+(function(){
+  // la recarga trae ?_v=N para saltarse la copia vieja del servidor: se quita de la barra de direcciones
+  if(/[?&]_v=/.test(location.search)){ try{ const q = new URLSearchParams(location.search); q.delete('_v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); }catch(e){} }
+  // vuelve al módulo y la pestaña donde estaba
+  let x = null; try{ x = JSON.parse(sessionStorage.getItem('fp-act-vuelta') || 'null'); sessionStorage.removeItem('fp-act-vuelta'); }catch(e){}
+  if(x && x.v){ let n = 0; const t = setInterval(function(){ n++; if(n > 80) return clearInterval(t);
+    if(typeof APP === 'undefined' || !APP.usuario || !document.getElementById('appLanz')) return; clearInterval(t);
+    setTimeout(function(){ try{ if(appVistasPermitidas().indexOf(x.v) === -1) return; if(x.p) ltIr(x.v, x.p); else { const lz = document.getElementById('appLanz'); if(lz) lz.classList.remove('abierto', 'fuera', 'pz-ya'); appElegirVista(x.v); } }catch(e){} }, 500); }, 250); }
+  document.addEventListener('click', function(e){ const b = e.target.closest && e.target.closest('[data-actya], [data-actx]'); if(!b) return;
+    if(b.dataset.actya) appActRecargar(); else { const a = document.getElementById('appActAv'); if(a) a.remove(); } });
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){ if(APP_ACT.nueva && !appActEscrito() && !document.getElementById('ltCapa')) appActRecargar(); }   // se va a otra app: se actualiza mientras tanto
+    else { APP_ACT.vis = Date.now(); appActRevisar(); } });
+  setTimeout(function(){ appActRevisar(true); }, 20000);
+  setInterval(function(){ if(!document.hidden) appActRevisar(); else if(APP_ACT.nueva) appActAplicar(); }, 5 * 60000);
+  setInterval(function(){ if(APP_ACT.nueva && document.getElementById('appActAv') && Date.now() - Math.max(APP_TOQUE, APP_ACT.t0) > 60000 && !appActEscrito() && !document.getElementById('ltCapa')) appActRecargar(); }, 20000);
+})();
 const APP_PC_CSS = `
   body.app-pc .app-top{padding-left:32px;padding-right:32px;}
   body.app-pc .content{max-width:none;margin:0;width:100%;box-sizing:border-box;padding:22px 32px 110px;}

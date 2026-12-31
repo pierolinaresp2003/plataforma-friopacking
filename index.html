@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="preload" href="app.min.js?v=1202" as="script">
+<link rel="preload" href="app.min.js?v=1203" as="script">
 <!-- Pantalla de inicio del celular (23.09.2026, pedido de Piero): al abrir el link desde el móvil se
      puede "Agregar a pantalla de inicio" y queda como una app, a pantalla completa y con el ícono
      de la empresa. No hace falta instalar nada ni publicar en tiendas. -->
@@ -6687,87 +6687,202 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 .cpx-fams-n .cpx-fm span{font-size:16px;}
 .cpx-fams-n .cpx-fm{grid-template-columns:250px 1fr 210px;}
 .cpx-fams-n .cpx-fm b{white-space:nowrap;}
-/* v1202: verlo bien desde el celular. Las tablas (.ctb) son tarjetas, una por fila: el título de cada columna va chiquito arriba de su dato
-   (movTablas en app.js pone data-l y la clase m-tarj) y los datos vacíos no salen. Los filtros de las cabeceras (embudo) quedan arriba como botones. */
+/* v1202–v1203: verlo bien desde el celular. Cada fila de las tablas (.ctb) es una tarjeta ordenada: arriba lo que la identifica, luego
+   los números en una fila y lo demás en chico. movTablas (app.js) pone a cada celda el título de su columna (data-l) y una clase con ese
+   nombre (m-entrega, m-proveedor…); aquí cada módulo acomoda sus celdas con esas clases. Los filtros (embudo) quedan arriba como botones.
+   content-visibility: el celular solo dibuja las tarjetas que están a la vista (más rápido al entrar y al deslizar). */
 @media (max-width:759px){
-  html body .ctb-w .ctb-scroll:has(> table.m-tarj){overflow:visible !important;}
-  html body .ctb-w .ctb-blk:has(table.m-tarj){background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;overflow:visible !important;}
+  html body .ctb-w .ctb-scroll.m-sc{overflow:visible !important;}
+  html body .ctb-w .ctb-blk.m-blk{background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;overflow:visible !important;}
   html body .ctb-w table.ctb.m-tarj{display:block !important;width:100% !important;min-width:0 !important;table-layout:auto !important;border:0 !important;background:none !important;}
   html body .ctb-w table.ctb.m-tarj > colgroup{display:none;}
   html body .ctb-w table.ctb.m-tarj > thead{display:block;margin:0 0 10px;position:static !important;}
   html body .ctb-w table.ctb.m-tarj > thead > tr{display:flex;flex-wrap:wrap;gap:8px;}
   html body .ctb-w table.ctb.m-tarj > thead > tr > th{display:none;}
-  html body .ctb-w table.ctb.m-tarj > thead > tr > th:has(.rqx-skf-w), html body .ctb-w table.ctb.m-tarj > thead > tr > th.ck:has(.skt-x){display:flex;align-items:center;gap:8px;position:relative;padding:0 !important;background:none !important;border:0 !important;box-shadow:none !important;color:var(--ink) !important;}
+  html body .ctb-w table.ctb.m-tarj > thead > tr > th.m-thf{flex:0 0 auto;width:auto !important;min-width:0 !important;max-width:none !important;white-space:nowrap !important;display:flex;align-items:center;gap:8px;position:relative;padding:0 !important;background:none !important;border:0 !important;box-shadow:none !important;color:var(--ink) !important;}
   html body .ctb-w table.ctb.m-tarj > thead .rqx-skf-b{color:var(--ink) !important;}
-  html body .ctb-w table.ctb.m-tarj > thead > tr > th.ck:has(.skt-x)::after{content:'Elegir todos';font:700 12px Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--ink-soft);}
+  html body .ctb-w table.ctb.m-tarj > thead > tr > th.ck.m-thf::after{content:'Elegir todos';font:700 12px Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--ink-soft);}
   html body .ctb-w table.ctb.m-tarj > thead .rqx-skf-pop{left:0;right:auto;}
   html body .ctb-w table.ctb.m-tarj > tbody{display:block;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f{display:grid !important;grid-template-columns:repeat(6,minmax(0,1fr)) !important;grid-template-areas:none !important;gap:10px 12px;align-items:start;position:relative;margin:0 0 10px;padding:13px 14px 13px 16px;background:var(--card) !important;border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 18px -16px rgba(16,24,40,.5);}
-  html body .ctb-w table.ctb.m-tarj > tbody.skt-blk > tr.skt-f{box-shadow:inset 4px 0 0 var(--fam,transparent), 0 8px 18px -16px rgba(16,24,40,.5);}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f:has(> td.ck), html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f:has(> td.ck){padding-right:46px;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td{display:block !important;grid-column:span 3;min-width:0 !important;max-width:none !important;width:auto !important;height:auto !important;padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important;text-align:left !important;white-space:normal !important;position:static;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td > *, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td > *{min-width:0 !important;max-width:100% !important;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td[data-l]::before, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td[data-l]::before{content:attr(data-l);display:block;margin:0 0 3px;font:700 9.5px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);opacity:.8;white-space:normal;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.m-vac, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.m-vac{display:none !important;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.desc, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.desc, html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.pyn, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.pyn, html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.prov, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.prov, html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.ob, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ob, html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.acc, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.acc, html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.ct2-cli, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ct2-cli{grid-column:1 / -1;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.ck, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ck{position:absolute !important;top:13px;right:13px;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.ck::before, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ck::before{display:none;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.desc{font-size:13.5px;font-weight:700;color:var(--ink);}
-  html body .ctb-w table.ctb.m-tarj .ctb-desc, html body .ctb-w table.ctb.m-tarj .ctb-sol, html body .ctb-w table.ctb.m-tarj > tbody > tr > td.pyn span, html body .ctb-w table.ctb.m-tarj > tbody > tr > td.prov span{min-width:0 !important;max-width:none !important;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr > td[hidden]{display:none !important;}
-  html.solo-ver body .ctb-w table.cop-ctb.m-tarj > tbody > tr > :is(td.urg, td.mt, td.acc), html.solo-ver body .ctb-w table.ctb.m-tarj > tbody > tr > td.ck{display:none !important;}
-  html.solo-ver body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f{padding-right:14px;}
-  html.solo-ver body .ctb-w table.cop-ctb.m-tarj > tbody > tr.cop-f > td.b{padding-right:0 !important;}
+  /* la tarjeta */
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f{display:grid !important;grid-template-columns:repeat(12,minmax(0,1fr)) !important;grid-template-areas:none;grid-auto-flow:row dense;column-gap:10px;row-gap:9px;align-items:start;position:relative;margin:0 0 10px;padding:13px 14px;background:var(--card) !important;border:1px solid var(--border);border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.07);content-visibility:auto;contain-intrinsic-size:auto 190px;}
+  html body .ctb-w table.ctb.m-tarj > tbody.skt-blk > tr.m-f{box-shadow:inset 4px 0 0 var(--fam,transparent), 0 1px 3px rgba(16,24,40,.07);padding-left:17px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f.m-ck{padding-right:46px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td{display:block !important;grid-column:span 6;min-width:0 !important;max-width:100% !important;width:auto !important;height:auto !important;padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important;text-align:left !important;white-space:normal !important;position:static;font-size:13px;line-height:1.35;overflow-wrap:anywhere;color:var(--ink);}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td > *{min-width:0 !important;max-width:100% !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td[data-l]::before{content:attr(data-l);display:block;margin:0 0 2px;font:600 10.5px/1.25 Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--ink-soft);}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.m-vac, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td[hidden]{display:none !important;}
+  /* números y fechas en una sola línea (no se parten) */
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > :is(td.m-codigo, td.m-pedido, td.m-requerimiento, td.m-req, td.m-oc, td.m-id-proyecto, td.m-fecha, td.m-fecha-pedido, td.m-fecha-req, td.m-emitida, td.m-aprobada, td.m-cantidad, td.m-unidad){white-space:nowrap !important;overflow:hidden;text-overflow:ellipsis;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > :is(td.m-codigo, td.m-pedido, td.m-requerimiento, td.m-req, td.m-id-proyecto){font-size:12.5px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.m-id-proyecto::before{white-space:normal;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ck{position:absolute !important;top:13px;right:13px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ck::before{display:none;}
+  html body .ctb-w table.ctb.m-tarj .ctb-desc, html body .ctb-w table.ctb.m-tarj .ctb-sol, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.pyn span, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.prov span{min-width:0 !important;max-width:none !important;}
+  /* títulos (sin su rótulo): producto, proveedor, descripción */
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.desc, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.prov, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ct2-pr, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ob, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.acc{grid-column:1 / -1;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.desc, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.prov, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ct2-pr{order:-5;font-size:14.5px;font-weight:800;line-height:1.3;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.desc::before, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.prov::before, html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ct2-pr::before{display:none;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.pyn{grid-column:1 / -1;order:-4;}
   /* títulos de grupo (familia, estado) y filas de detalle */
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ctb-gh, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivb-g{display:flex !important;align-items:center;gap:8px;margin:16px 0 8px;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ctb-gh > td, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivb-g > td{display:block !important;flex:0 0 auto;padding:6px 10px !important;border:0 !important;border-radius:10px;}
   html body .ctb-w table.ctb.m-tarj > tbody > tr.ctb-gh > td:not(.ck), html body .ctb-w table.ctb.m-tarj > tbody > tr.ivb-g > td{flex:1 1 auto;min-width:0;}
   html body .ctb-w table.ctb.m-tarj > tbody:first-of-type > tr.ctb-gh:first-child{margin-top:0;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr:not(.skt-f):not(.ivf-f):not(.ctb-gh):not(.ivb-g){display:block !important;margin:-4px 0 10px;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr:not(.skt-f):not(.ivf-f):not(.ctb-gh):not(.ivb-g) > td{display:block !important;width:auto !important;max-width:none !important;padding:6px 4px !important;border:0 !important;overflow-x:auto;}
-  /* Compras: arriba el estado y la OC; luego proveedor, cliente, monto, entrega y cuánto llegó; el check de urgente en la esquina */
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.est{order:-9;align-self:center;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.est::before{display:none;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.b{order:-8;padding-right:96px !important;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.prov{order:-7;font-size:14px;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.pyn{order:-6;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.mt, html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.ent, html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td:has(> .cop-at){order:-5;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.urg{position:absolute !important;top:13px;right:13px;display:flex !important;align-items:center;gap:7px;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.urg::before{margin:0;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.cop-f > td.nw.c{grid-column:span 2;}
-  html body .ctb-w table.ctb.m-tarj .cop-at{max-width:150px !important;}
-  /* Pendiente: primero el producto */
-  html body .ctb-w table.ctb.m-tarj:not(.cop-ctb) > tbody > tr.skt-f > td.desc{order:-9;}
-  /* Certificados: avance y proyecto arriba, los números en una fila de tres */
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-prf > td{grid-column:span 2;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-prf > td.pry{grid-column:span 4;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-prf > td.ct2-cli, html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-prf > td:nth-child(4){grid-column:1 / -1;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-prf > td:last-child{grid-column:span 4;align-self:end;text-align:right !important;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-prf > td:last-child::before{display:none;}
-  /* Inventario (familia y búsqueda): clase y código, producto, y en filas: stock, comprar, meses; consumo; lo que entró cada año; proveedor y costo */
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f{grid-template-columns:repeat(12,minmax(0,1fr)) !important;cursor:pointer;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td{grid-column:span 6;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-pos{grid-column:span 2;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cod{grid-column:span 7;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-um{grid-column:span 3;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-p{grid-column:1 / -1;font-size:13.5px;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-st, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cp, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-ms{grid-column:span 4;order:1;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-k{order:2;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y{grid-column:span 3;order:3;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-pv, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cc{order:4;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivb-ir, html body .ctb-w table.ctb.m-tarj > tbody > tr.skt-f > td.ivb-ir{display:none !important;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-pos::before, html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cod::before{visibility:hidden;}
-  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f small{display:block;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr:not(.m-f):not(.ctb-gh):not(.ivb-g){display:block !important;margin:-4px 0 10px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr:not(.m-f):not(.ctb-gh):not(.ivb-g) > td{display:block !important;width:auto !important;max-width:none !important;padding:6px 4px !important;border:0 !important;overflow-x:auto;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr:not(.m-f) > td[colspan] > table{min-width:0;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f > td.ivb-ir{display:none !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.m-f small{font-size:11px;}
+
+  /* ===== Compras · seguimiento de OC ===== */
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f{grid-template-areas:"est est est est oc oc oc oc urg urg urg urg" "prov prov prov prov prov prov prov prov prov prov prov prov" "cli cli cli cli cli cli cli cli cli cli cli cli" "ent ent ent ent at at at at mt mt mt mt" "sol sol sol sol cmp cmp cmp cmp fp fp fp fp" "ped ped ped ped emi emi emi emi apr apr apr apr" "acc acc acc acc acc acc acc acc acc acc acc acc";}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-estado{grid-area:est;align-self:center;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-oc{grid-area:oc;align-self:center;font-size:14px;font-weight:800;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-urgente{grid-area:urg;justify-self:end;align-self:center;display:flex !important;align-items:center;gap:6px;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-proveedor{grid-area:prov;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-cliente-pry{grid-area:cli;color:var(--ink-soft);font-size:12.5px;margin-top:-4px;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-cliente-pry::before{display:none;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-entrega{grid-area:ent;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-atendido{grid-area:at;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-monto-s-igv{grid-area:mt;font-weight:700;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > :is(td.m-entrega, td.m-atendido, td.m-monto-s-igv){border-top:1px solid var(--border) !important;padding-top:9px !important;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-responsable{grid-area:sol;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-comprador{grid-area:cmp;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-forma-de-pago{grid-area:fp;font-size:12px;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-pedido{grid-area:ped;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-emitida{grid-area:emi;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-aprobada{grid-area:apr;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > :is(td.m-pedido, td.m-emitida, td.m-aprobada){font-size:12px;color:var(--ink-soft);}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-acciones{grid-area:acc;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > :is(td.m-estado, td.m-oc, td.m-urgente)::before{display:none;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-oc::after{content:'';}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-urgente .cop-urgck{order:2;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb > tbody > tr.cop-f > td.m-urgente:not(.m-vac)::after{content:'Urgente';order:1;font:600 11px Inter,sans-serif;color:var(--ink-soft);}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb .cop-at{max-width:140px !important;}
+  html body .ctb-w table.ctb.m-tarj.cop-ctb .ctb-sol{font-size:12px;}
+  html.solo-ver body .ctb-w table.cop-ctb.m-tarj > tbody > tr.cop-f{grid-template-areas:"est est est est oc oc oc oc oc oc oc oc" "prov prov prov prov prov prov prov prov prov prov prov prov" "cli cli cli cli cli cli cli cli cli cli cli cli" "ent ent ent ent ent ent at at at at at at" "sol sol sol sol cmp cmp cmp cmp fp fp fp fp" "ped ped ped ped emi emi emi emi apr apr apr apr";}
+  html.solo-ver body .ctb-w table.cop-ctb.m-tarj > tbody > tr > :is(td.urg, td.mt, td.acc), html.solo-ver body .ctb-w table.ctb.m-tarj > tbody > tr > td.ck{display:none !important;}
+  html.solo-ver body .ctb-w table.ctb.m-tarj > tbody > tr.m-f.m-ck{padding-right:14px;}
+
+  /* ===== Pendiente · pedidos (compradores) ===== */
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f{grid-template-areas:"des des des des des des des des des des des des" "cod cod cod cod cod cnt cnt cnt um um um um" "ped ped ped ped ped ped fp fp fp fp fp fp" "req req req req req req fr fr fr fr fr fr" "cli cli cli cli cli cli pry pry pry pry pry pry" "sol sol sol sol sol sol rp rp rp rp rp rp" "tr tr tr tr tr tr cz cz cz cz cz cz" "ob ob ob ob ob ob ob ob ob ob ob ob";}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-descripcion{grid-area:des;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-codigo{grid-area:cod;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-cantidad{grid-area:cnt;font-weight:800;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-unidad{grid-area:um;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-pedido{grid-area:ped;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-fecha-pedido{grid-area:fp;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-resp-pedido{grid-area:rp;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-requerimiento{grid-area:req;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-fecha-req{grid-area:fr;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-transito{grid-area:tr;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-cliente{grid-area:cli;order:0;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-id-proyecto{grid-area:pry;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-responsable{grid-area:sol;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-cotiz{grid-area:cz;}
+  html body .skt.cot.ctb-w:not(.osa-x):not(.srg) table.ctb.m-tarj > tbody > tr.m-f > td.m-observacion-req{grid-area:ob;font-size:12px;color:var(--ink-soft);}
+
+  /* ===== Pendiente · órdenes sin aprobar ===== */
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f{grid-template-areas:"esp esp esp oc oc oc oc em em em em em" "prov prov prov prov prov prov prov prov prov prov prov prov" "pro pro pro pro pro pro pro pro pro pro it it" "cli cli cli cli cli cli pry pry pry pry pry pry" "sol sol sol sol sol cmp cmp cmp mt mt mt mt" "ped ped ped ped req req req req cz cz cz cz";}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-espera{grid-area:esp;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-oc{grid-area:oc;font-weight:800;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-emitida{grid-area:em;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-proveedor{grid-area:prov;font-size:14.5px;font-weight:800;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-proveedor::before{display:none;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-productos{grid-area:pro;font-size:13px;font-weight:600;overflow:hidden;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-productos *{white-space:normal !important;max-width:100% !important;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-items{text-align:right !important;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-items{grid-area:it;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-cliente{grid-area:cli;order:0;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-id-proyecto{grid-area:pry;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-responsable{grid-area:sol;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-comprador{grid-area:cmp;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-monto-oc{grid-area:mt;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-pedido{grid-area:ped;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-requerimiento{grid-area:req;}
+  html body .osa-x table.ctb.m-tarj > tbody > tr.m-f > td.m-cotiz{grid-area:cz;}
+
+  /* ===== Certificados · proyectos ===== */
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf{grid-template-areas:"av av av cli cli cli cli cli cli cli ab ab" "av av av pyt pyt pyt pyt pyt pyt pyt pyt pyt" "av av av pry pry pry pry pry pry pry pry pry" "n1 n1 n1 n2 n2 n2 n3 n3 n3 n4 n4 n4";row-gap:4px;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-avance{grid-area:av;align-self:center;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-cliente{grid-area:cli;font-size:14.5px;font-weight:800;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td:last-child{grid-area:ab;justify-self:end;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-proyecto{grid-area:pyt;font-weight:600;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-id-proyecto{grid-area:pry;font-size:12px;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-productos{grid-area:n1;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-con-certificado{grid-area:n2;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-falta-certificado{grid-area:n3;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > td.m-falta-ficha{grid-area:n4;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > :is(td.m-productos, td.m-con-certificado, td.m-falta-certificado, td.m-falta-ficha){margin-top:8px;padding-top:9px !important;border-top:1px solid var(--border) !important;}
+  html body .ctb-w table.ctb.m-tarj.ct2-tb > tbody > tr.ct2-prf > :is(td.m-avance, td.m-cliente, td.m-proyecto, td.m-id-proyecto, td:last-child)::before{display:none;}
+  /* ===== Certificados · productos de un proyecto ===== */
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it{grid-template-areas:"pr pr pr pr pr pr pr pr pr pr pr pr" "pv pv pv pv pv pv pv pv pv pv pv pv" "cod cod cod cod oc oc oc oc req req req req" "fe fe fe fe pid pid pid pid pid pid pid pid" "ce ce ce ce ce ce fi fi fi fi fi fi";}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-producto{grid-area:pr;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-proveedor{grid-area:pv;font-size:12.5px;color:var(--ink-soft);margin-top:-4px;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-proveedor::before{display:none;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-codigo{grid-area:cod;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-oc{grid-area:oc;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-req{grid-area:req;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-fecha{grid-area:fe;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-pidio{grid-area:pid;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-certificado{grid-area:ce;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > td.m-ficha-tecnica{grid-area:fi;}
+  html body .ctb-w table.ctb.m-tarj.ct2-pt > tbody > tr.ct2-it > :is(td.m-certificado, td.m-ficha-tecnica){padding-top:9px !important;border-top:1px solid var(--border) !important;}
+
+  /* ===== Inventario · familia y búsqueda ===== */
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f{grid-template-areas:"cls prod prod prod prod prod prod prod prod prod prod prod" "cls cod cod cod cod cod um um pv pv pv pv" "st st st st cp cp cp cp ms ms ms ms" "km km km km ka ka ka ka cc cc cc cc" "cap cap cap cap cap cap cap cap cap cap cap cap" "y1 y1 y1 y2 y2 y2 y3 y3 y3 y4 y4 y4";cursor:pointer;row-gap:8px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-pos{grid-area:cls;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-p{grid-area:prod;font-size:14.5px;font-weight:800;line-height:1.3;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cod{grid-area:cod;font-size:12px;color:var(--ink-soft);margin-top:-5px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-um{grid-area:um;font-size:12px;color:var(--ink-soft);margin-top:-5px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-pv{grid-area:pv;font-size:12px;color:var(--ink-soft);margin-top:-5px;text-align:right !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > :is(td.ivf-pos, td.ivf-p, td.ivf-cod, td.ivf-um, td.ivf-pv)::before{display:none;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-st{grid-area:st;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cp{grid-area:cp;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-ms{grid-area:ms;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > :is(td.ivf-st, td.ivf-cp, td.ivf-ms){background:var(--surface-2) !important;border-radius:10px;padding:7px 9px !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > :is(td.ivf-st, td.ivf-cp, td.ivf-ms) b{font-size:17px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > :is(td.ivf-cp, td.ivf-ms) small{display:inline;margin-left:3px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-st small{display:block;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.m-consumo-por-mes{grid-area:km;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.m-consumo-por-ano{grid-area:ka;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cc{grid-area:cc;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-cc small{display:block;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f::after{content:'Entró ▲ y salió ▼ cada año';grid-area:cap;font:600 10.5px Inter,sans-serif;color:var(--ink-soft);border-top:1px solid var(--border);padding-top:8px;margin-bottom:-6px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(5){grid-area:y1;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(6){grid-area:y2;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(7){grid-area:y3;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y:nth-child(8){grid-area:y4;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y{text-align:center !important;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ivf-f > td.ivf-y b{display:block;margin:2px auto 0;}
+
+  /* Certificados: los buscadores de cliente y proyecto no se salen de su recuadro */
+  html body .crt-pick{grid-template-columns:minmax(0,1fr);}
   /* barra de abajo: nombres cortos y sin que se junten */
   .app-tabbar button .tl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .app-tabbar button{min-width:0;padding-left:2px;padding-right:2px;}
-  /* Certificados: los buscadores de cliente y proyecto no se salen de su recuadro */
-  html body .crt-pick{grid-template-columns:minmax(0,1fr);}
   /* pestañas de arriba (Regularizaciones, Certificados): caben en el ancho del celular */
   html body .rsvm-seg.ncm-mod{display:flex !important;width:100% !important;max-width:100% !important;height:auto !important;min-height:44px;box-sizing:border-box;}
   html body .rsvm-seg.ncm-mod button{flex:1 1 0;min-width:0;justify-content:center;gap:5px;padding:6px 6px;font-size:11.5px;line-height:1.15;white-space:normal !important;text-align:left;}
   html body .rsvm-seg.ncm-mod button b{flex:none;margin-left:0;}
 }
+/* v1203: más liviano en el celular. Sin desenfoque de fondo (backdrop-filter: lo más pesado al deslizar en Android) y las listas largas
+   solo se dibujan cuando están a la vista. */
+@media (max-width:759px){
+  html body *, html body *::before, html body *::after{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
+  html[data-theme="dark"] body:not(.app-pc) .app-tabbar{background:rgb(19,19,44) !important;}
+  .sup-card, div.skt-f, .rsvx-f, .ivp-r{content-visibility:auto;contain-intrinsic-size:auto 150px;}
+  html body .ctb-w table.ctb.m-tarj > tbody > tr.ct2-it{content-visibility:visible;}
+}
+/* v1203: aviso de versión nueva (la app se actualiza sola al volver a abrirla; si se está usando, sale este aviso) */
+.act-av{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:9px 10px 9px 16px;border-radius:14px;background:#0a1e64;color:#fff;font:600 13px/1.3 Inter,sans-serif;box-shadow:0 12px 30px -12px rgba(10,30,100,.6);animation:actSube .3s cubic-bezier(.22,.8,.2,1) both;}
+@keyframes actSube{from{opacity:0;translate:0 16px;}to{opacity:1;translate:0 0;}}
+.act-av span{flex:1 1 auto;min-width:0;}
+.act-av button{all:unset;cursor:pointer;box-sizing:border-box;flex:none;padding:8px 14px;border-radius:10px;background:#fff;color:#0a1e64;font:800 13px Inter,sans-serif;}
+.act-av button.act-x{background:none;color:#fff;opacity:.7;padding:6px 8px;font-size:18px;line-height:1;}
+html.app-pc .act-av{left:auto;right:24px;bottom:24px;width:420px;}
+html[data-theme="dark"] .act-av{background:#1c1c3a;box-shadow:inset 0 0 0 1px #34345e, 0 12px 30px -12px rgba(0,0,0,.8);}
 </style>
 </head>
 <body>
@@ -7241,7 +7356,7 @@ html[data-theme="dark"] .ivf-t td.ivf-st small{color:#e6b95c;}
 </div><!-- /app-shell -->
 
 
-<script src="app.min.js?v=1202" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
+<script src="app.min.js?v=1203" charset="utf-8"></script>   <!-- v872: versión compacta de app.js (sin comentarios ni espacios, ~24% menos de descarga). app.js sigue siendo el código que se edita; app.min.js se regenera en cada versión. -->
 
 <script>
 // App instalable (30.09.2026, Piero: "¿cómo se podría volver esto un aplicativo tal cual? no una página
